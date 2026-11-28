@@ -50,7 +50,7 @@
     },
     share0to15: rows => { const v = rows.map(x => St.farmShare(x.g, x.p, 0, 15)).filter(v => v != null); return { v: avgOf(v), n: v.length }; },
     share15to30: rows => {
-      const v = rows.filter(x => x.g.dur >= 25 * 60 && x.g.csm).map(x => St.farmShare(x.g, x.p, 15, Math.min(30, x.g.csm.length - 1))).filter(v => v != null);
+      const v = rows.filter(x => x.g.dur >= 25 * 60 && x.g.csm).map(x => St.farmShare(x.g, x.p, 15, Math.min(30, St.mins(x.g.csm) - 1))).filter(v => v != null);
       return { v: avgOf(v), n: v.length };
     },
     soloKills: rows => { const r = rows.filter(x => St.hasKills(x.g)); return { v: avgOf(r.map(x => St.soloKills(x.g, x.p))), n: r.length }; },
@@ -84,12 +84,12 @@
     wardsKilled: rows => { const r = withX(rows); return { v: avgOf(r.map(x => x.p.x.wardsKilled || 0)), n: r.length }; },
     // the game's first champion kill: in on it (kill or assist) / its victim
     fbPart: rows => {
-      const r = rows.map(x => ({ x, k: St.hasKills(x.g) ? x.g.kills.find(k => k[2] >= 0) : null })).filter(y => y.k);
-      return { v: avgOf(r.map(({ x, k }) => { const i = x.g.players.indexOf(x.p); return k[1] === i || k[3].includes(i) ? 1 : 0; })), n: r.length };
+      const r = rows.map(x => ({ x, k: St.firstKill(x.g) })).filter(y => y.k);
+      return { v: avgOf(r.map(({ x, k }) => { const i = x.g.players.indexOf(x.p); return k.by === i || St.helped(k.help, i) ? 1 : 0; })), n: r.length };
     },
     fbDeath: rows => {
-      const r = rows.map(x => ({ x, k: St.hasKills(x.g) ? x.g.kills.find(k => k[2] >= 0) : null })).filter(y => y.k);
-      return { v: avgOf(r.map(({ x, k }) => (k[2] === x.g.players.indexOf(x.p) ? 1 : 0))), n: r.length };
+      const r = rows.map(x => ({ x, k: St.firstKill(x.g) })).filter(y => y.k);
+      return { v: avgOf(r.map(({ x, k }) => (k.victim === x.g.players.indexOf(x.p) ? 1 : 0))), n: r.length };
     },
     // games 2,000 gold behind at 15 minutes that were won / 2,000 ahead that were lost (the team's gold)
     comeback: rows => {
@@ -106,8 +106,8 @@
       const r = rows.filter(x => St.hasKills(x.g) && x.g.at && own[St.role(x.g, x.p)]);
       return { v: avgOf(r.map(x => {
         const i = x.g.players.indexOf(x.p), lane = own[St.role(x.g, x.p)];
-        return x.g.kills.filter(k => k[0] < 840 && k.length > 5 && (k[1] === i || k[3].includes(i)) && k[2] >= 0
-          && x.g.players[k[2]].team !== x.p.team && ['top', 'mid', 'bot'].includes(St.zone(k[4], k[5])) && St.zone(k[4], k[5]) !== lane).length;
+        return St.countKills(x.g, (s, by, v, h, kx, ky) => s < 840 && kx != null && (by === i || St.helped(h, i)) && v >= 0
+          && x.g.players[v].team !== x.p.team && ['top', 'mid', 'bot'].includes(St.zone(kx, ky)) && St.zone(kx, ky) !== lane);
       })), n: r.length };
     },
     // caught: deaths after 15:00 with no team mate within 2,500 units and at least two enemies in on it
@@ -115,12 +115,12 @@
       const r = rows.filter(x => St.hasKills(x.g) && x.g.at);
       return { v: avgOf(r.map(x => {
         const i = x.g.players.indexOf(x.p);
-        return x.g.kills.filter(k => {
-          if (k[2] !== i || k[0] < 900 || k[1] < 0 || k.length < 6) return false;
-          const enemies = 1 + k[3].length;
-          const near = x.g.players.some((o, j) => j !== i && o.team === x.p.team && (() => { const q = St.placeAt(x.g, j, k[0]); return q && Math.hypot(q[0] - k[4], q[1] - k[5]) < 25; })());
+        return St.countKills(x.g, (s, by, v, h, kx, ky) => {
+          if (v !== i || s < 900 || by < 0 || kx == null) return false;
+          const enemies = 1 + St.nHelp(h);
+          const near = x.g.players.some((o, j) => j !== i && o.team === x.p.team && (() => { const q = St.placeAt(x.g, j, s); return q && Math.hypot(q[0] - kx, q[1] - ky) < 25; })());
           return enemies >= 2 && !near;
-        }).length;
+        });
       })), n: r.length };
     },
     // steals: a big objective the player took the last hit on while more enemies than team mates hit it
@@ -193,8 +193,8 @@
   function invadeCs(g, i) {
     const team = g.players[i].team, theirs = team === 100 ? 'jungle200' : 'jungle100';
     let s = 0;
-    for (let m = 0; m + 1 < g.jcs.length; m++) {
-      const d = (g.jcs[m + 1][i] || 0) - (g.jcs[m][i] || 0);
+    for (let m = 0; m + 1 < St.mins(g.jcs); m++) {
+      const d = (St.val(g.jcs, m + 1, i) || 0) - (St.val(g.jcs, m, i) || 0);
       if (d <= 0) continue;
       const a = St.posAt(g, m, i), b = St.posAt(g, m + 1, i);
       s += d * (((a && St.zone(a[0], a[1]) === theirs) ? 0.5 : 0) + ((b && St.zone(b[0], b[1]) === theirs) ? 0.5 : 0));

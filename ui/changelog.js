@@ -18,7 +18,7 @@
         "No more ACE: the best of the losers keeps its number, in purple – so you see at once where it stands against the winners.",
         "Arena: 31 traits – new are finalist, carry of the team, kill leader, always in on it, Arena specialist, gold machine, double trouble, iron skin, spell slinger, weapon master, true damage dealer and back in Arena.",
         "Traits: the thresholds recalculated from 23,857 stored games of other players (were 1,666).",
-        "Less memory: the window packs its stored games small – a third less for a long match history, with the same figures.",
+        "Less memory: the window packs its stored games small – the places, gold, XP and CS per minute and every kill – almost three quarters less for a long match history (743 games: 39 → 10 MB), with exactly the same figures.",
       ],
       de: [
         "MVP und Platzierung: Jeder Spieler wird mit Spielern auf derselben Rolle mit demselben Ergebnis verglichen (Gewinner mit Gewinnern) – Kill-Beteiligung, Kills und Schaden des Teams, Tode, Farm, Sicht, erlittener Schaden, Objectives, Crowd Control, die Lane und KDA. Abgestimmt an 2.600 gespeicherten Spielen anderer Spieler: Jede Rolle wird jetzt gleich oft MVP (Supporter waren in 8 % der Spiele MVP, jetzt 20 %), und KDA zählt weniger als Kill-Beteiligung und Kills.",
@@ -34,7 +34,7 @@
         "Kein ACE mehr: Der beste der Verlierer behält seine Nummer, in Lila – so siehst du sofort, wo er gegenüber den Gewinnern steht.",
         "Arena: 31 Traits – neu sind Finalist, Carry des Teams, Kill-Anführer, Immer dabei, Arena-Spezialist, Goldmaschine, Doppelpack, Eisenhaut, Zauberwerfer, Waffenmeister, Echtschaden-Profi und Zurück in der Arena.",
         "Traits: die Schwellen neu berechnet aus 23.857 gespeicherten Spielen anderer Spieler (vorher 1.666).",
-        "Weniger Arbeitsspeicher: Das Fenster packt seine gespeicherten Spiele klein – ein Drittel weniger bei langem Spielverlauf, mit denselben Zahlen.",
+        "Weniger Arbeitsspeicher: Das Fenster packt seine gespeicherten Spiele klein – die Positionen, Gold, XP und CS pro Minute und jeden Kill – fast drei Viertel weniger bei langem Spielverlauf (743 Spiele: 39 → 10 MB), mit genau denselben Zahlen.",
       ],
     },
     {

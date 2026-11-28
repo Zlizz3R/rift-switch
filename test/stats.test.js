@@ -97,10 +97,13 @@ test('a lite game (one player from a match list): no team figures, Riot\'s posit
   assert.equal(Stats.laneOpponent(g, p), null);
 });
 
-test('the window\'s store: a game packed small reads the same (places per minute, kills, Riot IDs)', () => {
+test('the window\'s store: a game packed small reads the same (places, series per minute, kills, Riot IDs)', () => {
   const players = Array.from({ length: 10 }, (_, i) => ({ puuid: 'p' + i, name: 'Name', tag: 'EUW', team: i < 5 ? 100 : 200, k: 1, d: 1, a: 1 }));
-  const g = { id: 'x', dur: 600, players, at: Array.from({ length: 11 }, (_, m) => players.map((_, i) => (i === 3 && m === 4 ? null : [m * 10 + i, 140 - m]))),
-    kills: [[90, 0, 5, [], 70, 70], [130, 1, 6, [2, 3], 30, 20]] };
+  const series = f => Array.from({ length: 11 }, (_, m) => players.map((_, i) => f(m, i)));
+  const g = { id: 'x', dur: 600, players, at: series((m, i) => (i === 3 && m === 4 ? null : [m * 10 + i, 140 - m])),
+    // gold past 32,767 needs 32 bits; CS fits in 16
+    gold: series((m, i) => 500 + m * 4000 + i), xp: series((m, i) => m * 300 + i), csm: series((m, i) => m * 7 + i), jcs: series((m, i) => (i === 1 ? m * 5 : 0)),
+    kills: [[90, 0, 5, [], 70, 70], [130, 1, 6, [2, 3], 30, 20], [200, -1, 7, [9]]] };
   const plain = JSON.parse(JSON.stringify(g));
   const p = St.packGame(g);
   assert.ok(!Array.isArray(p.at), 'the places are one typed array');
@@ -108,8 +111,37 @@ test('the window\'s store: a game packed small reads the same (places per minute
   assert.equal(St.posAt(p, 4, 3), null);
   assert.equal(St.posAt(p, 11, 0), null, 'past the end');
   assert.deepEqual(St.placeAt(p, 2, 150), St.placeAt(plain, 2, 150));
-  assert.deepEqual(p.kills[0][3], []);
-  assert.deepEqual(p.kills[1][3], [2, 3]);
+  // the series: one typed array each, the same values, null past the end
+  assert.ok(p.gold.d instanceof Int32Array && p.csm.d instanceof Int16Array && p.jcs.d instanceof Int16Array);
+  for (const key of ['gold', 'xp', 'csm', 'jcs']) {
+    assert.equal(St.mins(p[key]), St.mins(plain[key]));
+    for (let m = -1; m < 12; m++) for (let i = -1; i < 11; i++) assert.equal(St.val(p[key], m, i), St.val(plain[key], m, i), `${key} ${m} ${i}`);
+    assert.deepEqual(St.col(p[key], 4), St.col(plain[key], 4));
+  }
+  assert.equal(St.val(p.gold, 10, 9), 40509);
+  assert.equal(St.val(p.gold, 11, 0), null);
+  assert.equal(St.mins(undefined), 0);
+  // the kills: the same in order, the assists as bits, no place → null
+  const list = gm => { const out = []; St.eachKill(gm, (...k) => { out.push(k); }); return out; };
+  assert.ok(p.kills.d instanceof Int16Array, 'ten players: 16 bits are enough');
+  assert.deepEqual(list(p), list(plain));
+  // Arena: 16 players – the assists need more than 16 bits
+  const arena = Array.from({ length: 16 }, (_, i) => ({ puuid: 'a' + i, team: 100 + i }));
+  const ak = St.packGame({ id: 'ar', players: arena, kills: [[60, 0, 1, [15], 5, 6], [70, 2, 3, []]] });
+  assert.ok(ak.kills.d instanceof Int32Array);
+  assert.deepEqual(list(ak), [[60, 0, 1, 1 << 15, 5, 6], [70, 2, 3, 0, null, null]]);
+  assert.deepEqual(list(p)[1], [130, 1, 6, (1 << 2) | (1 << 3), 30, 20]);
+  assert.deepEqual(list(p)[2], [200, -1, 7, 1 << 9, null, null]);
+  assert.ok(St.helped(list(p)[1][3], 3) && !St.helped(list(p)[1][3], 1) && !St.helped(list(p)[1][3], -1));
+  assert.equal(St.nHelp(list(p)[1][3]), 2);
+  assert.equal(St.countKills(p, (s, by) => by >= 0), 2);
+  assert.ok(St.someKill(p, (s, by, v, h, x) => x == null) && !St.someKill(p, s => s > 999));
+  assert.deepEqual(St.firstKill(p), { s: 90, by: 0, victim: 5, help: 0 });
   assert.equal(St.packGame(p), p, 'once is enough');
   assert.equal(St.packGame({ id: 'y', players: [] }).id, 'y', 'a game without places');
+  // what isn't whole numbers stays as it is (read the same way)
+  const odd = St.packGame({ id: 'z', players, gold: [players.map(() => 1.5)], kills: [[1.5, 0, 5, []]] });
+  assert.ok(Array.isArray(odd.gold) && Array.isArray(odd.kills));
+  assert.equal(St.val(odd.gold, 0, 2), 1.5);
+  assert.ok(St.hasKills(odd) && !St.hasKills({ players }) && !St.hasKills(null));
 });

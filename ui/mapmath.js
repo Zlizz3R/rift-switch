@@ -60,25 +60,24 @@
   function events(parts, map = 'sr') {
     const out = [];
     for (const { g, p } of parts) {
-      if (!Array.isArray(g.kills) || St.isRemake(g) || mapOf(g) !== map) continue;
+      if (!St.hasKills(g) || St.isRemake(g) || mapOf(g) !== map) continue;
       const i = g.players.indexOf(p);
       if (i < 0) continue;
-      for (const k of g.kills) {
-        const helpers = k[3] || [];
-        if (k.length < 6 || (k[2] !== i && k[1] !== i && !helpers.includes(i))) continue;
-        const [x, y] = toBlue(k[4], k[5], p.team, map);
-        const base = { x, y, s: k[0], zone: zoneOf(x, y, map), phase: phaseOf(k[0]), champ: p.champ, gameId: String(g.id) };
-        if (k[2] === i) out.push({ ...base, kind: 'death', enemies: (k[1] >= 0 ? 1 : 0) + helpers.length });
-        else if (k[1] === i) out.push({ ...base, kind: 'kill', solo: !helpers.length });
+      St.eachKill(g, (s, by, victim, help, kx, ky) => {
+        if (kx == null || (victim !== i && by !== i && !St.helped(help, i))) return;
+        const [x, y] = toBlue(kx, ky, p.team, map);
+        const base = { x, y, s, zone: zoneOf(x, y, map), phase: phaseOf(s), champ: p.champ, gameId: String(g.id) };
+        if (victim === i) out.push({ ...base, kind: 'death', enemies: (by >= 0 ? 1 : 0) + St.nHelp(help) });
+        else if (by === i) out.push({ ...base, kind: 'kill', solo: !help });
         else out.push({ ...base, kind: 'assist' });
-      }
+      });
     }
     return out;
   }
   // only deaths (as before)
   const deaths = parts => events(parts).filter(e => e.kind === 'death');
   // games that count: with a timeline (places), not remakes
-  const games = (parts, map = 'sr') => parts.filter(({ g }) => Array.isArray(g.kills) && !St.isRemake(g) && mapOf(g) === map && g.kills.some(k => k.length >= 6));
+  const games = (parts, map = 'sr') => parts.filter(({ g }) => St.hasKills(g) && !St.isRemake(g) && mapOf(g) === map && St.someKill(g, (s, by, v, h, x) => x != null));
   // the map most of these games with places were played on (Summoner's Rift when tied), '' none
   function mainMap(parts) {
     const n = ['sr', 'aram', 'arena'].map(m => [m, games(parts, m).length]).filter(([, c]) => c);

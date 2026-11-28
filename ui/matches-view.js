@@ -53,7 +53,8 @@ function goldChart(g, left) {
   // blue minus red (left minus right) team gold per minute
   const L = g.players.map((p, i) => (p.team === left ? i : -1)).filter(i => i >= 0);
   const R = g.players.map((_, i) => i).filter(i => !L.includes(i));
-  const diff = g.gold.map(f => L.reduce((s, i) => s + (f[i] || 0), 0) - R.reduce((s, i) => s + (f[i] || 0), 0));
+  const sumAt = (m, ids) => ids.reduce((s, i) => s + (Stats.val(g.gold, m, i) || 0), 0);
+  const diff = Array.from({ length: Stats.mins(g.gold) }, (_, m) => sumAt(m, L) - sumAt(m, R));
   return diffChart(diff, 't' + g.id, 'team');
 }
 // hover: a line and the lead at that minute
@@ -77,15 +78,16 @@ function detailsHtml(g, as, mine) {
   // lane against lane: who was ahead at the end (and at 10 / 15 minutes from the gold timeline)
   let h2h = '';
   if (roles) {
-    const at = (p, m) => { if (!g.gold || g.gold.length <= m) return null; const i = g.players.indexOf(p); return g.gold[m][i]; };
+    const at = (p, m) => Stats.val(g.gold, m, g.players.indexOf(p));
     const cell = (v, fmt = sign) => `<span class="${v > 0 ? 'up' : v < 0 ? 'down' : ''}">${v == null ? '–' : fmt(v)}</span>`;
+    const goldMins = Stats.mins(g.gold);
     h2h = `<table class="det-h2h"><thead><tr><th></th>
-        ${g.gold && g.gold.length > 10 ? `<th>${t('det.goldAt', { m: 10 })}</th>` : ''}${g.gold && g.gold.length > 15 ? `<th>${t('det.goldAt', { m: 15 })}</th>` : ''}
+        ${goldMins > 10 ? `<th>${t('det.goldAt', { m: 10 })}</th>` : ''}${goldMins > 15 ? `<th>${t('det.goldAt', { m: 15 })}</th>` : ''}
         <th>${t('det.goldEnd')}</th><th>CS</th><th>${t('det.dmg')}</th><th>Level</th><th></th></tr></thead><tbody>${roles.map((r, i) => {
       const L = a[i], R = b[i];
       const d = (f) => f(L) - f(R);
       return `<tr><td class="dc"><img src="${CHAMP_ICON(L.champ)}" alt=""><span>${esc(L.name || '?')}</span></td>
-        ${g.gold && g.gold.length > 10 ? `<td>${cell(at(L, 10) - at(R, 10))}</td>` : ''}${g.gold && g.gold.length > 15 ? `<td>${cell(at(L, 15) - at(R, 15))}</td>` : ''}
+        ${goldMins > 10 ? `<td>${cell(at(L, 10) - at(R, 10))}</td>` : ''}${goldMins > 15 ? `<td>${cell(at(L, 15) - at(R, 15))}</td>` : ''}
         <td>${cell(d(p => p.gold))}</td><td>${cell(d(p => p.cs), v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v))}</td>
         <td>${cell(d(p => p.dmg))}</td><td>${cell(d(p => p.lvl), v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v))}</td>
         <td class="dc r"><span>${esc(R.name || '?')}</span><img src="${CHAMP_ICON(R.champ)}" alt=""><img class="role" src="${posIcon(r)}" alt=""></td></tr>`;
@@ -102,7 +104,7 @@ function detailsHtml(g, as, mine) {
     ${sec('players', t('det.players'), pgTableHtml(g, as, mine))}
     ${sec('score', t('det.score'), scoreHtml(g, a, b, roles, mine))}
     ${sec('h2h', t('det.h2h'), h2h)}
-    ${sec('gold', t('det.goldDiff'), g.gold && g.gold.length > 2 ? goldChart(g, left) : '')}
+    ${sec('gold', t('det.goldDiff'), Stats.mins(g.gold) > 2 ? goldChart(g, left) : '')}
     ${sec('compare', t('det.compare'), compareHtml(g, a, b, roles, mine))}
     ${rpHtml(String(g.id))}
   </div>`;
@@ -272,8 +274,8 @@ function compareHtml(g, a, b, roles, mine) {
   // their gold over the game (from the timeline)
   let chart = '';
   const i1 = g.players.indexOf(P), i2 = g.players.indexOf(Q);
-  if (g.gold && g.gold.length > 2) {
-    const s1 = g.gold.map(f => f[i1] || 0), s2 = g.gold.map(f => f[i2] || 0);
+  if (Stats.mins(g.gold) > 2) {
+    const s1 = Stats.col(g.gold, i1).map(v => v || 0), s2 = Stats.col(g.gold, i2).map(v => v || 0);
     const at = m => `<span>${t('det.goldAt', { m })} <b class="${s1[m] > s2[m] ? 'up' : s1[m] < s2[m] ? 'down' : ''}">${sign(s1[m] - s2[m])}</b></span>`;
     chart = `<div class="det-h cmp-gh">${t('det.goldLead', { a: esc(P.name || '?'), b: esc(Q.name || '?') })}</div>${diffChart(s1.map((v, i) => v - s2[i]), 'c' + g.id, 'cmp-chart')}
       <div class="det-scale cmp-at">${[10, 15, 20].filter(m => m < s1.length).map(at).join('')}</div>`;

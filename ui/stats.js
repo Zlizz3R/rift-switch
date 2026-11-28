@@ -110,27 +110,22 @@
     const r = roles(g), mine = r && r.get(p);
     return mine ? g.players.find(o => o.team !== p.team && r.get(o) === mine) || null : null;
   }
+  // the lead of p over the lane opponent at minute m in a series per minute; null if unknown
+  function laneDiffAt(g, p, s, m) {
+    const o = laneOpponent(g, p);
+    if (!o) return null;
+    const a = val(s, m, g.players.indexOf(p)), b = val(s, m, g.players.indexOf(o));
+    return Number.isFinite(a) && Number.isFinite(b) ? a - b : null;
+  }
   // gold lead over the lane opponent at minute m (stored gold per minute); null if unknown
-  function goldDiffAt(g, p, m = 15) {
-    const o = laneOpponent(g, p), row = g.gold && g.gold[m];
-    if (!o || !row) return null;
-    const i = g.players.indexOf(p), j = g.players.indexOf(o);
-    return Number.isFinite(row[i]) && Number.isFinite(row[j]) ? row[i] - row[j] : null;
-  }
-
+  const goldDiffAt = (g, p, m = 15) => laneDiffAt(g, p, g.gold, m);
   // XP lead over the lane opponent at minute m (game format 6: "xp" per minute); null if unknown
-  function xpDiffAt(g, p, m = 15) {
-    const o = laneOpponent(g, p), row = g.xp && g.xp[m];
-    if (!o || !row) return null;
-    const i = g.players.indexOf(p), j = g.players.indexOf(o);
-    return Number.isFinite(row[i]) && Number.isFinite(row[j]) ? row[i] - row[j] : null;
-  }
+  const xpDiffAt = (g, p, m = 15) => laneDiffAt(g, p, g.xp, m);
   // the own team's gold lead at minute m (all five together); null if unknown
   function teamGoldDiffAt(g, p, m = 15) {
-    const row = g.gold && g.gold[m];
-    if (!row) return null;
+    if (!(m >= 0 && m < mins(g.gold))) return null;
     let d = 0;
-    g.players.forEach((o, j) => { if (Number.isFinite(row[j])) d += o.team === p.team ? row[j] : -row[j]; });
+    g.players.forEach((o, j) => { const v = val(g.gold, m, j); if (Number.isFinite(v)) d += o.team === p.team ? v : -v; });
     return d;
   }
   // Summoner's Rift in hundreds of units (0–148; blue base bottom left, red top right): where a
@@ -155,26 +150,90 @@
   }
 
   // ---------- the window's store: games packed small ----------
-  // The window keeps every loaded game (the Overview counts them all). As stored, each player's place
-  // per minute ("at": ten [x, y] a minute) is the biggest part – hundreds of tiny arrays per game, a
-  // third of the memory – so it is packed into one Int16Array; posAt() reads both forms. Kills
-  // without help share one empty list, and Riot IDs repeated in hundreds of games are one string
-  // each. The figures stay the same; nothing is sent back. Returns the game (changed in place).
-  const NO_POS = -32768;
-  const NO_HELP = Object.freeze([]);
+  // The window keeps every loaded game (the Overview counts them all). As stored, a game's timeline
+  // is thousands of tiny arrays – per minute ten places [x, y] ("at") and ten values each of gold,
+  // XP, CS and jungle CS ("gold", "xp", "csm", "jcs"), and every kill as [second, killer, victim,
+  // [assists], x, y] – most of the window's memory. packGame puts each of them into one typed array;
+  // the readers below (posAt, mins / val / col, hasKills / eachKill / countKills) take both forms, so
+  // a game straight from the store (or from a test) reads exactly the same. Only whole numbers are
+  // packed: anything else stays as it is. Riot IDs repeated in hundreds of games are one string each.
+  // Nothing is sent back. Returns the game (changed in place).
+  const NO16 = -32768, NO32 = -2147483648;
   const names = new Map();
   const intern = s => { if (typeof s !== 'string') return s; const o = names.get(s); if (o !== undefined) return o; names.set(s, s); return s; };
+  const whole = v => Number.isInteger(v) && v > NO32 && v <= 2147483647;
+  const small = v => v > NO16 && v <= 32767;
+  // per minute ten places [x, y] → { m, n, d: Int16Array (x, y per player and minute) }; null: as it is
+  function packPlaces(a, n) {
+    if (!Array.isArray(a) || !a.length || !n) return null;
+    const d = new Int16Array(a.length * n * 2).fill(NO16);
+    for (let m = 0; m < a.length; m++) {
+      const f = a[m];
+      if (f == null) continue;
+      if (!Array.isArray(f)) return null;
+      for (let i = 0; i < f.length; i++) {
+        const p = f[i];
+        if (!p) continue;
+        if (i >= n || !whole(p[0]) || !whole(p[1]) || !small(p[0]) || !small(p[1])) return null;
+        d[(m * n + i) * 2] = p[0]; d[(m * n + i) * 2 + 1] = p[1];
+      }
+    }
+    return { m: a.length, n, d };
+  }
+  // per minute one value per player → { m, n, d: Int16Array or Int32Array, no: its "not known" };
+  // null: as it is (a minute that isn't a list, a value that isn't a whole number)
+  function packSeries(a, n) {
+    if (!Array.isArray(a) || !a.length || !n) return null;
+    let fits16 = true;
+    for (const f of a) {
+      if (!Array.isArray(f) || f.length > n) return null;
+      for (const v of f) {
+        if (v == null) continue;
+        if (!whole(v)) return null;
+        if (!small(v)) fits16 = false;
+      }
+    }
+    const no = fits16 ? NO16 : NO32;
+    const d = new (fits16 ? Int16Array : Int32Array)(a.length * n).fill(no);
+    a.forEach((f, m) => f.forEach((v, i) => { if (v != null) d[m * n + i] = v; }));
+    return { m: a.length, n, d, no };
+  }
+  // every kill → { n, d: Int16Array or Int32Array (second, killer, victim, the assists as bits, x, y),
+  // no: "no place" }; null: as it is (more players than bits, a figure that isn't a whole number)
+  const KW = 6;
+  function packKills(a, n) {
+    if (!Array.isArray(a) || n > 31) return null;
+    const rows = [];
+    let fits16 = true;
+    for (const k of a) {
+      if (!Array.isArray(k) || (k.length !== 4 && k.length !== 6)) return null;
+      if (!whole(k[0]) || !whole(k[1]) || !whole(k[2]) || k[1] >= n || k[2] >= n) return null;
+      const help = k[3] == null ? [] : k[3];
+      if (!Array.isArray(help)) return null;
+      let bits = 0;
+      for (const h of help) {
+        if (!Number.isInteger(h) || h < 0 || h >= n || bits & (1 << h)) return null;
+        bits |= 1 << h;
+      }
+      const place = k.length > 5;
+      if (place && (!whole(k[4]) || !whole(k[5]))) return null;
+      const row = [k[0], k[1], k[2], bits, place ? k[4] : null, place ? k[5] : null];
+      if (row.some(v => v != null && !small(v))) fits16 = false;
+      rows.push(row);
+    }
+    const no = fits16 ? NO16 : NO32;
+    const d = new (fits16 ? Int16Array : Int32Array)(rows.length * KW);
+    rows.forEach((r, j) => r.forEach((v, c) => { d[j * KW + c] = v == null ? no : v; }));
+    return { n: rows.length, d, no };
+  }
   function packGame(g) {
     if (!g || g.packed) return g;
     const n = g.players ? g.players.length : 0;
-    if (Array.isArray(g.at) && g.at.length && n) {
-      const M = g.at.length, d = new Int16Array(M * n * 2).fill(NO_POS);
-      g.at.forEach((f, m) => (f || []).forEach((p, i) => {
-        if (p && i < n) { d[(m * n + i) * 2] = p[0]; d[(m * n + i) * 2 + 1] = p[1]; }
-      }));
-      g.at = { m: M, n, d };
-    }
-    for (const k of Array.isArray(g.kills) ? g.kills : []) if (Array.isArray(k[3]) && !k[3].length) k[3] = NO_HELP;
+    const at = packPlaces(g.at, n);
+    if (at) g.at = at;
+    for (const key of ['gold', 'xp', 'csm', 'jcs']) { const s = packSeries(g[key], n); if (s) g[key] = s; }
+    const kills = packKills(g.kills, n);
+    if (kills) g.kills = kills;
     for (const p of g.players || []) { p.puuid = intern(p.puuid); p.name = intern(p.name); p.tag = intern(p.tag); }
     Object.defineProperty(g, 'packed', { value: true });
     return g;
@@ -186,23 +245,71 @@
     if (Array.isArray(a)) return (a[m] && a[m][i]) || null;
     if (m < 0 || m >= a.m || i < 0 || i >= a.n) return null;
     const o = (m * a.n + i) * 2;
-    return a.d[o] === NO_POS ? null : [a.d[o], a.d[o + 1]];
+    return a.d[o] === NO16 ? null : [a.d[o], a.d[o + 1]];
+  }
+  // a series per minute (g.gold, g.xp, g.csm, g.jcs) – stored or packed form:
+  // its number of minutes (0: none) …
+  const mins = s => (!s ? 0 : Array.isArray(s) ? s.length : s.m);
+  // … player i's value at minute m (null: not known, also past the end) …
+  function val(s, m, i) {
+    if (!s) return null;
+    if (Array.isArray(s)) { const f = s[m]; const v = f ? f[i] : null; return v == null ? null : v; }
+    if (m < 0 || m >= s.m || i < 0 || i >= s.n) return null;
+    const v = s.d[m * s.n + i];
+    return v === s.no ? null : v;
+  }
+  // … and player i's values over the game, minute 0 … the end (null: not known)
+  const col = (s, i) => Array.from({ length: mins(s) }, (_, m) => val(s, m, i));
+
+  // ---------- the kills (game format 4: "kills" [second, killer, victim, [assists]], since 6 + x, y) ----------
+  const hasKills = g => !!(g && g.kills && (Array.isArray(g.kills) || g.kills.d));
+  // f(second, killer, victim, help, x, y) for every kill in order – killer / victim -1: no champion
+  // (a tower); help: the assists as bits (helped(help, i), nHelp(help)); x, y null: no place. f
+  // returning true stops; eachKill then returns true.
+  function eachKill(g, f) {
+    if (!hasKills(g)) return false;
+    const a = g.kills;
+    if (Array.isArray(a)) {
+      for (const k of a) {
+        let bits = 0;
+        for (const h of k[3] || []) bits |= 1 << h;
+        const place = k.length > 5;
+        if (f(k[0], k[1], k[2], bits, place ? k[4] : null, place ? k[5] : null) === true) return true;
+      }
+      return false;
+    }
+    const d = a.d, no = a.no;
+    for (let o = 0; o < d.length; o += KW) {
+      const place = d[o + 4] !== no;
+      if (f(d[o], d[o + 1], d[o + 2], d[o + 3], place ? d[o + 4] : null, place ? d[o + 5] : null) === true) return true;
+    }
+    return false;
+  }
+  // how many kills f says yes to; whether any one does
+  function countKills(g, f) { let c = 0; eachKill(g, (...k) => { if (f(...k)) c++; }); return c; }
+  const someKill = (g, f) => eachKill(g, (...k) => !!f(...k));
+  const helped = (help, i) => i >= 0 && i < 31 && ((help >>> i) & 1) === 1;
+  function nHelp(help) { let c = 0; for (let h = help; h; h &= h - 1) c++; return c; }
+  // the game's first champion kill: { s, by, victim, help } or null
+  function firstKill(g) {
+    let r = null;
+    eachKill(g, (s, by, victim, help) => { if (victim >= 0) { r = { s, by, victim, help }; return true; } return false; });
+    return r;
   }
 
-  // ---------- timeline (game format 4: "csm", "kills" [second, killer, victim, [assists]], "w1", "drake1") ----------
-  const hasKills = g => Array.isArray(g.kills);
+  // ---------- timeline (game format 4: "csm", "kills", "w1", "drake1") ----------
   const pIdx = (g, p) => g.players.indexOf(p);
   // CS of player i at minute m; null when the game has no such minute
-  const csAt = (g, i, m) => (g.csm && g.csm.length > m && g.csm[m] ? g.csm[m][i] : null);
+  const csAt = (g, i, m) => val(g.csm, m, i);
   // solo kill: a kill on a champion without any assist, by a champion
-  const soloKills = (g, p) => g.kills.filter(k => k[1] === pIdx(g, p) && k[2] >= 0 && !k[3].length).length;
+  const soloKills = (g, p) => { const i = pIdx(g, p); return countKills(g, (s, by, v, h) => by === i && v >= 0 && !h); };
   // solo death: killed by one enemy champion without assists; gank death: with at least one assist
-  const soloDeaths = (g, p) => g.kills.filter(k => k[2] === pIdx(g, p) && k[1] >= 0 && !k[3].length).length;
-  const deathsBefore = (g, p, sec) => g.kills.filter(k => k[2] === pIdx(g, p) && k[0] < sec).length;
-  const gankDeathsBefore = (g, p, sec) => g.kills.filter(k => k[2] === pIdx(g, p) && k[0] < sec && k[3].length > 0).length;
+  const soloDeaths = (g, p) => { const i = pIdx(g, p); return countKills(g, (s, by, v, h) => v === i && by >= 0 && !h); };
+  const deathsBefore = (g, p, sec) => { const i = pIdx(g, p); return countKills(g, (s, by, v) => v === i && s < sec); };
+  const gankDeathsBefore = (g, p, sec) => { const i = pIdx(g, p); return countKills(g, (s, by, v, h) => v === i && s < sec && h !== 0); };
   // kills and assists before a time; the first own kill
-  const takedownsBefore = (g, p, sec) => { const i = pIdx(g, p); return g.kills.filter(k => k[0] < sec && (k[1] === i || k[3].includes(i))).length; };
-  const killBefore = (g, p, sec) => g.kills.some(k => k[1] === pIdx(g, p) && k[0] < sec);
+  const takedownsBefore = (g, p, sec) => { const i = pIdx(g, p); return countKills(g, (s, by, v, h) => s < sec && (by === i || helped(h, i))); };
+  const killBefore = (g, p, sec) => { const i = pIdx(g, p); return someKill(g, (s, by) => by === i && s < sec); };
   // farm share from minute a to b: own CS ÷ the team's CS in that time; null if not known
   function farmShare(g, p, a, b) {
     const i = pIdx(g, p);
@@ -213,10 +320,10 @@
   // a successful gank (jungle): a kill before 14:00 the jungler took part in, on an enemy laner
   function gankedBefore(g, p, sec = 840) {
     const i = pIdx(g, p);
-    return g.kills.some(k => {
-      const v = k[2] >= 0 ? g.players[k[2]] : null;
+    return someKill(g, (s, by, victim, h) => {
+      const v = victim >= 0 ? g.players[victim] : null;
       const r = v && role(g, v);
-      return k[0] < sec && (k[1] === i || k[3].includes(i)) && v && v.team !== p.team && r && r !== 'jungle';
+      return s < sec && (by === i || helped(h, i)) && v && v.team !== p.team && r && r !== 'jungle';
     });
   }
 
@@ -277,7 +384,8 @@
     return new Map([...m].map(([k, list]) => [k, aggregate(list)]));
   }
 
-  const api = { REMAKE_SEC, ARAM_QUEUES, ARENA_QUEUES, isArena, RANKED_QUEUES, packGame, posAt, winPct, isRemake, offRift, minutes, kda, perfect, team, teamKills, kp, csMin, dmgMin,
+  const api = { REMAKE_SEC, ARAM_QUEUES, ARENA_QUEUES, isArena, RANKED_QUEUES, packGame, posAt, mins, val, col,
+    eachKill, countKills, someKill, helped, nHelp, firstKill, winPct, isRemake, offRift, minutes, kda, perfect, team, teamKills, kp, csMin, dmgMin,
     visMin, dmgShare, perGame, POSITIONS, roles, role, laneOpponent, goldDiffAt, xpDiffAt, teamGoldDiffAt, zone, placeAt, hasKills, csAt, soloKills, soloDeaths, deathsBefore, gankDeathsBefore, takedownsBefore, killBefore, farmShare, gankedBefore, me, byGame, byParticipation, uniqueGames, aggregate, groupBy };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Stats = api;

@@ -141,13 +141,18 @@
   // from the timeline, everything else (damage, vision, damage taken …) that share of the end figures
   function atMinute(g, m) {
     const sec = m * 60, frac = Math.min(1, sec / Math.max(60, g.dur || 0));
-    const kills = (g.kills || []).filter(k => k[0] <= sec);
+    const n = g.players.length, K = new Array(n).fill(0), D = new Array(n).fill(0), A = new Array(n).fill(0);
+    St.eachKill(g, (s, by, v, help) => {
+      if (s > sec) return;
+      if (by >= 0 && by < n) K[by]++;
+      if (v >= 0 && v < n) D[v]++;
+      for (let i = 0; i < n; i++) if (St.helped(help, i)) A[i]++;
+    });
     const players = g.players.map((p, i) => {
       const x = {};
       for (const [k, v] of Object.entries(p.x || {})) x[k] = typeof v === 'number' ? v * frac : v;
-      const gold = g.gold && g.gold[m] && g.gold[m][i], cs = g.csm && g.csm[m] && g.csm[m][i];
-      return { ...p, x,
-        k: kills.filter(k => k[1] === i).length, d: kills.filter(k => k[2] === i).length, a: kills.filter(k => (k[3] || []).includes(i)).length,
+      const gold = St.val(g.gold, m, i), cs = St.val(g.csm, m, i);
+      return { ...p, x, k: K[i], d: D[i], a: A[i],
         gold: gold != null ? gold : (p.gold || 0) * frac, cs: cs != null ? cs : (p.cs || 0) * frac,
         dmg: (p.dmg || 0) * frac, vis: (p.vis || 0) * frac };
     });
@@ -157,8 +162,8 @@
   // one is the game's own score); the first minutes are pulled towards 5 (a kill or two say little
   // yet). null without a timeline (gold per minute and the kills).
   function timeline(g) {
-    const n = g && Array.isArray(g.gold) ? g.gold.length : 0;
-    if (n < 4 || !Array.isArray(g.kills) || !g.players) return null;
+    const n = g ? St.mins(g.gold) : 0;
+    if (n < 4 || !St.hasKills(g) || !g.players) return null;
     const ro0 = St.roles(g);
     const out = g.players.map(() => []);
     for (let m = 1; m < n - 1; m++) {

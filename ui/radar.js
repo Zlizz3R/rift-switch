@@ -16,7 +16,7 @@
     { id: 'vis', of: (g, p) => St.visMin(g, p), unit: 'vis/min', dec: 2 },
     { id: 'surv', of: (g, p) => p.d, invert: true, unit: 'deaths', dec: 1 },
     // lane phase: gold at 15 minutes (stored per minute); games shorter than that don't count
-    { id: 'lane', of: (g, p) => (g.gold && g.gold[15] ? g.gold[15][g.players.indexOf(p)] : null), unit: 'gold@15', dec: 0 },
+    { id: 'lane', of: (g, p) => St.val(g.gold, 15, g.players.indexOf(p)), unit: 'gold@15', dec: 0 },
     { id: 'tower', of: (g, p) => (p.x ? p.x.turretDmg || 0 : null), unit: 'tower dmg', dec: 0 },
   ];
   // rows: [{ g, p }] (participations) → [{ id, ratio, mine, theirs, n }]
