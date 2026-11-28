@@ -1073,7 +1073,6 @@
     'sc.mid': "Meio",
     'sc.late': "Final",
     'sc.noCurve': "Ainda sem cronologia para esta partida – só a sua pontuação.",
-    'sc.note': "De 0 a 10, 5 = uma partida média. A curva: a partida como se tivesse terminado nesse minuto.",
     'st.comeback': "Virada: até {gold} de ouro atrás – na frente de vez a partir do minuto {m}.",
     'st.comebackGold': "Vitória de trás: até {gold} de ouro atrás, e venceu mesmo assim.",
     'st.thrown': "Vantagem perdida: até {gold} de ouro à frente – o rival liderou a partir do minuto {m}.",

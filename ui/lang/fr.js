@@ -1074,7 +1074,6 @@
     'sc.mid': "Milieu",
     'sc.late': "Fin",
     'sc.noCurve': "Pas encore de chronologie pour cette partie – seulement son score.",
-    'sc.note': "De 0 à 10, 5 = une partie moyenne. La courbe : la partie comme si elle s'était terminée à cette minute.",
     'st.comeback': "Remontée : jusqu'à {gold} d'or de retard – devant pour de bon dès la minute {m}.",
     'st.comebackGold': "Gagnée en étant mené : jusqu'à {gold} d'or de retard, et gagnée quand même.",
     'st.thrown': "Avance perdue : jusqu'à {gold} d'or d'avance – l'adversaire a mené dès la minute {m}.",

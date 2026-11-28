@@ -1074,7 +1074,6 @@
     'sc.mid': "Mitad",
     'sc.late': "Final",
     'sc.noCurve': "Esta partida aún no tiene línea de tiempo: solo su puntuación.",
-    'sc.note': "De 0 a 10, 5 = una partida media. La curva: la partida como si hubiera terminado en ese minuto.",
     'st.comeback': "Remontada: hasta {gold} de oro por detrás – por delante para siempre desde el minuto {m}.",
     'st.comebackGold': "Ganada desde atrás: hasta {gold} de oro por detrás, y ganada igualmente.",
     'st.thrown': "Ventaja perdida: hasta {gold} de oro por delante – el rival lideró desde el minuto {m}.",

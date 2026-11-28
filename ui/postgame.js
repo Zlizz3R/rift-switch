@@ -299,8 +299,7 @@ function pgscPopHtml(g, i) {
   const place = i === pl.mvp ? 'MVP' : t('sc.of', { n: pl.place(i), all: g.players.length });
   return `<div class="sp-head"><img src="${CHAMP_ICON(p.champ)}" alt=""><span><b>${esc(p.name || '?')}</b><small>${esc(t('sc.title'))}</small></span><em class="${best}">${pgRate(pl.rating(i))}</em></div>
     ${chart}${phases}
-    <div class="sp-foot"><span class="sp-pl ${best}">${esc(place)}</span><span class="${p.win ? 'win' : 'loss'}">${esc(t(p.win ? 'mh.win' : 'mh.loss'))}</span>${i === pl.ace ? `<small>${esc(t('pg.bestLossT'))}</small>` : ''}</div>
-    <p class="sp-note">${esc(t('sc.note'))}</p>`;
+    <div class="sp-foot"><span class="sp-pl ${best}">${esc(place)}</span><span class="${p.win ? 'win' : 'loss'}">${esc(t(p.win ? 'mh.win' : 'mh.loss'))}</span>${i === pl.ace ? `<small>${esc(t('pg.bestLossT'))}</small>` : ''}</div>`;
 }
 function pgscPopShow(el) {
   const [id, idx] = el.dataset.pgsc.split('|');
