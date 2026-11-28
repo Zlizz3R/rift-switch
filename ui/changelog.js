@@ -18,6 +18,7 @@
         "No more ACE: the best of the losers keeps its number, in purple – so you see at once where it stands against the winners.",
         "Arena: 31 traits – new are finalist, carry of the team, kill leader, always in on it, Arena specialist, gold machine, double trouble, iron skin, spell slinger, weapon master, true damage dealer and back in Arena.",
         "Traits: the thresholds recalculated from 23,857 stored games of other players (were 1,666).",
+        "The score's window tells the game in a sentence or two under the curve: a comeback (from when the team led for good), a lead lost, even until a late Baron, Elder or fight, back and forth, ahead from the start, over quickly – and the player: strong all game or in one phase, grew into the game, ahead of the lane opponent, the best of the losers. Other players get only neutral or good sentences.",
         "Less memory: the window packs its stored games small – the places, gold, XP and CS per minute and every kill – almost three quarters less for a long match history (743 games: 39 → 10 MB), with exactly the same figures.",
       ],
       de: [
@@ -34,6 +35,7 @@
         "Kein ACE mehr: Der beste der Verlierer behält seine Nummer, in Lila – so siehst du sofort, wo er gegenüber den Gewinnern steht.",
         "Arena: 31 Traits – neu sind Finalist, Carry des Teams, Kill-Anführer, Immer dabei, Arena-Spezialist, Goldmaschine, Doppelpack, Eisenhaut, Zauberwerfer, Waffenmeister, Echtschaden-Profi und Zurück in der Arena.",
         "Traits: die Schwellen neu berechnet aus 23.857 gespeicherten Spielen anderer Spieler (vorher 1.666).",
+        "Das Fenster des Scores erzählt das Spiel in ein, zwei Sätzen unter der Kurve: ein Comeback (ab wann das Team dauerhaft vorne lag), ein verspielter Vorsprung, ausgeglichen bis zu einem späten Baron, Drachen oder Kampf, hin und her, von Anfang an vorne, schnell vorbei – und der Spieler: stark im ganzen Spiel oder in einer Phase, ins Spiel gefunden, besser als der Lane-Gegner, der Beste der Verlierer. Andere Spieler bekommen nur neutrale oder gute Sätze.",
         "Weniger Arbeitsspeicher: Das Fenster packt seine gespeicherten Spiele klein – die Positionen, Gold, XP und CS pro Minute und jeden Kill – fast drei Viertel weniger bei langem Spielverlauf (743 Spiele: 39 → 10 MB), mit genau denselben Zahlen.",
       ],
     },

@@ -1138,6 +1138,11 @@ h3 .help-btn { width: 17px; height: 17px; font-size: 10px; vertical-align: 1px; 
 .sp-plot .ln.mvp { stroke: var(--gold); } .sp-plot .ln.best-loss { stroke: #a99bff; }
 .sp-axis { position: absolute; top: 2px; bottom: 2px; right: 5px; display: flex; flex-direction: column; justify-content: space-between; font-size: 9px; color: #5d6780; }
 .sp-axis i { font-style: normal; }
+/* the story under the curve: a sentence about the game, one about the player – a dot by its tone */
+.sp-story { display: grid; gap: 4px; margin: 8px 0 2px; }
+.sp-story p { position: relative; margin: 0; padding-inline-start: 11px; color: var(--text); font-size: 12px; line-height: 1.4; }
+.sp-story p::before { content: ''; position: absolute; inset-inline-start: 0; top: .5em; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+.sp-story p.good::before { background: #4cc38a; } .sp-story p.bad::before { background: #e5737a; }
 .sp-phases { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .sp-phases span { padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.05); color: var(--muted); font-size: 11px; }
 .sp-phases b { color: var(--text); } .sp-phases .up b { color: #4cc38a; } .sp-phases .down b { color: #e5737a; }

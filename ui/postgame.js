@@ -245,8 +245,9 @@ document.addEventListener('click', e => {
 // ---------- the score on hover: a small window with a player's curve ----------
 // Every placement number (the players' table, the match history's rows, Live after a game) carries
 // data-pgsc="game id|player index"; hovering it opens this window: the score, the curve over the
-// game (Mvp.timeline – none without a timeline, e.g. the end screen's numbers), the phases, the
-// placement. The games are found by id (the newest 300 drawn).
+// game (Mvp.timeline – none without a timeline, e.g. the end screen's numbers), under it a sentence
+// or two about the game (ui/story.js), the phases, the placement. The games are found by id (the
+// newest 300 drawn).
 const pgscGames = new Map();
 function pgscRegister(g) {
   const k = String(g.id);
@@ -257,6 +258,18 @@ function pgscRegister(g) {
 }
 const pgscPlaced = new WeakMap();
 const pgscPlacements = g => { if (!pgscPlaced.has(g)) pgscPlaced.set(g, Mvp.placements(g)); return pgscPlaced.get(g); };
+// the story under the curve (ui/story.js): one or two sentences about the game and the player –
+// for another player only neutral and good ones
+function pgscStoryHtml(g, i, pl) {
+  const p = g.players[i];
+  const own = (S.accounts || []).some(a => a.puuid && a.puuid === p.puuid);
+  const lines = typeof Story !== 'undefined' ? Story.of(g, i, { own, tl: scoreTimeline(g), pl }) : [];
+  if (!lines.length) return '';
+  const text = ({ k, v }) => t(k, { ...v,
+    ...(v.gold != null ? { gold: num(v.gold) } : {}), ...(v.r != null ? { r: pgRate(v.r) } : {}),
+    ...(v.champ != null ? { champ: champName(v.champ) || '?' } : {}), ...(v.obj ? { obj: t('st.obj.' + v.obj) } : {}) });
+  return `<div class="sp-story">${lines.map(x => `<p class="${x.tone}">${esc(text(x))}</p>`).join('')}</div>`;
+}
 const pgscPop = document.createElement('div');
 pgscPop.className = 'sc-pop'; pgscPop.id = 'scPop'; pgscPop.hidden = true;
 document.body.appendChild(pgscPop);
@@ -276,7 +289,8 @@ function pgscPopHtml(g, i) {
         <line class="mid" x1="0" x2="${W}" y1="${y(5)}" y2="${y(5)}"/>
         <polyline class="ln ${best}" points="${s.map((v, j) => `${x(j).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}"/></svg>
         <span class="sp-axis"><i>10</i><i>5</i><i>0</i></span></div>
-      <div class="det-mins">${ms.map(m => `<span style="left:${(100 * (m - 1) / (n - 1)).toFixed(2)}%">${m}′</span>`).join('')}</div>`;
+      <div class="det-mins">${ms.map(m => `<span style="left:${(100 * (m - 1) / (n - 1)).toFixed(2)}%">${m}′</span>`).join('')}</div>
+      ${pgscStoryHtml(g, i, pl)}`;
     // the phases: minute 1–14, 15–25, after that (point j is minute j + 1)
     const avg = (a, b) => { const part = s.slice(a, Math.min(b, n)); return part.length ? part.reduce((x, y) => x + y, 0) / part.length : null; };
     const ph = [['sc.early', 0, 14], ['sc.mid', 14, 25], ['sc.late', 25, n]].map(([k, a, b]) => [k, avg(a, b)]).filter(([, v]) => v != null);

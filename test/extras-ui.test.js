@@ -296,6 +296,40 @@ test('match details: the score over the game – two players\' curves from 0 to 
   });
 });
 
+test('the score\'s window: a sentence about the game under the curve – a lead lost only for the own accounts', () => {
+  const g = mhGame(8, 420, { v: 7, mode: 'CLASSIC', dur: 1800 });
+  // the blue team (mine) 4,000 gold behind from minute 5, ahead for good from minute 22
+  const lead = m => (m < 5 ? 0 : m < 22 ? -4000 : 2000);
+  g.gold = Array.from({ length: 31 }, (_, m) => g.players.map(p => 500 + m * 400 + (p.team === 100 ? lead(m) / 5 : 0)));
+  g.csm = Array.from({ length: 31 }, (_, m) => g.players.map(() => m * 7));
+  g.kills = [[300, 5, 0, []], [900, 0, 5, [1]]];
+  const replies = {
+    matches: { index: [[g.id, g.t, g.q, P(1)]], waiting: 0, loadingOlder: false, clientUp: true },
+    'matches-get': [g],
+  };
+  return withApp({ replies }, async (app) => {
+    await app.openMatches();
+    await app.click(app.$('.mh-row .mh-meta'));
+    await app.settle();
+    const pop = app.$('#scPop');
+    const hover = (el) => el.dispatchEvent(new app.w.MouseEvent('mouseover', { bubbles: true }));
+    // my own number: the comeback, under the curve
+    hover(app.$$('.mh-det .pg-row')[0].querySelector('.pg-pl'));
+    const story = pop.querySelector('.sp-plot + .det-mins + .sp-story');
+    assert.ok(story, 'right under the curve');
+    assert.match(story.querySelector('p').textContent, /^Comeback: up to 4,000 gold behind – ahead for good from minute 22\.$/);
+    assert.ok(story.querySelector('p').classList.contains('good'));
+    // an enemy (another player): the same game seen from the losers – no "lead lost" for them
+    hover(app.$$('.mh-det .pg-row')[5].querySelector('.pg-pl'));
+    assert.doesNotMatch(pop.textContent, /Lead lost/);
+    assert.ok(!pop.querySelector('.sp-story p.bad'), 'nothing bad about another player');
+    // in German
+    app.w.eval("S.settings.lang = 'de'");
+    hover(app.$$('.mh-det .pg-row')[0].querySelector('.pg-pl'));
+    assert.match(pop.querySelector('.sp-story p').textContent, /^Comeback: bis zu 4\.000 Gold hinten – ab Minute 22 dauerhaft vorne\.$/);
+  });
+});
+
 test('match details: Columns – the figures of the table chosen by the user (up to five, kept)', () => {
   const g = mhGame(5, 420, { v: 7 });
   g.players.forEach((p, i) => { p.x = { taken: 10000 + i, heal: 1000 * i }; });
