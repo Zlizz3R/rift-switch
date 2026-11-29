@@ -471,6 +471,18 @@ pub fn eog_game(b: &Value, session_q: i64, now: i64) -> Option<Value> {
                 "keystone": st(&["PERK0", "perk0"]), "sub": st(&["PERK_SUB_STYLE", "perkSubStyle"]),
                 "win": win, "multi": st(&["LARGEST_MULTI_KILL", "largestMultiKill"]),
             });
+            // Riot's server-side position (the stored games' "pos" is the timeline's old guess)
+            let pos = match p["detectedTeamPosition"].as_str().unwrap_or("") {
+                "TOP" => "top",
+                "JUNGLE" => "jungle",
+                "MIDDLE" => "mid",
+                "BOTTOM" => "bot",
+                "UTILITY" => "support",
+                _ => "",
+            };
+            if !pos.is_empty() {
+                o["pos"] = json!(pos);
+            }
             let taken = st(&["TOTAL_DAMAGE_TAKEN", "totalDamageTaken"]);
             if taken > 0 {
                 o["x"] = json!({ "taken": taken });
@@ -810,6 +822,7 @@ mod tests {
         use serde_json::json;
         let pl = |i: i64, team: i64| {
             json!({ "puuid": format!("p{i}"), "riotIdGameName": format!("N{i}"), "riotIdTagLine": "EUW", "championId": 100 + i,
+            "detectedTeamPosition": (["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"][(i % 5) as usize]),
             "teamId": team, "spell1Id": 4, "spell2Id": 14, "items": [3031, 0, 0, 0, 0, 0, 3340],
             "stats": { "CHAMPIONS_KILLED": i, "NUM_DEATHS": 2, "ASSISTS": 3, "MINIONS_KILLED": 150, "NEUTRAL_MINIONS_KILLED": 10, "GOLD_EARNED": 9000 + i,
                 "TOTAL_DAMAGE_DEALT_TO_CHAMPIONS": 20000 + i, "TOTAL_DAMAGE_TAKEN": 15000, "VISION_SCORE": 20, "LEVEL": 16, "PERK0": 8112, "PERK_SUB_STYLE": 8300,
@@ -823,6 +836,8 @@ mod tests {
         assert_eq!(g["q"], 420);
         assert_eq!(g["t"], 10_000_000 - 1_800_000);
         assert_eq!(g["eog"], true);
+        assert_eq!(g["players"][2]["pos"], "mid");
+        assert_eq!(g["players"][9]["pos"], "support");
         let p = &g["players"][3];
         assert_eq!(
             (

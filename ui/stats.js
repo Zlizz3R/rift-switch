@@ -62,11 +62,19 @@
   const POSITIONS = ['top', 'jungle', 'mid', 'bot', 'support'];
   // support items (World Atlas line and the older ones) – their owner was the support
   const SUPPORT_ITEMS = new Set([3850, 3851, 3853, 3854, 3855, 3857, 3858, 3859, 3860, 3862, 3863, 3864, 3865, 3866, 3867, 3869, 3870, 3871, 3876, 3877]);
+  // tier-3 boots: the mid lane quest's reward (299 of 300 Spellslinger's Shoes in 1,200 ranked teams
+  // were in the mid slot) – their owner was mid
+  const MID_QUEST_BOOTS = new Set([3168, 3170, 3171, 3172, 3173, 3174, 3175, 3176]);
+  // queues with positions picked before the game: the client lists each team in that order – top,
+  // jungle, mid, bot, support (normal draft, Solo/Duo, Flex, Quickplay, Clash)
+  const ORDERED_QUEUES = new Set([400, 420, 440, 490, 700, 710]);
   const roleCache = new WeakMap();
-  // the position of every player of a Summoner's Rift game, or null. Riot's own guess ("pos", from
-  // the timeline's lane / role) is often wrong – two tops, jungler and support swapped – so each team
-  // gets the best of all 120 arrangements: Smite = jungle, a support item = support, Riot's guess,
-  // fewest CS = support, Teleport = top, Heal / Barrier = bot, Exhaust = support.
+  // the position of every player of a Summoner's Rift game, or null. Riot's old guess from the
+  // timeline ("pos" in a stored game) matched only one team in five (the top player often "jungle",
+  // the mid player "top"), so each team gets the best of all 120 arrangements: Smite = jungle, a
+  // support item = support, tier-3 boots (mid quest) = mid, the team's order in a draft queue, Riot's
+  // guess (trusted only from the end-of-game screen: its server-side position), fewest CS = support,
+  // Teleport = top, Heal / Barrier = bot, Exhaust = support.
   function roles(g) {
     if (roleCache.has(g)) return roleCache.get(g);
     let out = null;
@@ -76,17 +84,22 @@
         const ps = g.players.filter(p => p.team === team);
         if (ps.length !== 5) { out = null; break; }
         const minCs = Math.min(...ps.map(p => p.cs || 0));
-        const fit = (p, r) => {
+        const ordered = ORDERED_QUEUES.has(Number(g.q));
+        const posW = g.eog ? 6 : 2;
+        const fit = (p, r, i) => {
           const sp = p.spells || [];
           const smite = sp.includes(11), sup = (p.items || []).some(i => SUPPORT_ITEMS.has(i));
-          let s = p.pos === r ? 4 : 0;
+          const boots = (p.items || []).some(i => MID_QUEST_BOOTS.has(i));
+          let s = p.pos === r ? posW : 0;
+          if (ordered && POSITIONS[i] === r) s += 6;
+          if (r === 'mid') s += boots ? 8 : 0; else if (boots) s -= 4;
           if (r === 'jungle') s += smite ? 12 : -8; else if (smite) s -= 8;
           if (r === 'support') s += (sup ? 10 : 0) + ((p.cs || 0) === minCs ? 3 : 0) + (sp.includes(3) ? 1 : 0); else if (sup) s -= 6;
           if (r === 'top' && sp.includes(12)) s += 1;
           if (r === 'bot' && (sp.includes(7) || sp.includes(21))) s += 1;
           return s;
         };
-        const f = ps.map(p => POSITIONS.map(r => fit(p, r)));
+        const f = ps.map((p, i) => POSITIONS.map(r => fit(p, r, i)));
         let best = null, bestS = -Infinity;
         const walk = (i, used, perm, s) => {
           if (i === 5) { if (s > bestS) { bestS = s; best = perm.slice(); } return; }
@@ -100,8 +113,16 @@
     return out;
   }
   // one player's position, or null (ARAM, Arena, games without all ten players)
-  // a lite game: Riot's own guess (Smite = jungle) – the rest of the team isn't known
-  const liteRole = (g, p) => (g.mode === 'CLASSIC' ? ((p.spells || []).includes(11) ? 'jungle' : p.pos || null) : null);
+  // a lite game: Smite = jungle, a support item = support, tier-3 boots = mid, else Riot's own guess –
+  // the rest of the team isn't known
+  function liteRole(g, p) {
+    if (g.mode !== 'CLASSIC') return null;
+    const items = p.items || [];
+    if ((p.spells || []).includes(11)) return 'jungle';
+    if (items.some(i => SUPPORT_ITEMS.has(i))) return 'support';
+    if (items.some(i => MID_QUEST_BOOTS.has(i))) return 'mid';
+    return p.pos || null;
+  }
   const role = (g, p) => { if (g.lite) return liteRole(g, p); const r = roles(g); return (r && r.get(p)) || null; };
 
   // the lane opponent: the enemy on the same position (null when positions aren't known)

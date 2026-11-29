@@ -145,3 +145,23 @@ test('the window\'s store: a game packed small reads the same (places, series pe
   assert.equal(St.val(odd.gold, 0, 2), 1.5);
   assert.ok(St.hasKills(odd) && !St.hasKills({ players }) && !St.hasKills(null));
 });
+
+test('positions: the draft order and the mid quest\'s boots beat the timeline\'s guess; Smite and support items beat the order', () => {
+  // the Flex game of 26.11.2026: the timeline said Lux (tier-3 boots, Teleport, listed third) was top and Mordekaiser jungle
+  const q = (team, champ, pos, spells, items, cs) => p({ puuid: `${team}-${champ}`, team, champ, pos, spells, items, cs });
+  const blue = [q(100, 83, 'jungle', [4, 12], [3009], 356), q(100, 102, 'jungle', [6, 11], [], 328), q(100, 518, 'mid', [4, 14], [], 183),
+    q(100, 777, 'bot', [4, 3], [], 269), q(100, 143, 'support', [4, 14], [3871], 56)];
+  const red = [q(200, 82, 'jungle', [14, 4], [3047], 303), q(200, 11, 'jungle', [4, 11], [], 221), q(200, 99, 'top', [4, 12], [3175], 298),
+    q(200, 81, 'bot', [21, 4], [], 296), q(200, 7, 'mid', [4, 14], [3871], 45)];
+  const game = { mode: 'CLASSIC', q: 440, players: [...blue, ...red] };
+  const at = c => St.role(game, game.players.find(x => x.champ === c));
+  assert.deepEqual([82, 11, 99, 81, 7].map(at), ['top', 'jungle', 'mid', 'bot', 'support']);
+  assert.deepEqual([83, 102, 518, 777, 143].map(at), ['top', 'jungle', 'mid', 'bot', 'support']);
+  // a swap: the jungler (Smite) listed in the mid slot, the mid player (boots) in the jungle slot
+  const sw = [q(100, 1, 'top', [4, 12], [], 200), q(100, 2, 'mid', [4, 14], [3170], 220), q(100, 3, 'jungle', [4, 11], [], 180),
+    q(100, 4, 'bot', [4, 21], [], 230), q(100, 5, 'support', [4, 3], [3877], 30)];
+  const swap = { mode: 'CLASSIC', q: 420, players: [...sw, ...red.map(x => ({ ...x }))] };
+  assert.deepEqual(sw.map(x => St.role(swap, x)), ['top', 'mid', 'jungle', 'bot', 'support']);
+  // a lite game: tier-3 boots = mid, whatever the timeline said
+  assert.equal(St.role({ mode: 'CLASSIC', lite: true, players: [] }, q(100, 99, 'top', [4, 12], [3175], 0)), 'mid');
+});

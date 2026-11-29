@@ -55,18 +55,45 @@ struct Game {
     #[serde(default)]
     remake: bool,
     #[serde(default)]
+    q: i64,
+    #[serde(default)]
     players: Vec<Player>,
 }
 
-/// A player's position: Smite = jungle, a support item = support, else the client's own (0..5).
-fn role(p: &Player) -> Option<usize> {
+/// Tier-3 boots: the mid lane quest's reward (stats.js MID_QUEST_BOOTS) – their owner was mid.
+const MID_QUEST_BOOTS: [i64; 8] = [3168, 3170, 3171, 3172, 3173, 3174, 3175, 3176];
+/// Queues with positions picked before the game (stats.js ORDERED_QUEUES): the client lists each
+/// team in the order top, jungle, mid, bot, support.
+const ORDERED_QUEUES: [i64; 6] = [400, 420, 440, 490, 700, 710];
+
+/// A player's position (0..5): Smite = jungle, a support item = support, tier-3 boots = mid, then
+/// the place in the team's list in a draft queue (`slot`), else the client's own guess – it matched
+/// only one team in five (the timeline's old lane guess).
+fn role(p: &Player, slot: Option<usize>) -> Option<usize> {
     if p.spells.contains(&11) {
         return Some(1);
     }
     if p.items.iter().any(|i| SUPPORT_ITEMS.contains(i)) {
         return Some(4);
     }
-    POSITIONS.iter().position(|r| *r == p.pos)
+    if p.items.iter().any(|i| MID_QUEST_BOOTS.contains(i)) {
+        return Some(2);
+    }
+    slot.or_else(|| POSITIONS.iter().position(|r| *r == p.pos))
+}
+
+/// Each player's place in the team's list (0..5) – only for a full game of a draft queue.
+fn slots(g: &Game) -> Vec<Option<usize>> {
+    let ordered = ORDERED_QUEUES.contains(&g.q) && g.players.len() == 10;
+    let mut seen: HashMap<i64, usize> = HashMap::new();
+    g.players
+        .iter()
+        .map(|p| {
+            let n = seen.entry(p.team).or_insert(0);
+            *n += 1;
+            (ordered && *n <= 5).then_some(*n - 1)
+        })
+        .collect()
 }
 
 /// "2026-11" of a time in ms (UTC; the civil date from the days since 1970).
@@ -112,12 +139,13 @@ pub fn build(dirs: &[PathBuf], now: i64) -> Value {
                 other => other.to_string(),
             };
             let key = month(g.t);
+            let slot = slots(&g);
             if g.players.len() == 10 && !mu_seen.contains(&id) {
                 // the lane opponents: per position one player of each team, both known
                 let mut at: [[Option<&Player>; 2]; 5] = Default::default();
                 let mut clash = [false; 5];
-                for p in &g.players {
-                    let (Some(r), side) = (role(p), usize::from(p.team == 200)) else {
+                for (p, &sl) in g.players.iter().zip(&slot) {
+                    let (Some(r), side) = (role(p, sl), usize::from(p.team == 200)) else {
                         continue;
                     };
                     if at[r][side].is_some() {
@@ -151,11 +179,11 @@ pub fn build(dirs: &[PathBuf], now: i64) -> Value {
                     mu_seen.insert(id.clone());
                 }
             }
-            for p in &g.players {
+            for (p, &sl) in g.players.iter().zip(&slot) {
                 if p.champ <= 0 || p.puuid.is_empty() {
                     continue;
                 }
-                let Some(r) = role(p) else { continue };
+                let Some(r) = role(p, sl) else { continue };
                 // one game, one player: counted once (a game can be stored more than once)
                 let mut h = DefaultHasher::new();
                 (&id, &p.puuid).hash(&mut h);
@@ -218,6 +246,40 @@ mod tests {
         // 1.3.2024 (after a leap day)
         assert_eq!(month(1_709_251_200_000), "2024-03");
         assert_eq!(month(1_709_251_200_000 - 1), "2024-02");
+    }
+
+    #[test]
+    fn draft_order_and_mid_quest_boots_beat_the_timeline_guess() {
+        // Solo/Duo: the client's guess put the top player in the jungle and the mid player on top
+        let p = |team: i64, pos: &str, spells: Vec<i64>, items: Vec<i64>| json!({ "puuid": "x", "champ": 1, "team": team, "pos": pos, "spells": spells, "items": items });
+        let mut ps = vec![
+            p(100, "jungle", vec![4, 12], vec![]),
+            p(100, "jungle", vec![4, 11], vec![]),
+            p(100, "top", vec![4, 12], vec![3175]),
+            p(100, "bot", vec![4, 21], vec![]),
+            p(100, "support", vec![4, 14], vec![3870]),
+        ];
+        // red: the jungler (Smite) listed in the mid slot – a swap; the hard signals still win
+        ps.extend([
+            p(200, "jungle", vec![4, 12], vec![]),
+            p(200, "mid", vec![4, 14], vec![3170]),
+            p(200, "jungle", vec![4, 11], vec![]),
+            p(200, "bot", vec![4, 21], vec![]),
+            p(200, "support", vec![4, 3], vec![3877]),
+        ]);
+        let g: Game =
+            serde_json::from_value(json!({ "q": 420, "mode": "CLASSIC", "players": ps })).unwrap();
+        let sl = slots(&g);
+        let got: Vec<_> = g
+            .players
+            .iter()
+            .zip(&sl)
+            .map(|(p, &s)| role(p, s))
+            .collect();
+        assert_eq!(got, [0, 1, 2, 3, 4, 0, 2, 1, 3, 4].map(Some));
+        // a blind queue: no order – the client's guess is all there is
+        let g: Game = serde_json::from_value(json!({ "q": 430, "mode": "CLASSIC", "players": [p(100, "jungle", vec![4, 12], vec![])] })).unwrap();
+        assert_eq!(role(&g.players[0], slots(&g)[0]), Some(1));
     }
 
     #[test]

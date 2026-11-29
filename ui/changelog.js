@@ -5,6 +5,7 @@
     {
       v: '1.3.5',
       en: [
+        "Positions: a ranked or draft game's roles follow the order Riot lists each team in (top to support) and the mid lane quest's tier-3 boots – the timeline's old guess, often wrong (a mid laner shown on top), only counts after them; Smite and support items still come first.",
         "MVP and the placement: every player is set against players on the same role with the same result (winners against winners) – kill participation, the team's kills and damage, deaths, farm, vision, damage taken, objectives, crowd control, the lane and KDA. Tuned on 2,600 stored games of other players: every role is MVP equally often now (supports were MVP in 8 % of the games, now 20 %), and KDA counts less than kill participation and kills.",
         "Match details: Columns – choose the figures of the players' table: damage, taken, gold, damage or gold per minute, mitigated, healing, objectives, towers, crowd control, wards placed (up to five).",
         "The tab bars sit right under the pages, and the tab you are on has the gold tint of the page above. Nothing of a page lies over the settings any more.",
@@ -22,6 +23,7 @@
         "Less memory: the window packs its stored games small – the places, gold, XP and CS per minute and every kill – almost three quarters less for a long match history (743 games: 39 → 10 MB), with exactly the same figures.",
       ],
       de: [
+        "Positionen: Die Rollen eines Ranked- oder Draft-Spiels folgen der Reihenfolge, in der Riot jedes Team auflistet (Top bis Support), und den Tier-3-Stiefeln der Mid-Lane-Quest – die alte Schätzung aus der Timeline, oft falsch (ein Midlaner auf Top), zählt erst danach; Smite und Support-Items gehen weiter vor.",
         "MVP und Platzierung: Jeder Spieler wird mit Spielern auf derselben Rolle mit demselben Ergebnis verglichen (Gewinner mit Gewinnern) – Kill-Beteiligung, Kills und Schaden des Teams, Tode, Farm, Sicht, erlittener Schaden, Objectives, Crowd Control, die Lane und KDA. Abgestimmt an 2.600 gespeicherten Spielen anderer Spieler: Jede Rolle wird jetzt gleich oft MVP (Supporter waren in 8 % der Spiele MVP, jetzt 20 %), und KDA zählt weniger als Kill-Beteiligung und Kills.",
         "Spieldetails: „Spalten“ – wähle die Zahlen der Spieler-Tabelle: Schaden, Erlitten, Gold, Schaden oder Gold pro Minute, Abgewehrt, Heilung, Objectives, Türme, Crowd Control, gesetzte Wards (bis zu fünf).",
         "Die Reiter-Leisten sitzen direkt unter den Seiten, und der aktive Reiter hat den goldenen Hintergrund der Seite darüber. Nichts von einer Seite liegt mehr über den Einstellungen.",
