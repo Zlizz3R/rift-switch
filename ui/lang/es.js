@@ -1203,6 +1203,8 @@
     'rad.d.obj': "Objetivos por partida en los que participaste: dragones, el Ancestral, Barón, el Heraldo, Atakhan, larvas del Vacío, torres e inhibidores. + = más que tu rival de línea.",
     'gpi.gold': "Generación de oro",
     'gpi.d.gold': "Todo el oro que entra por minuto: farmeo, asesinatos, asistencias, objetivos, torres.",
+    'km.deathX0': "torre, súbditos o un monstruo",
+    'km.assists0': "Asistencias:",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).es = L;

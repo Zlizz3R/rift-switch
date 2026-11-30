@@ -1203,6 +1203,8 @@
     'rad.d.obj': "Objectifs par partie auxquels tu as participé : dragons, l'Ancestral, le Baron, le Héraut, Atakhan, les larves du Néant, les tours et les inhibiteurs. + = plus que ton adversaire de lane.",
     'gpi.gold': "Génération d'or",
     'gpi.d.gold': "Tout l'or gagné par minute – farm, kills, assists, objectifs, tours.",
+    'km.deathX0': "tour, sbires ou un monstre",
+    'km.assists0': "Assists :",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).fr = L;

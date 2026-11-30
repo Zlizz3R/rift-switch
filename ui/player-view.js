@@ -9,16 +9,17 @@
 // tab: one of PL_TABS; role: '' or a position (Performance, Traits); queue: 'ranked' | 'aram' |
 // 'arena' | 'all', '' = the one with the most games; show: rows of the match list; withYou: only
 // the games with one of your accounts
-// mq: the match list's queue groups (as in the own match history, none = all); mf: its champion and
-// teammate filter ({ champ, with }: a click on "Most played" / "Played with")
-const plv = { p: null, games: new Map(), ids: [], info: null, mastery: null, progress: null, queue: '', tab: 'stats', role: '', champ: 0, show: 40, withYou: false, mq: new Set(), mf: { champ: 0, with: '' }, timer: 0, loading: false };
+// mq: the match list's queue groups (as in the own match history, none = all); mf: every filter of the
+// own match history (MH_DEFAULT: time, result, champion, sorting, more filters) plus the
+// clicks on "Most played" (champ) and "Played with" (with); adv: the more filters unfolded
+const plv = { p: null, games: new Map(), ids: [], info: null, mastery: null, progress: null, queue: '', tab: 'stats', role: '', champ: 0, show: 40, withYou: false, mq: new Set(), mf: { ...MH_DEFAULT }, adv: false, timer: 0, loading: false };
 const PL_TABS = [['stats', 'dash.tabStats'], ['tags', 'dash.tabTags'], ['mast', 'dash.tabMast'], ['matches', 'mh.title'], ['seasons', 'dash.tabSeasons']];
 
 // open a player: { puuid, gameName, tagLine, region }; back: from the arrows (no new history step)
 function openPlayer(p, back = false) {
   if (!p || !p.puuid) return;
   if (!plv.p || plv.p.puuid !== p.puuid) {
-    Object.assign(plv, { p, ids: [], info: null, mastery: null, progress: null, queue: '', role: '', champ: 0, show: 40, withYou: false, mq: new Set(), mf: { champ: 0, with: '' }, pinId: '', pinKn: '' });
+    Object.assign(plv, { p, ids: [], info: null, mastery: null, progress: null, queue: '', role: '', champ: 0, show: 40, withYou: false, mq: new Set(), mf: { ...MH_DEFAULT }, pinId: '', pinKn: '', adv: false });
     // the games of the last player stay only if this one was in them too (the next load says)
   }
   showView('player', { p, back });
@@ -210,6 +211,40 @@ function plInQueues(g) {
   if (!plv.mq.size) return true;
   return [...plv.mq].some(k => (k === 'custom' ? isCustom(g) : !isCustom(g) && (PerfMath.GROUPS[k] || []).includes(g.q)));
 }
+// the own match history's filters for another player's list (data-pf: the key in plv.mf)
+function plFilterHtml(games) {
+  const f = plv.mf;
+  const opt = (v, key, cur) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${esc(t(key))}</option>`;
+  const range = [['all', 'mh.rAll'], ['today', 'mh.rToday'], ['7', 'mh.r7'], ['30', 'mh.r30'], ['90', 'mh.r90'], ['custom', 'mh.rCustom']];
+  const sorts = [['new', 'mh.sNew'], ['kda', 'mh.sKda'], ['kills', 'mh.sKills'], ['deaths', 'mh.sDeaths'], ['dmg', 'mh.sDmg'], ['cs', 'mh.sCs'],
+    ['long', 'mh.sLong'], ['short', 'mh.sShort'], ['scoreHi', 'mh.sScoreHi'], ['scoreLo', 'mh.sScoreLo']];
+  const champs = [...new Set(games.map(g => MatchFilter.me(g).champ))].map(champName).filter(Boolean).sort();
+  const advOn = ['minKills', 'maxDeaths', 'minKda', 'minMulti'].some(k => f[k] !== '' && f[k] != null);
+  const num = (k, key, max, step = 1) => `<label><span>${esc(t(key))}</span><input class="mh-input num" data-pf="${k}" type="number" min="0" max="${max}" step="${step}" value="${esc(f[k])}"></label>`;
+  return `<div class="mh-filter pl-filter">
+      <select data-pf="range">${range.map(([v, k]) => opt(v, k, f.range)).join('')}</select>
+      ${f.range === 'custom' ? `<span class="mh-dates"><input class="mh-input date" data-pf="from" type="date" value="${esc(f.from)}"><span>–</span><input class="mh-input date" data-pf="to" type="date" value="${esc(f.to)}"></span>` : ''}
+      <div class="seg">${[['', 'mh.resAll'], ['win', 'mh.wins'], ['loss', 'mh.losses']].map(([v, k]) => `<button data-pfr="${v}"${f.result === v ? ' class="on"' : ''}>${esc(t(k))}</button>`).join('')}</div>
+      <input class="mh-input" data-pf="champ" list="plChampList" placeholder="${esc(t('mh.champPh'))}" spellcheck="false" value="${esc(f.champ ? champName(f.champ) : '')}">
+      <datalist id="plChampList">${champs.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+      <select data-pf="sort">${sorts.map(([v, k]) => opt(v, k, f.sort)).join('')}</select>
+      <button class="btn small mh-adv-btn${plv.adv ? ' open' : ''}${advOn ? ' active' : ''}" data-pfadv><span>${esc(t('mh.moreFilters'))}</span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+    </div>
+    ${plv.adv ? `<div class="mh-filter mh-adv pl-filter">${num('minKills', 'mh.minKills', 60)}${num('maxDeaths', 'mh.maxDeaths', 60)}${num('minKda', 'mh.minKda', 50, 0.5)}
+      <select data-pf="minMulti">${[['', 'mh.multiAny'], ['2', 'mh.m2'], ['3', 'mh.m3'], ['4', 'mh.m4'], ['5', 'mh.m5']].map(([v, k]) => opt(v, k, f.minMulti)).join('')}</select>
+      <span class="grow"></span><button class="btn small" data-pfreset>${esc(t('mh.reset'))}</button></div>` : ''}`;
+}
+// a filter changed: drawn again, the field typed in keeps the focus (and the cursor)
+function plSetFilter(patch) {
+  const a = document.activeElement, key = a && a.dataset ? a.dataset.pf : null;
+  const at = a && typeof a.selectionStart === 'number' ? a.selectionStart : null;
+  Object.assign(plv.mf, patch);
+  plv.show = 40;
+  renderPlayer();
+  if (!key) return;
+  const el = $('plBody').querySelector(`[data-pf="${key}"]`);
+  if (el) { el.focus(); try { if (at != null) el.setSelectionRange(at, at); } catch { /* not for every input */ } }
+}
 // the player's match history: the games with you on top (a filter), what the list shows, the games
 // as in the own match history – a click unfolds one (all ten players when its details are stored)
 function plMatchesHtml(rows, own) {
@@ -225,12 +260,13 @@ function plMatchesHtml(rows, own) {
   const mineIds = new Set(ownIds);
   const withYou = g => g.players.some(x => x.puuid !== p.puuid && mineIds.has(x.puuid));
   // a champion or teammate of the summary chosen (their games only)
-  const picked = MatchFilter.filterGames(games, { champ: plv.mf.champ, with: plv.mf.with });
+  const picked = MatchFilter.filterGames(games, plv.mf);
   const list = plv.withYou ? picked.filter(withYou) : picked;
   const met = m ? `<div class="pl-with"><b>${esc(t('pl.withYou'))}</b><span>${esc(t('know.total', { n: m.n, e: m.against.n, ew: m.against.w, el: m.against.n - m.against.w, tm: m.same.n, tw: m.same.w }))}</span>
       <div class="seg"><button data-plwith=""${plv.withYou ? '' : ' class="on"'}>${esc(t('pl.all'))}</button><button data-plwith="1"${plv.withYou ? ' class="on"' : ''}>${esc(t('pl.withYou'))} <small>${games.filter(withYou).length}</small></button></div></div>`
     : `<p class="pl-with muted">${esc(t(own ? 'pl.own' : 'pl.never'))}</p>`;
-  if (!list.length) return `${met}${summaryHtml(picked.length ? picked : games, { player: true, f: plv.mf })}<div class="mh-empty">${t('mh.noMatch')}</div>`;
+  const bar = plFilterHtml(games);
+  if (!list.length) return `${met}${bar}${summaryHtml(picked.length ? picked : games, { player: true, f: plv.mf })}<div class="mh-empty">${t('mh.noMatch')}</div>`;
   // a Key Number's game pinned on top (the rest below as before)
   const pin = plv.pinId ? list.find(g => String(g.id) === plv.pinId) : null;
   const rest = pin ? list.filter(g => g !== pin) : list;
@@ -240,9 +276,34 @@ function plMatchesHtml(rows, own) {
     + `<button class="btn" data-plall>${t('mh.showAll', { n: num(rest.length) })}</button></div>` : '';
   const top = pin ? `<div class="mh-sec pin"><span>${esc(t('kn.' + plv.pinKn))} · 1</span><button class="mh-unpin" data-plunpin title="${esc(t('mh.unpin'))}">✕</button></div>${gameRow(pin, assets || {})}`
     + (shown.length ? `<div class="mh-sec">${esc(t('mh.otherGames'))}</div>` : '') : '';
-  return `${met}${summaryHtml(list, { player: true, f: plv.mf })}<div class="pl-mh">${top}${shown.map(g => gameRow(g, assets || {})).join('')}</div>${more}`;
+  return `${met}${bar}${summaryHtml(list, { player: true, f: plv.mf })}<div class="pl-mh">${top}${shown.map(g => gameRow(g, assets || {})).join('')}</div>${more}`;
 }
 
+// the match list's filters (plFilterHtml)
+$('viewPlayer').addEventListener('input', e => {
+  const k = e.target.dataset && e.target.dataset.pf;
+  if (!k || e.target.tagName === 'SELECT' || e.target.type === 'date') return;
+  if (k === 'champ') {
+    const v = e.target.value.trim();
+    const c = v && typeof champByName === 'function' ? champByName(v) : null;
+    if (!v) return plSetFilter({ champ: 0 });
+    if (c && c.id !== plv.mf.champ) plSetFilter({ champ: c.id });
+    return;
+  }
+  plSetFilter({ [k]: e.target.value });
+});
+$('viewPlayer').addEventListener('change', e => {
+  const k = e.target.dataset && e.target.dataset.pf;
+  if (k && (e.target.tagName === 'SELECT' || e.target.type === 'date')) {
+    const v = e.target.value;
+    // your own dates: the last 7 days to start with
+    if (k === 'range' && v === 'custom' && !plv.mf.from && !plv.mf.to) {
+      const iso = d => new Date(d - new Date(d).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      return plSetFilter({ range: v, from: iso(Date.now() - 6 * 86400000), to: iso(Date.now()) });
+    }
+    return plSetFilter({ [k]: v });
+  }
+});
 $('viewPlayer').addEventListener('change', e => {
   if (e.target.matches('[data-pllast]')) {
     perf.lastOwn = e.target.value === 'own';
@@ -267,6 +328,10 @@ $('viewPlayer').addEventListener('click', e => {
   // the match list: more rows, only the games with you, a game unfolded, a record's game
   if (e.target.closest('[data-plmore]')) { plv.show += 40; return renderPlayer(); }
   if (e.target.closest('[data-plall]')) { plv.show = Infinity; return renderPlayer(); }
+  const pr = e.target.closest('#plBody [data-pfr]');
+  if (pr) return plSetFilter({ result: pr.dataset.pfr });
+  if (e.target.closest('#plBody [data-pfadv]')) { plv.adv = !plv.adv; return renderPlayer(); }
+  if (e.target.closest('#plBody [data-pfreset]')) { plv.mf = { ...MH_DEFAULT }; plv.pinId = ''; plv.pinKn = ''; plv.show = 40; return renderPlayer(); }
   const mq = e.target.closest('[data-plmq]');
   if (mq) {
     const k = mq.dataset.plmq;

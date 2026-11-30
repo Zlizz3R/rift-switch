@@ -95,6 +95,21 @@ function kmTip(g, e) {
   const names = [e.killer, ...e.who.filter(j => j !== e.killer)].filter(j => j >= 0).map(j => kmName(g, j));
   return t('km.obj', { t: tm, obj: t('km.o.' + e.k) }) + (names.length ? ` (${names.join(', ')})` : '');
 }
+// the same in the small window that opens on a mark: champions with their pictures –
+// "[Yorick] Yorick ⚔ Cho'Gath [Cho'Gath]", the assists under it, an objective with everyone in on it
+function kmPop(g, e) {
+  const pic = j => (g.players[j] ? `<img src="${CHAMP_ICON(g.players[j].champ)}" alt="">` : '');
+  const who = j => `${pic(j)}<b>${esc(kmName(g, j))}</b>`;
+  const tm = `<span class="kp-t">${knTime(e.s)}</span>`;
+  if (e.k === 'kill') {
+    const line = e.killer >= 0
+      ? `${tm}${who(e.killer)}<i class="kp-ic k">${kmSvg('k')}</i><b>${esc(kmName(g, e.victim))}</b>${pic(e.victim)}`
+      : `${tm}${who(e.victim)}<i class="kp-ic d">${kmSvg('d')}</i><span class="kp-n">${esc(t('km.deathX0'))}</span>`;
+    return `<div class="kp-l">${line}</div>${e.help.length ? `<div class="kp-a"><span>${esc(t('km.assists0'))}</span>${e.help.map(j => `${pic(j)}<span>${esc(kmName(g, j))}</span>`).join('')}</div>` : ''}`;
+  }
+  const ins = [e.killer, ...e.who.filter(j => j !== e.killer)].filter(j => j >= 0);
+  return `<div class="kp-l">${tm}<i class="kp-ic o ${e.k}">${kmSvg(e.k)}</i><b>${esc(t('km.o.' + e.k))}</b>${ins.map(pic).join('')}</div>`;
+}
 // one row: events → marks at pos(s) (0–100 %); icon(e): 'k' | 'd' | an objective; cls(e): extra class
 function kmRow(g, evs, pos, side, icon, cls = () => '') {
   if (!evs.length) return '';
@@ -107,7 +122,10 @@ function kmRow(g, evs, pos, side, icon, cls = () => '') {
   return `<div class="km-row ${side}">${groups.map(gr => {
     const top = gr.slice().sort((a, b) => rank(a.e) - rank(b.e))[0].e;
     const tip = gr.map(m => kmTip(g, m.e)).join('\n');
-    return `<i class="km ${icon(top)} ${cls(top)}" style="left:${gr[0].x.toFixed(2)}%" title="${esc(tip)}">${kmSvg(icon(top))}${gr.length > 1 ? `<b>${gr.length}</b>` : ''}</i>`;
+    // near an edge the window opens inwards
+    const edge = gr[0].x < 18 ? ' edge-l' : gr[0].x > 82 ? ' edge-r' : '';
+    return `<i class="km ${icon(top)} ${cls(top)}${edge}" style="left:${gr[0].x.toFixed(2)}%" aria-label="${esc(tip)}">${kmSvg(icon(top))}${gr.length > 1 ? `<b>${gr.length}</b>` : ''}`
+      + `<span class="km-pop">${gr.map(m => kmPop(g, m.e)).join('')}</span></i>`;
   }).join('')}</div>`;
 }
 // one player's row: kills, deaths and the objectives they were in on

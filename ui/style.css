@@ -957,11 +957,29 @@ h3 .help-btn { width: 17px; height: 17px; font-size: 10px; vertical-align: 1px; 
 .km-row.l .km { color: var(--gold); } .km-row.r .km { color: #7fc8ff; }
 .km-row.tb .km { color: #7da4f2; } .km-row.tr .km { color: #ec7484; }
 .km.mine { color: #ffd36b !important; }
-.km.d { color: #f1f3f7 !important; filter: drop-shadow(0 0 1px #e5737a) drop-shadow(0 0 2px rgba(229,115,122,.8)); }
-.km.obj { opacity: .85; }
-.km b { position: absolute; right: -7px; top: -5px; min-width: 11px; height: 11px; padding: 0 2px; border-radius: 6px; background: #0b1220;
+.km.d { color: #f1f3f7 !important; } .km.d > svg { filter: drop-shadow(0 0 1px #e5737a) drop-shadow(0 0 2px rgba(229,115,122,.8)); }
+.km.obj > svg { opacity: .85; }
+.km > b { position: absolute; right: -7px; top: -5px; min-width: 11px; height: 11px; padding: 0 2px; border-radius: 6px; background: #0b1220;
   border: 1px solid currentColor; font-size: 8px; line-height: 9px; text-align: center; color: var(--text); font-style: normal; }
-.km:hover { transform: translateX(-50%) scale(1.3); z-index: 2; }
+.km:hover { z-index: 5; }
+.km:hover > svg { transform: scale(1.3); }
+/* the small window of a mark: champions with their pictures */
+.km-pop { display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 30;
+  padding: 7px 9px; border-radius: 9px; background: #0d1422; border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.55);
+  white-space: nowrap; font-size: 12px; font-style: normal; color: var(--text); cursor: default; }
+.km-row.r .km-pop, .km-row.tr .km-pop { bottom: auto; top: calc(100% + 6px); }
+.km.edge-l .km-pop { left: -4px; transform: none; } .km.edge-r .km-pop { left: auto; right: -4px; transform: none; }
+.km:hover .km-pop { display: block; }
+.kp-l, .kp-a { display: flex; align-items: center; gap: 5px; }
+.kp-l + .kp-l, .kp-a + .kp-l { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.kp-l img { width: 22px; height: 22px; border-radius: 6px; }
+.kp-a { margin-top: 3px; padding-left: 40px; color: var(--muted); font-size: 11px; }
+.kp-a img { width: 16px; height: 16px; border-radius: 4px; }
+.kp-t { min-width: 34px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.kp-n { color: var(--muted); }
+.kp-ic { display: inline-block; width: 14px; height: 14px; color: var(--gold); }
+.kp-ic.d { color: #f1f3f7; } .kp-ic.o { color: var(--gold2); }
+.det-chart .kp-ic svg, .km-pop svg { width: 14px; height: 14px; display: block; background: none; border-radius: 0; }
 .det-scale { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-top: 2px; }
 /* both teams' tables (and lane vs lane) share the same column widths */
 .det-table, .det-h2h { table-layout: fixed; }

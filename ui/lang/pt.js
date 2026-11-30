@@ -1202,6 +1202,8 @@
     'rad.d.obj': "Objetivos por partida dos quais você participou: dragões, o Ancião, o Barão, o Arauto, Atakhan, larvas do Vazio, torres e inibidores. + = mais que o seu oponente de rota.",
     'gpi.gold': "Geração de ouro",
     'gpi.d.gold': "Todo o ouro que entra por minuto – farm, abates, assistências, objetivos, torres.",
+    'km.deathX0': "torre, tropas ou um monstro",
+    'km.assists0': "Assistências:",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).pt = L;

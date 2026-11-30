@@ -1199,6 +1199,8 @@
     'rad.d.obj': "每局你参与的目标：小龙、远古巨龙、男爵、先锋、阿塔汗、虚空巢虫、防御塔和水晶。+ = 比你的对线对手多。",
     'gpi.gold': "金币获取",
     'gpi.d.gold': "每分钟获得的全部金币——补刀、击杀、助攻、目标、防御塔。",
+    'km.deathX0': "防御塔、小兵或野怪",
+    'km.assists0': "助攻：",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;

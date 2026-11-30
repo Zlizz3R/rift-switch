@@ -35,6 +35,9 @@
         "Your stored games get the role quest's item from the raw archive once (a minute after the start) – their positions are certain then too.",
         "Key Numbers: the match history's records grew to 34 – highest score, hardest lane stomp, longest time alive, biggest comeback, earliest kill, CS and XP lead, vision, wards, objectives and steals, healing and shields, the fastest win and more. Eight stand right away, “All records” shows the rest; a click opens that game.",
         "Game details: kills (crossed swords) and deaths (a skull) along the score over the game, the team's gold lead and the two players' gold lead – hover one for when and against whom. Key Numbers: “Earliest death” instead of the odd “Shortest time alive”; a game without a death counts whole for the longest time alive.",
+        "Player page: the match list has every filter of your own – time, wins / losses, champion, sorting (also by length and score) and the more filters.",
+        "Game details: the charts show everything that happened – every kill of both teams, towers, inhibitors, dragons, the Elder, voidgrubs, the Herald, Baron and Atakhan, each with its own icon; marks on each other become one with a number. Hovering opens a small window with the champions' pictures, who killed whom and the assists. A clearer skull.",
+        "Play profile: eight areas – Farming (minions and monsters) and Gold generation apart; Objectives count every objective of the team, voidgrubs, towers and inhibitors included. The exact play style has Objectives instead of tower damage.",
       ],
       de: [
         "Positionen: Die Rollen eines Ranked- oder Draft-Spiels folgen der Reihenfolge, in der Riot jedes Team auflistet (Top bis Support), und den Tier-3-Stiefeln der Mid-Lane-Quest – die alte Schätzung aus der Timeline, oft falsch (ein Midlaner auf Top), zählt erst danach; Smite und Support-Items gehen weiter vor.",
@@ -67,6 +70,9 @@
         "Deine gespeicherten Spiele bekommen das Item der Rollenquest einmalig aus dem Rohdaten-Archiv (eine Minute nach dem Start) – auch ihre Positionen sind dann sicher.",
         "Key Numbers: Die Rekorde des Spielverlaufs sind auf 34 gewachsen – höchster Score, härtester Lane-Stomp, längste Zeit am Leben, größtes Comeback, frühester Kill, CS- und XP-Vorsprung, Sicht, Wards, Objectives und Steals, Heilung und Schilde, der schnellste Sieg und mehr. Acht stehen sofort da, „Alle Rekorde“ zeigt den Rest; ein Klick öffnet das Spiel.",
         "Spieldetails: Kills (gekreuzte Schwerter) und Tode (ein Totenkopf) am Score-Verlauf, am Gold-Vorsprung des Teams und am Gold-Vorsprung der zwei Spieler – mit der Maus darauf: wann und gegen wen. Key Numbers: „Frühester Tod“ statt des seltsamen „Kürzeste Zeit am Leben“; ein Spiel ohne Tod zählt ganz für die längste Zeit am Leben.",
+        "Spieler-Seite: Die Spielliste hat alle Filter deiner eigenen – Zeitraum, Siege / Niederlagen, Champion, Sortierung (auch nach Länge und Score) und die weiteren Filter.",
+        "Spieldetails: Die Diagramme zeigen alles, was passiert ist – jeden Kill beider Teams, Türme, Inhibitoren, Drachen, den Ältesten, Leerenlarven, den Herold, Baron und Atakhan, jedes mit eigenem Symbol; übereinanderliegende werden eins mit einer Zahl. Mit der Maus darauf öffnet sich ein kleines Fenster mit den Champion-Bildern, wer wen getötet hat und den Assists. Ein deutlicherer Totenkopf.",
+        "Spielprofil: acht Bereiche – Farmen (Vasallen und Monster) und Gold-Einkommen getrennt; Objectives zählen alle Objectives des Teams, auch Leerenlarven, Türme und Inhibitoren. Der genaue Spielstil hat Objectives statt Turmschaden.",
       ],
     },
     {

@@ -1249,6 +1249,8 @@
     'rad.d.obj': "Objectives you were in on per game: dragons, the Elder, Baron, the Herald, Atakhan, voidgrubs, towers and inhibitors. + = more than your lane opponent.",
     'gpi.gold': "Gold generation",
     'gpi.d.gold': "All the gold coming in per minute – farm, kills, assists, objectives, towers.",
+    'km.deathX0': "tower, minions or a monster",
+    'km.assists0': "Assists:",
   };
 
   const de = {
@@ -2481,6 +2483,8 @@
     'rad.d.obj': "Objectives pro Spiel, bei denen du dabei warst: Drachen, Ältester Drache, Baron, Herold, Atakhan, Leerenlarven, Türme und Inhibitoren. + = mehr als dein Lane-Gegner.",
     'gpi.gold': "Gold-Einkommen",
     'gpi.d.gold': "Alles Gold, das pro Minute reinkommt – Farm, Kills, Assists, Objectives, Türme.",
+    'km.deathX0': "Turm, Vasallen oder ein Monster",
+    'km.assists0': "Assists:",
   };
 
   // further languages: one file each in src/lang/ (missing keys fall back to English)

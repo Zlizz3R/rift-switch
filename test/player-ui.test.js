@@ -99,6 +99,19 @@ test('player page: rank, then the Overview tabs for any player – performance, 
     await app.click('#plBody [data-plmq="solo"]');
     assert.equal(app.$$('#plBody .mh-row').length, 12, 'ARAM or Solo/Duo');
     await app.click('#plBody [data-plmq=""]');
+    // every filter of the own match history: wins only, sorted, more filters, reset
+    await app.click('#plBody [data-pfr="win"]');
+    assert.equal(app.$$('#plBody .mh-row').length, 9);
+    assert.ok(app.$('#plBody [data-pfr="win"]').classList.contains('on'));
+    await app.type('#plBody [data-pf="sort"]', 'short');
+    assert.equal(app.$('#plBody [data-pf="sort"]').value, 'short');
+    await app.click('#plBody [data-pfadv]');
+    app.$('#plBody [data-pf="minKills"]').focus();
+    await app.type('#plBody [data-pf="minKills"]', '9');
+    assert.equal(app.$$('#plBody .mh-row').length, 0, 'none with 9 kills');
+    assert.equal(app.w.document.activeElement.dataset.pf, 'minKills', 'typing goes on in the same field');
+    await app.click('#plBody [data-pfreset]');
+    assert.equal(app.$$('#plBody .mh-row').length, 12);
     // a Key Number pins its game on top; ✕ puts it back
     const knB = app.$('#plBody .mh-recs [data-kn="kills"]');
     assert.ok(knB, 'his records');

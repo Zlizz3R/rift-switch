@@ -334,8 +334,8 @@ test('the score\'s window: a sentence about the game under the curve – a lead 
     const mine = sc.querySelector('.km-row.l');
     assert.deepEqual([...mine.querySelectorAll('.km')].map(x => x.classList.contains('k') ? 'kill' : 'death'), ['death', 'kill']);
     // by champion (no champion list here: the name stands in), with the assists
-    assert.match(mine.querySelector('.km.d').title, /^5:00 – N5 killed N0$/);
-    assert.match(mine.querySelector('.km.k').title, /^15:00 – N0 killed N5\n\s+Assists: N1$/);
+    assert.match(mine.querySelector('.km.d').getAttribute('aria-label'), /^5:00 – N5 killed N0$/);
+    assert.match(mine.querySelector('.km.k').getAttribute('aria-label'), /^15:00 – N0 killed N5\n\s+Assists: N1$/);
     assert.ok(sc.querySelector('.km-row.r .km'), 'the other player below');
     assert.ok(parseFloat(mine.querySelector('.km.k').style.left) > parseFloat(mine.querySelector('.km.d').style.left));
     // the team's gold: everything each team did – blue above (my kill in gold), red below (my death)
@@ -366,13 +366,19 @@ test('match details: objectives along the charts, and marks on each other become
     assert.equal(marks.length, 3, 'the kill and the death at 10:00 are one mark, then the dragon and the tower');
     assert.equal(marks[0].querySelector('b').textContent, '2');
     assert.ok(marks[0].classList.contains('d'), 'the death shows first');
-    assert.match(marks[0].title, /10:00 – N0 killed N5\n10:02 – N5 killed N0\n\s+Assists: N6/);
-    assert.match(marks[1].title, /^12:00 – Dragon \(N0, N1\)$/);
-    assert.match(marks[2].title, /^14:00 – Tower \(N0, N1\)$/);
+    assert.match(marks[0].getAttribute('aria-label'), /10:00 – N0 killed N5\n10:02 – N5 killed N0\n\s+Assists: N6/);
+    assert.match(marks[1].getAttribute('aria-label'), /^12:00 – Dragon \(N0, N1\)$/);
+    assert.match(marks[2].getAttribute('aria-label'), /^14:00 – Tower \(N0, N1\)$/);
     assert.ok(marks[1].classList.contains('obj') && marks[1].classList.contains('D'));
+    // the window on a mark: both lines with the champions' pictures, the assists under the second
+    const pop = marks[0].querySelector('.km-pop');
+    assert.equal(pop.querySelectorAll('.kp-l').length, 2);
+    assert.equal(pop.querySelectorAll('.kp-l')[0].querySelectorAll('img').length, 2, 'killer and victim');
+    assert.match(pop.querySelector('.kp-a').textContent, /Assists:N6/);
+    assert.equal(marks[1].querySelectorAll('.km-pop img').length, 2, 'everyone in on the dragon');
     // the team's gold: red's grubs below
     await app.click('.mh-det [data-sec="gold"]');
-    assert.match(app.$('.mh-det .det-chart.team .km-row.tr .km.G').title, /6:00 – Voidgrub \(N6\)/);
+    assert.match(app.$('.mh-det .det-chart.team .km-row.tr .km.G').getAttribute('aria-label'), /6:00 – Voidgrub \(N6\)/);
     assert.deepEqual(app.errors.map(String), []);
   });
 });
