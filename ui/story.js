@@ -136,7 +136,8 @@
     return out;
   }
 
-  // the sentences for player i: [{ k, v, tone }] (0–2: the game, then the player). own: one of
+  // the sentences for player i: [{ k, v, tone, who }] (0–2: the game, then the player; who: 'game' |
+  // 'player' – the window marks what each one is about). own: one of
   // the own accounts (gets every sentence) – else only neutral and good ones. tl / pl: the game's
   // Mvp.timeline and Mvp.placements when already worked out.
   function of(g, i, { own = false, tl = null, pl = null } = {}) {
@@ -150,10 +151,10 @@
     const ok = x => x && (own || !x.bad);
     const out = [];
     const game = mode === 'arena' ? null : gameLine(g, g.players[i], T);
-    if (ok(game)) out.push(game);
+    if (ok(game)) out.push({ ...game, who: 'game' });
     const mine = playerLines(g, i, s, tl, pl, T, mode).find(ok);
-    if (mine) out.push(mine);
-    return out.map(({ k, v, tone }) => ({ k, v, tone }));
+    if (mine) out.push({ ...mine, who: 'player' });
+    return out.map(({ k, v, tone, who }) => ({ k, v, tone, who }));
   }
 
   const api = { STORY, DECIDERS, modeOf, of };

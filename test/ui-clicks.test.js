@@ -523,6 +523,9 @@ test('champ select helper: the pool ranked against the enemy from the stored gam
     // counterstats.net only as a link
     await app.click('[data-cslink]');
     assert.equal(lastCall(app, 'open-external').args[0], 'https://www.counterstats.net/league-of-legends/darius');
+    // Lolalytics: a pick of the pool against him, the enemy on the own lane, the last 30 days
+    await app.click(app.$$('.h-res [data-lola]')[0]);
+    assert.equal(lastCall(app, 'open-external').args[0], 'https://lolalytics.com/lol/illaoi/vs/darius/build/?vslane=top&patch=30');
     // an enemy the table doesn't know: "–", sorted by the own games on the champion
     await app.type('#hEnemy', "Cho'Gath");
     await new Promise((r) => setTimeout(r, 50));

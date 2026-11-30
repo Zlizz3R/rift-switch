@@ -317,16 +317,20 @@ test('the score\'s window: a sentence about the game under the curve – a lead 
     hover(app.$$('.mh-det .pg-row')[0].querySelector('.pg-pl'));
     const story = pop.querySelector('.sp-plot + .det-mins + .sp-story');
     assert.ok(story, 'right under the curve');
-    assert.match(story.querySelector('p').textContent, /^Comeback: up to 4,000 gold behind – ahead for good from minute 22\.$/);
+    // a small word in front says what it is about: the game – the player line of an own account "You"
+    assert.equal(story.querySelector('p .sp-who').textContent, 'Game');
+    assert.match(story.querySelector('p').textContent, /^GameComeback: up to 4,000 gold behind – ahead for good from minute 22\.$/);
+    if (story.querySelectorAll('p').length > 1) assert.equal(story.querySelectorAll('p .sp-who')[1].textContent, 'You');
     assert.ok(story.querySelector('p').classList.contains('good'));
     // an enemy (another player): the same game seen from the losers – no "lead lost" for them
     hover(app.$$('.mh-det .pg-row')[5].querySelector('.pg-pl'));
     assert.doesNotMatch(pop.textContent, /Lead lost/);
     assert.ok(!pop.querySelector('.sp-story p.bad'), 'nothing bad about another player');
+    assert.ok(![...pop.querySelectorAll('.sp-who')].some(x => x.textContent === 'You'), 'another player is "Player"');
     // in German
     app.w.eval("S.settings.lang = 'de'");
     hover(app.$$('.mh-det .pg-row')[0].querySelector('.pg-pl'));
-    assert.match(pop.querySelector('.sp-story p').textContent, /^Comeback: bis zu 4\.000 Gold hinten – ab Minute 22 dauerhaft vorne\.$/);
+    assert.match(pop.querySelector('.sp-story p').textContent, /^SpielComeback: bis zu 4\.000 Gold hinten – ab Minute 22 dauerhaft vorne\.$/);
   });
 });
 

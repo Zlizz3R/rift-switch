@@ -48,11 +48,11 @@ test('the game: ahead from the start, ahead from a minute, a quick win', () => {
   assert.deepEqual(keys(Story.of(dom, 5, { own: false, tl, pl: pl0 })), ['st.steady'], 'another player: nothing about the game, a steady 5');
   // even for six minutes, then ahead for good
   const later = game(range(31, m => (m < 6 ? -100 : (m - 5) * 400)));
-  assert.deepEqual(Story.of(later, 0, { own: true, tl, pl: pl0 })[0], { k: 'st.dominant', v: { m: 6, gold: 10000 }, tone: 'good' });
+  assert.deepEqual(Story.of(later, 0, { own: true, tl, pl: pl0 })[0], { k: 'st.dominant', v: { m: 6, gold: 10000 }, tone: 'good', who: 'game' });
   // over after 17 minutes
   const quick = game(range(18, m => m * 100));
   const tq = curves(quick, 17);
-  assert.deepEqual(Story.of(quick, 0, { own: true, tl: tq, pl: pl0 })[0], { k: 'st.quick', v: { m: 17 }, tone: 'good' });
+  assert.deepEqual(Story.of(quick, 0, { own: true, tl: tq, pl: pl0 })[0], { k: 'st.quick', v: { m: 17 }, tone: 'good', who: 'game' });
   assert.equal(Story.of(quick, 5, { own: true, tl: tq, pl: pl0 })[0].k, 'st.quickLoss');
   assert.deepEqual(keys(Story.of(quick, 5, { own: false, tl: tq, pl: pl0 })), ['st.steady']);
 });
@@ -61,19 +61,19 @@ test('the game: even until late – what decided it (Baron, a fight, or nothing 
   const lead = range(32, m => (m < 29 ? (m % 2 ? 300 : -300) : 3000 + (m - 29) * 1000));
   const tl = curves(game(lead), 31);
   const baron = game(lead, { obj: [[1700, 'B', 100, [0, 1], 0, 0]] });
-  assert.deepEqual(Story.of(baron, 3, { own: false, tl, pl: pl0 })[0], { k: 'st.lateObj', v: { m: 29, obj: 'B', t: 28 }, tone: '' });
+  assert.deepEqual(Story.of(baron, 3, { own: false, tl, pl: pl0 })[0], { k: 'st.lateObj', v: { m: 29, obj: 'B', t: 28 }, tone: '', who: 'game' });
   // a Baron of the losers doesn't count
   const theirs = game(lead, { obj: [[1700, 'B', 200, [5], 5, 0]] });
   assert.equal(Story.of(theirs, 3, { own: false, tl, pl: pl0 })[0].k, 'st.late');
   // four kills of the winners within 40 seconds
   const fight = game(lead, { kills: [[1600, 0, 5, []], [1610, 1, 6, []], [1625, 2, 7, [0]], [1638, 3, 8, []], [1700, 6, 0, []]] });
-  assert.deepEqual(Story.of(fight, 3, { own: false, tl, pl: pl0 })[0], { k: 'st.lateFight', v: { m: 29, t: 27, n: 4 }, tone: '' });
+  assert.deepEqual(Story.of(fight, 3, { own: false, tl, pl: pl0 })[0], { k: 'st.lateFight', v: { m: 29, t: 27, n: 4 }, tone: '', who: 'game' });
   // never more than 2,000 apart
   const even = game(range(32, m => (m % 2 ? 900 : -900)));
-  assert.deepEqual(Story.of(even, 0, { own: false, tl, pl: pl0 })[0], { k: 'st.even', v: { m: 31, gold: 2000 }, tone: '' });
+  assert.deepEqual(Story.of(even, 0, { own: false, tl, pl: pl0 })[0], { k: 'st.even', v: { m: 31, gold: 2000 }, tone: '', who: 'game' });
   // the lead changes sides twice
   const swing = game(range(31, m => (m < 4 ? 0 : m < 12 ? 2500 : m < 20 ? -2500 : 2500)));
-  assert.deepEqual(Story.of(swing, 7, { own: false, tl: curves(swing, 30), pl: pl0 })[0], { k: 'st.swing', v: { n: 2 }, tone: '' });
+  assert.deepEqual(Story.of(swing, 7, { own: false, tl: curves(swing, 30), pl: pl0 })[0], { k: 'st.swing', v: { n: 2 }, tone: '', who: 'game' });
 });
 
 test('the player: strong all game, a tough game (own only), grew into it, one strong phase, steady', () => {
@@ -85,10 +85,10 @@ test('the player: strong all game, a tough game (own only), grew into it, one st
   assert.deepEqual(keys(one(flat(n, 2.5))), ['st.weakAll']);
   assert.deepEqual(keys(one(flat(n, 2.5), false)), [], 'another player: neither the tough game nor a steady low score');
   const grew = one(range(n, j => (j < 14 ? 3 : 7)));
-  assert.deepEqual(grew, [{ k: 'st.grew', v: { m: 15 }, tone: 'good' }]);
+  assert.deepEqual(grew, [{ k: 'st.grew', v: { m: 15 }, tone: 'good', who: 'player' }]);
   assert.deepEqual(keys(one(range(n, j => (j < 14 ? 7 : 5)))), ['st.ph.e']);
   assert.deepEqual(keys(one(range(n, j => (j < 14 ? 5.5 : 7)), false)), ['st.ph.ml'], 'up by less than 2: strong later, not "grew"');
-  assert.deepEqual(one(flat(n, 5.2), false), [{ k: 'st.steady', v: { r: 5.2 }, tone: '' }]);
+  assert.deepEqual(one(flat(n, 5.2), false), [{ k: 'st.steady', v: { r: 5.2 }, tone: '', who: 'player' }]);
   // a win at 4.0: carried by the team – for the own account only
   assert.deepEqual(keys(one(flat(n, 4))), ['st.carried']);
   assert.deepEqual(keys(one(flat(n, 4), false)), []);
@@ -98,16 +98,16 @@ test('the player: the lane opponent, the best of the losers', () => {
   const g = game();
   const n = 30, mid = at(g, '100-mid'), opp = at(g, '200-mid');
   const lane = Story.of(g, mid, { own: false, tl: curves(g, n, { '100-mid': flat(n, 6), '200-mid': flat(n, 4) }), pl: pl0 });
-  assert.deepEqual(lane, [{ k: 'st.lane0', v: { m: 1, champ: 202 }, tone: 'good' }]);
+  assert.deepEqual(lane, [{ k: 'st.lane0', v: { m: 1, champ: 202 }, tone: 'good', who: 'player' }]);
   const later = Story.of(g, mid, { own: false, tl: curves(g, n, { '100-mid': range(n, j => (j < 5 ? 4 : 6)), '200-mid': flat(n, 4) }), pl: pl0 });
-  assert.deepEqual(later, [{ k: 'st.lane', v: { m: 6, champ: 202 }, tone: 'good' }]);
+  assert.deepEqual(later, [{ k: 'st.lane', v: { m: 6, champ: 202 }, tone: 'good', who: 'player' }]);
   // the other side of it: for the own account only
   const behind = { '100-mid': flat(n, 6), '200-mid': flat(n, 4) };
   assert.equal(Story.of(g, opp, { own: true, tl: curves(g, n, behind), pl: pl0 })[0].k, 'st.laneLost0');
   assert.ok(!keys(Story.of(g, opp, { own: false, tl: curves(g, n, behind), pl: pl0 })).some(k => BAD.has(k)));
   // the best loser, ahead of four of the five winners
   const pl = { ace: opp, mvp: 0, place: () => 1, rating: j => (j === opp ? 8 : j === 0 ? 9 : j < 5 ? 3 : 2) };
-  assert.deepEqual(Story.of(g, opp, { own: false, tl: curves(g, n), pl }), [{ k: 'st.bestLoser', v: { w: 4, n: 5 }, tone: 'good' }]);
+  assert.deepEqual(Story.of(g, opp, { own: false, tl: curves(g, n), pl }), [{ k: 'st.bestLoser', v: { w: 4, n: 5 }, tone: 'good', who: 'player' }]);
   const top = { ...pl, rating: j => (j === opp ? 9.5 : j < 5 ? 3 : 2) };
   assert.equal(Story.of(g, opp, { own: false, tl: curves(g, n), pl: top })[0].k, 'st.bestLoserAll', 'ahead of every winner');
 });

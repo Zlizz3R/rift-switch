@@ -1113,6 +1113,10 @@
     'pos.fill': "Fill",
     'rank.placing': "پلیسمنٹ {n}/{of}",
     'dash.peakBefore': "پلیسمنٹ سے پہلے",
+    'live.lolaT': "یہ میچ اپ آپ کے براؤزر میں Lolalytics پر کھولتا ہے (پچھلے 30 دن، دشمن آپ کی لین پر) – ایپ خود وہاں سے کچھ نہیں پڑھتی۔",
+    'st.who.game': "گیم",
+    'st.who.you': "آپ",
+    'st.who.player': "کھلاڑی",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ur = L;

@@ -268,7 +268,9 @@ function pgscStoryHtml(g, i, pl) {
   const text = ({ k, v }) => t(k, { ...v,
     ...(v.gold != null ? { gold: num(v.gold) } : {}), ...(v.r != null ? { r: pgRate(v.r) } : {}),
     ...(v.champ != null ? { champ: champName(v.champ) || '?' } : {}), ...(v.obj ? { obj: t('st.obj.' + v.obj) } : {}) });
-  return `<div class="sp-story">${lines.map(x => `<p class="${x.tone}">${esc(text(x))}</p>`).join('')}</div>`;
+  // a small word in front: what the sentence is about – the game, you (an own account) or the player
+  const who = x => t(x.who === 'game' ? 'st.who.game' : own ? 'st.who.you' : 'st.who.player');
+  return `<div class="sp-story">${lines.map(x => `<p class="${x.tone}"><b class="sp-who">${esc(who(x))}</b>${esc(text(x))}</p>`).join('')}</div>`;
 }
 const pgscPop = document.createElement('div');
 pgscPop.className = 'sc-pop'; pgscPop.id = 'scPop'; pgscPop.hidden = true;

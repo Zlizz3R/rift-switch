@@ -1115,6 +1115,10 @@
     'pos.fill': "Remplissage",
     'rank.placing': "Placement {n}/{of}",
     'dash.peakBefore': "avant le placement",
+    'live.lolaT': "Ouvre ce matchup sur Lolalytics dans ton navigateur (30 derniers jours, l'adversaire sur ta voie) – l'appli n'y lit rien.",
+    'st.who.game': "Partie",
+    'st.who.you': "Toi",
+    'st.who.player': "Joueur",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).fr = L;

@@ -1112,6 +1112,10 @@
     'pos.fill': "Fill",
     'rank.placing': "প্লেসমেন্ট {n}/{of}",
     'dash.peakBefore': "প্লেসমেন্টের আগে",
+    'live.lolaT': "এই ম্যাচআপটি তোমার ব্রাউজারে Lolalytics-এ খোলে (শেষ ৩০ দিন, প্রতিপক্ষ তোমার লেনে) – অ্যাপ নিজে সেখান থেকে কিছু পড়ে না।",
+    'st.who.game': "গেম",
+    'st.who.you': "তুমি",
+    'st.who.player': "খেলোয়াড়",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).bn = L;

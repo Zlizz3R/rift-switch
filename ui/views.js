@@ -722,6 +722,16 @@ function bestPicks() {
 }
 // counterstats.net's page of a champion ("Dr. Mundo" → dr-mundo) – a link, opened by a click
 const csSlug = n => String(n || '').toLowerCase().replace(/[^a-z0-9 &-]/g, '').trim().replace(/[ &-]+/g, '-');
+// Lolalytics' matchup page of two champions ("Dr. Mundo" → drmundo), the last 30 days (patch=30,
+// the user's wish); German pages when the app speaks German – a link, opened by a click
+const LOLA_SLUG = { nunuwillump: 'nunu', renataglasc: 'renata' };
+const lolaSlug = id => { const s = String((champById(id) || {}).name || '').toLowerCase().replace(/[^a-z0-9]/g, ''); return LOLA_SLUG[s] || s; };
+// vslane: the own lane (Riot's assigned one, else the helper's choice) – the enemy on the same lane;
+// without it Lolalytics takes the enemy's most played lane
+const LOLA_LANE = { top: 'top', jungle: 'jungle', mid: 'middle', adc: 'bottom', support: 'support' };
+const lolaUrl = (me, vs) => `https://lolalytics.com/${lang() === 'de' ? 'de/' : ''}lol/${lolaSlug(me)}/vs/${lolaSlug(vs)}/build/?${LOLA_LANE[lane()] ? `vslane=${LOLA_LANE[lane()]}&` : ''}patch=30`;
+// the own champion of the champ select (picked or hovered), 0 if none
+const csMine = () => { const cs = (liveData || {}).champSelect; return (cs && cs.myChampion) || 0; };
 // the champions played on this lane in the own match history (all accounts): at least POOL_MIN
 // games in the last POOL_DAYS days, most played first, at most POOL_MAX
 const POOL_MIN = 3, POOL_DAYS = 180, POOL_MAX = 10;
@@ -854,7 +864,7 @@ function helperHtml() {
     ${picks.length ? `<div class="h-sub">${t('live.vsWho')}</div><div class="h-picks">${picks.map(x => `<button class="h-pick${x.id === helper.enemy ? ' on' : ''}${x.laner ? ' laner' : ''}" data-hpick="${x.id}" title="${esc((champById(x.id) || {}).name || '') + (x.guess ? ' – ' + t('live.likelyLaner', { n: Math.round(x.share) }) : '')}"><img src="${champIcon(x.id)}" alt="">${x.guess ? '<i class="h-guess">?</i>' : ''}</button>`).join('')}</div>` : ''}
     <div class="h-sub">${t('live.enemy')}</div>
     <div class="h-enemy">${helper.enemy ? `<img class="h-en" src="${champIcon(helper.enemy)}" alt="">` : ''}<input id="hEnemy" list="champList" placeholder="${esc(t('live.typeChamp'))}" spellcheck="false" value="${enemyName}"></div>
-    ${helper.enemy ? `<div class="h-pre"><button class="btn small ext-btn" data-cslink="${esc(csSlug((champById(helper.enemy) || {}).name))}" title="${esc(t('live.csLinkT'))}">counterstats.net ↗</button></div>` : ''}
+    ${helper.enemy ? `<div class="h-pre">${csMine() && csMine() !== helper.enemy ? `<button class="btn small ext-btn" data-lola="${csMine()}" title="${esc(t('live.lolaT'))}">Lolalytics: ${esc((champById(csMine()) || {}).name || '')} vs ${enemyName} ↗</button>` : ''}<button class="btn small ext-btn" data-cslink="${esc(csSlug((champById(helper.enemy) || {}).name))}" title="${esc(t('live.csLinkT'))}">counterstats.net ↗</button></div>` : ''}
     ${res && res.length ? `<div class="h-sub">${t('live.bestVs', { name: enemyName })}</div><div class="h-results">${res.map((r, i) => {
       const pct = x => Math.round((100 * x.w) / x.n);
       const wr = r.mu ? pct(r.mu) : null;
@@ -862,7 +872,7 @@ function helperHtml() {
       return `<div class="h-res mu ${i === 0 && r.score != null ? 'best' : ''}" title="${esc(r.mu ? t('live.muT', { pct: wr, n: r.mu.n }) : t('live.muNone'))}">
       <img src="${champIcon(r.id)}" alt=""><b>${esc((champById(r.id) || {}).name || '')}</b>
       <span class="wr ${r.mu && r.mu.n >= 5 ? (wr >= 52 ? 'good' : wr <= 48 ? 'bad' : '') : ''}">${wr == null ? '–' : wr + '%'}<small>${r.mu ? esc(t('live.muN', { n: r.mu.n })) : ''}</small></span>
-      <span class="rt">${esc(mine)}</span>
+      <span class="rt">${esc(mine)}</span><button class="h-lola" data-lola="${r.id}" title="${esc(t('live.lolaT'))}">↗</button>
       <span class="bar"><i style="width:${wr == null ? 0 : Math.max(0, Math.min(100, (wr - 30) * 2.5))}%"></i></span></div>`;
     }).join('')}
       <p class="fine">${t('live.sourceOwn')}</p></div>` : ''}
@@ -873,6 +883,8 @@ $('liveBody').addEventListener('click', async e => {
   if (og) { const [n, tag] = og.dataset.opgg.split('#'); return openSite({ gameName: n, tagLine: tag, region: (liveData && liveData.region) || selected()?.region }, 'opgg'); }
   const mb = e.target.closest('#clashAll, .multi-btn');
   if (mb) return api.openMulti((liveData && liveData.region) || (selected() && selected().region) || 'euw', mb.dataset.ids.split('|'));
+  const lo = e.target.closest('[data-lola]');
+  if (lo && helper.enemy) return api.openExternal(lolaUrl(+lo.dataset.lola, helper.enemy));
   const cl = e.target.closest('[data-cslink]');
   if (cl) return api.openExternal(`https://www.counterstats.net/league-of-legends/${cl.dataset.cslink}`);
   if (e.target.closest('#hFromMh')) {

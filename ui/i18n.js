@@ -1161,6 +1161,10 @@
     'pos.fill': "Fill",
     'rank.placing': "Placements {n}/{of}",
     'dash.peakBefore': "before the placements",
+    'live.lolaT': "Opens this matchup on Lolalytics in your browser (last 30 days, the enemy on your lane) – the app itself reads nothing from there.",
+    'st.who.game': "Game",
+    'st.who.you': "You",
+    'st.who.player': "Player",
   };
 
   const de = {
@@ -2305,6 +2309,10 @@
     'pos.fill': "Fill",
     'rank.placing': "Placements {n}/{of}",
     'dash.peakBefore': "vor den Placements",
+    'live.lolaT': "Öffnet dieses Matchup auf Lolalytics in deinem Browser (letzte 30 Tage, der Gegner auf deiner Lane) – die App selbst liest dort nichts.",
+    'st.who.game': "Spiel",
+    'st.who.you': "Du",
+    'st.who.player': "Spieler",
   };
 
   // further languages: one file each in src/lang/ (missing keys fall back to English)

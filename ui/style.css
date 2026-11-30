@@ -552,7 +552,7 @@ h1 { white-space: nowrap; }
 .h-chip button:hover { color: #ef6b70; background: rgba(229,72,77,.12); }
 .h-enemy { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
 .h-results { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; max-width: 620px; }
-.h-res { display: grid; grid-template-columns: 28px 120px 42px 30px 1fr; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 8px; background: rgba(0,0,0,.2); font-size: 12.5px; }
+.h-res { display: grid; grid-template-columns: 28px 120px 42px 30px 1fr 22px; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 8px; background: rgba(0,0,0,.2); font-size: 12.5px; }
 .h-res.best { box-shadow: inset 0 0 0 1px rgba(200,170,110,.5); }
 .h-res img { width: 28px; height: 28px; border-radius: 6px; }
 .h-res .bar { height: 6px; border-radius: 3px; background: #232b3b; overflow: hidden; }
@@ -560,6 +560,8 @@ h1 { white-space: nowrap; }
 .h-res .wr { text-align: right; font-weight: 600; }
 .h-res .rt { text-align: left !important; }
 .h-res .wr.good { color: #4cc38a; } .h-res .wr.bad { color: #e5737a; }
+.h-lola { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--line); background: none; color: var(--muted); cursor: pointer; font-size: 12px; padding: 0; }
+.h-lola:hover { color: var(--gold); border-color: var(--gold); }
 
 /* ---------- light mode: the dark palette inverted (pictures turned back) ---------- */
 html[data-theme="light"] { filter: invert(1) hue-rotate(180deg); background: #fff; }
@@ -1143,6 +1145,7 @@ h3 .help-btn { width: 17px; height: 17px; font-size: 10px; vertical-align: 1px; 
 .sp-story p { position: relative; margin: 0; padding-inline-start: 11px; color: var(--text); font-size: 12px; line-height: 1.4; }
 .sp-story p::before { content: ''; position: absolute; inset-inline-start: 0; top: .5em; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
 .sp-story p.good::before { background: #4cc38a; } .sp-story p.bad::before { background: #e5737a; }
+.sp-story .sp-who { margin-inline-end: 5px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .sp-phases { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .sp-phases span { padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.05); color: var(--muted); font-size: 11px; }
 .sp-phases b { color: var(--text); } .sp-phases .up b { color: #4cc38a; } .sp-phases .down b { color: #e5737a; }

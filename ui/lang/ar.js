@@ -1112,6 +1112,10 @@
     'pos.fill': "ملء",
     'rank.placing': "مباريات التصنيف {n}/{of}",
     'dash.peakBefore': "قبل مباريات التصنيف",
+    'live.lolaT': "يفتح هذه المواجهة على Lolalytics في متصفحك (آخر 30 يومًا، الخصم في مسارك) – التطبيق نفسه لا يقرأ شيئًا من هناك.",
+    'st.who.game': "المباراة",
+    'st.who.you': "أنت",
+    'st.who.player': "اللاعب",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ar = L;

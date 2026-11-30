@@ -1111,6 +1111,10 @@
     'pos.fill': "补位",
     'rank.placing': "定级赛 {n}/{of}",
     'dash.peakBefore': "定级赛之前",
+    'live.lolaT': "在浏览器中打开 Lolalytics 上的这个对位（最近 30 天，对手在你的分路）—— 应用本身不从那里读取任何内容。",
+    'st.who.game': "对局",
+    'st.who.you': "你",
+    'st.who.player': "玩家",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;

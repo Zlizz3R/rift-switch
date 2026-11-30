@@ -1114,6 +1114,10 @@
     'pos.fill': "Любая роль",
     'rank.placing': "Калибровка {n}/{of}",
     'dash.peakBefore': "до калибровки",
+    'live.lolaT': "Открывает это противостояние на Lolalytics в браузере (последние 30 дней, противник на твоей линии) – само приложение оттуда ничего не читает.",
+    'st.who.game': "Игра",
+    'st.who.you': "Ты",
+    'st.who.player': "Игрок",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ru = L;

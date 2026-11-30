@@ -259,6 +259,7 @@ pub fn allowed_url(u: &str) -> bool {
         "buymeacoffee.com/",
         // the champ select helper's link to a matchup (opened by a click, never read by the app)
         "counterstats.net/",
+        "lolalytics.com/",
     ]
     .iter()
     .any(|d| u.starts_with(&format!("https://{d}")) || u.starts_with(&format!("https://www.{d}")))
