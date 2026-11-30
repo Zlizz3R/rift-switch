@@ -116,6 +116,8 @@ function lmBoardExtras(g, rows) {
     // with an own account "do I know them?" says it (with more detail); premades of one party
     // play together anyway – that they met before says nothing
     if (!a || !b || ownIds.includes(h.a) || ownIds.includes(h.b)) continue;
+    // only a game you were in yourself: two others who met by chance somewhere else say nothing
+    if (!h.g.players.some(x => ownIds.includes(x.puuid))) continue;
     const pa = (out.get(h.a) || {}).party;
     if (pa && pa === (out.get(h.b) || {}).party) continue;
     const when = new Date(h.g.t).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' });

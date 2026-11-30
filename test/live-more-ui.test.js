@@ -163,9 +163,10 @@ test('live board: the own lobby is a party, even without earlier games together'
   } finally { app.close(); }
 });
 
-test('live board: two others met once before – when, the other by his champion now, this one by his champion then', async () => {
-  // e4 played Jax (24) against e5 on Aatrox (266) three hours ago; now e4 is on 51, e5 on 117
-  const once = game({ 0: { puuid: 'e4', champ: 24 }, 5: { puuid: 'e5', champ: 266 } }, 3);
+test('live board: two others met once before in a game of yours – when, the other by his champion now, this one by his champion then', async () => {
+  // e4 played Jax (24) against e5 on Aatrox (266) three hours ago – you were in that game too; now
+  // e4 is on 51, e5 on 117
+  const once = game({ 0: { puuid: 'e4', champ: 24 }, 5: { puuid: 'e5', champ: 266 }, 2: { puuid: P(1), champ: 103 } }, 3);
   const app = await boot({ replies: {
     live: { clientUp: true, phase: 'InProgress', me: P(1), inGame },
     'scout-games': scoutReply({ e4: { games: [once] }, e5: { games: [once] } }),
@@ -181,6 +182,24 @@ test('live board: two others met once before – when, the other by his champion
     const day = hours >= 3 ? 'Today' : 'Yesterday';
     assert.equal(chip('e4'), `${day}: against Lulu (as Jax)`);
     assert.equal(chip('e5'), `${day}: against Caitlyn (as Aatrox)`);
+    assert.deepEqual(app.errors.map(String), []);
+  } finally { app.close(); }
+});
+
+test('live board: two others who met by chance in a game without you – no hint', async () => {
+  const once = game({ 0: { puuid: 'e4', champ: 24 }, 5: { puuid: 'e5', champ: 266 } }, 3);
+  const app = await boot({ replies: {
+    live: { clientUp: true, phase: 'InProgress', me: P(1), inGame },
+    'scout-games': scoutReply({ e4: { games: [once] }, e5: { games: [once] } }),
+    matches: { index: [], waiting: 0, loadingOlder: false, clientUp: true },
+    'matches-get': [],
+    champions: [{ id: 24, name: 'Jax' }, { id: 266, name: 'Aatrox' }, { id: 51, name: 'Caitlyn' }, { id: 117, name: 'Lulu' }],
+  } });
+  try {
+    await app.click('#navLive');
+    for (let i = 0; i < 4; i++) await app.settle();
+    const chips = id => [...app.$(`.sc-card[data-sc="${id}"]`).querySelectorAll('.tchip')].map(x => x.textContent);
+    assert.ok(!chips('e4').some(x => /against/.test(x)) && !chips('e5').some(x => /against/.test(x)));
     assert.deepEqual(app.errors.map(String), []);
   } finally { app.close(); }
 });
