@@ -39,7 +39,7 @@ test('play profile: eight areas, more farm = a higher farming score, never below
   const hi = Array.from({ length: 6 }, () => game({ cs: 270, d: 2 }));
   const a = Object.fromEntries(Gpi.profile(rows(lo)).map(x => [x.id, x]));
   const b = Object.fromEntries(Gpi.profile(rows(hi)).map(x => [x.id, x]));
-  assert.deepEqual(Object.keys(a), ['fight', 'farm', 'vision', 'surv', 'obj', 'roam', 'cons']);
+  assert.deepEqual(Object.keys(a), ['fight', 'farm', 'gold', 'vision', 'surv', 'obj', 'roam', 'cons']);
   assert.ok(b.farm.v > a.farm.v);
   assert.ok(b.surv.v > a.surv.v);
   for (const x of [...Object.values(a), ...Object.values(b)]) assert.ok(x.v == null || (x.v >= 4 && x.v <= 99));

@@ -115,7 +115,7 @@ test('play style: a radar against the lane opponent on the main role, the same v
     assert.ok(app.$('.pc-style [data-rdmode="exact"]').classList.contains('on'));
     await app.click('.pc-style [data-rdmode="profile"]');
     assert.ok(app.$('#perfBody .pc-style svg.radar.gpi'), 'the play profile');
-    assert.equal(app.$$('.pc-style .gpi-row').length, 7);
+    assert.equal(app.$$('.pc-style .gpi-row').length, 8);
     assert.equal(app.w.localStorage.getItem('rs.rdMode'), 'profile');
     // the labels have room on both sides (the shape is in the middle of a wider picture)
     const vb = app.$('.pc-style svg.gpi').getAttribute('viewBox').split(' ').map(Number);

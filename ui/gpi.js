@@ -1,5 +1,5 @@
-// Another player's play profile (Live's cards, the player page): seven areas – fighting, farming,
-// vision, survival, objectives, roaming, consistency – each 0–100 against what is
+// Another player's play profile (Live's cards, the player page): eight areas – fighting, farming,
+// gold, vision, survival, objectives, roaming, consistency – each 0–100 against what is
 // usual for the role (the thresholds of tag-rules.js: the weak quarter ≈ 35, the middle ≈ 55, the best
 // third ≈ 75), several figures weighed into one area. Never against the lane opponent and without the
 // figures themselves (Riot's policies: no player shown up by their performance) – the own accounts
@@ -13,10 +13,14 @@
   // area → [[metric, weight]]; every metric with thresholds per role in tag-rules.js
   const AREAS = [
     { id: 'fight', parts: [['kda', 0.4], ['dmgMin', 0.35], ['kp', 0.25]] },
-    { id: 'farm', parts: [['csMin', 0.6], ['goldMin', 0.4]] },
+    // farming: minions and monsters; gold: all the gold coming in (kills, objectives, items …)
+    { id: 'farm', parts: [['csMin', 1]] },
+    { id: 'gold', parts: [['goldMin', 1]] },
     { id: 'vision', parts: [['visMin', 0.75], ['wardsKilled', 0.25]] },
     { id: 'surv', parts: [['deaths', 0.8], ['fbDeath', 0.2]] },
-    { id: 'obj', parts: [['objPart', 1]] },
+    // every objective of the team: dragons, Elder, Baron, Herald, Atakhan, voidgrubs, towers and
+    // inhibitors; games stored without the towers (before 30.11.2026): the big monsters alone
+    { id: 'obj', parts: [['objAll', 1]], alt: [['objPart', 1]] },
     // roaming: kills and assists in other lanes early, and the share of the team's kills (a high one
     // says they were where the fights were). First blood is left out – too much chance (user, 30.11.2026);
     // a jungler has no own lane: kill participation alone
@@ -24,8 +28,20 @@
     { id: 'cons' },
   ];
   const clamp = v => Math.max(4, Math.min(99, v));
+  // the play profile's own thresholds (no trait has them): the share of the team's objectives in on,
+  // as averages of 10 games – 301 stored games with every objective, 30.11.2026 (scratch objlevels.js)
+  const OWN_LEVELS = {
+    objAll: {
+      top: { terrible: 0.315, weak: 0.35, great: 0.416, master: 0.447 },
+      jungle: { terrible: 0.44, weak: 0.472, great: 0.528, master: 0.556 },
+      mid: { terrible: 0.235, weak: 0.271, great: 0.333, master: 0.363 },
+      bot: { terrible: 0.281, weak: 0.315, great: 0.376, master: 0.407 },
+      support: { terrible: 0.264, weak: 0.301, great: 0.366, master: 0.4 },
+    },
+  };
   // a metric's thresholds for a role: the rule's own for that role, else its general levels
   function levelsOf(metric, role) {
+    if (OWN_LEVELS[metric]) { const L = OWN_LEVELS[metric][role] || OWN_LEVELS[metric].mid; return { ...L, dir: 1 }; }
     const r = TR.TAG_RULES.find(x => x.type === 'metric' && x.metric === metric && !x.off && !x.id.startsWith('ar'));
     if (!r || (r.roles && role && !r.roles.includes(role))) return null;
     const L = { ...((role && r[role]) || r.levels || {}) };
@@ -76,15 +92,19 @@
     if (onRole.length) rows = onRole;
     return AREAS.map(a => {
       if (a.id === 'cons') return { id: a.id, ...consistency(rows, role) };
-      let sum = 0, w = 0, n = 0;
-      for (const [m, wt] of a.parts) {
-        const L = levelsOf(m, role);
-        if (!L || !Tg.METRICS[m]) continue;
-        const r = Tg.METRICS[m](rows);
-        if (r.v == null || !Number.isFinite(r.v) || !r.n) continue;
-        sum += scoreOf(r.v, L) * wt; w += wt; n = Math.max(n, r.n);
-      }
-      return { id: a.id, v: w ? clamp(sum / w) : null, n };
+      const weigh = parts => {
+        let sum = 0, w = 0, n = 0;
+        for (const [m, wt] of parts) {
+          const L = levelsOf(m, role);
+          if (!L || !Tg.METRICS[m]) continue;
+          const r = Tg.METRICS[m](rows);
+          if (r.v == null || !Number.isFinite(r.v) || !r.n) continue;
+          sum += scoreOf(r.v, L) * wt; w += wt; n = Math.max(n, r.n);
+        }
+        return { id: a.id, v: w ? clamp(sum / w) : null, n };
+      };
+      const r = weigh(a.parts);
+      return r.v == null && a.alt ? weigh(a.alt) : r;
     });
   }
   const api = { AREAS, profile, scoreOf, levelsOf, roleOf: rows => { const mr = Tg.mainRole(rows); return mr.main || mr.most || ''; } };

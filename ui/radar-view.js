@@ -36,7 +36,7 @@ const radarVal = (a, v) => (v == null ? '–' : a.axis.pct ? Math.round(v * 100)
 function radarTip(a) {
   const axis = `${t('rad.' + a.id)} (${t('rad.u.' + a.id)})`;
   const head = a.ratio == null ? t('rad.few', { axis, n: a.n, min: Radar.MIN })
-    : t('rad.tip', { axis, pct: radarDiff(a.ratio), mine: radarVal(a, a.mine), theirs: radarVal(a, a.theirs), n: num(a.n) });
+    : t('rad.tip', { axis, mine: radarVal(a, a.mine), theirs: radarVal(a, a.theirs), n: num(a.n) });
   return `${head}
 ${t('rad.d.' + a.id)}`;
 }

@@ -50,22 +50,80 @@ function diffChart(diff, id, cls, marks = {}) {
     <div class="det-mins">${labels}</div>
     <div class="det-scale"><span>±${k1(max)}</span><span>${t('det.goldEnd')}: ${sign(diff[diff.length - 1])}</span></div></div>`;
 }
-// a player's kills (crossed swords) and deaths (a skull) along a chart, at their second; pos(sec):
-// 0–100 % of the chart's width; side 'l' / 'r' / 'me': the colour (the player's line). Hovering one
-// says when and against whom. Not in the score's small window (too much there).
-const KM_SWORDS = '<svg viewBox="0 0 16 16"><path d="M2.5 2.5l8 8M13.5 2.5l-8 8M9 12.5l3.5-3.5M7 12.5L3.5 9M11.5 11.5l2 2M4.5 11.5l-2 2"/></svg>';
-const KM_SKULL = '<svg viewBox="0 0 16 16"><path class="hd" d="M8 1.8a5.4 5.4 0 0 0-5.4 5.4c0 1.8.9 3.2 2.2 4.1v2.4h6.4v-2.4c1.3-.9 2.2-2.3 2.2-4.1A5.4 5.4 0 0 0 8 1.8z"/><circle class="ey" cx="5.9" cy="7.4" r="1.3"/><circle class="ey" cx="10.1" cy="7.4" r="1.3"/><path class="ey" d="M7.3 10.4h1.4l-.7-1.3z"/></svg>';
+// What happened along a chart: kills (crossed swords), deaths (a skull) and the objectives – towers,
+// inhibitors, dragons, the Elder, voidgrubs, the Herald, Baron, Atakhan – each at its second, in a
+// row above or below the plot. Hovering one says when, who (by champion) and the assists. Marks that
+// would lie on each other become one with a number; its hover lists them all. Not in the score's
+// small window (too much there).
+const KM_ICON = {
+  k: '<path class="st" d="M2.5 2.5l8 8M13.5 2.5l-8 8M9 12.5l3.5-3.5M7 12.5L3.5 9M11.5 11.5l2 2M4.5 11.5l-2 2"/>',
+  d: '<path d="M8 1.2C4.5 1.2 2 3.7 2 7c0 2 1 3.6 2.4 4.5v1.7c0 .7.5 1.2 1.2 1.2h4.8c.7 0 1.2-.5 1.2-1.2v-1.7C13 10.6 14 9 14 7c0-3.3-2.5-5.8-6-5.8z"/>'
+    + '<ellipse class="hole" cx="5.6" cy="7.2" rx="1.7" ry="1.9"/><ellipse class="hole" cx="10.4" cy="7.2" rx="1.7" ry="1.9"/>'
+    + '<path class="hole" d="M8 9.2l-1 1.8h2z"/><path class="gap" d="M6.6 12.4v2M8 12.4v2M9.4 12.4v2"/>',
+  T: '<path d="M4.2 2.2h1.6v1.4h1.4V2.2h1.6v1.4h1.4V2.2h1.6v3.6l-1 1v6.8H5.2V6.8l-1-1z"/>',
+  I: '<path d="M8 1.2l4.6 6.8L8 14.8 3.4 8z"/><path class="hole" d="M8 4.2l2.4 3.8L8 11.8 5.6 8z"/>',
+  D: '<path d="M8.4 1.2c.6 2.7 4.1 4.3 4.1 8.1a4.5 4.5 0 0 1-9 0c0-2 1-3.3 2-4.3.1 1.5.8 2.5 1.7 2.9-.3-2.4-.1-4.6 1.2-6.7z"/>',
+  E: '<path d="M8.4 1.2c.6 2.7 4.1 4.3 4.1 8.1a4.5 4.5 0 0 1-9 0c0-2 1-3.3 2-4.3.1 1.5.8 2.5 1.7 2.9-.3-2.4-.1-4.6 1.2-6.7z"/><circle class="hole" cx="8" cy="10.2" r="1.6"/>',
+  B: '<path d="M1.8 12.8h12.4l-1-8-3.2 3.3L8 2.6 6 8.1 2.8 4.8z"/>',
+  H: '<path d="M1.2 8S4 3.4 8 3.4 14.8 8 14.8 8 12 12.6 8 12.6 1.2 8 1.2 8z"/><circle class="hole" cx="8" cy="8" r="2.3"/>',
+  G: '<ellipse cx="8" cy="8.6" rx="3.3" ry="4"/><path class="st" d="M4.8 6.6L2 5M4.6 9.2H1.6M5 11.4l-2.6 2M11.2 6.6L14 5M11.4 9.2h3M11 11.4l2.6 2M6.6 4.8L5.6 2.2M9.4 4.8l1-2.6"/>',
+  A: '<path d="M2 1.8c.2 3.6 2 6 6 6s5.8-2.4 6-6c-1.2 2-3 3.2-6 3.2S3.2 3.8 2 1.8z"/><path d="M5.2 8.8h5.6l-1.1 5.4H6.3z"/>',
+};
+const kmSvg = k => `<svg viewBox="0 0 16 16">${KM_ICON[k] || ''}</svg>`;
+// a game's events: { s, k (icon), team (who did it), who: [player indexes in on it], killer, victim, help }
+function kmEvents(g) {
+  const out = [];
+  Stats.eachKill(g, (s, by, v, help) => {
+    if (v < 0) return false;
+    const victim = g.players[v];
+    const help2 = g.players.map((_, j) => j).filter(j => Stats.helped(help, j));
+    out.push({ s, k: 'kill', team: by >= 0 ? g.players[by].team : victim ? 300 - victim.team : 0, who: by >= 0 ? [by, ...help2] : help2, killer: by, victim: v, help: help2 });
+    return false;
+  });
+  for (const o of g.obj || []) out.push({ s: o[0], k: o[1], team: o[2], who: o[3] || [], killer: o[4] });
+  for (const b of g.bld || []) out.push({ s: b[0], k: b[1], team: b[2], who: b[3] || [], killer: b[4] });
+  return out.sort((a, b) => a.s - b.s);
+}
+const kmName = (g, j) => (g.players[j] ? champName(g.players[j].champ) || g.players[j].name || '?' : '?');
+// the hover line of one event
+function kmTip(g, e) {
+  const tm = knTime(e.s);
+  if (e.k === 'kill') {
+    const line = e.killer >= 0 ? t('km.kill', { t: tm, a: kmName(g, e.killer), b: kmName(g, e.victim) }) : t('km.deathX', { t: tm, a: kmName(g, e.victim) });
+    return line + (e.help.length ? '\n   ' + t('km.assists', { names: e.help.map(j => kmName(g, j)).join(', ') }) : '');
+  }
+  const names = [e.killer, ...e.who.filter(j => j !== e.killer)].filter(j => j >= 0).map(j => kmName(g, j));
+  return t('km.obj', { t: tm, obj: t('km.o.' + e.k) }) + (names.length ? ` (${names.join(', ')})` : '');
+}
+// one row: events → marks at pos(s) (0–100 %); icon(e): 'k' | 'd' | an objective; cls(e): extra class
+function kmRow(g, evs, pos, side, icon, cls = () => '') {
+  if (!evs.length) return '';
+  const at = evs.map(e => ({ e, x: Math.max(0, Math.min(100, pos(e.s))) })).sort((a, b) => a.x - b.x);
+  // marks closer than ~2.6 % (one icon) are one: the most telling icon (a death, a kill, an
+  // objective), a number, and every event in its hover
+  const groups = [];
+  for (const m of at) { const last = groups[groups.length - 1]; if (last && m.x - last[0].x < 2.6) last.push(m); else groups.push([m]); }
+  const rank = e => (icon(e) === 'd' ? 0 : icon(e) === 'k' ? 1 : 2);
+  return `<div class="km-row ${side}">${groups.map(gr => {
+    const top = gr.slice().sort((a, b) => rank(a.e) - rank(b.e))[0].e;
+    const tip = gr.map(m => kmTip(g, m.e)).join('\n');
+    return `<i class="km ${icon(top)} ${cls(top)}" style="left:${gr[0].x.toFixed(2)}%" title="${esc(tip)}">${kmSvg(icon(top))}${gr.length > 1 ? `<b>${gr.length}</b>` : ''}</i>`;
+  }).join('')}</div>`;
+}
+// one player's row: kills, deaths and the objectives they were in on
 function killMarks(g, p, pos, side) {
   const i = p ? g.players.indexOf(p) : -1;
   if (i < 0 || !Stats.hasKills(g)) return '';
-  const ev = [];
-  Stats.eachKill(g, (s, by, v) => { if (v >= 0 && by === i) ev.push(['k', s, v]); else if (v === i) ev.push(['d', s, by]); return false; });
-  if (!ev.length) return '';
-  const nm = j => (g.players[j] ? champName(g.players[j].champ) || '?' : '');
-  return `<div class="km-row ${side}">${ev.map(([k, s, o]) => {
-    const tip = k === 'k' ? t('km.kill', { t: knTime(s), champ: nm(o) }) : o >= 0 ? t('km.death', { t: knTime(s), champ: nm(o) }) : t('km.deathX', { t: knTime(s) });
-    return `<i class="km ${k}" style="left:${Math.max(0, Math.min(100, pos(s))).toFixed(2)}%" title="${esc((p.name ? p.name + ' · ' : '') + tip)}">${k === 'k' ? KM_SWORDS : KM_SKULL}</i>`;
-  }).join('')}</div>`;
+  const evs = kmEvents(g).filter(e => (e.k === 'kill' ? e.killer === i || e.victim === i : e.who.includes(i)));
+  return kmRow(g, evs, pos, side, e => (e.k !== 'kill' ? e.k : e.victim === i ? 'd' : 'k'), e => (e.k === 'kill' ? '' : 'obj'));
+}
+// a team's row (the team's gold lead): its kills and objectives; your own kills in gold, your deaths
+// as a skull
+function teamMarks(g, team, pos, side, me) {
+  if (!Stats.hasKills(g)) return '';
+  const i = me ? g.players.indexOf(me) : -1;
+  const evs = kmEvents(g).filter(e => e.team === team);
+  return kmRow(g, evs, pos, side, e => (e.k !== 'kill' ? e.k : i >= 0 && e.victim === i ? 'd' : 'k'), e => (e.k !== 'kill' ? 'obj' : i >= 0 && e.killer === i ? 'mine' : ''));
 }
 function goldChart(g, left) {
   // blue minus red (left minus right) team gold per minute
@@ -73,10 +131,11 @@ function goldChart(g, left) {
   const R = g.players.map((_, i) => i).filter(i => !L.includes(i));
   const sumAt = (m, ids) => ids.reduce((s, i) => s + (Stats.val(g.gold, m, i) || 0), 0);
   const diff = Array.from({ length: Stats.mins(g.gold) }, (_, m) => sumAt(m, L) - sumAt(m, R));
-  // your own kills and deaths (the player whose list this is) over the team's lead
+  // everything each team did: the left team above, the right one below (your own kills in gold)
   const me = MatchFilter.me(g);
+  const right = g.players.find(p => p.team !== left);
   const pos = s => (100 * s) / 60 / Math.max(1, diff.length - 1);
-  return diffChart(diff, 't' + g.id, 'team', { top: killMarks(g, me, pos, 'me') });
+  return diffChart(diff, 't' + g.id, 'team', { top: teamMarks(g, left, pos, 'tb', me), bottom: right ? teamMarks(g, right.team, pos, 'tr', me) : '' });
 }
 // hover: a line and the lead at that minute
 document.addEventListener('mousemove', e => {

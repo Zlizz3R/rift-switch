@@ -946,16 +946,22 @@ h3 .help-btn { width: 17px; height: 17px; font-size: 10px; vertical-align: 1px; 
 .det-chart .a-up { fill: rgba(83,131,232,.35); } .det-chart .a-dn { fill: rgba(232,64,87,.35); }
 .cmp-chart .a-up { fill: rgba(200,170,110,.35); } .cmp-chart .a-dn { fill: rgba(127,200,255,.3); }
 .det-chart .ln { fill: none; stroke: var(--gold); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-/* kills (crossed swords) and deaths (a skull) along a chart: a row above / below the plot */
-.km-row { position: relative; height: 17px; margin: 2px 0; }
-.km { position: absolute; top: 1px; width: 15px; height: 15px; transform: translateX(-50%); cursor: help; }
+/* what happened along a chart (killMarks / teamMarks): a row above / below the plot */
+.km-row { position: relative; height: 18px; margin: 2px 0; }
+.km { position: absolute; top: 1px; width: 16px; height: 16px; transform: translateX(-50%); cursor: help; color: var(--gold); }
 /* not the charts' own svg rules (.det-chart svg, .sc-chart svg: 120–140 px high, a background) */
-.det-chart .km svg { width: 15px; height: 15px; display: block; overflow: visible; background: none; border-radius: 0; }
-.km.k svg path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
-.km.d .hd { fill: currentColor; } .km.d .ey { fill: #0b1220; }
-.km-row.l .km.k, .km-row.me .km.k { color: var(--gold); } .km-row.r .km.k { color: #7fc8ff; }
-.km.d { color: #e5737a; opacity: .9; }
-.km:hover { transform: translateX(-50%) scale(1.3); z-index: 1; }
+.det-chart .km svg { width: 16px; height: 16px; display: block; overflow: visible; background: none; border-radius: 0; }
+.km svg path, .km svg ellipse, .km svg circle { fill: currentColor; }
+.km svg .st { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.km svg .hole { fill: #0b1220; } .km svg .gap { fill: none; stroke: #0b1220; stroke-width: .9; }
+.km-row.l .km { color: var(--gold); } .km-row.r .km { color: #7fc8ff; }
+.km-row.tb .km { color: #7da4f2; } .km-row.tr .km { color: #ec7484; }
+.km.mine { color: #ffd36b !important; }
+.km.d { color: #f1f3f7 !important; filter: drop-shadow(0 0 1px #e5737a) drop-shadow(0 0 2px rgba(229,115,122,.8)); }
+.km.obj { opacity: .85; }
+.km b { position: absolute; right: -7px; top: -5px; min-width: 11px; height: 11px; padding: 0 2px; border-radius: 6px; background: #0b1220;
+  border: 1px solid currentColor; font-size: 8px; line-height: 9px; text-align: center; color: var(--text); font-style: normal; }
+.km:hover { transform: translateX(-50%) scale(1.3); z-index: 2; }
 .det-scale { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-top: 2px; }
 /* both teams' tables (and lane vs lane) share the same column widths */
 .det-table, .det-h2h { table-layout: fixed; }

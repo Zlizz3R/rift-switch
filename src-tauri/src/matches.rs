@@ -812,10 +812,10 @@ impl Matches {
         }
     }
 
-    /// The stored games get what the raw archive knows and they lack (`found`: game id → puuid →
-    /// { rq, x: { alive, dead, shield, steals } }, see `from_raw`): the role quest's item and the
-    /// figures stored only since 30.11.2026. Returns how many games changed (a new line each).
-    pub fn fill_from_raw(&mut self, found: &HashMap<String, HashMap<String, Value>>) -> usize {
+    /// The stored games get what the raw archive knows and they lack (`found`, see `from_raw`): the
+    /// role quest's item, the figures stored only since 30.11.2026 and the towers and inhibitors.
+    /// Returns how many games changed (a new line each).
+    pub fn fill_from_raw(&mut self, found: &HashMap<String, Value>) -> usize {
         let ids: Vec<String> = found
             .keys()
             .filter(|id| self.index.contains_key(*id))
@@ -826,10 +826,16 @@ impl Matches {
         let mut n = 0;
         for (mut g, e) in games.into_iter().zip(entries) {
             let id = id_str(&g["id"]);
-            let Some(by) = found.get(&id) else {
+            let Some(raw) = found.get(&id) else {
                 continue;
             };
             let mut changed = false;
+            // the towers and inhibitors: only into a game with a timeline already (kills there)
+            if g.get("bld").is_none() && g.get("kills").is_some() && raw["bld"].is_array() {
+                g["bld"] = raw["bld"].clone();
+                changed = true;
+            }
+            let by = &raw["p"];
             for p in g["players"].as_array_mut().into_iter().flatten() {
                 let Some(add) = p["puuid"].as_str().and_then(|u| by.get(u)) else {
                     continue;
@@ -986,9 +992,10 @@ pub const LATE_X: [(&str, &str); 4] = [
     ("totalDamageShieldedOnTeammates", "shield"),
     ("objectivesStolen", "steals"),
 ];
-/// What the raw archive (raw-old.jsonl.gz, raw.jsonl.gz in `dir`) knows of every player that older
-/// stored games lack: game id → puuid → { rq: the role quest's item, x: LATE_X figures (not 0) }.
-pub fn from_raw(dir: &Path) -> HashMap<String, HashMap<String, Value>> {
+/// What the raw archive (raw-old.jsonl.gz, raw.jsonl.gz in `dir`) knows that older stored games
+/// lack: game id → { p: puuid → { rq: the role quest's item, x: LATE_X figures (not 0) }, bld: the
+/// towers and inhibitors (from the timeline) }.
+pub fn from_raw(dir: &Path) -> HashMap<String, Value> {
     let mut out = HashMap::new();
     for name in ["raw-old.jsonl.gz", "raw.jsonl.gz"] {
         let Ok(f) = File::open(dir.join(name)) else {
@@ -1036,8 +1043,17 @@ pub fn from_raw(dir: &Path) -> HashMap<String, HashMap<String, Value>> {
                     (o.as_object().is_some_and(|m| !m.is_empty())).then(|| (puuid.to_string(), o))
                 })
                 .collect();
-            if !by.is_empty() {
-                out.insert(id_str(&v["id"]), by);
+            let bld = if v["timeline"]["frames"].is_array() {
+                buildings(&v["timeline"], &participant_ids(g))
+            } else {
+                vec![]
+            };
+            if !by.is_empty() || !bld.is_empty() {
+                let mut o = json!({ "p": by });
+                if !bld.is_empty() {
+                    o["bld"] = Value::Array(bld);
+                }
+                out.insert(id_str(&v["id"]), o);
             }
         }
     }
@@ -1100,7 +1116,8 @@ fn team(t: &Value) -> Value {
 /// player indexes (-1 = no champion, e.g. a tower); each player's first ward in seconds ("w1",
 /// null = none) and the team of the first dragon ("drake1"); every big objective as
 /// [second, kind, team, [player indexes of that team in on it: killer + assists], killer, enemies
-/// who hit it] ("obj"; kind: D dragon, E elder, B baron, H herald, A Atakhan, G voidgrub).
+/// who hit it] ("obj"; kind: D dragon, E elder, B baron, H herald, A Atakhan, G voidgrub); every
+/// tower and inhibitor ("bld", see buildings).
 /// Per minute also XP ("xp"), jungle CS ("jcs") and each player's place in hundreds of map units
 /// ("at": [x, y]); a kill gets its place too ([second, killer, victim, [assists], x, y]).
 /// About 6–8 KB per game.
@@ -1239,12 +1256,56 @@ pub fn add_timeline(game: &mut Value, tl: &Value, participant_ids: &[i64]) {
         game["kills"] = Value::Array(kills);
         game["drake1"] = drake1;
         game["obj"] = Value::Array(obj);
+        game["bld"] = Value::Array(buildings(tl, participant_ids));
         // the League client's timelines carry no ward events (checked 24.11.2026): only when some
         // are there – no list at all is "unknown", a list of nulls would read as "never warded"
         if w1.iter().any(|w| !w.is_null()) {
             game["w1"] = Value::Array(w1);
         }
     }
+}
+/// Every tower and inhibitor destroyed: [second, kind ("T" tower, "I" inhibitor), the taking team,
+/// [player indexes in on it: killer + assists], killer (-1: minions)] – the timeline's BUILDING_KILL
+/// names the building's own team, the other one took it.
+pub fn buildings(tl: &Value, participant_ids: &[i64]) -> Vec<Value> {
+    let idx = |v: &Value| -> i64 {
+        let id = v.as_i64().unwrap_or(0);
+        participant_ids
+            .iter()
+            .position(|p| *p == id && id > 0)
+            .map_or(-1, |i| i as i64)
+    };
+    tl["frames"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|f| f["events"].as_array())
+        .flatten()
+        .filter(|e| e["type"] == "BUILDING_KILL")
+        .filter_map(|e| {
+            let kind = match e["buildingType"].as_str()? {
+                "TOWER_BUILDING" => "T",
+                "INHIBITOR_BUILDING" => "I",
+                _ => return None,
+            };
+            let own = e["teamId"].as_i64()?;
+            let k = idx(&e["killerId"]);
+            let mut ins: Vec<i64> = std::iter::once(k)
+                .chain(
+                    e["assistingParticipantIds"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(idx),
+                )
+                .filter(|i| *i >= 0)
+                .collect();
+            ins.sort_unstable();
+            ins.dedup();
+            let sec = num_of(e.get("timestamp")) as i64 / 1000;
+            Some(json!([sec, kind, 300 - own, ins, k]))
+        })
+        .collect()
 }
 /// The participant ids of a game detail, in the order compact() lists the players.
 pub fn participant_ids(g: &Value) -> Vec<i64> {
@@ -1451,7 +1512,7 @@ mod tests {
         m.append_raw("7", &detail(7), None); // nothing of it: left out
         let found = from_raw(&dir.join("matches"));
         assert_eq!(found.len(), 1);
-        assert_eq!(found["6"]["p3"]["rq"], 3158);
+        assert_eq!(found["6"]["p"]["p3"]["rq"], 3158);
         assert_eq!(m.fill_from_raw(&found), 1);
         assert_eq!(m.fill_from_raw(&found), 0, "nothing left to fill");
         let g = &read_entries(&m.games_file(), &m.entries(&["6".into()]))[0];
@@ -1477,6 +1538,22 @@ mod tests {
             3158
         );
         let _ = fs::remove_dir_all(&dir);
+    }
+    #[test]
+    fn towers_and_inhibitors_from_the_timeline() {
+        let tl = json!({ "frames": [{ "events": [
+            { "type": "BUILDING_KILL", "buildingType": "TOWER_BUILDING", "teamId": 200, "killerId": 5, "assistingParticipantIds": [4], "timestamp": 542890 },
+            { "type": "BUILDING_KILL", "buildingType": "INHIBITOR_BUILDING", "teamId": 100, "killerId": 0, "timestamp": 1500000 },
+            { "type": "CHAMPION_KILL", "killerId": 1, "victimId": 6, "timestamp": 1000 } ] }] });
+        let b = buildings(&tl, &(1..=10).collect::<Vec<i64>>());
+        // participant 5 = index 4 (blue) took red's tower with 4 (index 3); minions took blue's inhibitor
+        assert_eq!(
+            b,
+            vec![
+                json!([542, "T", 100, [3, 4], 4]),
+                json!([1500, "I", 200, [], -1])
+            ]
+        );
     }
     #[test]
     fn augments_and_arena_placing() {

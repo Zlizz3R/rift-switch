@@ -1517,12 +1517,13 @@ fn scout_phase_on() -> bool {
     })
 }
 /// The lane table (lanes.rs): built again in a thread of its own from both stores – one at a time.
-/// Once per data folder (marker matches/raw-filled): the own stored games get from the raw archive
+/// Once per data folder (marker matches/raw-filled-2): the own stored games get from the raw archive
 /// what they were stored without – the role quest's item ("rq": the window then knows those games'
 /// positions for certain) and the Key Numbers' later figures (time alive and dead, shields, steals).
 fn rq_backfill() {
     let dir = data().join("matches");
-    let mark = dir.join("raw-filled");
+    // "-2": since 30.11.2026 also the towers and inhibitors (a second run fills only what is missing)
+    let mark = dir.join("raw-filled-2");
     if mark.exists() || with(|c| c.read_only) {
         return;
     }

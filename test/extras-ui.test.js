@@ -333,16 +333,47 @@ test('the score\'s window: a sentence about the game under the curve – a lead 
     const sc = app.$('.mh-det .sc-chart');
     const mine = sc.querySelector('.km-row.l');
     assert.deepEqual([...mine.querySelectorAll('.km')].map(x => x.classList.contains('k') ? 'kill' : 'death'), ['death', 'kill']);
-    assert.match(mine.querySelector('.km.d').title, /5:00 – killed by/);
+    // by champion (no champion list here: the name stands in), with the assists
+    assert.match(mine.querySelector('.km.d').title, /^5:00 – N5 killed N0$/);
+    assert.match(mine.querySelector('.km.k').title, /^15:00 – N0 killed N5\n\s+Assists: N1$/);
     assert.ok(sc.querySelector('.km-row.r .km'), 'the other player below');
     assert.ok(parseFloat(mine.querySelector('.km.k').style.left) > parseFloat(mine.querySelector('.km.d').style.left));
-    // the team's gold: my own kills and deaths above it
+    // the team's gold: everything each team did – blue above (my kill in gold), red below (my death)
     await app.click('.mh-det [data-sec="gold"]');
-    assert.equal(app.$$('.mh-det .det-chart.team .km-row.me .km').length, 2);
+    assert.ok(app.$('.mh-det .det-chart.team .km-row.tb .km.k.mine'));
+    assert.ok(app.$('.mh-det .det-chart.team .km-row.tr .km.d'));
     // in German
     app.w.eval("S.settings.lang = 'de'");
     hover(app.$$('.mh-det .pg-row')[0].querySelector('.pg-pl'));
     assert.match(pop.querySelector('.sp-story p').textContent, /^SpielComeback: bis zu 4\.000 Gold hinten – ab Minute 22 dauerhaft vorne\.$/);
+  });
+});
+
+test('match details: objectives along the charts, and marks on each other become one that lists them all', () => {
+  const g = mhGame(9, 420, { v: 7, mode: 'CLASSIC', dur: 1800 });
+  g.gold = Array.from({ length: 31 }, (_, m) => g.players.map(() => 500 + m * 400));
+  g.csm = Array.from({ length: 31 }, (_, m) => g.players.map(() => m * 7));
+  // me (0) and my lane opponent (5) kill each other at 10:00 / 10:02; a dragon with me at 12:00,
+  // the enemy's tower at 14:00 (me, assisted by 1), red's grubs at 6:00
+  g.kills = [[600, 0, 5, []], [602, 5, 0, [6]]];
+  g.obj = [[720, 'D', 100, [0, 1], 0, 0], [360, 'G', 200, [6], 6, 0]];
+  g.bld = [[840, 'T', 100, [0, 1], 0]];
+  return withApp({ replies: { matches: { index: [[g.id, g.t, g.q, P(1)]], waiting: 0, clientUp: true }, 'matches-get': [g] } }, async (app) => {
+    await app.openMatches();
+    await app.click(app.$('.mh-row .mh-meta'));
+    const row = app.$('.mh-det .sc-chart .km-row.l');
+    const marks = [...row.querySelectorAll('.km')];
+    assert.equal(marks.length, 3, 'the kill and the death at 10:00 are one mark, then the dragon and the tower');
+    assert.equal(marks[0].querySelector('b').textContent, '2');
+    assert.ok(marks[0].classList.contains('d'), 'the death shows first');
+    assert.match(marks[0].title, /10:00 – N0 killed N5\n10:02 – N5 killed N0\n\s+Assists: N6/);
+    assert.match(marks[1].title, /^12:00 – Dragon \(N0, N1\)$/);
+    assert.match(marks[2].title, /^14:00 – Tower \(N0, N1\)$/);
+    assert.ok(marks[1].classList.contains('obj') && marks[1].classList.contains('D'));
+    // the team's gold: red's grubs below
+    await app.click('.mh-det [data-sec="gold"]');
+    assert.match(app.$('.mh-det .det-chart.team .km-row.tr .km.G').title, /6:00 – Voidgrub \(N6\)/);
+    assert.deepEqual(app.errors.map(String), []);
   });
 });
 

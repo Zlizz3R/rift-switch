@@ -67,6 +67,19 @@
       return { v: avgOf(r.map(x => { const w = x.g.w1[x.g.players.indexOf(x.p)]; return w != null && w < 180 ? 1 : 0; })), n: r.length };
     },
     // dragons and barons of the own team the player was in on (killer or assist; game format 5)
+    // the share of ALL the team's objectives in on: dragons, Elder, Baron, Herald, Atakhan,
+    // voidgrubs, towers and inhibitors (games with the towers stored: "bld", since 30.11.2026)
+    objAll: rows => {
+      let took = 0, inv = 0, n = 0;
+      for (const x of rows) {
+        if (!Array.isArray(x.g.obj) || !Array.isArray(x.g.bld)) continue;
+        const i = x.g.players.indexOf(x.p);
+        const all = [...x.g.obj.filter(o => 'DEBHAG'.includes(o[1])), ...x.g.bld].filter(o => o[2] === x.p.team);
+        if (!all.length) continue;
+        n++; took += all.length; inv += all.filter(o => (o[3] || []).includes(i)).length;
+      }
+      return { v: took ? inv / took : null, n };
+    },
     objPart: rows => {
       const r = rows.filter(x => Array.isArray(x.g.obj));
       let took = 0, inv = 0, n = 0;

@@ -143,9 +143,10 @@ into one category.
 <img src="docs/screens/play-style.png" alt="Play style: a radar against the lane opponent">
 
 - **Play style** – a radar of you against your lane opponent in the same games (farm, damage, gold, kill
-  participation, vision, survival, lane phase, towers); 100 % = as good as him; from one game on. No total score.
-  **Another player** (Live, the player page) gets a *play profile* instead: seven areas – fighting, farming, vision,
-  survival, objectives, roaming, consistency – each weighed against what is usual for the role, the
+  participation, vision, survival, lane phase, objectives – dragons to inhibitors); 100 % = as good as him; from one
+  game on. No total score.
+  **Another player** (Live, the player page) gets a *play profile* instead: eight areas – fighting, farming, gold
+  generation, vision, survival, objectives (every objective, towers and inhibitors included), roaming, consistency – each weighed against what is usual for the role, the
   shape only: no figures and never against one opponent (Riot's policies: no player shown up by their performance).
   Your own accounts can switch to it too (*Exact* | *Play profile*) – to see yourself the way others do.
 - **Mastery** – every champion's points over all accounts, milestones up to 10 million, and the play time behind

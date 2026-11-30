@@ -7,6 +7,13 @@
   const node = typeof module !== 'undefined' && module.exports;
   const St = node ? require('./stats.js') : root.Stats;
   const MIN = 1;
+  function objIn(g, p) {
+    if (!Array.isArray(g.obj)) return null;
+    const i = g.players.indexOf(p);
+    const big = g.obj.filter(o => 'DEBHAG'.includes(o[1]) && (o[3] || []).includes(i)).length;
+    const bld = Array.isArray(g.bld) ? g.bld.filter(b => (b[3] || []).includes(i)).length : p.x ? (p.x.towers || 0) + (p.x.inhibs || 0) : 0;
+    return big + bld;
+  }
   // id, the figure of a player in a game (null = unknown), invert: fewer is better
   const AXES = [
     { id: 'farm', of: (g, p) => St.csMin(g, p), unit: 'CS/min', dec: 1 },
@@ -17,7 +24,9 @@
     { id: 'surv', of: (g, p) => p.d, invert: true, unit: 'deaths', dec: 1 },
     // lane phase: gold at 15 minutes (stored per minute); games shorter than that don't count
     { id: 'lane', of: (g, p) => St.val(g.gold, 15, g.players.indexOf(p)), unit: 'gold@15', dec: 0 },
-    { id: 'tower', of: (g, p) => (p.x ? p.x.turretDmg || 0 : null), unit: 'tower dmg', dec: 0 },
+    // objectives in on per game: dragons, Elder, Baron, Herald, Atakhan, voidgrubs, towers and
+    // inhibitors (before towers were stored: the ones a player destroyed himself)
+    { id: 'obj', of: objIn, unit: 'objectives', dec: 1 },
   ];
   // rows: [{ g, p }] (participations) → [{ id, ratio, mine, theirs, n }]
   function radar(rows) {
