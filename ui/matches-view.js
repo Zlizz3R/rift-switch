@@ -4,7 +4,7 @@
 const QUEUE_NAMES = { 480: 'Swiftplay', 420: 'Solo/Duo', 440: 'Flex', 710: 'Ranked 5v5', 4310: 'Classic 5v5', 700: 'Clash', 720: 'ARAM Clash', 450: 'ARAM', 2400: 'ARAM', 1700: 'Arena', 1710: 'Arena', 1740: 'Arena', 1750: 'Arena', 900: 'URF', 1900: 'URF' };
 // a queue the list doesn't know: the game mode's name as players know it (Riot's own names are code
 // words – CHERRY is Arena, KIWI ARAM: Mayhem, STRAWBERRY Swarm)
-const MODE_NAMES = { CHERRY: 'Arena', KIWI: 'ARAM: Mayhem', STRAWBERRY: 'Swarm', ARAM: 'ARAM', CLASSIC: "Summoner's Rift", URF: 'URF', ARURF: 'ARURF',
+const MODE_NAMES = { CHERRY: 'Arena', KIWI: 'ARAM: Mayhem', KIWI_JADE: 'ARAM: Mayhem', SWIFTPLAY: 'Swiftplay', JADE: 'Classic 5v5', STRAWBERRY: 'Swarm', ARAM: 'ARAM', CLASSIC: "Summoner's Rift", URF: 'URF', ARURF: 'ARURF',
   ONEFORALL: 'One for All', NEXUSBLITZ: 'Nexus Blitz', ULTBOOK: 'Ultimate Spellbook', TUTORIAL: 'Tutorial', PRACTICETOOL: 'Practice Tool' };
 const NORMAL_QUEUES = [400, 430, 490];
 const MULTI = { 2: 'mh.double', 3: 'mh.triple', 4: 'mh.quadra', 5: 'mh.penta' };
@@ -645,7 +645,8 @@ function summaryHtml(list, opts = {}) {
   };
   const f1 = x => x.toFixed(1);
   // records: never mixed between modes – those of the mode with the most games here, with their scope
-  const modeOf = g => (g.mode === 'CLASSIC' ? 'sr' : g.mode === 'ARAM' ? 'aram' : g.mode === 'CHERRY' ? 'arena' : 'other');
+  // every other mode (Swiftplay, ARAM: Mayhem …) is one of its own – with the records it is played like
+  const modeOf = g => (g.mode === 'CLASSIC' ? 'sr' : g.mode === 'ARAM' ? 'aram' : g.mode === 'CHERRY' ? 'arena' : g.mode || 'other');
   const counts = new Map();
   for (const g of list) if (!Stats.isRemake(g)) counts.set(modeOf(g), (counts.get(modeOf(g)) || 0) + 1);
   const mode = [...counts].sort((a, b) => b[1] - a[1])[0];
@@ -656,7 +657,7 @@ function summaryHtml(list, opts = {}) {
   // the record whose game is pinned on top of the list right now (marked)
   const knPinned = pl ? (typeof plv !== 'undefined' && plv.pinId ? plv.pinKn : '') : mh.pinIds ? mh.pinKn : '';
   const knPinId = pl ? (typeof plv !== 'undefined' ? plv.pinId : '') : mh.pinIds && mh.pinIds.size === 1 ? [...mh.pinIds][0] : '';
-  const modeName = mode ? (mode[0] === 'sr' ? "Summoner's Rift" : mode[0] === 'aram' ? 'ARAM' : mode[0] === 'arena' ? 'Arena' : t('mh.other')) : '';
+  const modeName = mode ? (mode[0] === 'sr' ? "Summoner's Rift" : mode[0] === 'aram' ? 'ARAM' : mode[0] === 'arena' ? 'Arena' : MODE_NAMES[mode[0]] || (mode[0] === 'other' ? t('mh.other') : mode[0].charAt(0) + mode[0].slice(1).toLowerCase())) : '';
   return `<div class="mh-sum">
     <div class="mh-tot">
       <span><b>${s.games}</b> ${t('mh.sumGames')}</span>

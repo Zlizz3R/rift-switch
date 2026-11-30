@@ -38,6 +38,7 @@
         "Player page: the match list has every filter of your own – time, wins / losses, champion, sorting (also by length and score) and the more filters.",
         "Game details: the charts show everything that happened – every kill of both teams, towers, inhibitors, dragons, the Elder, voidgrubs, the Herald, Baron and Atakhan, each with its own icon; marks on each other become one with a number. Hovering opens a small window with the champions' pictures, who killed whom and the assists. A clearer skull.",
         "Play profile: eight areas – Farming (minions and monsters) and Gold generation apart; Objectives count every objective of the team, voidgrubs, towers and inhibitors included. The exact play style has Objectives instead of tower damage.",
+        "Key Numbers also for players who mostly play Swiftplay or ARAM: Mayhem (also on their player page) – those modes get the records of the Rift or of ARAM, still each on its own.",
       ],
       de: [
         "Positionen: Die Rollen eines Ranked- oder Draft-Spiels folgen der Reihenfolge, in der Riot jedes Team auflistet (Top bis Support), und den Tier-3-Stiefeln der Mid-Lane-Quest – die alte Schätzung aus der Timeline, oft falsch (ein Midlaner auf Top), zählt erst danach; Smite und Support-Items gehen weiter vor.",
@@ -73,6 +74,7 @@
         "Spieler-Seite: Die Spielliste hat alle Filter deiner eigenen – Zeitraum, Siege / Niederlagen, Champion, Sortierung (auch nach Länge und Score) und die weiteren Filter.",
         "Spieldetails: Die Diagramme zeigen alles, was passiert ist – jeden Kill beider Teams, Türme, Inhibitoren, Drachen, den Ältesten, Leerenlarven, den Herold, Baron und Atakhan, jedes mit eigenem Symbol; übereinanderliegende werden eins mit einer Zahl. Mit der Maus darauf öffnet sich ein kleines Fenster mit den Champion-Bildern, wer wen getötet hat und den Assists. Ein deutlicherer Totenkopf.",
         "Spielprofil: acht Bereiche – Farmen (Vasallen und Monster) und Gold-Einkommen getrennt; Objectives zählen alle Objectives des Teams, auch Leerenlarven, Türme und Inhibitoren. Der genaue Spielstil hat Objectives statt Turmschaden.",
+        "Key Numbers auch für Spieler, die vor allem Swiftplay oder ARAM: Mayhem spielen (auch auf ihrer Spieler-Seite) – diese Modi bekommen die Rekorde der Kluft bzw. von ARAM, weiterhin jeweils für sich.",
       ],
     },
     {

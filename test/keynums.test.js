@@ -46,6 +46,12 @@ test('key numbers: the best game for every figure, eight marked to show at once'
   assert.ok(!others.deaths && !others.leastDmg && !others.firstDeath && others.kills);
   // a Summoner's Rift record isn't one in ARAM
   assert.ok(!byId(K.records(rows(games.map(g => ({ ...g, q: 450, mode: 'ARAM' }))), 'aram')).vis);
+  // Swiftplay has the Rift's records, ARAM: Mayhem the ARAM ones, a mode nobody knows the common ones
+  assert.ok(byId(K.records(rows(games), 'SWIFTPLAY')).vis);
+  const mayhem = byId(K.records(rows(games), 'KIWI'));
+  assert.ok(mayhem.kills && mayhem.csMin && !mayhem.vis);
+  const odd = byId(K.records(rows(games), 'STRAWBERRY'));
+  assert.ok(odd.kills && !odd.csMin && !odd.vis);
 });
 
 test('key numbers: lane stomp, CS lead and the comeback come from the timeline', () => {

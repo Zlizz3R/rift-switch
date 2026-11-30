@@ -90,13 +90,20 @@
     { id: 'shortWin', best: 'min', fmt: 'time', modes: ALL, get: (g, p) => (p.win ? pos(g.dur) : null) },
   ];
   const DEFAULT = 8;
+  // the other modes (the client's gameMode) get the records of the mode they are played like –
+  // Swiftplay and Classic 5v5 on the Rift, ARAM: Mayhem on the ARAM map; still never mixed with it
+  const LIKE = { SWIFTPLAY: 'sr', JADE: 'sr', KIWI: 'aram', KIWI_JADE: 'aram', URF: 'sr', ARURF: 'sr' };
+  const baseOf = mode => (ALL.includes(mode) ? mode : LIKE[mode] || 'other');
 
-  // rows: [{ g, p }] of one mode (remakes out); mode: 'sr' | 'aram' | 'arena'; others: another player's
+  // rows: [{ g, p }] of one mode (remakes out); mode: 'sr' | 'aram' | 'arena' or another gameMode
+  // (LIKE); others: another player's
   // → [{ id, fmt, v, g, p, def }] – every record with a value, the eight first ones marked def
   function records(rows, mode, { others = false } = {}) {
     const out = [];
+    const base = baseOf(mode);
     RECORDS.forEach((r, i) => {
-      if (!r.modes.includes(mode) || (others && r.neg)) return;
+      // a mode of its own nobody knows: the records every mode has
+      if (!(base === 'other' ? r.modes === ALL : r.modes.includes(base)) || (others && r.neg)) return;
       let best = null;
       for (const x of rows) {
         let v;
@@ -109,7 +116,7 @@
     return out;
   }
 
-  const api = { RECORDS, DEFAULT, records };
+  const api = { RECORDS, DEFAULT, LIKE, records };
   if (node) module.exports = api;
   else root.KeyNums = api;
 })(typeof window !== 'undefined' ? window : this);
