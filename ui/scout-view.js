@@ -105,6 +105,12 @@ function scOrder(cards, queue) {
   if (SC_NO_LANES.includes(queue)) return cards.map(c => ({ c, slot: '', guess: false }));
   const slots = new Map();
   for (const c of cards) if (c.pos && !slots.has(c.pos)) slots.set(c.pos, { c, guess: false });
+  // no position from the client: the lane you put him on in champ select's lane table
+  const placed = (typeof helper !== 'undefined' && helper.place) || {};
+  for (const c of cards) {
+    const r = !c.pos && placed[c.p.championId];
+    if (r && !slots.has(r)) slots.set(r, { c, guess: false });
+  }
   for (const c of cards) {
     if ([...slots.values()].some(s => s.c === c)) continue;
     const want = c.roles.main || c.roles.most;

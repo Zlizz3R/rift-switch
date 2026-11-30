@@ -7,10 +7,12 @@
       en: [
         "Lolalytics and counterstats.net links that keep up by themselves: your champion as soon as you pre-pick or hover it (not only after the lock-in) against the enemy on your lane – the one Riot shows, else the likely laner (marked with ?) – without a click on him. counterstats.net opens the matchup on your lane now, not just the enemy's page.",
         "The two links stay in Live while the game runs, above the players' cards: your champion against the card on your lane.",
+        "Champ select helper: drag an enemy onto another lane in the lane table when you know better (he hovered a support before, say) – he gets a gold box, the others are placed again around him, and the enemy on your lane and the links follow. The × in the box lets him go again. The game's board keeps the lanes you set.",
       ],
       de: [
         "Lolalytics- und counterstats.net-Links, die von selbst mitgehen: dein Champion, sobald du ihn vorpickst oder hoverst (nicht erst nach dem Lock-in), gegen den Gegner auf deiner Lane – den, den Riot zeigt, sonst den wahrscheinlichen Lane-Gegner (mit ? markiert) – ohne ihn anzuklicken. counterstats.net öffnet jetzt das Matchup auf deiner Lane statt nur der Seite des Gegners.",
         "Die beiden Links bleiben in Live, während das Spiel läuft, über den Spielerkarten: dein Champion gegen die Karte auf deiner Lane.",
+        "Champ-Select-Helfer: Zieh einen Gegner in der Lane-Tabelle auf eine andere Lane, wenn du es besser weißt (er hat vorher z. B. einen Supporter gehovert) – er bekommt einen goldenen Kasten, die anderen werden um ihn herum neu verteilt, und der Gegner auf deiner Lane und die Links gehen mit. Das × im Kasten löst ihn wieder. Die Spielerkarten im Spiel behalten die gesetzten Lanes.",
       ],
     },
     {

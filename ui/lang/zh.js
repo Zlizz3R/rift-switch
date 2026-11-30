@@ -1205,6 +1205,9 @@
     'live.lolaVsT': "在浏览器中打开 Lolalytics 上克制 {name} 的英雄（你所在分路，最近 30 天）—— 应用本身不从那里读取任何内容。",
     'live.csVsT': "在浏览器中打开 counterstats.net 上的这个对位（对手在你的分路）—— 应用本身不从那里读取任何内容。",
     'live.linkGuess': "{name} 可能是你的对线对手（根据已存对局）—— Riot 不显示敌方的位置。",
+    'live.lanePlaced': "由你放到此分路",
+    'live.laneDrag': "—— 如果你更清楚，可以把他拖到另一条分路；其他人会围绕他重新分配。",
+    'live.laneUnplace': "解除 —— 他会像其他人一样重新被推测",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;

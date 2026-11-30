@@ -1206,6 +1206,9 @@
     'live.lolaVsT': "তোমার ব্রাউজারে Lolalytics-এ খোলে কে {name}-কে কাউন্টার করে (তোমার লেনে, শেষ ৩০ দিন) – অ্যাপ নিজে সেখান থেকে কিছু পড়ে না।",
     'live.csVsT': "এই ম্যাচআপটি তোমার ব্রাউজারে counterstats.net-এ খোলে (প্রতিপক্ষ তোমার লেনে) – অ্যাপ নিজে সেখান থেকে কিছু পড়ে না।",
     'live.linkGuess': "{name} সম্ভাব্য লেন প্রতিপক্ষ (সংরক্ষিত গেম) – Riot প্রতিপক্ষদের পজিশন দেখায় না।",
+    'live.lanePlaced': "তুমি এই লেনে রেখেছ",
+    'live.laneDrag': "– ভালো জানলে তাকে অন্য লেনে টেনে নাও; বাকিরা তার চারপাশে আবার বসানো হয়।",
+    'live.laneUnplace': "ছেড়ে দাও – তাকে আবার বাকিদের মতো অনুমান করা হবে",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).bn = L;

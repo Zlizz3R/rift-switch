@@ -1206,6 +1206,9 @@
     'live.lolaVsT': "يفتح على Lolalytics في متصفحك من يتفوق على {name} (في مسارك، آخر 30 يومًا) – التطبيق نفسه لا يقرأ شيئًا من هناك.",
     'live.csVsT': "يفتح هذه المواجهة على counterstats.net في متصفحك (الخصم في مسارك) – التطبيق نفسه لا يقرأ شيئًا من هناك.",
     'live.linkGuess': "{name} هو الخصم المرجح في المسار (المباريات المحفوظة) – Riot لا تعرض مراكز الخصوم.",
+    'live.lanePlaced': "وضعته أنت في هذا المسار",
+    'live.laneDrag': "– اسحبه إلى مسار آخر إن كنت تعرف أفضل؛ يُعاد توزيع الآخرين حوله.",
+    'live.laneUnplace': "تحرير – يُقدَّر مجددًا مثل الآخرين",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ar = L;

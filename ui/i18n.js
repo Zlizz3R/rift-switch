@@ -1255,6 +1255,9 @@
     'live.lolaVsT': "Opens who counters {name} on Lolalytics in your browser (on your lane, last 30 days) – the app itself reads nothing from there.",
     'live.csVsT': "Opens this matchup on counterstats.net in your browser (the enemy on your lane) – the app itself reads nothing from there.",
     'live.linkGuess': "{name} is the likely laner (stored games) – Riot doesn't show the enemies' positions.",
+    'live.lanePlaced': "put on this lane by you",
+    'live.laneDrag': "– drag him onto another lane if you know better; the others are placed again around him.",
+    'live.laneUnplace': "Release – he is guessed again like the others",
   };
 
   const de = {
@@ -2493,6 +2496,9 @@
     'live.lolaVsT': "Öffnet auf Lolalytics in deinem Browser, wer {name} kontert (auf deiner Lane, letzte 30 Tage) – die App selbst liest dort nichts.",
     'live.csVsT': "Öffnet dieses Matchup auf counterstats.net in deinem Browser (der Gegner auf deiner Lane) – die App selbst liest dort nichts.",
     'live.linkGuess': "{name} ist der wahrscheinliche Lane-Gegner (gespeicherte Spiele) – Riot zeigt die Positionen der Gegner nicht.",
+    'live.lanePlaced': "von dir auf diese Lane gesetzt",
+    'live.laneDrag': "– zieh ihn auf eine andere Lane, wenn du es besser weißt; die anderen werden um ihn herum neu verteilt.",
+    'live.laneUnplace': "Lösen – er wird wieder wie die anderen geschätzt",
   };
 
   // further languages: one file each in src/lang/ (missing keys fall back to English)

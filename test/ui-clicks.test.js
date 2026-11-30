@@ -696,6 +696,46 @@ test('champ select helper: the lane table of every stored game places the enemie
     assert.match(rows[0].querySelector('.h-foe').title, /75 % of 40 stored games on this lane/);
     assert.match(rows[1].querySelector('.h-foe').textContent, /Darius/);
     assert.match(rows[2].querySelector('.h-foe').textContent, /Ahri/);
+    // you know better: Malphite hovered a support before – drag him onto support; the others are
+    // placed again around him (Darius has top games too), the enemy and the links follow
+    const drag = (type, el) => {
+      const ev = new app.w.Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(ev, 'dataTransfer', { value: { setData() {}, effectAllowed: '' } });
+      el.dispatchEvent(ev);
+    };
+    const support = () => app.$('[data-hrole="support"]');
+    drag('dragstart', app.$('[data-hfoe="4"] img'));
+    drag('dragover', support());
+    assert.ok(support().classList.contains('drop'));
+    drag('drop', support());
+    await app.settle();
+    // in a box with an ×; three enemies picked: Darius stays in the jungle, top is open – no enemy
+    assert.match(support().querySelector('.h-foe.placed').textContent, /Malphite/);
+    assert.ok(support().querySelector('.h-foe.placed [data-hunplace="4"]'));
+    assert.match(app.$('[data-hrole="jungle"] .h-foe').textContent, /Darius/);
+    assert.equal(app.$('[data-hrole="top"] .h-foe').textContent.trim(), '');
+    assert.equal(app.$('#hEnemy').value, '', 'nobody on the own lane any more');
+    assert.equal(app.$('.h-pre [data-url]').textContent, 'Lolalytics: Garen ↗');
+    // stays like that with the next live update
+    app.w.eval('renderLive(true)');
+    await app.settle();
+    assert.match(support().querySelector('.h-foe').textContent, /Malphite/);
+    // dragged onto the own lane: him, and no guess any more
+    drag('dragstart', app.$('[data-hfoe="5"]'));
+    drag('drop', app.$('[data-hrole="top"]'));
+    await app.settle();
+    assert.equal(app.$('#hEnemy').value, 'Ahri');
+    assert.equal(app.$('.h-pre [data-url]').textContent, 'Lolalytics: Garen vs Ahri ↗');
+    // the × lets one go: Ahri is guessed again (mid), Malphite stays on support
+    await app.click('[data-hunplace="5"]');
+    assert.match(app.$('[data-hrole="mid"] .h-foe').textContent, /Ahri/);
+    assert.ok(support().querySelector('.h-foe.placed'));
+    assert.equal(app.$('#hEnemy').value, '');
+    // and Malphite: all as Rift Switch guessed it
+    await app.click('[data-hunplace="4"]');
+    assert.match(app.$('[data-hrole="top"] .h-foe').textContent, /Malphite/);
+    assert.equal(app.$('#hEnemy').value, 'Malphite');
+    assert.ok(!app.$('[data-hunplace]') && !app.$('.h-foe.placed'));
     assert.deepEqual(app.errors.map(String), []);
   });
 });

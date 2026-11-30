@@ -1209,6 +1209,9 @@
     'live.lolaVsT': "Ouvre sur Lolalytics, dans ton navigateur, qui contre {name} (sur ta voie, 30 derniers jours) – l'appli n'y lit rien.",
     'live.csVsT': "Ouvre ce matchup sur counterstats.net dans ton navigateur (l'adversaire sur ta voie) – l'appli n'y lit rien.",
     'live.linkGuess': "{name} est l'adversaire de voie probable (parties enregistrées) – Riot ne montre pas les postes des ennemis.",
+    'live.lanePlaced': "placé sur cette voie par toi",
+    'live.laneDrag': "– fais-le glisser sur une autre voie si tu sais mieux ; les autres sont replacés autour de lui.",
+    'live.laneUnplace': "Libérer – il est de nouveau estimé comme les autres",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).fr = L;

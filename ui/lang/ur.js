@@ -1207,6 +1207,9 @@
     'live.lolaVsT': "آپ کے براؤزر میں Lolalytics پر کھولتا ہے کہ {name} کو کون کاؤنٹر کرتا ہے (آپ کی لین پر، پچھلے 30 دن) – ایپ خود وہاں سے کچھ نہیں پڑھتی۔",
     'live.csVsT': "یہ میچ اپ آپ کے براؤزر میں counterstats.net پر کھولتا ہے (دشمن آپ کی لین پر) – ایپ خود وہاں سے کچھ نہیں پڑھتی۔",
     'live.linkGuess': "{name} ممکنہ لین مخالف ہے (محفوظ گیمز) – Riot دشمنوں کی پوزیشنز نہیں دکھاتا۔",
+    'live.lanePlaced': "آپ نے اس لین پر رکھا",
+    'live.laneDrag': "– اگر آپ بہتر جانتے ہیں تو اسے دوسری لین پر کھینچیں؛ باقی اس کے گرد دوبارہ رکھے جاتے ہیں۔",
+    'live.laneUnplace': "چھوڑیں – اس کا دوبارہ باقیوں کی طرح اندازہ لگایا جائے گا",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ur = L;

@@ -1209,6 +1209,9 @@
     'live.lolaVsT': "Abre en Lolalytics, en tu navegador, quién counterea a {name} (en tu línea, últimos 30 días); la app no lee nada de allí.",
     'live.csVsT': "Abre este enfrentamiento en counterstats.net en tu navegador (el rival en tu línea); la app no lee nada de allí.",
     'live.linkGuess': "{name} es el rival probable de línea (partidas guardadas): Riot no muestra las posiciones de los rivales.",
+    'live.lanePlaced': "puesto en esta línea por ti",
+    'live.laneDrag': "– arrástralo a otra línea si lo sabes mejor; los demás se recolocan a su alrededor.",
+    'live.laneUnplace': "Soltar: se vuelve a estimar como los demás",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).es = L;

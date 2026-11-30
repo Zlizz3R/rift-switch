@@ -1023,6 +1023,14 @@ h3 .help-btn { width: 17px; height: 17px; font-size: 10px; vertical-align: 1px; 
 .h-foe { justify-content: flex-start; }
 .h-ally b, .h-foe b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .h-foe img { opacity: .9; }
+.h-foe[draggable="true"] { cursor: grab; border-radius: 6px; }
+.h-foe[draggable="true"]:hover { background: rgba(255,255,255,.04); }
+.h-foe.dragging { opacity: .4; }
+.h-foe.placed { border: 1px solid var(--gold); background: rgba(200,170,110,.1); padding: 2px 4px 2px 2px; margin: -3px 0; justify-self: start; }
+.h-lane.drop { border-color: var(--gold); border-style: dashed; background: rgba(200,170,110,.1); }
+.h-unplace { width: 18px; height: 18px; flex: none; display: grid; place-items: center; padding: 0; background: none; border: 0; border-radius: 4px; color: var(--muted); font-size: 14px; line-height: 1; cursor: pointer; }
+.h-foe.placed .h-unplace { color: var(--gold); }
+.h-unplace:hover { color: var(--text, #fff); background: rgba(255,255,255,.1); }
 .h-pct { font-style: normal; font-size: 11px; color: var(--muted); min-width: 34px; text-align: right; }
 .h-empty { width: 30px; height: 30px; border-radius: 6px; border: 1px dashed var(--line); display: block; }
 .h-pick { padding: 0; border: 2px solid transparent; border-radius: 8px; background: none; cursor: pointer; position: relative; opacity: .75; transition: opacity .15s, border-color .15s, transform .15s; }

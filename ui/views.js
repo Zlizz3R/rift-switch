@@ -471,7 +471,9 @@ document.addEventListener('click', async e => {
 
 // ---------- Live: lobby check, champ select helper, Clash ----------
 let liveData = null, liveTimer = null, champs = [];
-let helper = { enemy: 0, load: null };
+// place: enemies put on a lane by hand in the lane table ({ champion id: role }) – for this champ
+// select and the game after it
+let helper = { enemy: 0, load: null, place: {} };
 const champById = id => champs.find(c => c.id === id);
 // typed name -> champion (ignores case, spaces and apostrophes: "kai sa" finds Kai'Sa)
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -617,6 +619,8 @@ setInterval(() => {
 function renderLive(force) {
   if (typeof pageArt === 'function') pageArt('live');
   if (!force && document.activeElement && document.activeElement.closest && document.activeElement.closest('#liveBody input')) return;
+  // an enemy being dragged in the lane table: the page stays as it is until the drop
+  if (helper.dragging) return;
   const d = liveData || {};
   $('liveSub').textContent = !d.clientUp ? t('app.closed') : phaseName(d.phase);
   const parts = [];
@@ -638,7 +642,7 @@ function renderLive(force) {
   if (d.champSelect) {
     const cs = d.champSelect;
     // a new champ select: the enemy chosen by hand in the last one (or before) is gone
-    if (!helper.inCs) { helper.inCs = true; if (!helper.autoEnemy) helper.enemy = 0; }
+    if (!helper.inCs) { helper.inCs = true; helper.place = {}; if (!helper.autoEnemy) helper.enemy = 0; }
     parts.push(`<div class="live-card"><div class="lc-head"><h3>${t('live.champSelect')}</h3></div>
       ${byLivePos(cs.allies).map(playerRow).join('')}
       ${cs.hiddenNames ? `<p class="fine">${t('live.hidden')}</p>` : ''}
@@ -650,6 +654,7 @@ function renderLive(force) {
     // enemy laner known? (same position) -> preselect for the helper
     const opp = enemyPicks().find(p => p.laner);
     if (opp && (!helper.enemy || (helper.autoEnemy && helper.enemy !== opp.id))) { helper.enemy = opp.id; helper.autoEnemy = true; }
+    else if (!opp && helper.autoEnemy && helper.enemy) helper.enemy = 0;
   } else {
     helper.inCs = false;
     if (helper.autoEnemy && !d.inGame) { helper.enemy = 0; helper.autoEnemy = false; }
@@ -791,7 +796,7 @@ function guessLaner(picks) {
   if (picks.some(p => p.laner)) return picks;
   const g = picks.length ? laneGuess(picks.map(p => p.id)).find(x => x.role === laneRole() && x.share != null) : null;
   const best = g && picks.find(p => p.id === g.champ);
-  if (best) { best.share = g.share * 100; best.laner = true; best.guess = true; }
+  if (best) { best.share = g.share * 100; best.laner = true; best.guess = !g.sure; }
   return picks;
 }
 // the lane table of every stored game (lanes.rs, built in the background): this and last month
@@ -843,7 +848,22 @@ function laneGuess(champIds) {
     const mem = [...(own || []), ...(typeof scv !== 'undefined' ? scv.games.values() : [])];
     laneCounts.counts = laneDb.counts ? laneMerge(laneDb.counts, Insights.roleCounts(mem.filter(g => g.t > laneDb.at))) : Insights.roleCounts(mem);
   }
-  return Insights.guessLanes(champIds, laneCounts.counts);
+  return Insights.guessLanes(champIds, laneCounts.counts, lanePlaced(champIds));
+}
+// the placements by hand of these champions
+function lanePlaced(champIds) {
+  const out = {};
+  for (const c of champIds) if (helper.place[c]) out[c] = helper.place[c];
+  return out;
+}
+// an enemy dragged onto a lane: he is there; one put there by hand before takes his old lane (a
+// swap), the others are guessed again around them. On the own lane he is the enemy of the helper.
+function lanePlace(champ, role, from) {
+  const place = { ...helper.place };
+  for (const [c, r] of Object.entries(place)) if (r === role && +c !== champ) { if (from) place[c] = from; else delete place[c]; }
+  place[champ] = role;
+  helper.place = place;
+  helper.autoEnemy = true;
 }
 // both teams lane by lane: the own team as Riot assigned it, the enemies guessed
 function laneRows() {
@@ -861,11 +881,11 @@ function laneRowsHtml(rows) {
   return `<div class="h-sub">${t('live.lanes')}</div><div class="h-lanes">${rows.map(x => {
     const name = id => esc((champById(id) || {}).name || '');
     const e = x.enemy;
-    const tip = e ? `${name(e.champ)} – ${e.share == null ? t('live.laneGuessNone') : t('live.laneGuess', { pct: Math.round(e.share * 100), n: Math.round(e.n) })}` : '';
-    return `<div class="h-lane${x.role === myRole ? ' mine' : ''}">
+    const tip = e ? `${name(e.champ)} – ${e.sure ? t('live.lanePlaced') : e.share == null ? t('live.laneGuessNone') : t('live.laneGuess', { pct: Math.round(e.share * 100), n: Math.round(e.n) })} ${t('live.laneDrag')}` : '';
+    return `<div class="h-lane${x.role === myRole ? ' mine' : ''}" data-hrole="${x.role}">
       <span class="h-ally">${x.ally && x.ally.championId ? `<b>${name(x.ally.championId)}</b>` : ''}${icon(x.ally && x.ally.championId)}</span>
       <img class="h-pos" src="${posIcon(x.role)}" alt="${esc(t('pos.' + x.role))}" title="${esc(t('pos.' + x.role))}">
-      <span class="h-foe"${tip ? ` title="${esc(tip)}"` : ''}>${e ? `${icon(e.champ)}<b>${name(e.champ)}</b><i class="h-pct">${e.share == null ? '?' : Math.round(e.share * 100) + ' %'}</i>` : ''}</span>
+      <span class="h-foe${e && e.sure ? ' placed' : ''}"${e ? ` draggable="true" data-hfoe="${e.champ}"` : ''}${tip ? ` title="${esc(tip)}"` : ''}>${e ? `${icon(e.champ)}<b>${name(e.champ)}</b>${e.sure ? `<button class="h-unplace" data-hunplace="${e.champ}" title="${esc(t('live.laneUnplace'))}">×</button>` : `<i class="h-pct">${e.share == null ? '?' : Math.round(e.share * 100) + ' %'}</i>`}` : ''}</span>
     </div>`;
   }).join('')}</div>`;
 }
@@ -935,10 +955,39 @@ $('liveBody').addEventListener('click', async e => {
   const del = e.target.closest('[data-hdel]');
   if (del) { savePool(pool().filter(id => id !== Number(del.dataset.hdel))); return renderLive(); }
   // "who are you playing against?" – a click on an enemy pick
+  // the × on an enemy put on a lane by hand: guessed again like the others
+  const up = e.target.closest('[data-hunplace]');
+  if (up) { const place = { ...helper.place }; delete place[up.dataset.hunplace]; helper.place = place; helper.autoEnemy = true; return renderLive(true); }
   const pk = e.target.closest('[data-hpick]');
   if (pk) { helper.enemy = Number(pk.dataset.hpick); helper.autoEnemy = false; return renderLive(true); }
 
 });
+// the lane table: drag an enemy onto another lane (you saw him hover a support before, say)
+$('liveBody').addEventListener('dragstart', e => {
+  const f = e.target.closest && e.target.closest('[data-hfoe]');
+  if (!f) return;
+  helper.dragging = { champ: +f.dataset.hfoe, from: f.closest('[data-hrole]').dataset.hrole };
+  e.dataTransfer.effectAllowed = 'move';
+  try { e.dataTransfer.setData('text/plain', f.dataset.hfoe); } catch { /* the drag goes on without */ }
+  f.classList.add('dragging');
+});
+const laneDropClear = () => document.querySelectorAll('.h-lane.drop').forEach(x => x.classList.remove('drop'));
+$('liveBody').addEventListener('dragover', e => {
+  const row = helper.dragging && e.target.closest('[data-hrole]');
+  if (!row) return;
+  e.preventDefault();
+  if (!row.classList.contains('drop')) { laneDropClear(); row.classList.add('drop'); }
+});
+$('liveBody').addEventListener('drop', e => {
+  const row = helper.dragging && e.target.closest('[data-hrole]');
+  if (!row) return;
+  e.preventDefault();
+  const { champ, from } = helper.dragging;
+  helper.dragging = null;
+  if (row.dataset.hrole !== from) lanePlace(champ, row.dataset.hrole, from);
+  renderLive(true);
+});
+$('liveBody').addEventListener('dragend', () => { if (!helper.dragging) return; helper.dragging = null; laneDropClear(); renderLive(true); });
 $('liveBody').addEventListener('change', e => {
   if (e.target.id === 'hAdd' && e.target.value.trim()) {
     const c = champByName(e.target.value);
