@@ -1517,20 +1517,21 @@ fn scout_phase_on() -> bool {
     })
 }
 /// The lane table (lanes.rs): built again in a thread of its own from both stores – one at a time.
-/// Once per data folder (marker matches/rq-filled): the own stored games get the role quest's item
-/// ("rq") from the raw archive – the window then knows those games' positions for certain.
+/// Once per data folder (marker matches/raw-filled): the own stored games get from the raw archive
+/// what they were stored without – the role quest's item ("rq": the window then knows those games'
+/// positions for certain) and the Key Numbers' later figures (time alive and dead, shields, steals).
 fn rq_backfill() {
     let dir = data().join("matches");
-    let mark = dir.join("rq-filled");
+    let mark = dir.join("raw-filled");
     if mark.exists() || with(|c| c.read_only) {
         return;
     }
     std::thread::spawn(move || {
-        let found = matches::rq_from_raw(&dir);
+        let found = matches::from_raw(&dir);
         let n = if found.is_empty() {
             0
         } else {
-            with(|c| c.mh.fill_rq(&found))
+            with(|c| c.mh.fill_from_raw(&found))
         };
         // the marker says how many games got it
         let _ = std::fs::write(&mark, format!("{n} games\n"));

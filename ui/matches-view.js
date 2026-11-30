@@ -543,15 +543,15 @@ function summaryHtml(list, opts = {}) {
       + (n > 5 ? `<button class="mh-more" data-mhless="${key}">${t('mh.showLess')}</button>` : '');
   };
   const f1 = x => x.toFixed(1);
-  const rec = (key, label, x, val) => x ? `<button class="mh-rec" data-goto="${esc(x.g.id)}" title="${esc(new Date(x.g.t).toLocaleString(locale()))}">
-      <img src="${CHAMP_ICON(x.p.champ)}" alt=""><span>${label}</span><b>${val}</b></button>` : '';
   // records: never mixed between modes – those of the mode with the most games here, with their scope
   const modeOf = g => (g.mode === 'CLASSIC' ? 'sr' : g.mode === 'ARAM' ? 'aram' : g.mode === 'CHERRY' ? 'arena' : 'other');
   const counts = new Map();
   for (const g of list) if (!Stats.isRemake(g)) counts.set(modeOf(g), (counts.get(modeOf(g)) || 0) + 1);
   const mode = [...counts].sort((a, b) => b[1] - a[1])[0];
-  const recS = mode ? MatchFilter.summarize(list.filter(g => modeOf(g) === mode[0]), 1) : null;
-  const r = recS ? recS.records : {};
+  // Key Numbers (ui/keynums.js): eight at once, every other one behind "All"
+  const kn = mode && typeof KeyNums !== 'undefined' ? KeyNums.records(Stats.byGame(list.filter(g => modeOf(g) === mode[0])), mode[0], { others: pl }) : [];
+  const knAll = !!mh.more.kn;
+  const knShown = knAll ? kn : kn.filter(x => x.def);
   const modeName = mode ? (mode[0] === 'sr' ? "Summoner's Rift" : mode[0] === 'aram' ? 'ARAM' : mode[0] === 'arena' ? 'Arena' : t('mh.other')) : '';
   return `<div class="mh-sum">
     <div class="mh-tot">
@@ -582,14 +582,32 @@ function summaryHtml(list, opts = {}) {
       <span class="muted">${c.kda == null ? t('mh.perfect') : c.kda.toFixed(1) + ' KDA'}</span></button>`).join('')}${more('champ', s.champs)}</div>` : ''}
     <div class="mh-recs">
       ${mode ? `<span class="mh-rec-scope">${esc(t('mh.recScope', { n: num(mode[1]), mode: modeName }))}</span>` : ''}
-      ${rec('kills', t('mh.recKills'), r.kills, r.kills && r.kills.p.k)}
-      ${rec('deaths', t('mh.recDeaths'), r.deaths, r.deaths && r.deaths.p.d)}
-      ${rec('kda', t('mh.recKda'), r.kda, r.kda && (Stats.perfect(r.kda.p) ? t('mh.perfect') : Stats.kda(r.kda.p.k, r.kda.p.d, r.kda.p.a).toFixed(1)))}
-      ${rec('dmg', t('mh.recDmg'), r.dmg, r.dmg && short(r.dmg.p.dmg))}
+      ${knShown.map(knChip).join('')}
+      ${kn.length > knShown.length || knAll ? `<button class="mh-more mh-kn-all" data-mhkn>${esc(knAll ? t('mh.showLess') : t('kn.all', { n: kn.length }))}</button>` : ''}
     </div>
   </div>`;
 }
 
+// one Key Number: the champion of that game, what it is, the value – a click opens the game
+const knTime = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+function knValue(x) {
+  const v = x.v;
+  switch (x.fmt) {
+    case 'score': return pgRate(v);
+    case 'kda': return Stats.perfect(x.p) ? t('mh.perfect') : v.toFixed(2);
+    case 'big': return short(Math.round(v));
+    case 'gold': return '+' + short(Math.round(v));
+    case 'dec1': return v.toFixed(1);
+    case 'pct': return Math.round(100 * v) + ' %';
+    case 'time': return knTime(v);
+    default: return num(Math.round(v));
+  }
+}
+function knChip(x) {
+  const when = new Date(x.g.t).toLocaleString(locale());
+  return `<button class="mh-rec${x.def ? '' : ' more'}" data-goto="${esc(x.g.id)}" data-kn="${x.id}" title="${esc(t('kn.' + x.id + '.t') + '\n' + when)}">
+      <img src="${CHAMP_ICON(x.p.champ)}" alt=""><span>${esc(t('kn.' + x.id))}</span><b>${esc(knValue(x))}</b></button>`;
+}
 // the activity of what the filters show: the usual game length, days played (games a day), the
 // busiest weekday (the time played stands in the totals above)
 function mhActivityHtml(list) {
@@ -749,6 +767,7 @@ document.querySelectorAll('[data-mhq]').forEach(b => (b.onclick = () => {
 $('viewMatches').addEventListener('click', e => {
   if (e.target.closest('#mhShowMore')) { mh.show += 40; renderMatches(); return; }
   if (e.target.closest('#mhShowAll')) { mh.show = Infinity; renderMatches(); return; }
+  if (e.target.closest('[data-mhkn]')) { mh.more.kn = !mh.more.kn; renderMatches(); return; }
   const mo = e.target.closest('[data-mhmore], [data-mhless]');
   if (mo) {
     const k = mo.dataset.mhmore || mo.dataset.mhless;

@@ -204,7 +204,9 @@ A tab of the Overview – its accounts are the Overview's chips.
 - **Filters**: account, any combination of queues (Swiftplay is one of its own), time or your own dates, wins/losses,
   champion, sorting (also the shortest games and your score, highest or lowest), and more (kills, deaths, KDA,
   multikills). The summary above the list counts what the filters show: win rate, KDA, CS/min,
-  damage, time played, the usual game length, days played and the busiest weekday, streaks and records.
+  damage, time played, the usual game length, days played and the busiest weekday, streaks – and **Key Numbers**:
+  34 records (highest score, hardest lane stomp, longest time alive, biggest comeback, earliest kill …), eight at
+  once and the rest behind *All records*, each a click away from its game.
 - **Most played**: your top five champions, games and **play time per account**, and the teammates you played with
   most – each with its win rate; a click on a champion or a teammate shows only those games. The **role quest's item**
   (the ADC's boots, the top's Teleport …) has a slot of its own and settles the position of a game for certain. **Clash** and **Custom** games have their own filters.

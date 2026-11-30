@@ -887,6 +887,27 @@ test('match history: every filter control works without errors', () => withApp({
   assert.equal(app.$$('.mh-row').length, 3);
 }));
 
+test('match history: Key Numbers – eight records at once, every other one behind "All", a click opens the game', () => withApp({ replies: mhReplies([
+  game(1, { players: game(1).players.map((p, i) => (i === 0 ? { ...p, k: 14, x: { ...p.x, alive: 1400, spree: 8 } } : p)) }),
+  game(2, { dur: 1250 }), game(3, { dur: 2600 }),
+]) }, async (app) => {
+  await app.openMatches();
+  const chips = () => app.$$('.mh-recs [data-kn]').map(b => b.dataset.kn);
+  assert.ok(chips().includes('kills') && chips().includes('alive') && chips().includes('score'));
+  assert.ok(!chips().includes('spree'), 'the rest waits behind "All"');
+  assert.match(app.$('.mh-recs [data-kn="alive"]').textContent, /Longest time alive\s*23:20/);
+  assert.match(app.$('.mh-recs [data-kn="kills"]').title, /most kills/);
+  await app.click('[data-mhkn]');
+  assert.ok(chips().includes('spree') && chips().includes('shortWin') && chips().includes('long'));
+  assert.match(app.$('.mh-recs [data-kn="short"]').textContent, /20:50/);
+  // a record opens its game
+  await app.click('.mh-recs [data-kn="long"]');
+  assert.equal(app.$('.mh-row.flash').dataset.gid, '3');
+  await app.click('[data-mhkn]');
+  assert.ok(!chips().includes('spree'));
+  assert.deepEqual(app.errors.map(String), []);
+}));
+
 test('match history: the role quest\'s item in a slot of its own, in the row and in the details', () => withApp({ replies: {
   ...mhReplies([game(1, { players: game(1).players.map((p, i) => (i === 0 ? { ...p, rq: 3158 } : p)) })]),
   'mh-assets': { items: { 3158: ['boots.png', 'Ionian Boots of Lucidity'] }, spells: {}, perks: {}, styles: {} },

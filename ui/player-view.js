@@ -269,6 +269,7 @@ $('viewPlayer').addEventListener('click', e => {
     plv.show = 40;
     return renderPlayer();
   }
+  if (e.target.closest('#plBody [data-mhkn]')) { mh.more.kn = !mh.more.kn; return renderPlayer(); }
   const mo = e.target.closest('#plBody [data-mhmore], #plBody [data-mhless]');
   if (mo) { const k = mo.dataset.mhmore || mo.dataset.mhless; mh.more[k] = mo.dataset.mhmore ? (mh.more[k] || 5) + 5 : 5; return renderPlayer(); }
   // "Most played" and "Played with" of the match list: only those games (again: all)

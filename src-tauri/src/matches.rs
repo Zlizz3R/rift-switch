@@ -812,9 +812,10 @@ impl Matches {
         }
     }
 
-    /// The stored games that lack the role quest's item ("rq") get it from the raw archive (`found`:
-    /// game id → puuid → item, see `rq_from_raw`). Returns how many games changed (a new line each).
-    pub fn fill_rq(&mut self, found: &HashMap<String, HashMap<String, i64>>) -> usize {
+    /// The stored games get what the raw archive knows and they lack (`found`: game id → puuid →
+    /// { rq, x: { alive, dead, shield, steals } }, see `from_raw`): the role quest's item and the
+    /// figures stored only since 30.11.2026. Returns how many games changed (a new line each).
+    pub fn fill_from_raw(&mut self, found: &HashMap<String, HashMap<String, Value>>) -> usize {
         let ids: Vec<String> = found
             .keys()
             .filter(|id| self.index.contains_key(*id))
@@ -825,17 +826,26 @@ impl Matches {
         let mut n = 0;
         for (mut g, e) in games.into_iter().zip(entries) {
             let id = id_str(&g["id"]);
-            let Some(items) = found.get(&id) else {
+            let Some(by) = found.get(&id) else {
                 continue;
             };
             let mut changed = false;
             for p in g["players"].as_array_mut().into_iter().flatten() {
-                if p.get("rq").is_some() {
+                let Some(add) = p["puuid"].as_str().and_then(|u| by.get(u)) else {
                     continue;
-                }
-                if let Some(rq) = p["puuid"].as_str().and_then(|u| items.get(u)) {
-                    p["rq"] = json!(rq);
+                };
+                if p.get("rq").is_none() && add.get("rq").is_some() {
+                    p["rq"] = add["rq"].clone();
                     changed = true;
+                }
+                for (k, v) in add["x"].as_object().into_iter().flatten() {
+                    if !p["x"].is_object() {
+                        p["x"] = json!({});
+                    }
+                    if p["x"].get(k).is_none() {
+                        p["x"][k] = v.clone();
+                        changed = true;
+                    }
                 }
             }
             if changed && self.append(id, &g, e.v) {
@@ -969,9 +979,16 @@ pub fn read_entries(file: &Path, entries: &[Entry]) -> Vec<Value> {
     out
 }
 
-/// The role quest's item of every player in the raw archive (raw-old.jsonl.gz, raw.jsonl.gz in
-/// `dir`): game id → puuid → item. Games without one (older than the role quests) are left out.
-pub fn rq_from_raw(dir: &Path) -> HashMap<String, HashMap<String, i64>> {
+/// The figures stored only since 30.11.2026 (Key Numbers): kept in "x" under these names.
+pub const LATE_X: [(&str, &str); 4] = [
+    ("longestTimeSpentLiving", "alive"),
+    ("totalTimeSpentDead", "dead"),
+    ("totalDamageShieldedOnTeammates", "shield"),
+    ("objectivesStolen", "steals"),
+];
+/// What the raw archive (raw-old.jsonl.gz, raw.jsonl.gz in `dir`) knows of every player that older
+/// stored games lack: game id → puuid → { rq: the role quest's item, x: LATE_X figures (not 0) }.
+pub fn from_raw(dir: &Path) -> HashMap<String, HashMap<String, Value>> {
     let mut out = HashMap::new();
     for name in ["raw-old.jsonl.gz", "raw.jsonl.gz"] {
         let Ok(f) = File::open(dir.join(name)) else {
@@ -992,18 +1009,35 @@ pub fn rq_from_raw(dir: &Path) -> HashMap<String, HashMap<String, i64>> {
                     Some((x["participantId"].as_i64()?, x["player"]["puuid"].as_str()?))
                 })
                 .collect();
-            let items: HashMap<String, i64> = g["participants"]
+            let by: HashMap<String, Value> = g["participants"]
                 .as_array()
                 .into_iter()
                 .flatten()
                 .filter_map(|p| {
-                    let rq = num_of(p["stats"].get("roleBoundItem")) as i64;
-                    let puuid = who.get(&p["participantId"].as_i64()?)?;
-                    (rq > 0 && !puuid.is_empty()).then(|| (puuid.to_string(), rq))
+                    let puuid = who
+                        .get(&p["participantId"].as_i64()?)
+                        .filter(|u| !u.is_empty())?;
+                    let s = &p["stats"];
+                    let mut o = json!({});
+                    let rq = num_of(s.get("roleBoundItem")) as i64;
+                    if rq > 0 {
+                        o["rq"] = json!(rq);
+                    }
+                    let mut x = crate::accounts::Obj::new();
+                    for (from, to) in LATE_X {
+                        let n = num_of(s.get(from)) as i64;
+                        if n != 0 {
+                            x.insert(to.into(), json!(n));
+                        }
+                    }
+                    if !x.is_empty() {
+                        o["x"] = Value::Object(x);
+                    }
+                    (o.as_object().is_some_and(|m| !m.is_empty())).then(|| (puuid.to_string(), o))
                 })
                 .collect();
-            if !items.is_empty() {
-                out.insert(id_str(&v["id"]), items);
+            if !by.is_empty() {
+                out.insert(id_str(&v["id"]), by);
             }
         }
     }
@@ -1038,10 +1072,10 @@ pub fn extra(s: &Value) -> Value {
         ("quadraKills", "quadras"),
     ];
     let mut o = crate::accounts::Obj::new();
-    for (from, to) in KEYS {
-        let n = num_of(s.get(from)) as i64;
+    for (from, to) in KEYS.iter().chain(LATE_X.iter()) {
+        let n = num_of(s.get(*from)) as i64;
         if n != 0 {
-            o.insert(to.into(), json!(n));
+            o.insert((*to).into(), json!(n));
         }
     }
     for (from, to) in [("pentaKills", "pentas"), ("killingSprees", "sprees")] {
@@ -1395,12 +1429,15 @@ mod tests {
     }
 
     #[test]
-    fn role_quest_item_stored_and_filled_in_from_the_raw_archive() {
-        // a new game keeps it
+    fn role_quest_item_and_late_figures_stored_and_filled_in_from_the_raw_archive() {
+        // a new game keeps them
         let mut d = detail(5);
         d["participants"][3]["stats"]["roleBoundItem"] = json!(3158);
-        assert_eq!(compact(&d).unwrap()["players"][3]["rq"], 3158);
-        // a game stored without it gets it from the archive, once
+        d["participants"][3]["stats"]["longestTimeSpentLiving"] = json!(812);
+        let c = compact(&d).unwrap();
+        assert_eq!(c["players"][3]["rq"], 3158);
+        assert_eq!(c["players"][3]["x"]["alive"], 812);
+        // a game stored without them gets them from the archive, once
         let dir = std::env::temp_dir().join(format!("rs-rq-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let mut m = Matches::load(&dir);
@@ -1408,13 +1445,15 @@ mod tests {
         let mut raw = detail(6);
         raw["participants"][3]["stats"]["roleBoundItem"] = json!(3158);
         raw["participants"][0]["stats"]["roleBoundItem"] = json!(1220);
+        raw["participants"][0]["stats"]["longestTimeSpentLiving"] = json!(1500);
+        raw["participants"][0]["stats"]["totalTimeSpentDead"] = json!(40);
         m.append_raw("6", &raw, None);
-        m.append_raw("7", &detail(7), None); // no role quests yet: left out
-        let found = rq_from_raw(&dir.join("matches"));
+        m.append_raw("7", &detail(7), None); // nothing of it: left out
+        let found = from_raw(&dir.join("matches"));
         assert_eq!(found.len(), 1);
-        assert_eq!(found["6"]["p3"], 3158);
-        assert_eq!(m.fill_rq(&found), 1);
-        assert_eq!(m.fill_rq(&found), 0, "nothing left to fill");
+        assert_eq!(found["6"]["p3"]["rq"], 3158);
+        assert_eq!(m.fill_from_raw(&found), 1);
+        assert_eq!(m.fill_from_raw(&found), 0, "nothing left to fill");
         let g = &read_entries(&m.games_file(), &m.entries(&["6".into()]))[0];
         assert_eq!(
             (
@@ -1422,6 +1461,13 @@ mod tests {
                 g["players"][3]["rq"].as_i64()
             ),
             (Some(1220), Some(3158))
+        );
+        assert_eq!(
+            (
+                g["players"][0]["x"]["alive"].as_i64(),
+                g["players"][0]["x"]["dead"].as_i64()
+            ),
+            (Some(1500), Some(40))
         );
         assert!(g["players"][1].get("rq").is_none());
         // a fresh start reads the new line
