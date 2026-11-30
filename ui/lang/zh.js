@@ -1201,6 +1201,10 @@
     'gpi.d.gold': "每分钟获得的全部金币——补刀、击杀、助攻、目标、防御塔。",
     'km.deathX0': "防御塔、小兵或野怪",
     'km.assists0': "助攻：",
+    'live.lolaMeT': "在浏览器中打开 Lolalytics 上的 {name}（你所在分路的出装，最近 30 天）—— 应用本身不从那里读取任何内容。",
+    'live.lolaVsT': "在浏览器中打开 Lolalytics 上克制 {name} 的英雄（你所在分路，最近 30 天）—— 应用本身不从那里读取任何内容。",
+    'live.csVsT': "在浏览器中打开 counterstats.net 上的这个对位（对手在你的分路）—— 应用本身不从那里读取任何内容。",
+    'live.linkGuess': "{name} 可能是你的对线对手（根据已存对局）—— Riot 不显示敌方的位置。",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;

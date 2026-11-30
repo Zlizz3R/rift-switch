@@ -637,6 +637,8 @@ function renderLive(force) {
   }
   if (d.champSelect) {
     const cs = d.champSelect;
+    // a new champ select: the enemy chosen by hand in the last one (or before) is gone
+    if (!helper.inCs) { helper.inCs = true; if (!helper.autoEnemy) helper.enemy = 0; }
     parts.push(`<div class="live-card"><div class="lc-head"><h3>${t('live.champSelect')}</h3></div>
       ${byLivePos(cs.allies).map(playerRow).join('')}
       ${cs.hiddenNames ? `<p class="fine">${t('live.hidden')}</p>` : ''}
@@ -648,7 +650,10 @@ function renderLive(force) {
     // enemy laner known? (same position) -> preselect for the helper
     const opp = enemyPicks().find(p => p.laner);
     if (opp && (!helper.enemy || (helper.autoEnemy && helper.enemy !== opp.id))) { helper.enemy = opp.id; helper.autoEnemy = true; }
-  } else if (helper.autoEnemy && !d.inGame) { helper.enemy = 0; helper.autoEnemy = false; }
+  } else {
+    helper.inCs = false;
+    if (helper.autoEnemy && !d.inGame) { helper.enemy = 0; helper.autoEnemy = false; }
+  }
   const post = !d.champSelect && !d.inGame && typeof postgameHtml === 'function' ? postgameHtml() : '';
   if (post) parts.push(post);
   // no game, no post-game overview: the last game, small
@@ -720,16 +725,49 @@ function bestPicks() {
     return { id, mu, vs, on, score: helperRate(mu), alt: helperRate(on, 10) };
   }).sort((x, y) => (y.score ?? -1) - (x.score ?? -1) || (y.alt ?? -1) - (x.alt ?? -1));
 }
-// counterstats.net's page of a champion ("Dr. Mundo" → dr-mundo) – a link, opened by a click
+// counterstats.net's page of a champion ("Dr. Mundo" → dr-mundo) – a link
 const csSlug = n => String(n || '').toLowerCase().replace(/[^a-z0-9 &-]/g, '').trim().replace(/[ &-]+/g, '-');
-// Lolalytics' matchup page of two champions ("Dr. Mundo" → drmundo), the last 30 days (patch=30,
-// the user's wish); German pages when the app speaks German – a link, opened by a click
+// Lolalytics' pages ("Dr. Mundo" → drmundo), the last 30 days (patch=30, the user's wish); German
+// pages when the app speaks German – a link
 const LOLA_SLUG = { nunuwillump: 'nunu', renataglasc: 'renata' };
 const lolaSlug = id => { const s = String((champById(id) || {}).name || '').toLowerCase().replace(/[^a-z0-9]/g, ''); return LOLA_SLUG[s] || s; };
-// vslane: the own lane (Riot's assigned one, else the helper's choice) – the enemy on the same lane;
-// without it Lolalytics takes the enemy's most played lane
-const LOLA_LANE = { top: 'top', jungle: 'jungle', mid: 'middle', adc: 'bottom', support: 'support' };
-const lolaUrl = (me, vs) => `https://lolalytics.com/${lang() === 'de' ? 'de/' : ''}lol/${lolaSlug(me)}/vs/${lolaSlug(vs)}/build/?${LOLA_LANE[lane()] ? `vslane=${LOLA_LANE[lane()]}&` : ''}patch=30`;
+// a lane as both sites write it (the helper's lanes and the match history's roles)
+const LINK_LANE = { top: 'top', jungle: 'jungle', mid: 'middle', adc: 'bottom', bot: 'bottom', support: 'support' };
+// Lolalytics: the matchup (vslane: the enemy on the own lane – without it Lolalytics takes his most
+// played lane), else the own champion's build or the enemy's counters on the lane
+function lolaLink(me, vs, ln) {
+  const base = `https://lolalytics.com/${lang() === 'de' ? 'de/' : ''}lol/`;
+  const q = `?${ln ? `${me && vs ? 'vslane' : 'lane'}=${ln}&` : ''}patch=30`;
+  return me && vs ? `${base}${lolaSlug(me)}/vs/${lolaSlug(vs)}/build/${q}` : me ? `${base}${lolaSlug(me)}/build/${q}` : `${base}${lolaSlug(vs)}/counters/${q}`;
+}
+const lolaUrl = (me, vs) => lolaLink(me, vs, LINK_LANE[lane()]);
+// counterstats.net: the matchup on the lane, else the enemy's page (who counters him) or the own one
+const csName = id => csSlug((champById(id) || {}).name);
+const csLink = (me, vs, ln) => `https://www.counterstats.net/league-of-legends/${me && vs && ln ? `${csName(me)}/vs-${csName(vs)}/${ln}/all` : csName(vs || me)}`;
+// both links, built anew with every live update: the own champion (locked, hovered or pre-picked)
+// against the enemy on the own lane (Riot's, the guessed laner or the one chosen); guess: the enemy
+// is the likely laner only
+function matchupLinksHtml(me, vs, ln, guess) {
+  if (me === vs) vs = 0;
+  if (!me && !vs) return '';
+  const nm = id => (champById(id) || {}).name || '';
+  const label = me && vs ? `${nm(me)} vs ${nm(vs)}${guess ? '?' : ''}` : nm(me || vs);
+  const lola = lolaLink(me, vs, ln), cs = csLink(me, vs, ln);
+  const tip = (base, url) => esc(base + (guess && me && vs ? ' ' + t('live.linkGuess', { name: nm(vs) }) : '') + '\n' + url);
+  const lolaT = me && vs ? t('live.lolaT') : me ? t('live.lolaMeT', { name: nm(me) }) : t('live.lolaVsT', { name: nm(vs) });
+  const csT = me && vs && ln ? t('live.csVsT') : t('live.csLinkT');
+  return `<button class="btn small ext-btn" data-url="${esc(lola)}" title="${tip(lolaT, lola)}">Lolalytics: ${esc(label)} ↗</button>`
+    + `<button class="btn small ext-btn" data-url="${esc(cs)}" title="${tip(csT, cs)}">counterstats.net: ${esc(me && vs && ln ? label : nm(vs || me))} ↗</button>`;
+}
+// in a running game: the own champion against the card on the same lane of the board (scout-view.js);
+// none in modes without lanes
+function boardLinksHtml(d, laid, mine) {
+  const me = (laid[mine] || []).find(x => x.c.p.puuid === d.me);
+  if (!me || !me.slot) return '';
+  const opp = (laid[1 - mine] || []).find(x => x.slot === me.slot);
+  const html = matchupLinksHtml(me.c.p.championId || 0, (opp && opp.c.p.championId) || 0, LINK_LANE[me.slot], !!(opp && opp.guess));
+  return html ? `<div class="h-pre sc-links">${html}</div>` : '';
+}
 // the own champion of the champ select (picked or hovered), 0 if none
 const csMine = () => { const cs = (liveData || {}).champSelect; return (cs && cs.myChampion) || 0; };
 // the champions played on this lane in the own match history (all accounts): at least POOL_MIN
@@ -864,7 +902,7 @@ function helperHtml() {
     ${picks.length ? `<div class="h-sub">${t('live.vsWho')}</div><div class="h-picks">${picks.map(x => `<button class="h-pick${x.id === helper.enemy ? ' on' : ''}${x.laner ? ' laner' : ''}" data-hpick="${x.id}" title="${esc((champById(x.id) || {}).name || '') + (x.guess ? ' – ' + t('live.likelyLaner', { n: Math.round(x.share) }) : '')}"><img src="${champIcon(x.id)}" alt="">${x.guess ? '<i class="h-guess">?</i>' : ''}</button>`).join('')}</div>` : ''}
     <div class="h-sub">${t('live.enemy')}</div>
     <div class="h-enemy">${helper.enemy ? `<img class="h-en" src="${champIcon(helper.enemy)}" alt="">` : ''}<input id="hEnemy" list="champList" placeholder="${esc(t('live.typeChamp'))}" spellcheck="false" value="${enemyName}"></div>
-    ${helper.enemy ? `<div class="h-pre">${csMine() && csMine() !== helper.enemy ? `<button class="btn small ext-btn" data-lola="${csMine()}" title="${esc(t('live.lolaT'))}">Lolalytics: ${esc((champById(csMine()) || {}).name || '')} vs ${enemyName} ↗</button>` : ''}<button class="btn small ext-btn" data-cslink="${esc(csSlug((champById(helper.enemy) || {}).name))}" title="${esc(t('live.csLinkT'))}">counterstats.net ↗</button></div>` : ''}
+    ${(() => { const html = matchupLinksHtml(csMine(), helper.enemy, LINK_LANE[lane()], !!(helper.autoEnemy && (picks.find(x => x.id === helper.enemy) || {}).guess)); return html ? `<div class="h-pre">${html}</div>` : ''; })()}
     ${res && res.length ? `<div class="h-sub">${t('live.bestVs', { name: enemyName })}</div><div class="h-results">${res.map((r, i) => {
       const pct = x => Math.round((100 * x.w) / x.n);
       const wr = r.mu ? pct(r.mu) : null;
@@ -872,7 +910,7 @@ function helperHtml() {
       return `<div class="h-res mu ${i === 0 && r.score != null ? 'best' : ''}" title="${esc(r.mu ? t('live.muT', { pct: wr, n: r.mu.n }) : t('live.muNone'))}">
       <img src="${champIcon(r.id)}" alt=""><b>${esc((champById(r.id) || {}).name || '')}</b>
       <span class="wr ${r.mu && r.mu.n >= 5 ? (wr >= 52 ? 'good' : wr <= 48 ? 'bad' : '') : ''}">${wr == null ? '–' : wr + '%'}<small>${r.mu ? esc(t('live.muN', { n: r.mu.n })) : ''}</small></span>
-      <span class="rt">${esc(mine)}</span><button class="h-lola" data-lola="${r.id}" title="${esc(t('live.lolaT'))}">↗</button>
+      <span class="rt">${esc(mine)}</span><button class="h-lola" data-url="${esc(lolaUrl(r.id, helper.enemy))}" title="${esc(t('live.lolaT') + '\n' + lolaUrl(r.id, helper.enemy))}">↗</button>
       <span class="bar"><i style="width:${wr == null ? 0 : Math.max(0, Math.min(100, (wr - 30) * 2.5))}%"></i></span></div>`;
     }).join('')}
       <p class="fine">${t('live.sourceOwn')}</p></div>` : ''}
@@ -883,10 +921,9 @@ $('liveBody').addEventListener('click', async e => {
   if (og) { const [n, tag] = og.dataset.opgg.split('#'); return openSite({ gameName: n, tagLine: tag, region: (liveData && liveData.region) || selected()?.region }, 'opgg'); }
   const mb = e.target.closest('#clashAll, .multi-btn');
   if (mb) return api.openMulti((liveData && liveData.region) || (selected() && selected().region) || 'euw', mb.dataset.ids.split('|'));
-  const lo = e.target.closest('[data-lola]');
-  if (lo && helper.enemy) return api.openExternal(lolaUrl(+lo.dataset.lola, helper.enemy));
-  const cl = e.target.closest('[data-cslink]');
-  if (cl) return api.openExternal(`https://www.counterstats.net/league-of-legends/${cl.dataset.cslink}`);
+  // the matchup links: the address is in the button, built with the last live update
+  const ln = e.target.closest('[data-url]');
+  if (ln) return api.openExternal(ln.dataset.url);
   if (e.target.closest('#hFromMh')) {
     const ids = await poolFromHistory();
     if (!ids.length) return toast(t('live.poolNone', { lane: t('lane.' + lane()) }), true);

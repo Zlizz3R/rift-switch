@@ -109,6 +109,27 @@ test('live board: "Smurf?" on an enemy with a low level – never on another pla
   } finally { app.close(); }
 });
 
+test('live board: the matchup links stay there in the game – the own champion against the card on the same lane', async () => {
+  const app = await boot({ state: sampleState(), replies: {
+    live: { clientUp: true, phase: 'InProgress', me: P(1), inGame },
+    'scout-games': () => scoutReply({}),
+    champions: [{ id: 24, name: 'Jax' }, { id: 103, name: 'Ahri' }, { id: 238, name: 'Zed' }],
+    'open-external': true,
+  } });
+  try {
+    await app.click('#navLive');
+    await app.settle();
+    const links = app.$$('.sc-links [data-url]');
+    assert.equal(links.length, 2);
+    assert.equal(links[0].textContent, 'Lolalytics: Ahri vs Zed ↗', 'Riot says the position: no guess');
+    assert.equal(links[0].dataset.url, 'https://lolalytics.com/lol/ahri/vs/zed/build/?vslane=middle&patch=30');
+    await app.click(links[1]);
+    const call = app.called('open-external').pop();
+    assert.equal(call.args[0], 'https://www.counterstats.net/league-of-legends/ahri/vs-zed/middle/all');
+    assert.deepEqual(app.errors.map(String), []);
+  } finally { app.close(); }
+});
+
 test('live without a game: no board, the page as before', async () => {
   const app = await boot({ replies: { live: { clientUp: true, phase: 'Lobby', me: P(1) } } });
   try {

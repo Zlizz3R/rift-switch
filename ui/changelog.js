@@ -3,6 +3,17 @@
 (function (root) {
   const CHANGELOG = [
     {
+      v: '1.3.6',
+      en: [
+        "Lolalytics and counterstats.net links that keep up by themselves: your champion as soon as you pre-pick or hover it (not only after the lock-in) against the enemy on your lane – the one Riot shows, else the likely laner (marked with ?) – without a click on him. counterstats.net opens the matchup on your lane now, not just the enemy's page.",
+        "The two links stay in Live while the game runs, above the players' cards: your champion against the card on your lane.",
+      ],
+      de: [
+        "Lolalytics- und counterstats.net-Links, die von selbst mitgehen: dein Champion, sobald du ihn vorpickst oder hoverst (nicht erst nach dem Lock-in), gegen den Gegner auf deiner Lane – den, den Riot zeigt, sonst den wahrscheinlichen Lane-Gegner (mit ? markiert) – ohne ihn anzuklicken. counterstats.net öffnet jetzt das Matchup auf deiner Lane statt nur der Seite des Gegners.",
+        "Die beiden Links bleiben in Live, während das Spiel läuft, über den Spielerkarten: dein Champion gegen die Karte auf deiner Lane.",
+      ],
+    },
+    {
       v: '1.3.5',
       en: [
         "Positions: a ranked or draft game's roles follow the order Riot lists each team in (top to support) and the mid lane quest's tier-3 boots – the timeline's old guess, often wrong (a mid laner shown on top), only counts after them; Smite and support items still come first.",

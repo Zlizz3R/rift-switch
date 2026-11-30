@@ -116,6 +116,26 @@ fn has_id(v: &Value) -> bool {
     let sid = sv(v, "summonerId");
     !sv(v, "puuid").is_empty() || (!sid.is_empty() && sid != "0")
 }
+/// The own champion of the champ select: locked (or hovered in the own turn), else the hover of the
+/// own pick action, else the pre-pick – so the links have it before the lock-in
+fn my_champ(cs: &Value, me: &Value) -> Value {
+    let cell = &cs["localPlayerCellId"];
+    let hover = cs["actions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|a| a.as_array())
+        .flatten()
+        .filter(|a| &a["actorCellId"] == cell && a["type"] == "pick")
+        .map(|a| a["championId"].clone())
+        .find(|c| c.as_f64().is_some_and(|x| x != 0.0))
+        .unwrap_or(json!(0));
+    or_zero(
+        &me["championId"],
+        &or_zero(&hover, &me["championPickIntent"]),
+    )
+}
+
 fn or_zero(a: &Value, b: &Value) -> Value {
     if a.as_f64().is_some_and(|x| x != 0.0) {
         a.clone()
@@ -309,7 +329,7 @@ async fn champ_select() -> Option<Value> {
     let team: Vec<Value> = my.iter()
         .map(|c| json!({ "championId": or_zero(&c["championId"], &c["championPickIntent"]), "position": sv(c, "assignedPosition"), "me": c["cellId"] == cs["localPlayerCellId"] })).collect();
     Some(
-        json!({ "myPosition": sv(&me, "assignedPosition"), "myChampion": or_zero(&me["championId"], &me["championPickIntent"]),
+        json!({ "myPosition": sv(&me, "assignedPosition"), "myChampion": my_champ(&cs, &me),
         "allies": allies, "team": team, "enemies": enemies, "hiddenNames": hidden }),
     )
 }
@@ -848,6 +868,23 @@ pub async fn game_assets(data_dir: &Path) -> Value {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn own_champion_before_the_lock_in() {
+        use serde_json::json;
+        let cs = |acts: serde_json::Value| json!({ "localPlayerCellId": 2, "actions": acts });
+        // only the pre-pick
+        let me = json!({ "cellId": 2, "championId": 0, "championPickIntent": 86 });
+        assert_eq!(super::my_champ(&cs(json!([])), &me), 86);
+        // hovered in the own pick turn: that one, not the pre-pick (bans and others' picks don't count)
+        let acts = json!([[{ "actorCellId": 2, "type": "ban", "championId": 7 }],
+            [{ "actorCellId": 1, "type": "pick", "championId": 9 }, { "actorCellId": 2, "type": "pick", "championId": 24 }]]);
+        assert_eq!(super::my_champ(&cs(acts.clone()), &me), 24);
+        // locked
+        let me = json!({ "cellId": 2, "championId": 122, "championPickIntent": 86 });
+        assert_eq!(super::my_champ(&cs(acts), &me), 122);
+        assert_eq!(super::my_champ(&cs(json!(null)), &json!({})), 0);
+    }
+
     #[test]
     fn end_of_game_block_becomes_a_game() {
         use serde_json::json;

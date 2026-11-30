@@ -1205,6 +1205,10 @@
     'gpi.d.gold': "Tout l'or gagné par minute – farm, kills, assists, objectifs, tours.",
     'km.deathX0': "tour, sbires ou un monstre",
     'km.assists0': "Assists :",
+    'live.lolaMeT': "Ouvre {name} sur Lolalytics dans ton navigateur (build sur ta voie, 30 derniers jours) – l'appli n'y lit rien.",
+    'live.lolaVsT': "Ouvre sur Lolalytics, dans ton navigateur, qui contre {name} (sur ta voie, 30 derniers jours) – l'appli n'y lit rien.",
+    'live.csVsT': "Ouvre ce matchup sur counterstats.net dans ton navigateur (l'adversaire sur ta voie) – l'appli n'y lit rien.",
+    'live.linkGuess': "{name} est l'adversaire de voie probable (parties enregistrées) – Riot ne montre pas les postes des ennemis.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).fr = L;

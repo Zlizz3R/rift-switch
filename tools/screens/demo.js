@@ -157,7 +157,7 @@ const assets = readJson(path.join(appData, 'assets.json')) || { items: {}, spell
 const champs = (readJson(path.join(appData, 'champions.json')) || {}).list || CH.map(([id, name]) => ({ id, name }));
 
 // ---------- live: champion select with the helper ----------
-const live = { clientUp: true, phase: 'ChampSelect', region: 'EUW', me: P(1), champSelect: { myPosition: 'middle', hiddenNames: true,
+const live = { clientUp: true, phase: 'ChampSelect', region: 'EUW', me: P(1), champSelect: { myPosition: 'middle', myChampion: 103, hiddenNames: true,
   allies: [[P(1), 'Moonlit Fox', 103, 'middle'], ['a2', 'Jungle Diff', 64, 'jungle'], ['a3', 'Crit Happens', 222, 'bottom'], ['a4', 'Hookline', 412, 'utility'], ['a5', 'Demacia Main', 86, 'top']]
     .map(([puuid, gameName, championId, position], i) => ({ puuid, gameName, tagLine: 'EUW', championId, position, iconId: 20 + i, solo: q(1800 + i * 150, 30 + i, 25), flex: i % 2 ? q(1500 + i * 100, 10, 9) : null })),
   enemies: [{ championId: 238 }, { championId: 24 }, { championId: 51 }, { championId: 0 }, { championId: 0 }] } };

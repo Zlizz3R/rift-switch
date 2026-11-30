@@ -1205,6 +1205,10 @@
     'gpi.d.gold': "Todo el oro que entra por minuto: farmeo, asesinatos, asistencias, objetivos, torres.",
     'km.deathX0': "torre, súbditos o un monstruo",
     'km.assists0': "Asistencias:",
+    'live.lolaMeT': "Abre {name} en Lolalytics en tu navegador (build en tu línea, últimos 30 días); la app no lee nada de allí.",
+    'live.lolaVsT': "Abre en Lolalytics, en tu navegador, quién counterea a {name} (en tu línea, últimos 30 días); la app no lee nada de allí.",
+    'live.csVsT': "Abre este enfrentamiento en counterstats.net en tu navegador (el rival en tu línea); la app no lee nada de allí.",
+    'live.linkGuess': "{name} es el rival probable de línea (partidas guardadas): Riot no muestra las posiciones de los rivales.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).es = L;

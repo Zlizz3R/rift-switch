@@ -521,10 +521,14 @@ test('champ select helper: the pool ranked against the enemy from the stored gam
     assert.match(app.$$('.h-res')[1].textContent, /you 2–0 against him · you on it: 67 % \(3\)/);
     assert.match(app.$('.helper').textContent, /Best picks against Darius/);
     // counterstats.net only as a link
-    await app.click('[data-cslink]');
+    const pre = app.$$('.h-pre [data-url]');
+    await app.click(pre[1]);
     assert.equal(lastCall(app, 'open-external').args[0], 'https://www.counterstats.net/league-of-legends/darius');
+    // no own champion outside champ select: Lolalytics shows who counters him on the lane
+    await app.click(pre[0]);
+    assert.equal(lastCall(app, 'open-external').args[0], 'https://lolalytics.com/lol/darius/counters/?lane=top&patch=30');
     // Lolalytics: a pick of the pool against him, the enemy on the own lane, the last 30 days
-    await app.click(app.$$('.h-res [data-lola]')[0]);
+    await app.click(app.$$('.h-res [data-url]')[0]);
     assert.equal(lastCall(app, 'open-external').args[0], 'https://lolalytics.com/lol/illaoi/vs/darius/build/?vslane=top&patch=30');
     // an enemy the table doesn't know: "–", sorted by the own games on the champion
     await app.type('#hEnemy', "Cho'Gath");
@@ -532,7 +536,7 @@ test('champ select helper: the pool ranked against the enemy from the stored gam
     await app.settle();
     assert.deepEqual(app.$$('.h-res .wr').map((x) => x.textContent), ['–', '–']);
     assert.deepEqual(app.$$('.h-res b').map((x) => x.textContent), ['Garen', 'Illaoi'], 'Garen: own games on it');
-    assert.equal(app.$('[data-cslink]').dataset.cslink, 'chogath');
+    assert.equal(app.$$('.h-pre [data-url]')[1].dataset.url, 'https://www.counterstats.net/league-of-legends/chogath');
   });
 });
 
@@ -668,7 +672,7 @@ test('champ select helper: the lane table of every stored game places the enemie
   const m = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const table = { v: 1, at: Date.now(), n: 160, months: { [m]: { 2: [8, 40, 0, 0, 0], 4: [30, 0, 4, 0, 6], 5: [0, 0, 70, 2, 0] } } };
   const live = { clientUp: true, phase: 'ChampSelect', region: 'EUW', me: 'x',
-    champSelect: { myPosition: 'top', hiddenNames: true, allies: [], team: [{ championId: 1, position: 'top', me: true }],
+    champSelect: { myPosition: 'top', myChampion: 1, hiddenNames: true, allies: [], team: [{ championId: 1, position: 'top', me: true }],
       enemies: [{ championId: 4, position: '' }, { championId: 2, position: '' }, { championId: 5, position: '' }] } };
   return withApp({ state: st, replies: { champions: champs, live, 'lane-stats': table, counters: (n) => ({ ok: true, share: share[n], list: [{ name: 'Garen', wr: 50 }] }) } }, async (app) => {
     await app.click('#navLive');
@@ -679,6 +683,14 @@ test('champ select helper: the lane table of every stored game places the enemie
     assert.ok(app.called('lane-stats').length >= 1, 'the table is asked for');
     assert.ok(app.$('[data-hpick="4"] .h-guess'), 'Malphite marked as the likely laner');
     assert.equal(app.$('#hEnemy').value, 'Malphite');
+    // the links right away: the own (pre-)pick against the likely laner, marked as a guess
+    const links = app.$$('.h-pre [data-url]');
+    assert.equal(links[0].textContent, 'Lolalytics: Garen vs Malphite? ↗');
+    assert.equal(links[0].dataset.url, 'https://lolalytics.com/lol/garen/vs/malphite/build/?vslane=top&patch=30');
+    assert.equal(links[1].dataset.url, 'https://www.counterstats.net/league-of-legends/garen/vs-malphite/top/all');
+    assert.match(links[0].title, /likely laner/);
+    await app.click(links[1]);
+    assert.equal(lastCall(app, 'open-external').args[0], 'https://www.counterstats.net/league-of-legends/garen/vs-malphite/top/all');
     const rows = app.$$('.h-lane');
     assert.match(rows[0].querySelector('.h-foe').textContent, /Malphite/);
     assert.match(rows[0].querySelector('.h-foe').title, /75 % of 40 stored games on this lane/);

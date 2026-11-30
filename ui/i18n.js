@@ -1251,6 +1251,10 @@
     'gpi.d.gold': "All the gold coming in per minute – farm, kills, assists, objectives, towers.",
     'km.deathX0': "tower, minions or a monster",
     'km.assists0': "Assists:",
+    'live.lolaMeT': "Opens {name} on Lolalytics in your browser (build on your lane, last 30 days) – the app itself reads nothing from there.",
+    'live.lolaVsT': "Opens who counters {name} on Lolalytics in your browser (on your lane, last 30 days) – the app itself reads nothing from there.",
+    'live.csVsT': "Opens this matchup on counterstats.net in your browser (the enemy on your lane) – the app itself reads nothing from there.",
+    'live.linkGuess': "{name} is the likely laner (stored games) – Riot doesn't show the enemies' positions.",
   };
 
   const de = {
@@ -2485,6 +2489,10 @@
     'gpi.d.gold': "Alles Gold, das pro Minute reinkommt – Farm, Kills, Assists, Objectives, Türme.",
     'km.deathX0': "Turm, Vasallen oder ein Monster",
     'km.assists0': "Assists:",
+    'live.lolaMeT': "Öffnet {name} auf Lolalytics in deinem Browser (Build auf deiner Lane, letzte 30 Tage) – die App selbst liest dort nichts.",
+    'live.lolaVsT': "Öffnet auf Lolalytics in deinem Browser, wer {name} kontert (auf deiner Lane, letzte 30 Tage) – die App selbst liest dort nichts.",
+    'live.csVsT': "Öffnet dieses Matchup auf counterstats.net in deinem Browser (der Gegner auf deiner Lane) – die App selbst liest dort nichts.",
+    'live.linkGuess': "{name} ist der wahrscheinliche Lane-Gegner (gespeicherte Spiele) – Riot zeigt die Positionen der Gegner nicht.",
   };
 
   // further languages: one file each in src/lang/ (missing keys fall back to English)

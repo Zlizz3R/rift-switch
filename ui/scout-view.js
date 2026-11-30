@@ -248,6 +248,7 @@ function scoutBoardHtml(d) {
       <div class="seg sc-mode"><span>${t('scout.tags')}</span>${[1, 2, 3].map(n => `<button data-sctier="${n}"${scTier() === n ? ' class="on"' : ''} title="${esc(t('scout.tierT' + n))}">${t('scout.tier' + n)}</button>`).join('')}</div>
       <div class="seg sc-mode"><button data-sctags="0"${exact ? '' : ' class="on"'}>${t('scout.short')}</button><button data-sctags="1"${exact ? ' class="on"' : ''}>${t('scout.exact')}</button></div>
       ${opgg.length ? `<button class="btn gold ext-btn multi-btn" data-ids="${esc(opgg.join('|'))}"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>${t('live.multiOpgg')}</button>` : ''}</div>
+    ${typeof boardLinksHtml === 'function' ? boardLinksHtml(d, laid, mineKey === 'teamOne' ? 0 : 1) : ''}
     ${prog}
     <div class="sc-row">${row(0, 'top')}</div>
     <div class="sc-row">${row(1, 'bot')}</div>

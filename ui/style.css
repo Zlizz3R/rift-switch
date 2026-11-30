@@ -1008,7 +1008,8 @@ h3 .help-btn { width: 17px; height: 17px; font-size: 10px; vertical-align: 1px; 
 .h-res .dots { font-style: normal; color: var(--muted); animation: pulse 1s infinite alternate; }
 @keyframes pulse { from { opacity: .3; } to { opacity: 1; } }
 
-.h-pre { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.h-pre { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.sc-links { margin: 2px 0 8px; }
 
 .h-picks { display: flex; gap: 8px; flex-wrap: wrap; }
 /* both teams lane by lane: own team left, the guessed enemy right, my lane marked */
