@@ -99,6 +99,15 @@ test('player page: rank, then the Overview tabs for any player – performance, 
     await app.click('#plBody [data-plmq="solo"]');
     assert.equal(app.$$('#plBody .mh-row').length, 12, 'ARAM or Solo/Duo');
     await app.click('#plBody [data-plmq=""]');
+    // a Key Number pins its game on top; ✕ puts it back
+    const knB = app.$('#plBody .mh-recs [data-kn="kills"]');
+    assert.ok(knB, 'his records');
+    assert.equal(app.$('#plBody .mh-recs [data-kn="deaths"]'), null, 'nothing that shows him up');
+    await app.click(knB);
+    assert.equal(app.$('#plBody .mh-sec.pin + .mh-row').dataset.gid, knB.dataset.goto);
+    assert.equal(app.$$('#plBody .mh-row').length, 12, 'the game once, not twice');
+    await app.click('#plBody [data-plunpin]');
+    assert.equal(app.$('#plBody .mh-sec.pin'), null);
     // only one champion: no "Most played" list to pick from
     // Seasons: what the client tells and his stored games – nothing typed in by you
     await app.click('[data-pltab="seasons"]');

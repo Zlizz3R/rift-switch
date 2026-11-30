@@ -18,7 +18,7 @@ const PL_TABS = [['stats', 'dash.tabStats'], ['tags', 'dash.tabTags'], ['mast', 
 function openPlayer(p, back = false) {
   if (!p || !p.puuid) return;
   if (!plv.p || plv.p.puuid !== p.puuid) {
-    Object.assign(plv, { p, ids: [], info: null, mastery: null, progress: null, queue: '', role: '', champ: 0, show: 40, withYou: false, mq: new Set(), mf: { champ: 0, with: '' } });
+    Object.assign(plv, { p, ids: [], info: null, mastery: null, progress: null, queue: '', role: '', champ: 0, show: 40, withYou: false, mq: new Set(), mf: { champ: 0, with: '' }, pinId: '', pinKn: '' });
     // the games of the last player stay only if this one was in them too (the next load says)
   }
   showView('player', { p, back });
@@ -231,11 +231,16 @@ function plMatchesHtml(rows, own) {
       <div class="seg"><button data-plwith=""${plv.withYou ? '' : ' class="on"'}>${esc(t('pl.all'))}</button><button data-plwith="1"${plv.withYou ? ' class="on"' : ''}>${esc(t('pl.withYou'))} <small>${games.filter(withYou).length}</small></button></div></div>`
     : `<p class="pl-with muted">${esc(t(own ? 'pl.own' : 'pl.never'))}</p>`;
   if (!list.length) return `${met}${summaryHtml(picked.length ? picked : games, { player: true, f: plv.mf })}<div class="mh-empty">${t('mh.noMatch')}</div>`;
-  const shown = list.slice(0, plv.show);
-  plv.shown = shown;
-  const more = list.length > shown.length ? `<div class="mh-more"><button class="btn" data-plmore>${t('mh.showMore', { n: Math.min(40, list.length - shown.length) })}</button>`
-    + `<button class="btn" data-plall>${t('mh.showAll', { n: num(list.length) })}</button></div>` : '';
-  return `${met}${summaryHtml(list, { player: true, f: plv.mf })}<div class="pl-mh">${shown.map(g => gameRow(g, assets || {})).join('')}</div>${more}`;
+  // a Key Number's game pinned on top (the rest below as before)
+  const pin = plv.pinId ? list.find(g => String(g.id) === plv.pinId) : null;
+  const rest = pin ? list.filter(g => g !== pin) : list;
+  const shown = rest.slice(0, plv.show);
+  plv.shown = pin ? [pin, ...shown] : shown;
+  const more = rest.length > shown.length ? `<div class="mh-more"><button class="btn" data-plmore>${t('mh.showMore', { n: Math.min(40, rest.length - shown.length) })}</button>`
+    + `<button class="btn" data-plall>${t('mh.showAll', { n: num(rest.length) })}</button></div>` : '';
+  const top = pin ? `<div class="mh-sec pin"><span>${esc(t('kn.' + plv.pinKn))} · 1</span><button class="mh-unpin" data-plunpin title="${esc(t('mh.unpin'))}">✕</button></div>${gameRow(pin, assets || {})}`
+    + (shown.length ? `<div class="mh-sec">${esc(t('mh.otherGames'))}</div>` : '') : '';
+  return `${met}${summaryHtml(list, { player: true, f: plv.mf })}<div class="pl-mh">${top}${shown.map(g => gameRow(g, assets || {})).join('')}</div>${more}`;
 }
 
 $('viewPlayer').addEventListener('change', e => {
@@ -280,6 +285,15 @@ $('viewPlayer').addEventListener('click', e => {
   const wy = e.target.closest('[data-plwith]');
   if (wy) { plv.withYou = !!wy.dataset.plwith; plv.show = 40; return renderPlayer(); }
   if (e.target.closest('[data-mast-all]')) { mast.all = true; return renderPlayer(); }
+  // a Key Number: its game on top of the list – again (or ✕): back in its place
+  const kn = e.target.closest('#plBody [data-kn]');
+  if (kn) {
+    const same = plv.pinId === kn.dataset.goto && plv.pinKn === kn.dataset.kn;
+    plv.pinId = same ? '' : kn.dataset.goto;
+    plv.pinKn = same ? '' : kn.dataset.kn;
+    return renderPlayer();
+  }
+  if (e.target.closest('#plBody [data-plunpin]')) { plv.pinId = ''; plv.pinKn = ''; return renderPlayer(); }
   const rec = e.target.closest('#plBody [data-goto]');
   if (rec) {
     const find = () => document.querySelector(`#plBody .mh-row[data-gid="${CSS.escape(rec.dataset.goto)}"]`);

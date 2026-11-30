@@ -552,6 +552,9 @@ function summaryHtml(list, opts = {}) {
   const kn = mode && typeof KeyNums !== 'undefined' ? KeyNums.records(Stats.byGame(list.filter(g => modeOf(g) === mode[0])), mode[0], { others: pl }) : [];
   const knAll = !!mh.more.kn;
   const knShown = knAll ? kn : kn.filter(x => x.def);
+  // the record whose game is pinned on top of the list right now (marked)
+  const knPinned = pl ? (typeof plv !== 'undefined' && plv.pinId ? plv.pinKn : '') : mh.pinIds ? mh.pinKn : '';
+  const knPinId = pl ? (typeof plv !== 'undefined' ? plv.pinId : '') : mh.pinIds && mh.pinIds.size === 1 ? [...mh.pinIds][0] : '';
   const modeName = mode ? (mode[0] === 'sr' ? "Summoner's Rift" : mode[0] === 'aram' ? 'ARAM' : mode[0] === 'arena' ? 'Arena' : t('mh.other')) : '';
   return `<div class="mh-sum">
     <div class="mh-tot">
@@ -582,7 +585,7 @@ function summaryHtml(list, opts = {}) {
       <span class="muted">${c.kda == null ? t('mh.perfect') : c.kda.toFixed(1) + ' KDA'}</span></button>`).join('')}${more('champ', s.champs)}</div>` : ''}
     <div class="mh-recs">
       ${mode ? `<span class="mh-rec-scope">${esc(t('mh.recScope', { n: num(mode[1]), mode: modeName }))}</span>` : ''}
-      ${knShown.map(knChip).join('')}
+      ${knShown.map(x => knChip(x, knPinned === x.id && knPinId === String(x.g.id))).join('')}
       ${kn.length > knShown.length || knAll ? `<button class="mh-more mh-kn-all" data-mhkn>${esc(knAll ? t('mh.showLess') : t('kn.all', { n: kn.length }))}</button>` : ''}
     </div>
   </div>`;
@@ -603,9 +606,10 @@ function knValue(x) {
     default: return num(Math.round(v));
   }
 }
-function knChip(x) {
+function knChip(x, on) {
   const when = new Date(x.g.t).toLocaleString(locale());
-  return `<button class="mh-rec${x.def ? '' : ' more'}" data-goto="${esc(x.g.id)}" data-kn="${x.id}" title="${esc(t('kn.' + x.id + '.t') + '\n' + when)}">
+  // (not "more": that class is the tiles' menu button – absolute and invisible)
+  return `<button class="mh-rec${x.def ? '' : ' kn-extra'}${on ? ' on' : ''}" data-goto="${esc(x.g.id)}" data-kn="${x.id}" title="${esc(t('kn.' + x.id + '.t') + '\n' + when)}">
       <img src="${CHAMP_ICON(x.p.champ)}" alt=""><span>${esc(t('kn.' + x.id))}</span><b>${esc(knValue(x))}</b></button>`;
 }
 // the activity of what the filters show: the usual game length, days played (games a day), the
@@ -737,7 +741,7 @@ function openMatchesPinned(ids, label) {
   ovAll();
   mh.filter.queues = new Set();
   mh.f = { ...MH_DEFAULT }; mh.pin = 0; mh.show = 40;
-  mh.pinIds = new Set(ids.map(String)); mh.pinLabel = label;
+  mh.pinIds = new Set(ids.map(String)); mh.pinLabel = label; mh.pinKn = '';
   $('mhChamp').value = '';
   showView('matches');
   setTimeout(() => { const l = $('mhList'); if (l) l.scrollIntoView({ block: 'start' }); }, 50);
@@ -794,6 +798,16 @@ $('viewMatches').addEventListener('click', e => {
   }
   const go = e.target.closest('[data-goto]');
   if (!go) return;
+  // a Key Number: its game pinned on top of the list (like the multikills) – again: unpinned
+  if (go.dataset.kn) {
+    const id = String(go.dataset.goto), same = mh.pinIds && mh.pinIds.has(id) && mh.pinKn === go.dataset.kn;
+    mh.pin = 0;
+    mh.pinIds = same ? null : new Set([id]);
+    mh.pinKn = same ? '' : go.dataset.kn;
+    mh.pinLabel = t('kn.' + go.dataset.kn);
+    renderMatches();
+    return;
+  }
   const find = () => document.querySelector(`.mh-row[data-gid="${CSS.escape(go.dataset.goto)}"]`);
   if (!find()) { mh.show = 2000; renderMatches(); }
   const row = find();

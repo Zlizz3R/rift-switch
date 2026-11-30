@@ -899,10 +899,19 @@ test('match history: Key Numbers – eight records at once, every other one behi
   assert.match(app.$('.mh-recs [data-kn="kills"]').title, /most kills/);
   await app.click('[data-mhkn]');
   assert.ok(chips().includes('spree') && chips().includes('shortWin') && chips().includes('long'));
+  // drawn like the first eight – never with a class the window uses for something else
+  assert.ok(!app.$('.mh-recs [data-kn="spree"]').classList.contains('more'));
+  const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', 'style.css'), 'utf8');
+  for (const c of app.$('.mh-recs [data-kn="spree"]').classList) if (c !== 'mh-rec') assert.ok(!new RegExp(`(^|[\\s,}])\\.${c}[\\s{:.]`).test(css), `.${c} has styles of its own`);
   assert.match(app.$('.mh-recs [data-kn="short"]').textContent, /20:50/);
-  // a record opens its game
+  // a record pins its game on top of the list (marked), again: back in its place
   await app.click('.mh-recs [data-kn="long"]');
-  assert.equal(app.$('.mh-row.flash').dataset.gid, '3');
+  assert.match(app.$('.mh-sec.pin').textContent, /Longest game · 1/);
+  assert.equal(app.$('.mh-sec.pin + .mh-row').dataset.gid, '3');
+  assert.ok(app.$('.mh-recs [data-kn="long"]').classList.contains('on'));
+  await app.click('.mh-recs [data-kn="long"]');
+  assert.equal(app.$('.mh-sec.pin'), null);
+  assert.equal(app.$$('.mh-row')[0].dataset.gid, '1', 'newest first again');
   await app.click('[data-mhkn]');
   assert.ok(!chips().includes('spree'));
   assert.deepEqual(app.errors.map(String), []);
