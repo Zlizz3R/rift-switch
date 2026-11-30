@@ -1517,6 +1517,29 @@ fn scout_phase_on() -> bool {
     })
 }
 /// The lane table (lanes.rs): built again in a thread of its own from both stores – one at a time.
+/// Once per data folder (marker matches/rq-filled): the own stored games get the role quest's item
+/// ("rq") from the raw archive – the window then knows those games' positions for certain.
+fn rq_backfill() {
+    let dir = data().join("matches");
+    let mark = dir.join("rq-filled");
+    if mark.exists() || with(|c| c.read_only) {
+        return;
+    }
+    std::thread::spawn(move || {
+        let found = matches::rq_from_raw(&dir);
+        let n = if found.is_empty() {
+            0
+        } else {
+            with(|c| c.mh.fill_rq(&found))
+        };
+        // the marker says how many games got it
+        let _ = std::fs::write(&mark, format!("{n} games\n"));
+        if n > 0 {
+            lanes_rebuild();
+            emit("matches-changed", json!({ "reload": true }));
+        }
+    });
+}
 static LANES_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 fn lanes_rebuild() {
     use std::sync::atomic::Ordering;
@@ -4676,6 +4699,12 @@ fn main() {
                 if now_ms() - lanes::built_at(data()) > lanes::STALE_MS {
                     lanes_rebuild();
                 }
+            });
+            // once: the role quest's item for the games stored before it was kept – read from the
+            // raw archive on a thread of its own (no lock while reading), then filled in
+            tauri::async_runtime::spawn(async {
+                sleep(60_000).await;
+                rq_backfill();
             });
             tauri::async_runtime::spawn(accept_loop());
             updater::init(push, || with(|c| c.st.set_bool("updateCheck")));

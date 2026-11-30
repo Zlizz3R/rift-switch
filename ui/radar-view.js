@@ -92,7 +92,7 @@ document.addEventListener('change', e => {
   perfRerender();
 });
 
-// ---------- another player: the play profile (gpi.js) – eight areas against what is usual for the
+// ---------- another player: the play profile (gpi.js) – seven areas against what is usual for the
 // role, the shape only (no figures, no lane opponent: Riot's policies) ----------
 // a word only for what stands out (never a weak word about another player)
 const gpiBand = v => (v == null ? '' : v >= 75 ? t('gpi.strong') : v >= 55 ? t('gpi.solid') : '');

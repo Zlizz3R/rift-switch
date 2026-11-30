@@ -144,13 +144,13 @@ into one category.
 
 - **Play style** – a radar of you against your lane opponent in the same games (farm, damage, gold, kill
   participation, vision, survival, lane phase, towers); 100 % = as good as him; from one game on. No total score.
-  **Another player** (Live, the player page) gets a *play profile* instead: eight areas – fighting, farming, vision,
-  survival, objectives, aggression, consistency, versatility – each weighed against what is usual for the role, the
+  **Another player** (Live, the player page) gets a *play profile* instead: seven areas – fighting, farming, vision,
+  survival, objectives, roaming, consistency – each weighed against what is usual for the role, the
   shape only: no figures and never against one opponent (Riot's policies: no player shown up by their performance).
   Your own accounts can switch to it too (*Exact* | *Play profile*) – to see yourself the way others do.
 - **Mastery** – every champion's points over all accounts, milestones up to 10 million, and the play time behind
-  them (points ÷ ~600 points per game × game length + 7 minutes around each game – a win gives much more, a loss
-  much less; Riot publishes no numbers). The mastery traits name every champion past a milestone (5 and 10 million
+  them (points ÷ points per game × game length + 7 minutes around each game; ~600 points a game before Riot's
+  rework of May 2024, ~1,075 since – a slider says how many of your games were before; Riot publishes no numbers). The mastery traits name every champion past a milestone (5 and 10 million
   included).
 
 <img src="docs/screens/tags.png" alt="Tags: strengths and things to work on">

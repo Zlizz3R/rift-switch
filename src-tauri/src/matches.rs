@@ -812,6 +812,39 @@ impl Matches {
         }
     }
 
+    /// The stored games that lack the role quest's item ("rq") get it from the raw archive (`found`:
+    /// game id → puuid → item, see `rq_from_raw`). Returns how many games changed (a new line each).
+    pub fn fill_rq(&mut self, found: &HashMap<String, HashMap<String, i64>>) -> usize {
+        let ids: Vec<String> = found
+            .keys()
+            .filter(|id| self.index.contains_key(*id))
+            .cloned()
+            .collect();
+        let entries = self.entries(&ids);
+        let games = read_entries(&self.games_file(), &entries);
+        let mut n = 0;
+        for (mut g, e) in games.into_iter().zip(entries) {
+            let id = id_str(&g["id"]);
+            let Some(items) = found.get(&id) else {
+                continue;
+            };
+            let mut changed = false;
+            for p in g["players"].as_array_mut().into_iter().flatten() {
+                if p.get("rq").is_some() {
+                    continue;
+                }
+                if let Some(rq) = p["puuid"].as_str().and_then(|u| items.get(u)) {
+                    p["rq"] = json!(rq);
+                    changed = true;
+                }
+            }
+            if changed && self.append(id, &g, e.v) {
+                n += 1;
+            }
+        }
+        n
+    }
+
     /// Over `max` bytes: the oldest games go (and leave the players' lists), down to 90 % of it.
     /// Returns how many went. Only ever used on the other players' store.
     pub fn prune_to(&mut self, max: u64) -> usize {
@@ -930,6 +963,47 @@ pub fn read_entries(file: &Path, entries: &[Entry]) -> Vec<Value> {
                 if id_num(&id_str(&v["id"])) == e.id {
                     out.push(v);
                 }
+            }
+        }
+    }
+    out
+}
+
+/// The role quest's item of every player in the raw archive (raw-old.jsonl.gz, raw.jsonl.gz in
+/// `dir`): game id → puuid → item. Games without one (older than the role quests) are left out.
+pub fn rq_from_raw(dir: &Path) -> HashMap<String, HashMap<String, i64>> {
+    let mut out = HashMap::new();
+    for name in ["raw-old.jsonl.gz", "raw.jsonl.gz"] {
+        let Ok(f) = File::open(dir.join(name)) else {
+            continue;
+        };
+        let r = BufReader::new(flate2::read::MultiGzDecoder::new(f));
+        for line in r.lines() {
+            let Ok(line) = line else { break };
+            let Ok(v) = serde_json::from_str::<Value>(&line) else {
+                continue;
+            };
+            let g = &v["game"];
+            let who: HashMap<i64, &str> = g["participantIdentities"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|x| {
+                    Some((x["participantId"].as_i64()?, x["player"]["puuid"].as_str()?))
+                })
+                .collect();
+            let items: HashMap<String, i64> = g["participants"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|p| {
+                    let rq = num_of(p["stats"].get("roleBoundItem")) as i64;
+                    let puuid = who.get(&p["participantId"].as_i64()?)?;
+                    (rq > 0 && !puuid.is_empty()).then(|| (puuid.to_string(), rq))
+                })
+                .collect();
+            if !items.is_empty() {
+                out.insert(id_str(&v["id"]), items);
             }
         }
     }
@@ -1320,6 +1394,44 @@ mod tests {
                 "stats": { "kills": i, "deaths": 1, "assists": 2, "totalMinionsKilled": 100, "neutralMinionsKilled": 5, "item0": 3031, "win": i < 5, "perk0": 8112, "perkSubStyle": 8300 } })).collect::<Vec<_>>() })
     }
 
+    #[test]
+    fn role_quest_item_stored_and_filled_in_from_the_raw_archive() {
+        // a new game keeps it
+        let mut d = detail(5);
+        d["participants"][3]["stats"]["roleBoundItem"] = json!(3158);
+        assert_eq!(compact(&d).unwrap()["players"][3]["rq"], 3158);
+        // a game stored without it gets it from the archive, once
+        let dir = std::env::temp_dir().join(format!("rs-rq-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let mut m = Matches::load(&dir);
+        assert!(m.insert(&compact(&detail(6)).unwrap()));
+        let mut raw = detail(6);
+        raw["participants"][3]["stats"]["roleBoundItem"] = json!(3158);
+        raw["participants"][0]["stats"]["roleBoundItem"] = json!(1220);
+        m.append_raw("6", &raw, None);
+        m.append_raw("7", &detail(7), None); // no role quests yet: left out
+        let found = rq_from_raw(&dir.join("matches"));
+        assert_eq!(found.len(), 1);
+        assert_eq!(found["6"]["p3"], 3158);
+        assert_eq!(m.fill_rq(&found), 1);
+        assert_eq!(m.fill_rq(&found), 0, "nothing left to fill");
+        let g = &read_entries(&m.games_file(), &m.entries(&["6".into()]))[0];
+        assert_eq!(
+            (
+                g["players"][0]["rq"].as_i64(),
+                g["players"][3]["rq"].as_i64()
+            ),
+            (Some(1220), Some(3158))
+        );
+        assert!(g["players"][1].get("rq").is_none());
+        // a fresh start reads the new line
+        let m2 = Matches::load(&dir);
+        assert_eq!(
+            read_entries(&m2.games_file(), &m2.entries(&["6".into()]))[0]["players"][3]["rq"],
+            3158
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
     #[test]
     fn augments_and_arena_placing() {
         let mut d = detail(3);

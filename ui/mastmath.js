@@ -52,14 +52,16 @@
     const own = (v, n) => (v != null && n >= R.minOwnGames ? v : null);
     return { sr: own(len && len.sr, len && len.srN) ?? R.minutes.sr, aram: own(len && len.aram, len && len.aramN) ?? R.minutes.aram };
   }
-  // points per game on average (playtime-rules.js: ~600, wins more, losses less)
-  const pointsPerGame = () => R.pointsPerGame;
+  // points per game when this share (0..1) of the games was played before the mastery rework of May
+  // 2024: ~600 then, ~1,075 after (playtime-rules.js); none given: half and half
+  const pointsPerGame = (before = 0.5) => before * R.pointsBefore + (1 - before) * R.pointsAfter;
   // Points → games → hours: points ÷ points per game × (minutes per game + 7 for queue, champ select,
   // loading and the post-game screen). One number ("approx."), no range.
-  // o: { aram: share 0..1 of ARAM on this champion, min: gameMinutes() of the account }
+  // o: { aram: share 0..1 of ARAM on this champion, min: gameMinutes() of the account, before: share
+  //      0..1 of the games played before the rework (none: half and half) }
   function estimate(points, o = {}) {
     const s = o.aram || 0, m = o.min || gameMinutes(null);
-    const games = points / pointsPerGame();
+    const games = points / pointsPerGame(o.before == null ? 0.5 : o.before);
     const mins = (1 - s) * m.sr + s * m.aram + R.extraMinutes;
     return { games, hours: games * mins / 60, mins, aram: s };
   }

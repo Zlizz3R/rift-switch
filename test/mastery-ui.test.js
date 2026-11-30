@@ -93,15 +93,22 @@ test('load: a press runs it once and says what came in', () => withApp({ replies
   assert.match(app.$('#toast').textContent, /✓ Loaded – 162 champions, 87 skins, 12 new games/);
 }));
 
-test('mastery: the play time at 600 points per game, no slider', () => withApp({ replies: {
+test('mastery: the play time follows the slider – games before May 2024 (~600 points) and after (~1,075)', () => withApp({ replies: {
   champions: [{ id: 420, name: 'Illaoi' }],
   masteries: [{ puuid: P(1), at: 1700000000000, champs: { 420: [1800000, 161] } }],
 } }, async (app) => {
   await app.click('#navDash');
   await app.click('[data-dt="mast"]');
-  assert.equal(app.$('#mastBefore'), null);
-  // 1,800,000 ÷ 600 = 3,000 games × (28.5 + 7) min ≈ 1,775 h → "≈ 1,800 h"
-  const hours = Number(app.$('.mast-totals > div:nth-child(2) b').textContent.replace(/[^\d]/g, ''));
-  assert.equal(hours, 1800);
+  assert.ok(app.$('#mastBefore'));
+  assert.equal(app.$('#mastBeforeV').textContent, '50 %');
+  // all before: 1,800,000 ÷ 600 = 3,000 games × (28.5 + 7) min ≈ 1,775 h → "≈ 1,800 h"
+  await app.type('#mastBefore', '100');
+  const hours = () => Number(app.$('.mast-totals > div:nth-child(2) b').textContent.replace(/[^\d]/g, ''));
+  assert.equal(hours(), 1800);
   assert.match(app.$('.mast-totals > div:nth-child(2)').title, /Points ÷ 600 per game ≈ 3,000 games/);
+  assert.match(app.$('.mast-totals > div:nth-child(2)').title, /100 % of the games before/);
+  // all after: far fewer games and hours
+  await app.type('#mastBefore', '0');
+  assert.ok(hours() < 1100);
+  assert.match(app.$('.mast-totals > div:nth-child(2)').title, /Points ÷ 1,075 per game/);
 }));

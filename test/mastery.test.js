@@ -28,14 +28,19 @@ test('milestones: the highest one reached', () => {
   assert.equal(M.milestone(12000000), 10000000);
 });
 
-test('estimate: points ÷ 600 × minutes per game, one number', () => {
-  const e = M.estimate(2200000);
-  assert.equal(R.pointsPerGame, 600);
-  assert.equal(M.pointsPerGame(), 600);
+test('estimate: points ÷ points per game (before / after May 2024) × minutes per game, one number', () => {
+  assert.equal(R.pointsBefore, 600);
+  assert.equal(R.pointsAfter, 1075);
+  assert.equal(M.pointsPerGame(1), 600);
+  assert.equal(M.pointsPerGame(0), 1075);
+  assert.equal(M.pointsPerGame(), 837.5, 'half and half by default');
+  const e = M.estimate(2200000, { before: 1 });
   assert.equal(e.games, 2200000 / 600);
   // 28.5 min in the game + 7 for queue, champ select, loading and the post-game screen
   assert.equal(e.hours, (2200000 / 600) * (28.5 + 7) / 60);     // ≈ 2,170 h
   assert.equal(M.roundNice(e.hours), 2200);
+  // all after the rework: fewer games for the same points
+  assert.equal(M.estimate(2150000, { before: 0 }).games, 2000);
   // ARAM is shorter; half ARAM: the mean of both lengths
   assert.ok(M.estimate(2200000, { aram: 1 }).hours < e.hours);
   assert.equal(M.estimate(850, { aram: 0.5 }).mins, (28.5 + 20) / 2 + 7);

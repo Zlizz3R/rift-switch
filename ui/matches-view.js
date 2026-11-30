@@ -839,7 +839,9 @@ function playerMenu(e) {
   m.style.top = Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8) + 'px';
 }
 let mhChanged = null;
-api.onMatchesChanged(() => {
+api.onMatchesChanged(p => {
+  // games already shown were changed in place (the role quest's items filled in): read them again
+  if (p && p.reload) { mh.cache.clear(); if (typeof scv !== 'undefined') scv.own = null; }
   clearTimeout(mhChanged);
   mhChanged = setTimeout(() => { if (mhOn()) loadMatches(); }, 1200);
 });

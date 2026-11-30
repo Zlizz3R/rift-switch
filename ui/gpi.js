@@ -1,5 +1,5 @@
-// Another player's play profile (Live's cards, the player page): eight areas – fighting, farming,
-// vision, survival, objectives, aggression, consistency, versatility – each 0–100 against what is
+// Another player's play profile (Live's cards, the player page): seven areas – fighting, farming,
+// vision, survival, objectives, roaming, consistency – each 0–100 against what is
 // usual for the role (the thresholds of tag-rules.js: the weak quarter ≈ 35, the middle ≈ 55, the best
 // third ≈ 75), several figures weighed into one area. Never against the lane opponent and without the
 // figures themselves (Riot's policies: no player shown up by their performance) – the own accounts
@@ -17,9 +17,11 @@
     { id: 'vision', parts: [['visMin', 0.75], ['wardsKilled', 0.25]] },
     { id: 'surv', parts: [['deaths', 0.8], ['fbDeath', 0.2]] },
     { id: 'obj', parts: [['objPart', 1]] },
-    { id: 'aggr', parts: [['fbPart', 0.45], ['kp', 0.25], ['roam', 0.3]] },
+    // roaming: kills and assists in other lanes early, and the share of the team's kills (a high one
+    // says they were where the fights were). First blood is left out – too much chance (user, 30.11.2026);
+    // a jungler has no own lane: kill participation alone
+    { id: 'roam', parts: [['roam', 0.5], ['kp', 0.5]] },
     { id: 'cons' },
-    { id: 'vers' },
   ];
   const clamp = v => Math.max(4, Math.min(99, v));
   // a metric's thresholds for a role: the rule's own for that role, else its general levels
@@ -64,15 +66,6 @@
     // a spread of 8 points is very even (90), 30 points is all over the place (20)
     return { v: clamp(90 - ((sd - 8) / 22) * 70), n: per.length };
   }
-  // versatility: champions played several times and the roles of the games
-  function versatility(rows) {
-    if (rows.length < 3) return { v: null, n: rows.length };
-    const by = new Map();
-    for (const x of rows) by.set(x.p.champ, (by.get(x.p.champ) || 0) + 1);
-    const pool = [...by.values()].filter(n => n >= Math.max(2, rows.length * 0.08)).length || 1;
-    const roles = new Set(rows.map(x => St.role(x.g, x.p)).filter(Boolean)).size || 1;
-    return { v: clamp(20 + Math.min(5, pool - 1) * 11 + Math.min(3, roles - 1) * 8), n: rows.length };
-  }
   // rows: one player's participations ({ g, p }), Summoner's Rift; role: the role to compare with
   // (none: each game with its own role's thresholds is too fine – the main role is taken)
   function profile(rows, role) {
@@ -83,7 +76,6 @@
     if (onRole.length) rows = onRole;
     return AREAS.map(a => {
       if (a.id === 'cons') return { id: a.id, ...consistency(rows, role) };
-      if (a.id === 'vers') return { id: a.id, ...versatility(rows) };
       let sum = 0, w = 0, n = 0;
       for (const [m, wt] of a.parts) {
         const L = levelsOf(m, role);
