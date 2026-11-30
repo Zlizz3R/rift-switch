@@ -266,7 +266,7 @@ function renderDetail() {
       </div>
     </div>
     ${a.placeholder ? `<div class="chart-empty">${t('tile.firstLogin')}</div>` : `
-    ${hides('ranks') ? `<div class="chart-empty">${t('stream.ranksHidden')}</div>` : `<div class="ranks">${ranks.map(([k, n]) => rankRow(n, a[k])).join('')}</div>`}
+    ${hides('ranks') ? `<div class="chart-empty">${t('stream.ranksHidden')}</div>` : `<div class="ranks">${ranks.map(([k, n]) => rankRow(n, a[k], true, placingText(a, k))).join('')}</div>`}
     <div class="d-lines">
       <div>${ic('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}${t('p.lastPlayed', { ago: ago(a.lastPlayed) })}</div>
       ${dec ? `<div class="${decClose ? 'warn' : ''}">${ic('<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h0"/>')}${esc(dec)}</div>` : ''}
@@ -526,10 +526,21 @@ function queueRank(label, r) {
   return `<div class="q-rank" title="${esc(tip)}"><span class="q-l">${label}</span><img src="${crestUrl(r.tier)}" alt="">
     <span><b>${tierName(r.tier)}${APEX.includes(r.tier) ? '' : ' ' + r.division}</b> · ${r.lp} LP<i>${wr}</i></span></div>`;
 }
+// a position the client names (lobby: "UTILITY", champ select: "utility", "FILL") -> role key or ''
+const LIVE_POS = { top: 'top', jungle: 'jungle', middle: 'mid', mid: 'mid', bottom: 'bot', bot: 'bot', utility: 'support', support: 'support', fill: 'fill' };
+const livePos = p => LIVE_POS[String((p && p.position) || '').toLowerCase()] || '';
+// the shown name of it: Riot's "Utility" is Support everywhere
+const livePosName = p => { const r = livePos(p); return r ? t('pos.' + r) : ''; };
+// teammates in the order of the positions (top … support), fill and unknown last; the rest stays as it came
+function byLivePos(list) {
+  const order = [...Stats.POSITIONS, 'fill'];
+  const rank = p => { const i = order.indexOf(livePos(p)); return i < 0 ? order.length : i; };
+  return (list || []).map((p, i) => ({ p, i })).sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i).map(x => x.p);
+}
 function playerRow(p) {
   return `<div class="p-row${p.puuid && liveData && p.puuid === liveData.me ? ' me' : ''}">
     ${p.championId ? `<img class="ch" src="${champIcon(p.championId)}" alt="">` : p.iconId != null ? `<img class="ch round" src="${iconUrl(p.iconId)}" alt="">` : '<span class="ch"></span>'}
-    <div class="p-name"${p.puuid ? ` data-player="${esc(JSON.stringify({ puuid: p.puuid, gameName: p.gameName, tagLine: p.tagLine }))}" title="${esc(t('pl.open'))}"` : ''}><b>${esc(p.gameName || '?')}</b><small>${p.tagLine ? '#' + esc(p.tagLine) : ''}${p.position ? ' · ' + esc(p.position) : ''}</small></div>
+    <div class="p-name"${p.puuid ? ` data-player="${esc(JSON.stringify({ puuid: p.puuid, gameName: p.gameName, tagLine: p.tagLine }))}" title="${esc(t('pl.open'))}"` : ''}><b>${esc(p.gameName || '?')}</b><small>${p.tagLine ? '#' + esc(p.tagLine) : ''}${livePosName(p) ? ' · ' + esc(livePosName(p)) : ''}</small></div>
     <div class="p-ranks">${queueRank('Solo/Duo', p.solo)}${queueRank('Flex', p.flex)}</div>
     ${p.gameName ? `<button class="chip" data-opgg="${esc(p.gameName + '#' + p.tagLine)}">op.gg</button>` : ''}
   </div>`;
@@ -579,7 +590,7 @@ function penaltiesHtml() {
 // the client's own word for the party, and for the own accounts what their last login knew
 function lobbyHtml(members) {
   const pens = activePenalties();
-  const rows = members.map(m => {
+  const rows = byLivePos(members).map(m => {
     const list = pens.filter(x => x.a.puuid === m.puuid).map(x => ({ p: x.p, asOf: x.asOf }));
     for (const p of m.penalties || []) {
       const low = /lowpriority/i.test(p.code);
@@ -627,7 +638,7 @@ function renderLive(force) {
   if (d.champSelect) {
     const cs = d.champSelect;
     parts.push(`<div class="live-card"><div class="lc-head"><h3>${t('live.champSelect')}</h3></div>
-      ${cs.allies.map(playerRow).join('')}
+      ${byLivePos(cs.allies).map(playerRow).join('')}
       ${cs.hiddenNames ? `<p class="fine">${t('live.hidden')}</p>` : ''}
       ${cs.enemies.some(e => e.championId) ? `<div class="enemy-row">${t('live.enemies')}: ${cs.enemies.filter(e => e.championId).map(e => `<img class="ch" title="${esc((champById(e.championId) || {}).name || '')}" src="${champIcon(e.championId)}" alt="">`).join('')}</div>` : ''}
       ${dmgMixHtml([{ label: t('live.enemies'), champs: cs.enemies.map(e => ({ puuid: '', champ: e.championId })) }, { label: t('live.allies'), champs: cs.allies.map(a => ({ puuid: a.puuid, champ: a.championId })) }])}

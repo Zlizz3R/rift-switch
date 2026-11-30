@@ -634,6 +634,37 @@ pub fn pick_queue(stats: &Value, q: &str, own: bool) -> Value {
     o
 }
 
+/// The queues still in their placement games: { solo: { left, of } … } (only after at least one
+/// of them – before that the queue is plain unranked), Null when none.
+pub fn placing_of(stats: &Value) -> Value {
+    let mut q = Obj::new();
+    for (k, key) in [
+        ("solo", "RANKED_SOLO_5x5"),
+        ("flex", "RANKED_FLEX_SR"),
+        ("r5", "RANKED_PREMADE_5x5"),
+        ("classic", "JADE_RANKED_SOLO_5x5"),
+    ] {
+        let x = &stats["queueMap"][key];
+        let n = |f: &str| {
+            x[f].as_i64()
+                .or_else(|| x[f].as_str().and_then(|s| s.parse().ok()))
+                .unwrap_or(0)
+        };
+        let (left, of) = (
+            n("provisionalGamesRemaining"),
+            n("provisionalGameThreshold"),
+        );
+        if left > 0 && of > left && x["isProvisional"] != false {
+            q.insert(k.into(), json!({ "left": left, "of": of }));
+        }
+    }
+    if q.is_empty() {
+        Value::Null
+    } else {
+        Value::Object(q)
+    }
+}
+
 /// Riot's own decay counter (signed-in account only, Solo/Duo and Flex).
 pub fn decay_of(stats: &Value, now: i64) -> Value {
     let mut q = Obj::new();
@@ -666,6 +697,7 @@ pub async fn ranked_for(puuid: &str, own: bool) -> Option<Obj> {
         "classic".into(),
         pick_queue(&s, "JADE_RANKED_SOLO_5x5", own),
     );
+    o.insert("placing".into(), placing_of(&s));
     Some(o)
 }
 
@@ -2178,6 +2210,16 @@ mod tests {
         assert!(pick_queue(&s, "RANKED_FLEX_SR", false).is_null());
         let salt = json!({ "queueMap": { "JADE_RANKED_SOLO_5x5": { "tier": "SALT", "division": "IV", "wins": 0, "losses": 0 } } });
         assert!(pick_queue(&salt, "JADE_RANKED_SOLO_5x5", true).is_null());
+    }
+    #[test]
+    fn placements_counted() {
+        // two of five played: 3 left; none played (5 left) or done (0 left): no placement
+        let s = json!({ "queueMap": {
+            "RANKED_SOLO_5x5": { "tier": "", "division": "NA", "isProvisional": true, "provisionalGamesRemaining": 3, "provisionalGameThreshold": 5 },
+            "RANKED_FLEX_SR": { "tier": "", "isProvisional": true, "provisionalGamesRemaining": 5, "provisionalGameThreshold": 5 },
+            "RANKED_PREMADE_5x5": { "tier": "GOLD", "isProvisional": false, "provisionalGamesRemaining": 0, "provisionalGameThreshold": 5 } } });
+        assert_eq!(placing_of(&s), json!({ "solo": { "left": 3, "of": 5 } }));
+        assert!(placing_of(&json!({ "queueMap": {} })).is_null());
     }
     #[test]
     fn decay_both_queues() {

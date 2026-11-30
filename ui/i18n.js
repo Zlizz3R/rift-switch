@@ -153,7 +153,7 @@
     'mm.text': "The Riot Client is signed in as {rc}, but League is running as {lol}.", 'mm.fix': "Restart League as {name}", 'mm.later': "Not during champion select or a game – after it.", 'mm.other': "another account", 'mm.started': "League is restarting with the Riot Client's account.",
     'sw.play_update': "League is updating – Play follows right after",
     'add.safe': "Stored only on this PC, encrypted for your Windows user. Never sent anywhere – Rift Switch only types it into the Riot Client for you.",
-    'dash.peak': "Season peak", 'dash.peakSeen': "highest seen", 'dash.lastSeason': "last season {r}", 'p.peak': "season peak {r}", 'mh.duos': "Played with", 'mh.duosT': "Teammates of 2 or more of these games: games together and your win rate with them",
+    'dash.peak': "Season peak", 'dash.peakSeen': "highest seen", 'dash.lastSeason': "last season {r}", 'p.peak': "season peak {r}", 'mh.duos': "Played with", 'mh.duosT': "Teammates of 2 or more of these games: games together and your win rate with them – click: only the games with them",
     'app.tagline': "The local multi-account companion for League of Legends.", 'first.title': "Start with Windows?", 'first.text': "Then ranks, LP and games stay up to date and logging in is one click away. You can change this any time in the settings.", 'first.tray': "Yes, quietly in the tray", 'first.trayT': "No window at start – about 8 MB of memory until you open it.", 'first.window': "Yes, with the window", 'first.windowT': "Opens Rift Switch right after you sign in to Windows.", 'first.no': "No", 'first.noT': "Start Rift Switch yourself when you need it.", 'first.doneTray': "Rift Switch now starts with Windows, in the tray.", 'first.doneWindow': "Rift Switch now starts with Windows.",
     'sw.hands': "Please don't click anything now – I'm entering your login.", 'login.interrupted': "Login interrupted", 'login.retry': "Log in again",
     'mh.time': "played", 'mh.timeT': "Time in the games shown (from their length)", 'mh.perAccount': "Per account", 'mh.perAccountT': "Click: only this account's games",
@@ -1155,6 +1155,12 @@
     'st.obj.E': "the Elder Dragon",
     'st.obj.B': "Baron Nashor",
     'st.obj.A': "Atakhan",
+    'mh.sShort': "Shortest games",
+    'mh.sScoreHi': "Highest score",
+    'mh.sScoreLo': "Lowest score",
+    'pos.fill': "Fill",
+    'rank.placing': "Placements {n}/{of}",
+    'dash.peakBefore': "before the placements",
   };
 
   const de = {
@@ -1291,7 +1297,7 @@
     'mm.text': "Der Riot Client ist als {rc} angemeldet, League läuft aber als {lol}.", 'mm.fix': "League als {name} neu starten", 'mm.later': "Nicht während Championauswahl oder Spiel – danach.", 'mm.other': "einem anderen Account", 'mm.started': "League startet mit dem Account des Riot Clients neu.",
     'sw.play_update': "League wird aktualisiert – Play kommt direkt danach",
     'add.safe': "Wird nur auf diesem PC gespeichert, verschlüsselt für deinen Windows-Benutzer. Wird nirgendwohin gesendet – Rift Switch tippt es nur für dich in den Riot Client.",
-    'dash.peak': "Saison-Peak", 'dash.peakSeen': "höchster gesehener", 'dash.lastSeason': "letzte Saison {r}", 'p.peak': "Saison-Peak {r}", 'mh.duos': "Gespielt mit", 'mh.duosT': "Mitspieler aus 2 oder mehr dieser Spiele: gemeinsame Spiele und deine Winrate mit ihnen",
+    'dash.peak': "Saison-Peak", 'dash.peakSeen': "höchster gesehener", 'dash.lastSeason': "letzte Saison {r}", 'p.peak': "Saison-Peak {r}", 'mh.duos': "Gespielt mit", 'mh.duosT': "Mitspieler aus 2 oder mehr dieser Spiele: gemeinsame Spiele und deine Winrate mit ihnen – Klick: nur die Spiele mit ihnen",
     'app.tagline': "Der lokale Multi-Account-Companion für League of Legends.", 'first.title': "Mit Windows starten?", 'first.text': "Dann bleiben Ränge, LP und Spiele aktuell, und Einloggen ist einen Klick entfernt. Du kannst das jederzeit in den Einstellungen ändern.", 'first.tray': "Ja, leise im Tray", 'first.trayT': "Kein Fenster beim Start – etwa 8 MB Arbeitsspeicher, bis du es öffnest.", 'first.window': "Ja, mit Fenster", 'first.windowT': "Öffnet Rift Switch direkt nach der Windows-Anmeldung.", 'first.no': "Nein", 'first.noT': "Rift Switch selbst starten, wenn du es brauchst.", 'first.doneTray': "Rift Switch startet jetzt mit Windows, im Tray.", 'first.doneWindow': "Rift Switch startet jetzt mit Windows.",
     'sw.hands': "Bitte jetzt nichts anklicken – ich gebe gerade deinen Login ein.", 'login.interrupted': "Login unterbrochen", 'login.retry': "Nochmal einloggen",
     'mh.time': "gespielt", 'mh.timeT': "Zeit in den angezeigten Spielen (aus ihrer Dauer)", 'mh.perAccount': "Pro Account", 'mh.perAccountT': "Klick: nur die Spiele dieses Accounts",
@@ -2293,6 +2299,12 @@
     'st.obj.E': "der Älteste Drache",
     'st.obj.B': "Baron Nashor",
     'st.obj.A': "Atakhan",
+    'mh.sShort': "Kürzeste Spiele",
+    'mh.sScoreHi': "Höchster Score",
+    'mh.sScoreLo': "Niedrigster Score",
+    'pos.fill': "Fill",
+    'rank.placing': "Placements {n}/{of}",
+    'dash.peakBefore': "vor den Placements",
   };
 
   // further languages: one file each in src/lang/ (missing keys fall back to English)

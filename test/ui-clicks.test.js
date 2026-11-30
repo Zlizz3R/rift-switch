@@ -879,9 +879,33 @@ test('match history: every filter control works without errors', () => withApp({
   assert.equal(lastCall(app, 'matches').args[0].queue, null);
   await app.click('#mhAdvBtn');
   for (const id of ['#mhMinK', '#mhMaxD', '#mhMinKda']) await app.type(id, '1');
-  for (const v of ['new', 'kda', 'kills', 'deaths', 'dmg', 'cs', 'long']) await app.type('#mhSort', v);
+  for (const v of ['new', 'kda', 'kills', 'deaths', 'dmg', 'cs', 'long', 'short', 'scoreHi', 'scoreLo']) await app.type('#mhSort', v);
   await app.click('#mhReset');
   assert.equal(app.$$('.mh-row').length, 3);
+}));
+
+test('match history: shortest games and the score both ways; a teammate of "Played with" picks the games with them', () => withApp({ replies: mhReplies([
+  game(1, { dur: 2400 }), game(2, { dur: 1200 }),
+  // game 3: the own player (index 0) far ahead – the best score; teammate N1 is another one here
+  game(3, { dur: 1800, players: game(3).players.map((p, i) => (i === 0 ? { ...p, k: 20, d: 0, a: 15, dmg: 60000, gold: 18000 } : i === 1 ? { ...p, puuid: 'other-1' } : p)) }),
+]) }, async (app) => {
+  await app.openMatches();
+  const ids = () => app.$$('.mh-row').map(r => r.dataset.gid);
+  await app.type('#mhSort', 'short');
+  assert.deepEqual(ids(), ['2', '3', '1']);
+  await app.type('#mhSort', 'scoreHi');
+  assert.equal(ids()[0], '3');
+  await app.type('#mhSort', 'scoreLo');
+  assert.equal(ids()[2], '3');
+  // N1 (x1-…) played games 1 and 2 with you: a click shows only those, again: all
+  const duo = app.$$('.mh-duos [data-mhduo]').find(b => /N1/.test(b.textContent));
+  assert.ok(duo, 'the teammates are buttons');
+  await app.click(duo);
+  assert.deepEqual(ids().sort(), ['1', '2']);
+  assert.ok(app.$('.mh-duos [data-mhduo].on'));
+  await app.click('.mh-duos [data-mhduo].on');
+  assert.equal(ids().length, 3);
+  assert.deepEqual(app.errors.map(String), []);
 }));
 
 test('match history: the one "Load" loads everything – also every older game – and waits until a game is over', () => withApp({ replies: { ...mhReplies([game(1)]), 'load-all': { ok: false, why: 'inGame' } } }, async (app) => {
@@ -1177,7 +1201,7 @@ test('overview: every account in one LP chart, the period in numbers, a goal per
   assert.match(row.textContent, /2–1/);
   assert.match(row.textContent, /67 %/);
   assert.match(row.textContent, /\+160/);
-  assert.match(row.textContent, /G4 → G2/);
+  assert.match(row.textContent, /Gold IV → Gold II/);
   assert.match(app.$('.dash-stats').textContent, /4/);   // 4 ranked games together
   // like the match history's chips: from "all" a click shows just that account, clicking it again
   // (none left) brings all of them back

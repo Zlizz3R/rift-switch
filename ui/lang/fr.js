@@ -104,7 +104,7 @@
     'mm.text': "Le Riot Client est connecté en tant que {rc}, mais League tourne en tant que {lol}.", 'mm.fix': "Relancer League en tant que {name}", 'mm.later': "Pas pendant la sélection ou une partie – après.", 'mm.other': "un autre compte", 'mm.started': "League redémarre avec le compte du Riot Client.",
     'sw.play_update': "League se met à jour – Jouer juste après",
     'add.safe': "Enregistré uniquement sur ce PC, chiffré pour ton utilisateur Windows. Jamais envoyé nulle part – Rift Switch le tape seulement pour toi dans le Riot Client.",
-    'dash.peak': "Pic de saison", 'dash.peakSeen': "plus haut vu", 'dash.lastSeason': "saison passée {r}", 'p.peak': "pic de saison {r}", 'mh.duos': "Joué avec", 'mh.duosT': "Coéquipiers dans 2 de ces parties ou plus : parties ensemble et ton taux de victoire avec eux",
+    'dash.peak': "Pic de saison", 'dash.peakSeen': "plus haut vu", 'dash.lastSeason': "saison passée {r}", 'p.peak': "pic de saison {r}", 'mh.duos': "Joué avec", 'mh.duosT': "Coéquipiers de 2 parties ou plus : parties ensemble et ton taux de victoire avec eux – clic : seulement les parties avec eux",
     'app.tagline': "Le compagnon multi-comptes local pour League of Legends.", 'first.title': "Démarrer avec Windows ?", 'first.text': "Ainsi rangs, LP et parties restent à jour et la connexion est à un clic. Modifiable à tout moment dans les paramètres.", 'first.tray': "Oui, discrètement dans la zone de notification", 'first.trayT': "Pas de fenêtre au démarrage – environ 8 Mo de mémoire jusqu'à ce que tu l'ouvres.", 'first.window': "Oui, avec la fenêtre", 'first.windowT': "Ouvre Rift Switch dès la connexion à Windows.", 'first.no': "Non", 'first.noT': "Lance Rift Switch toi-même quand tu en as besoin.", 'first.doneTray': "Rift Switch démarre maintenant avec Windows, dans la zone de notification.", 'first.doneWindow': "Rift Switch démarre maintenant avec Windows.",
     'sw.hands': "Ne clique sur rien maintenant – je saisis tes identifiants.", 'login.interrupted': "Connexion interrompue", 'login.retry': "Se reconnecter",
     'mh.time': "joué", 'mh.timeT': "Temps passé dans les parties affichées (selon leur durée)", 'mh.perAccount': "Par compte", 'mh.perAccountT': "Clic : seulement les parties de ce compte",
@@ -1109,6 +1109,12 @@
     'st.obj.E': "le Dragon ancestral",
     'st.obj.B': "le Baron Nashor",
     'st.obj.A': "Atakhan",
+    'mh.sShort': "Parties les plus courtes",
+    'mh.sScoreHi': "Meilleur score",
+    'mh.sScoreLo': "Score le plus bas",
+    'pos.fill': "Remplissage",
+    'rank.placing': "Placement {n}/{of}",
+    'dash.peakBefore': "avant le placement",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).fr = L;

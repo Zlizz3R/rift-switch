@@ -101,7 +101,7 @@
     'mm.text': "Riot Client {rc} হিসেবে সাইন ইন, কিন্তু League চলছে {lol} হিসেবে।", 'mm.fix': "{name} হিসেবে League আবার চালু করুন", 'mm.later': "চ্যাম্পিয়ন সিলেক্ট বা গেমের সময় নয় – পরে।", 'mm.other': "অন্য অ্যাকাউন্ট", 'mm.started': "League Riot Client-এর অ্যাকাউন্ট দিয়ে আবার চালু হচ্ছে।",
     'sw.play_update': "League আপডেট হচ্ছে – এরপরই Play",
     'add.safe': "শুধু এই PC-তে, আপনার Windows ইউজারের জন্য এনক্রিপ্ট করে রাখা হয়। কোথাও পাঠানো হয় না – Rift Switch শুধু আপনার হয়ে Riot Client-এ লেখে।",
-    'dash.peak': "সিজন পিক", 'dash.peakSeen': "দেখা সর্বোচ্চ", 'dash.lastSeason': "গত সিজন {r}", 'p.peak': "সিজন পিক {r}", 'mh.duos': "সাথে খেলা", 'mh.duosT': "এই গেমগুলোর ২টি বা বেশিতে সতীর্থ: একসাথে গেম ও তাদের সাথে আপনার জয়ের হার",
+    'dash.peak': "সিজন পিক", 'dash.peakSeen': "দেখা সর্বোচ্চ", 'dash.lastSeason': "গত সিজন {r}", 'p.peak': "সিজন পিক {r}", 'mh.duos': "সাথে খেলা", 'mh.duosT': "এই গেমগুলোর ২ বা বেশিতে সতীর্থ: একসাথে গেম ও তাদের সাথে তোমার জয়ের হার – ক্লিক: শুধু তাদের সাথে গেম",
     'app.tagline': "League of Legends-এর লোকাল মাল্টি-অ্যাকাউন্ট সঙ্গী।", 'first.title': "Windows-এর সাথে চালু করবেন?", 'first.text': "তাহলে র‍্যাঙ্ক, LP ও গেম আপডেট থাকে আর লগ ইন এক ক্লিকে। সেটিংসে যেকোনো সময় বদলাতে পারবেন।", 'first.tray': "হ্যাঁ, চুপচাপ ট্রেতে", 'first.trayT': "শুরুতে কোনো উইন্ডো নেই – খোলা পর্যন্ত প্রায় 8 MB মেমরি।", 'first.window': "হ্যাঁ, উইন্ডোসহ", 'first.windowT': "Windows-এ সাইন ইন করার পরই Rift Switch খোলে।", 'first.no': "না", 'first.noT': "দরকার হলে নিজে Rift Switch চালু করুন।", 'first.doneTray': "Rift Switch এখন Windows-এর সাথে ট্রেতে চালু হবে।", 'first.doneWindow': "Rift Switch এখন Windows-এর সাথে চালু হবে।",
     'sw.hands': "এখন কিছুতে ক্লিক করবেন না – আপনার লগইন লিখছি।", 'login.interrupted': "লগইন থেমে গেছে", 'login.retry': "আবার লগ ইন",
     'mh.time': "খেলা", 'mh.timeT': "দেখানো গেমগুলোতে সময় (তাদের দৈর্ঘ্য থেকে)", 'mh.perAccount': "প্রতি অ্যাকাউন্ট", 'mh.perAccountT': "ক্লিক: শুধু এই অ্যাকাউন্টের গেম",
@@ -1106,6 +1106,12 @@
     'st.obj.E': "এল্ডার ড্রাগন",
     'st.obj.B': "ব্যারন ন্যাশর",
     'st.obj.A': "আতাখান",
+    'mh.sShort': "সবচেয়ে ছোট গেম",
+    'mh.sScoreHi': "সর্বোচ্চ স্কোর",
+    'mh.sScoreLo': "সর্বনিম্ন স্কোর",
+    'pos.fill': "Fill",
+    'rank.placing': "প্লেসমেন্ট {n}/{of}",
+    'dash.peakBefore': "প্লেসমেন্টের আগে",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).bn = L;

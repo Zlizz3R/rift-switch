@@ -84,9 +84,12 @@ function scoreToLabel(v) {
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 const num = n => (n == null ? '–' : n.toLocaleString(locale()));
 
-function rankRow(label, r, showWr = true) {
+// the placement games of an account's queue, written out ("Placements 2/5"), or '' (riot.rs placing_of)
+const placingText = (a, q) => { const x = a && a.placing && a.placing[q]; return x ? t('rank.placing', { n: x.of - x.left, of: x.of }) : ''; };
+// place: placingText of this queue – shown instead of "Unranked" while the placements run
+function rankRow(label, r, showWr = true, place = '') {
   if (r && !TIERS.includes(r.tier) && !(r.wins + r.losses)) r = null;   // placeholder tier before placements
-  if (!r) return `<div class="rank"><span class="ph"></span><div><div class="q">${label}</div><div class="t"><i>${t('tile.unranked')}</i></div></div></div>`;
+  if (!r) return `<div class="rank"><span class="ph"></span><div><div class="q">${label}</div><div class="t"><i>${esc(place || t('tile.unranked'))}</i></div></div></div>`;
   const div = APEX.includes(r.tier) ? '' : ' ' + r.division;
   const head = `<img src="${crestUrl(r.tier)}" alt="">
     <div><div class="q">${label}</div><div class="t">${tierName(r.tier)}${div} <i>· ${r.lp} LP</i></div></div>`;
@@ -184,7 +187,7 @@ function tileHtml(a, o = tileOpt(), preview = false) {
     ${o.note && !hides('note') ? `<div class="note" data-note>${esc(a.note || '')}</div>` : '<div data-note></div>'}
     ${preview ? '' : tilePenHtml(a)}
     ${rk}
-    ${pbe ? (QUEUES.some(([k]) => o[k]) ? pbeHtml() : '') : hides('ranks') ? `<div class="stream-hidden">${t('stream.ranksHidden')}</div>` : rk && !QUEUES.some(([k]) => o[k] && a[k]) ? '' : QUEUES.some(([k]) => o[k]) ? `<div class="ranks">${QUEUES.filter(([k]) => o[k]).map(([k, n]) => rankRow(n, a[k], o.winrate)).join('')}</div>` : ''}
+    ${pbe ? (QUEUES.some(([k]) => o[k]) ? pbeHtml() : '') : hides('ranks') ? `<div class="stream-hidden">${t('stream.ranksHidden')}</div>` : rk && !QUEUES.some(([k]) => o[k] && a[k]) ? '' : QUEUES.some(([k]) => o[k]) ? `<div class="ranks">${QUEUES.filter(([k]) => o[k]).map(([k, n]) => rankRow(n, a[k], o.winrate, placingText(a, k))).join('')}</div>` : ''}
     ${extras.length ? `<div class="tile-extra">${extras.join('')}</div>` : ''}
   </div>`;
 }
@@ -228,9 +231,9 @@ const catOf = a => (a.category && cats().some(c => c.id === a.category)) ? a.cat
 // how the accounts are shown: big tiles, small tiles, or one row each
 const layout = () => (S.settings && S.settings.layout) || 'tiles';
 // one account as a row of the list view (the same .tile class: clicks, menus, dragging and picking work alike)
-function rowRank(r) {
+function rowRank(r, place = '') {
   if (r && !TIERS.includes(r.tier) && !(r.wins + r.losses)) r = null;
-  if (!r) return `<span class="r-cell un">${t('tile.unranked')}</span>`;
+  if (!r) return `<span class="r-cell un">${esc(place || t('tile.unranked'))}</span>`;
   const games = r.wins + r.losses, wr = r.wl !== false ? Stats.winPct(r.wins, games) : null;
   return `<span class="r-cell"><img src="${crestUrl(r.tier)}" alt=""><b>${tierName(r.tier)}${APEX.includes(r.tier) ? '' : ' ' + r.division}</b> <i>${r.lp} LP</i>${wr != null ? ` <em class="${wr >= 53 ? 'good' : wr <= 47 ? 'bad' : ''}">${wr} %</em>` : ''}</span>`;
 }
@@ -242,7 +245,7 @@ function rowHtml(a, o = tileOpt()) {
   if (o.server) cells.push(`<span class="c-srv${a.region === 'PBE' ? ' pbe' : ''}">${esc(a.region || '')}</span>`);
   if (a.placeholder) cells.push(`<span class="c-first">${t('tile.notLoggedIn')}</span>`);
   else if (hides('ranks')) cells.push(`<span class="c-first">${t('stream.ranksHidden')}</span>`);
-  else for (const [k] of QUEUES.filter(([k]) => o[k])) cells.push(`<span class="c-rank" title="${esc(QUEUES.find(q => q[0] === k)[1])}">${a.region === 'PBE' ? '' : rowRank(a[k])}</span>`);
+  else for (const [k] of QUEUES.filter(([k]) => o[k])) cells.push(`<span class="c-rank" title="${esc(QUEUES.find(q => q[0] === k)[1])}">${a.region === 'PBE' ? '' : rowRank(a[k], placingText(a, k))}</span>`);
   if (o.wallet && p.be != null && !hides('wallet')) cells.push(`<span class="c-wallet"><b class="be">${num(p.be)}</b> BE · <b class="rp">${num(p.rp)}</b> RP</span>`);
   if (o.lastPlayed) cells.push(`<span class="c-last">${a.lastPlayed ? esc(ago(a.lastPlayed)) : ''}</span>`);
   return `<div class="tile row ${active ? 'active' : ''}${a.placeholder ? ' pending' : ''}" data-id="${esc(a.puuid)}" draggable="true">

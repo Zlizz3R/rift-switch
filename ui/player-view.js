@@ -9,14 +9,16 @@
 // tab: one of PL_TABS; role: '' or a position (Performance, Traits); queue: 'ranked' | 'aram' |
 // 'arena' | 'all', '' = the one with the most games; show: rows of the match list; withYou: only
 // the games with one of your accounts
-const plv = { p: null, games: new Map(), ids: [], info: null, mastery: null, progress: null, queue: '', tab: 'stats', role: '', champ: 0, show: 40, withYou: false, timer: 0, loading: false };
+// mq: the match list's queue groups (as in the own match history, none = all); mf: its champion and
+// teammate filter ({ champ, with }: a click on "Most played" / "Played with")
+const plv = { p: null, games: new Map(), ids: [], info: null, mastery: null, progress: null, queue: '', tab: 'stats', role: '', champ: 0, show: 40, withYou: false, mq: new Set(), mf: { champ: 0, with: '' }, timer: 0, loading: false };
 const PL_TABS = [['stats', 'dash.tabStats'], ['tags', 'dash.tabTags'], ['mast', 'dash.tabMast'], ['matches', 'mh.title'], ['seasons', 'dash.tabSeasons']];
 
 // open a player: { puuid, gameName, tagLine, region }; back: from the arrows (no new history step)
 function openPlayer(p, back = false) {
   if (!p || !p.puuid) return;
   if (!plv.p || plv.p.puuid !== p.puuid) {
-    Object.assign(plv, { p, ids: [], info: null, mastery: null, progress: null, queue: '', role: '', champ: 0, show: 40, withYou: false });
+    Object.assign(plv, { p, ids: [], info: null, mastery: null, progress: null, queue: '', role: '', champ: 0, show: 40, withYou: false, mq: new Set(), mf: { champ: 0, with: '' } });
     // the games of the last player stay only if this one was in them too (the next load says)
   }
   showView('player', { p, back });
@@ -179,7 +181,9 @@ function renderPlayer() {
     body = mastPlayerHtml(mastRows, p.puuid, all);
     head = basis;
   } else if (plv.tab === 'matches') {
-    body = plMatchesHtml(rows, own);
+    // the same queue bar as the own match history (not the Overview's scope)
+    body = plMatchesHtml(rowsAll.filter(x => plInQueues(x.g)), own);
+    head = `${plQueueBar()}${basis}`;
   } else if (plv.tab === 'seasons') {
     const ranked = rowsAll.filter(x => Stats.RANKED_QUEUES.includes(x.g.q));
     body = ssAccHtml({ puuid: p.puuid, solo: info.solo, flex: info.flex }, ranked, false) + `<p class="coll-foot">${t('pl.seasonsNote')}</p>`;
@@ -197,6 +201,15 @@ function renderPlayer() {
   if (plv.tab === 'matches') loadRanks(plv.shown || []);
 }
 
+// the match list's queue bar: All, Solo/Duo, Flex … Custom – the own match history's (index.html)
+const PL_MQ = () => [['', t('mh.allQueues')], ['solo', 'Solo/Duo'], ['flex', 'Flex'], ['r5', 'Ranked 5v5'], ['clash', 'Clash'], ['classic', 'Classic 5v5'],
+  ['normal', t('mh.normal')], ['aram', 'ARAM'], ['arena', 'Arena'], ['custom', t('mh.custom')]];
+const plQueueBar = () => `<div class="seg pl-mq">${PL_MQ().map(([k, l]) => `<button data-plmq="${k}"${(k ? plv.mq.has(k) : !plv.mq.size) ? ' class="on"' : ''}>${esc(l)}</button>`).join('')}</div>`;
+// a game in one of the chosen groups (custom games by their mark, like matches.rs)
+function plInQueues(g) {
+  if (!plv.mq.size) return true;
+  return [...plv.mq].some(k => (k === 'custom' ? isCustom(g) : !isCustom(g) && (PerfMath.GROUPS[k] || []).includes(g.q)));
+}
 // the player's match history: the games with you on top (a filter), what the list shows, the games
 // as in the own match history – a click unfolds one (all ten players when its details are stored)
 function plMatchesHtml(rows, own) {
@@ -211,16 +224,18 @@ function plMatchesHtml(rows, own) {
   }
   const mineIds = new Set(ownIds);
   const withYou = g => g.players.some(x => x.puuid !== p.puuid && mineIds.has(x.puuid));
-  const list = plv.withYou ? games.filter(withYou) : games;
+  // a champion or teammate of the summary chosen (their games only)
+  const picked = MatchFilter.filterGames(games, { champ: plv.mf.champ, with: plv.mf.with });
+  const list = plv.withYou ? picked.filter(withYou) : picked;
   const met = m ? `<div class="pl-with"><b>${esc(t('pl.withYou'))}</b><span>${esc(t('know.total', { n: m.n, e: m.against.n, ew: m.against.w, el: m.against.n - m.against.w, tm: m.same.n, tw: m.same.w }))}</span>
       <div class="seg"><button data-plwith=""${plv.withYou ? '' : ' class="on"'}>${esc(t('pl.all'))}</button><button data-plwith="1"${plv.withYou ? ' class="on"' : ''}>${esc(t('pl.withYou'))} <small>${games.filter(withYou).length}</small></button></div></div>`
     : `<p class="pl-with muted">${esc(t(own ? 'pl.own' : 'pl.never'))}</p>`;
-  if (!list.length) return `${met}<div class="mh-empty">${t('mh.noMatch')}</div>`;
+  if (!list.length) return `${met}${summaryHtml(picked.length ? picked : games, { player: true, f: plv.mf })}<div class="mh-empty">${t('mh.noMatch')}</div>`;
   const shown = list.slice(0, plv.show);
   plv.shown = shown;
   const more = list.length > shown.length ? `<div class="mh-more"><button class="btn" data-plmore>${t('mh.showMore', { n: Math.min(40, list.length - shown.length) })}</button>`
     + `<button class="btn" data-plall>${t('mh.showAll', { n: num(list.length) })}</button></div>` : '';
-  return `${met}${summaryHtml(list, { player: true })}<div class="pl-mh">${shown.map(g => gameRow(g, assets || {})).join('')}</div>${more}`;
+  return `${met}${summaryHtml(list, { player: true, f: plv.mf })}<div class="pl-mh">${shown.map(g => gameRow(g, assets || {})).join('')}</div>${more}`;
 }
 
 $('viewPlayer').addEventListener('change', e => {
@@ -247,6 +262,20 @@ $('viewPlayer').addEventListener('click', e => {
   // the match list: more rows, only the games with you, a game unfolded, a record's game
   if (e.target.closest('[data-plmore]')) { plv.show += 40; return renderPlayer(); }
   if (e.target.closest('[data-plall]')) { plv.show = Infinity; return renderPlayer(); }
+  const mq = e.target.closest('[data-plmq]');
+  if (mq) {
+    const k = mq.dataset.plmq;
+    if (!k) plv.mq.clear(); else if (plv.mq.has(k)) plv.mq.delete(k); else plv.mq.add(k);
+    plv.show = 40;
+    return renderPlayer();
+  }
+  const mo = e.target.closest('#plBody [data-mhmore], #plBody [data-mhless]');
+  if (mo) { const k = mo.dataset.mhmore || mo.dataset.mhless; mh.more[k] = mo.dataset.mhmore ? (mh.more[k] || 5) + 5 : 5; return renderPlayer(); }
+  // "Most played" and "Played with" of the match list: only those games (again: all)
+  const mc = e.target.closest('#plBody [data-mhchamp]');
+  if (mc) { const c = +mc.dataset.mhchamp; plv.mf.champ = plv.mf.champ === c ? 0 : c; plv.show = 40; return renderPlayer(); }
+  const md = e.target.closest('#plBody [data-mhduo]');
+  if (md) { const d = md.dataset.mhduo; plv.mf.with = plv.mf.with === d ? '' : d; plv.show = 40; return renderPlayer(); }
   const wy = e.target.closest('[data-plwith]');
   if (wy) { plv.withYou = !!wy.dataset.plwith; plv.show = 40; return renderPlayer(); }
   if (e.target.closest('[data-mast-all]')) { mast.all = true; return renderPlayer(); }
@@ -260,7 +289,7 @@ $('viewPlayer').addEventListener('click', e => {
   }
   // a game from their match list only (no details stored): nothing to unfold
   const mr = e.target.closest('#plBody .mh-row:not(.lite)');
-  if (mr && !e.target.closest('[data-player], [data-pin], [data-goto], button, a, input, select, .mh-det')) {
+  if (mr && !e.target.closest('[data-player], [data-pin], [data-goto], [data-mhchamp], [data-mhduo], button, a, input, select, .mh-det')) {
     const id = mr.dataset.gid;
     if (mh.open.has(id)) mh.open.delete(id); else mh.open.add(id);
     return renderPlayer();

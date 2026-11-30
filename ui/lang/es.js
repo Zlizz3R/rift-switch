@@ -104,7 +104,7 @@
     'mm.text': "El Riot Client tiene la sesión de {rc}, pero League se está ejecutando como {lol}.", 'mm.fix': "Reiniciar League como {name}", 'mm.later': "No durante la selección o una partida: después.", 'mm.other': "otra cuenta", 'mm.started': "League se reinicia con la cuenta del Riot Client.",
     'sw.play_update': "League se está actualizando: Jugar justo después",
     'add.safe': "Se guarda solo en este PC, cifrado para tu usuario de Windows. Nunca se envía a ningún sitio: Rift Switch solo lo escribe por ti en el Riot Client.",
-    'dash.peak': "Pico de temporada", 'dash.peakSeen': "más alto visto", 'dash.lastSeason': "temporada pasada {r}", 'p.peak': "pico de temporada {r}", 'mh.duos': "Jugado con", 'mh.duosT': "Compañeros en 2 o más de estas partidas: partidas juntos y tu winrate con ellos",
+    'dash.peak': "Pico de temporada", 'dash.peakSeen': "más alto visto", 'dash.lastSeason': "temporada pasada {r}", 'p.peak': "pico de temporada {r}", 'mh.duos': "Jugado con", 'mh.duosT': "Compañeros de 2 o más de estas partidas: partidas juntos y tu tasa de victorias con ellos – clic: solo las partidas con ellos",
     'app.tagline': "El compañero local multicuenta para League of Legends.", 'first.title': "¿Iniciar con Windows?", 'first.text': "Así rangos, LP y partidas se mantienen al día e iniciar sesión está a un clic. Puedes cambiarlo cuando quieras en los ajustes.", 'first.tray': "Sí, en silencio en la bandeja", 'first.trayT': "Sin ventana al iniciar: unos 8 MB de memoria hasta que la abras.", 'first.window': "Sí, con la ventana", 'first.windowT': "Abre Rift Switch nada más iniciar sesión en Windows.", 'first.no': "No", 'first.noT': "Abre Rift Switch tú mismo cuando lo necesites.", 'first.doneTray': "Rift Switch ahora se inicia con Windows, en la bandeja.", 'first.doneWindow': "Rift Switch ahora se inicia con Windows.",
     'sw.hands': "No hagas clic en nada ahora: estoy escribiendo tu acceso.", 'login.interrupted': "Inicio de sesión interrumpido", 'login.retry': "Volver a iniciar sesión",
     'mh.time': "jugado", 'mh.timeT': "Tiempo en las partidas mostradas (por su duración)", 'mh.perAccount': "Por cuenta", 'mh.perAccountT': "Clic: solo las partidas de esta cuenta",
@@ -1109,6 +1109,12 @@
     'st.obj.E': "el Dragón Ancestral",
     'st.obj.B': "el Barón Nashor",
     'st.obj.A': "Atakhan",
+    'mh.sShort': "Partidas más cortas",
+    'mh.sScoreHi': "Puntuación más alta",
+    'mh.sScoreLo': "Puntuación más baja",
+    'pos.fill': "Relleno",
+    'rank.placing': "Clasificatorias {n}/{of}",
+    'dash.peakBefore': "antes de las clasificatorias",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).es = L;

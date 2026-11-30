@@ -91,6 +91,15 @@ test('player page: rank, then the Overview tabs for any player – performance, 
     assert.match(app.$('#plBody .pl-with').textContent, /Never in one of your stored games/);
     await app.click(app.$('#plBody .mh-row .mh-meta'));
     assert.equal(app.$('#plBody .mh-det'), null);
+    // the own match history's queue bar (not the Overview's scope): Solo/Duo has all 12, ARAM none
+    assert.equal(app.$('#plBody [data-plq]'), null);
+    assert.deepEqual(app.$$('#plBody [data-plmq]').map(b => b.textContent).slice(0, 3), ['All', 'Solo/Duo', 'Flex']);
+    await app.click('#plBody [data-plmq="aram"]');
+    assert.equal(app.$$('#plBody .mh-row').length, 0);
+    await app.click('#plBody [data-plmq="solo"]');
+    assert.equal(app.$$('#plBody .mh-row').length, 12, 'ARAM or Solo/Duo');
+    await app.click('#plBody [data-plmq=""]');
+    // only one champion: no "Most played" list to pick from
     // Seasons: what the client tells and his stored games – nothing typed in by you
     await app.click('[data-pltab="seasons"]');
     assert.match(app.$('#plBody .ss-acc').textContent, /From the client[\s\S]*From stored games/);

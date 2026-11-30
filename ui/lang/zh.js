@@ -100,7 +100,7 @@
     'mm.text': "Riot Client 登录的是 {rc}，但 League 运行的是 {lol}。", 'mm.fix': "以 {name} 重启 League", 'mm.later': "英雄选择或对局中不可——结束后再试。", 'mm.other': "另一个账号", 'mm.started': "League 正以 Riot Client 的账号重启。",
     'sw.play_update': "League 正在更新——更新完成后立即开始",
     'add.safe': "仅保存在此电脑上，并为你的 Windows 用户加密。绝不会发送到任何地方——Rift Switch 只会替你输入到 Riot Client 中。",
-    'dash.peak': "赛季最高", 'dash.peakSeen': "记录中最高", 'dash.lastSeason': "上赛季 {r}", 'p.peak': "赛季最高 {r}", 'mh.duos': "一起玩过", 'mh.duosT': "在这些对局中同队 2 次以上的队友：共同对局数和与其一起的胜率",
+    'dash.peak': "赛季最高", 'dash.peakSeen': "记录中最高", 'dash.lastSeason': "上赛季 {r}", 'p.peak': "赛季最高 {r}", 'mh.duos': "一起玩过", 'mh.duosT': "在其中 2 场或以上对局中的队友：共同对局数和与其一起时的胜率 —— 点击：只看与其一起的对局",
     'app.tagline': "本地的英雄联盟多账号助手。", 'first.title': "随 Windows 启动？", 'first.text': "这样段位、LP 和对局会保持最新，登录只需一次点击。可随时在设置中更改。", 'first.tray': "是，在托盘中静默运行", 'first.trayT': "启动时不开窗口——打开前约占 8 MB 内存。", 'first.window': "是，并打开窗口", 'first.windowT': "登录 Windows 后立即打开 Rift Switch。", 'first.no': "否", 'first.noT': "需要时自行启动 Rift Switch。", 'first.doneTray': "Rift Switch 现在会随 Windows 在托盘中启动。", 'first.doneWindow': "Rift Switch 现在会随 Windows 启动。",
     'sw.hands': "请勿点击任何内容——正在输入你的登录信息。", 'login.interrupted': "登录被中断", 'login.retry': "重新登录",
     'mh.time': "游戏时长", 'mh.timeT': "所示对局的总时长（按对局时长计算）", 'mh.perAccount': "按账号", 'mh.perAccountT': "点击：只看该账号的对局",
@@ -1105,6 +1105,12 @@
     'st.obj.E': "远古龙",
     'st.obj.B': "纳什男爵",
     'st.obj.A': "阿塔坎",
+    'mh.sShort': "最短的对局",
+    'mh.sScoreHi': "评分最高",
+    'mh.sScoreLo': "评分最低",
+    'pos.fill': "补位",
+    'rank.placing': "定级赛 {n}/{of}",
+    'dash.peakBefore': "定级赛之前",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;

@@ -14,7 +14,7 @@
   const dayStart = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : null; };
 
   // f: { range: 'all'|'today'|'7'|'30'|'90'|'custom', from: 'YYYY-MM-DD', to: 'YYYY-MM-DD', result: ''|'win'|'loss', champ: id, minKills, maxDeaths,
-  //      minKda, minMulti, sort: 'new'|'kda'|'kills'|'deaths'|'dmg'|'cs'|'long' }
+  //      minKda, minMulti, with: teammate puuid, sort: 'new'|'kda'|'kills'|'deaths'|'dmg'|'cs'|'long'|'short'|'scoreHi'|'scoreLo' }
   // the time window of a range filter: [from, to) in ms. Also used by the Overview (perfmath.js).
   // 'y2026': that calendar year (the season, roughly – exact season dates come with past seasons).
   function rangeBounds(f = {}, now = Date.now()) {
@@ -47,6 +47,8 @@
       if (maxD != null && p.d > maxD) return false;
       if (minKda != null && kda(p) < minKda) return false;
       if (minMulti && (p.multi || 0) < minMulti) return false;
+      // with: a teammate's puuid – only the games with them on the own team
+      if (f.with && !g.players.some(o => o !== p && o.puuid === f.with && o.team === p.team)) return false;
       return true;
     });
     const by = {
@@ -56,8 +58,26 @@
       dmg: (a, b) => me(b).dmg - me(a).dmg,
       cs: (a, b) => csMin(me(b), b) - csMin(me(a), a),
       long: (a, b) => b.dur - a.dur,
+      // remakes and games without a length last
+      short: (a, b) => (a.dur > 0 ? a.dur : 1e9) - (b.dur > 0 ? b.dur : 1e9),
+      // the score (0–10) of the own player; games without one (list-only, remakes) last either way
+      scoreHi: (a, b) => (score(b) ?? -1) - (score(a) ?? -1),
+      scoreLo: (a, b) => (score(a) ?? 99) - (score(b) ?? 99),
     }[f.sort];
     return out.sort((a, b) => (by && by(a, b)) || b.t - a.t);
+  }
+  // the own player's score in a game (ui/mvp.js), worked out once per game object
+  const scores = new WeakMap();
+  function score(g) {
+    if (scores.has(g)) return scores.get(g);
+    let v = null;
+    const Mv = typeof module !== 'undefined' && module.exports ? require('./mvp.js') : root.Mvp;
+    if (Mv && !g.lite && !St.isRemake(g) && g.players && g.players.length > 1) {
+      const i = g.players.indexOf(me(g));
+      if (i >= 0) v = Mv.placements(g).rating(i);
+    }
+    scores.set(g, v);
+    return v;
   }
 
   // totals and records of a list of games (remakes left out; each game once, with its first own account)
@@ -139,7 +159,7 @@
     return { win: first, n };
   }
 
-  const api = { dayStart, rangeBounds, filterGames, summarize, streakOf, kda, me };
+  const api = { dayStart, rangeBounds, filterGames, summarize, streakOf, kda, me, score };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MatchFilter = api;
 })(typeof window !== 'undefined' ? window : this);

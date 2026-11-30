@@ -1206,9 +1206,9 @@ li.now .sw-dot { border-color: var(--gold); border-top-color: transparent; anima
 .dash-stats .stat small { font-size: 12px; color: var(--muted); font-weight: 500; margin-left: 4px; }
 .dash-stats .stat.up b { color: #4cc38a; } .dash-stats .stat.down b { color: #e5737a; }
 .dash-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
-.dash-frame { display: grid; grid-template-columns: 30px 1fr; row-gap: 6px; }
+.dash-frame { display: grid; grid-template-columns: 84px 1fr; row-gap: 6px; }
 .dash-y, .dash-x { position: relative; font-size: 10.5px; font-weight: 600; }
-.dash-y span { position: absolute; right: 6px; transform: translateY(-50%); }
+.dash-y span { position: absolute; right: 6px; transform: translateY(-50%); white-space: nowrap; }
 .dash-x { height: 14px; color: #566079; font-weight: 400; }
 .dash-x span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .dash-x span:first-child { transform: none; } .dash-x span:last-child { transform: translateX(-100%); }

@@ -11,9 +11,10 @@ const DASH_QUEUES = [['solo', 'Solo/Duo', ''], ['flex', 'Flex', '7 5'], ['r5', '
 const dashQName = q => (DASH_QUEUES.find(x => x[0] === q) || [q, q])[1];
 const dashGoal = (a, q) => (q === 'solo' ? a.goal : (a.goals || {})[q]) || null;
 
+// the rank of a score, written out like everywhere else ("Bronze IV", "Master+") – no "B4"
 const shortRank = v => {
   const r = RankMath.scoreToRank(v);
-  return r.plus ? 'M+' : TIER_SHORT[r.tier] + (4 - DIVS.indexOf(r.division));
+  return r.plus ? tierName('MASTER') + '+' : tierName(r.tier) + ' ' + r.division;
 };
 const rankText = v => {
   if (v >= 2800) return `${tierName('MASTER')}+ ${v - 2800} LP`;
@@ -140,7 +141,8 @@ function peakCell(r) {
     return `${esc(tierName(q.peak.tier) + (apex ? '' : ' ' + q.peak.division))}${q.lastSeason && q.lastSeason.tier ? `<small>${esc(t('dash.lastSeason', { r: tierName(q.lastSeason.tier) + (APEX.includes(q.lastSeason.tier) ? '' : ' ' + q.lastSeason.division) }))}</small>` : ''}`;
   }
   const seen = r.pts.filter(p => p.t >= dash.t0).map(p => p.v);
-  return seen.length ? `${esc(shortRank(Math.max(...seen)))}<small>${t('dash.peakSeen')}</small>` : '–';
+  // in the placements the client knows no peak yet: what is seen is the rank before them
+  return seen.length ? `${esc(shortRank(Math.max(...seen)))}<small>${t(placingText(r.a, r.q) ? 'dash.peakBefore' : 'dash.peakSeen')}</small>` : '–';
 }
 function goalCell(r) {
   const g = r.goal, gs = goalScore(g);
@@ -217,7 +219,7 @@ function renderDash() {
       const idle = decayWarning(r.a);
       return `<tr data-dacc="${esc(r.a.puuid)}">
         <td><span class="dash-name"><i style="background:${r.color}"></i>${esc(dispName(r.a))}</span>${dash.qs.size > 1 ? `<small>${esc(dashQName(r.q))}</small>` : ''}</td>
-        <td>${r.cur != null ? esc(rankText(r.cur)) : `<i class="muted">${t('tile.unranked')}</i>`}</td>
+        <td>${r.cur != null ? esc(rankText(r.cur)) : `<i class="muted">${esc(placingText(r.a, r.q) || t('tile.unranked'))}</i>`}</td>
         <td>${peakCell(r)}</td>
         <td>${r.n ? `${r.wins}–${r.losses}` : '–'}</td>
         <td class="${r.n && r.wins / r.n >= 0.5 ? 'up' : r.n ? 'down' : ''}">${r.n ? Stats.winPct(r.wins, r.n) + ' %' : '–'}</td>

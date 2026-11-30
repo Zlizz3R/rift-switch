@@ -8,7 +8,7 @@ const MODE_NAMES = { CHERRY: 'Arena', KIWI: 'ARAM: Mayhem', STRAWBERRY: 'Swarm',
   ONEFORALL: 'One for All', NEXUSBLITZ: 'Nexus Blitz', ULTBOOK: 'Ultimate Spellbook', TUTORIAL: 'Tutorial', PRACTICETOOL: 'Practice Tool' };
 const NORMAL_QUEUES = [400, 430, 480, 490];
 const MULTI = { 2: 'mh.double', 3: 'mh.triple', 4: 'mh.quadra', 5: 'mh.penta' };
-const MH_DEFAULT = { from: '', to: '', range: 'all', result: '', champ: 0, sort: 'new', minKills: '', maxDeaths: '', minKda: '', minMulti: '' };
+const MH_DEFAULT = { from: '', to: '', range: 'all', result: '', champ: 0, sort: 'new', minKills: '', maxDeaths: '', minKda: '', minMulti: '', with: '' };
 // tier -> short chip text and colour
 const TIER_SHORT = { IRON: 'I', BRONZE: 'B', SILVER: 'S', GOLD: 'G', PLATINUM: 'P', EMERALD: 'E', DIAMOND: 'D', MASTER: 'M', GRANDMASTER: 'GM', CHALLENGER: 'C' };
 const ROMAN = { I: 1, II: 2, III: 3, IV: 4 };
@@ -528,9 +528,11 @@ function playTime(sec) {
   const m = Math.round(sec / 60);
   return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
 }
-// opts.player: another player's list – no filters there (champions and multikills only to read)
+// opts.player: another player's list – multikills only to read, no accounts; opts.f: the filter
+// whose champion and teammate are marked (the player page's own, else the match history's)
 function summaryHtml(list, opts = {}) {
   const pl = !!opts.player;
+  const mf = opts.f || mh.f;
   const s = MatchFilter.summarize(list, 1000);
   if (!s) return '';
   // 5 of each list, "+5" shows five more, "less" goes back to 5
@@ -571,13 +573,13 @@ function summaryHtml(list, opts = {}) {
       ${acc && acc.iconId != null && !hides('icon') ? `<img src="${iconUrl(acc.iconId)}" alt="">` : ''}<span class="mh-ch-n">${esc(acc ? dispName(acc) : '?')}</span>
       <b>${a.games}</b><span class="${a.winrate >= 50 ? 'good' : 'bad'}">${a.winrate}% WR</span><span class="muted">${a.share}%</span><span class="muted">⏱ ${playTime(a.time)}</span></button>`;
     }).join('')}${more('acc', s.accounts)}</div>` : ''}
-    ${s.duos.length && !pl ? `<div class="mh-champs mh-duos"><span class="mh-ch-t">${t('mh.duos')}</span>${cut('duo', s.duos).map(d => `<span class="mh-ch" title="${esc(t('mh.duosT'))}">
+    ${s.duos.length ? `<div class="mh-champs mh-duos"><span class="mh-ch-t">${t('mh.duos')}</span>${cut('duo', s.duos).map(d => `<button class="mh-ch${mf.with === d.puuid ? ' on' : ''}" data-mhduo="${esc(d.puuid)}" title="${esc(t('mh.duosT'))}">
       <img src="${CHAMP_ICON(d.champ)}" alt=""><span class="mh-ch-n">${esc(S.accounts.some(a => a.puuid === d.puuid) ? dispName(S.accounts.find(a => a.puuid === d.puuid)) : d.name)}</span>
-      <b>${d.games}</b><span class="${d.winrate >= 50 ? 'good' : 'bad'}">${d.winrate}% WR</span></span>`).join('')}${more('duo', s.duos)}</div>` : ''}
-    ${(s.champs.length > 1 || (!pl && mh.f.champ)) ? `<div class="mh-champs"><span class="mh-ch-t">${t('mh.topChamps')}</span>${cut('champ', s.champs).map(c => `<${pl ? 'span' : 'button'} class="mh-ch${!pl && mh.f.champ === c.champ ? ' on' : ''}"${pl ? '' : ` data-mhchamp="${c.champ}" title="${esc(t('mh.topChampT'))}"`}>
+      <b>${d.games}</b><span class="${d.winrate >= 50 ? 'good' : 'bad'}">${d.winrate}% WR</span></button>`).join('')}${more('duo', s.duos)}</div>` : ''}
+    ${(s.champs.length > 1 || mf.champ) ? `<div class="mh-champs"><span class="mh-ch-t">${t('mh.topChamps')}</span>${cut('champ', s.champs).map(c => `<button class="mh-ch${mf.champ === c.champ ? ' on' : ''}" data-mhchamp="${c.champ}" title="${esc(t('mh.topChampT'))}">
       <img src="${CHAMP_ICON(c.champ)}" alt=""><span class="mh-ch-n">${esc(champName(c.champ) || '#' + c.champ)}</span>
       <b>${c.games}</b><span class="${c.winrate >= 50 ? 'good' : 'bad'}">${c.winrate}% WR</span><span class="muted">${c.playrate}% ${t('mh.playrate')}</span>
-      <span class="muted">${c.kda == null ? t('mh.perfect') : c.kda.toFixed(1) + ' KDA'}</span></${pl ? 'span' : 'button'}>`).join('')}${pl ? '' : more('champ', s.champs)}</div>` : ''}
+      <span class="muted">${c.kda == null ? t('mh.perfect') : c.kda.toFixed(1) + ' KDA'}</span></button>`).join('')}${more('champ', s.champs)}</div>` : ''}
     <div class="mh-recs">
       ${mode ? `<span class="mh-rec-scope">${esc(t('mh.recScope', { n: num(mode[1]), mode: modeName }))}</span>` : ''}
       ${rec('kills', t('mh.recKills'), r.kills, r.kills && r.kills.p.k)}
@@ -752,6 +754,9 @@ $('viewMatches').addEventListener('click', e => {
   if (ac) { ovToggle(ac.dataset.mhacc, true); return; }
   const ch = e.target.closest('[data-mhchamp]');
   if (ch) { const id = +ch.dataset.mhchamp; setFilter({ champ: mh.f.champ === id ? 0 : id }); return; }
+  // a teammate of "Played with": only the games with them (again: all games)
+  const du = e.target.closest('[data-mhduo]');
+  if (du) { const id = du.dataset.mhduo; setFilter({ with: mh.f.with === id ? '' : id }); return; }
   const pin = e.target.closest('[data-pin]');
   if (pin) {
     if (pin.dataset.pin === 'ids' || mh.pinIds) { mh.pinIds = null; mh.pin = pin.dataset.pin === 'ids' ? 0 : Number(pin.dataset.pin); renderMatches(); return; }
@@ -768,7 +773,7 @@ $('viewMatches').addEventListener('click', e => {
   if (row) { row.scrollIntoView({ behavior: 'smooth', block: 'center' }); row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 1200); }
 });
 $('mhList').addEventListener('click', e => {
-  if (e.target.closest('[data-player], [data-pin], [data-goto], [data-mhchamp], [data-mhacc], button, a, input, .mh-det')) return;
+  if (e.target.closest('[data-player], [data-pin], [data-goto], [data-mhchamp], [data-mhacc], [data-mhduo], button, a, input, .mh-det')) return;
   const row = e.target.closest('.mh-row');
   if (!row) return;
   const id = row.dataset.gid;
