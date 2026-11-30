@@ -124,6 +124,7 @@ into one category.
 - **7 / 30 / 90 days or everything** – ranked games, wins and losses, LP won or lost and the best climb, for all
   accounts together and for each one.
 - **A goal per account and queue** (e.g. Diamond II) with a progress bar and the LP still to go.
+- **Placements**: an account in them says so ("Placements 2/5") instead of "Unranked".
 - **Key figures** across all accounts (games, win rate, LP, best climb, most played champion, busiest account) and each
   account's **season peak** and last season's rank, straight from the client.
 
@@ -163,7 +164,8 @@ into one category.
   finalist, carry of the team, kill leader, always in on it, Arena specialist, damage dealer, survivor, wingman,
   frontliner, healing machine, gold machine, iron skin, true damage dealer, champion collector …), each measured
   against the games of the other players in that mode – also on Live's cards in an ARAM or Arena game.
-  Other players (Live, the player page) only get what speaks for them – the things to work on are for your own accounts.
+  Other players (Live, the player page) only get what speaks for them – the things to work on are for your own accounts;
+  an enemy on Live may carry "Smurf?" (a low level with ranked games).
 - **Map** – Summoner's Rift, ARAM's map (its one lane from base to base: own base, own towers, the middle, enemy
   towers, enemy base) or Arena (*All arenas* on top of each other, or one of its seven; a switch when the games are
   on more than one map) – where you kill, die
@@ -199,15 +201,17 @@ A tab of the Overview – its accounts are the Overview's chips.
   with every Load – and it **loads by itself** when an account signs in (Settings → Logging in; once per account in
   30 minutes, never while queueing, in champion select or a game). Your own games also keep the client's raw data (gzip, up to 2 × 100 MB); other players'
   games (from Live) stay 30 days – a year in their short form from the match list – and at most 1 GB (Settings → Data: 500 MB to 5 GB).
-- **Filters**: account, any combination of queues, time or your own dates, wins/losses, champion, sorting, and more
-  (kills, deaths, KDA, multikills). The summary above the list counts what the filters show: win rate, KDA, CS/min,
+- **Filters**: account, any combination of queues (Swiftplay is one of its own), time or your own dates, wins/losses,
+  champion, sorting (also the shortest games and your score, highest or lowest), and more (kills, deaths, KDA,
+  multikills). The summary above the list counts what the filters show: win rate, KDA, CS/min,
   damage, time played, the usual game length, days played and the busiest weekday, streaks and records.
 - **Most played**: your top five champions, games and **play time per account**, and the teammates you played with
-  most – each with its win rate. **Clash** and **Custom** games have their own filters.
+  most – each with its win rate; a click on a champion or a teammate shows only those games. The **role quest's item**
+  (the ADC's boots, the top's Teleport …) has a slot of its own and settles the position of a game for certain. **Clash** and **Custom** games have their own filters.
 - **Click a name** (here, on Live or after a game): the **player page** – the same page as your own Overview for any
   player, from their 200 newest games (first every game's details, then the timelines): *Performance* (key figures,
   traits, champions, roles, play profile, map – by queue and role), *Traits*, *Mastery* (their points and the play
-  time behind them), *Match history* (the games with you on top) and *Seasons* – with *Open with* (op.gg …). League
+  time behind them), *Match history* (the games with you on top, the same queue bar, champions and premades to click) and *Seasons* – with *Open with* (op.gg …). League
   seemed closed? *Try again* asks at once. **Back / forward** arrows in the title
   bar (also Alt+← / Alt+→ and the mouse's side buttons) go through the pages like a browser. The **search** in the
   Overview's head (Ctrl+K) finds anyone: suggestions from everyone in your games, any other Riot ID looked up through
@@ -266,8 +270,9 @@ once, by month for half a year (this and last month count fully). It grows with 
 open. In champion select the enemy picks appear as pictures – Riot hides their positions, so the app marks the
 likely laner (all five placed together). Your pool is ranked against him by the **matchups in the stored games** (every
 game with all ten players: who met whom on this lane, and who won), with the number of games – plus your own record
-against him and your win rate on each champion. Nothing is fetched from websites; *counterstats.net ↗* opens that
-site in your browser if you want a second opinion.
+against him and your win rate on each champion. Nothing is fetched from websites; *Lolalytics ↗* (your champion – or any pick of your pool –
+against him, the last 30 days, the enemy on your lane) and *counterstats.net ↗* open those sites in your browser if you
+want a second opinion.
 </details>
 
 ### 🔧 Tools & settings
