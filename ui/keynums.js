@@ -26,6 +26,16 @@
     St.eachKill(g, (s, by, victim) => { if (by === i && victim >= 0) { t = s; return true; } return false; });
     return t;
   }
+  // the own first death of the game (seconds); null without kills stored or without a death
+  function firstDeath(g, p) {
+    const i = g.players.indexOf(p);
+    let t = null;
+    St.eachKill(g, (s, by, victim) => { if (victim === i) { t = s; return true; } return false; });
+    return t;
+  }
+  // the longest stretch alive: a game without a death is alive all through (Riot's own figure is 0
+  // there – and with deaths it is the longest of the stretches, also the one after the last death)
+  const alive = (g, p) => (p.d === 0 && g.dur > 0 ? g.dur : pos(xv(p, 'alive')));
   // the team gold furthest behind in a game that was won (a comeback), null otherwise
   function comeback(g, p) {
     if (!p.win) return null;
@@ -50,7 +60,7 @@
     { id: 'stomp', best: 'max', fmt: 'gold', modes: RIFT, get: (g, p) => pos(St.goldDiffAt(g, p, 15)) },
     { id: 'csMin', best: 'max', fmt: 'dec1', modes: NO_ARENA, get: (g, p) => (g.dur > 0 ? pos(St.csMin(g, p)) : null) },
     { id: 'vis', best: 'max', fmt: 'int', modes: RIFT, get: (g, p) => pos(p.vis) },
-    { id: 'alive', best: 'max', fmt: 'time', modes: ALL, get: (g, p) => pos(xv(p, 'alive')) },
+    { id: 'alive', best: 'max', fmt: 'time', modes: ALL, get: alive },
     // behind "All"
     { id: 'deaths', best: 'max', fmt: 'int', modes: ALL, neg: true, get: (g, p) => pos(p.d) },
     { id: 'kp', best: 'max', fmt: 'pct', modes: NO_ARENA, get: (g, p) => pos(St.kp(g, p)) },
@@ -73,7 +83,7 @@
     { id: 'shield', best: 'max', fmt: 'big', modes: ALL, get: (g, p) => pos(xv(p, 'shield')) },
     { id: 'crit', best: 'max', fmt: 'int', modes: ALL, get: (g, p) => pos(xv(p, 'crit')) },
     { id: 'dead', best: 'min', fmt: 'time', modes: ALL, get: (g, p) => (late(g) ? xv(p, 'dead') || 0 : null) },
-    { id: 'aliveShort', best: 'min', fmt: 'time', modes: ALL, neg: true, get: (g, p) => (late(g) ? pos(xv(p, 'alive')) : null) },
+    { id: 'firstDeath', best: 'min', fmt: 'time', modes: NO_ARENA, neg: true, get: firstDeath },
     { id: 'leastDmg', best: 'min', fmt: 'big', modes: ALL, neg: true, get: (g, p) => (Number.isFinite(p.dmg) ? p.dmg : null) },
     { id: 'long', best: 'max', fmt: 'time', modes: ALL, get: g => pos(g.dur) },
     { id: 'short', best: 'min', fmt: 'time', modes: ALL, get: g => pos(g.dur) },

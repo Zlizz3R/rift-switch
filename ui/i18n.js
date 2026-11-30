@@ -1181,7 +1181,7 @@
     'kn.vis': "Highest vision score",
     'kn.vis.t': "The game with the highest vision score",
     'kn.alive': "Longest time alive",
-    'kn.alive.t': "The longest stretch without dying in one game",
+    'kn.alive.t': "The longest stretch without dying in one game – a game without a death counts whole",
     'kn.deaths': "Most deaths",
     'kn.deaths.t': "The game with the most deaths",
     'kn.kp': "Highest kill participation",
@@ -1224,8 +1224,6 @@
     'kn.crit.t': "The biggest single critical strike",
     'kn.dead': "Least time dead",
     'kn.dead.t': "The game with the least time spent dead",
-    'kn.aliveShort': "Shortest time alive",
-    'kn.aliveShort.t': "The shortest longest stretch alive in a game",
     'kn.leastDmg': "Least damage",
     'kn.leastDmg.t': "The game with the least damage to champions",
     'kn.long': "Longest game",
@@ -1235,6 +1233,11 @@
     'kn.shortWin': "Fastest win",
     'kn.shortWin.t': "The fastest win",
     'kn.all': "All records ({n})",
+    'kn.firstDeath': "Earliest death",
+    'kn.firstDeath.t': "Your own first death, earliest in a game (minute:second)",
+    'km.kill': "{t} – killed {champ}",
+    'km.death': "{t} – killed by {champ}",
+    'km.deathX': "{t} – died (tower, minions or a monster)",
   };
 
   const de = {
@@ -2399,7 +2402,7 @@
     'kn.vis': "Höchster Vision Score",
     'kn.vis.t': "Das Spiel mit dem höchsten Vision Score",
     'kn.alive': "Längste Zeit am Leben",
-    'kn.alive.t': "Die längste Zeit ohne Tod in einem Spiel",
+    'kn.alive.t': "Die längste Zeit ohne Tod in einem Spiel – ein Spiel ohne Tod zählt ganz",
     'kn.deaths': "Meiste Tode",
     'kn.deaths.t': "Das Spiel mit den meisten Toden",
     'kn.kp': "Höchste Kill-Beteiligung",
@@ -2442,8 +2445,6 @@
     'kn.crit.t': "Der größte einzelne kritische Treffer",
     'kn.dead': "Wenigste Zeit tot",
     'kn.dead.t': "Das Spiel mit der wenigsten Zeit tot",
-    'kn.aliveShort': "Kürzeste Zeit am Leben",
-    'kn.aliveShort.t': "Die kürzeste längste Zeit am Leben in einem Spiel",
     'kn.leastDmg': "Wenigster Schaden",
     'kn.leastDmg.t': "Das Spiel mit dem wenigsten Schaden an Champions",
     'kn.long': "Längstes Spiel",
@@ -2453,6 +2454,11 @@
     'kn.shortWin': "Schnellster Sieg",
     'kn.shortWin.t': "Der schnellste Sieg",
     'kn.all': "Alle Rekorde ({n})",
+    'kn.firstDeath': "Frühester Tod",
+    'kn.firstDeath.t': "Dein eigener erster Tod, am frühesten im Spiel (Minute:Sekunde)",
+    'km.kill': "{t} – {champ} getötet",
+    'km.death': "{t} – von {champ} getötet",
+    'km.deathX': "{t} – gestorben (Turm, Vasallen oder ein Monster)",
   };
 
   // further languages: one file each in src/lang/ (missing keys fall back to English)

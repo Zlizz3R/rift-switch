@@ -1131,7 +1131,7 @@
     'kn.vis': "最高视野得分",
     'kn.vis.t': "视野得分最高的对局",
     'kn.alive': "最长存活时间",
-    'kn.alive.t': "一局中最长的不死时间",
+    'kn.alive.t': "一局中最长的不死时间——没有死亡的对局按整局计算",
     'kn.deaths': "最多死亡",
     'kn.deaths.t': "死亡最多的对局",
     'kn.kp': "最高参团率",
@@ -1174,8 +1174,6 @@
     'kn.crit.t': "单次最大暴击",
     'kn.dead': "死亡时间最短",
     'kn.dead.t': "死亡时间最短的对局",
-    'kn.aliveShort': "最短存活时间",
-    'kn.aliveShort.t': "一局中最长存活时间最短的一局",
     'kn.leastDmg': "最低伤害",
     'kn.leastDmg.t': "对英雄伤害最低的对局",
     'kn.long': "最长对局",
@@ -1185,6 +1183,11 @@
     'kn.shortWin': "最快胜利",
     'kn.shortWin.t': "最快的胜利",
     'kn.all': "全部纪录（{n}）",
+    'kn.firstDeath': "最早的死亡",
+    'kn.firstDeath.t': "你自己的首次死亡，在对局中最早（分:秒）",
+    'km.kill': "{t} – 击杀了 {champ}",
+    'km.death': "{t} – 被 {champ} 击杀",
+    'km.deathX': "{t} – 阵亡（防御塔、小兵或野怪）",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;

@@ -31,23 +31,41 @@ const k1 = n => (Math.abs(n) >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '')
 const sign = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + k1(Math.abs(n));
 // a lead over the game: above the middle line the left side is ahead, below the right side
 // (teams: blue / red; two players: gold / light blue). Hovering shows the lead at that minute.
-function diffChart(diff, id, cls) {
+// marks: { top, bottom } – rows of kills and deaths (killMarks) above and below the plot
+function diffChart(diff, id, cls, marks = {}) {
   const max = Math.max(1000, ...diff.map(Math.abs));
   const W = 600, H = 120, x = i => (i / Math.max(1, diff.length - 1)) * W, y = v => H / 2 - (v / max) * (H / 2 - 6);
   const pts = diff.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   const ms = [10, 15, 20, 25, 30, 35, 40].filter(m => m < diff.length);
   // minute labels as text under the chart (inside the stretched SVG they would be distorted)
   const labels = ms.map(m => `<span style="left:${(100 * m / Math.max(1, diff.length - 1)).toFixed(2)}%">${m}′</span>`).join('');
-  return `<div class="det-chart ${cls}">
+  return `<div class="det-chart ${cls}">${marks.top || ''}
     <div class="dc-plot" data-diff="${diff.join(',')}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${ms.map(m => `<line x1="${x(m)}" x2="${x(m)}" y1="0" y2="${H}" class="gl"/>`).join('')}
       <line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" class="zero"/>
       <clipPath id="up${id}"><rect x="0" y="0" width="${W}" height="${H / 2}"/></clipPath>
       <clipPath id="dn${id}"><rect x="0" y="${H / 2}" width="${W}" height="${H / 2}"/></clipPath>
       <polygon points="0,${H / 2} ${pts} ${W},${H / 2}" class="a-up" clip-path="url(#up${id})"/>
       <polygon points="0,${H / 2} ${pts} ${W},${H / 2}" class="a-dn" clip-path="url(#dn${id})"/>
-      <polyline points="${pts}" class="ln"/></svg><i class="dc-cur" hidden></i><span class="dc-tip" hidden></span></div>
+      <polyline points="${pts}" class="ln"/></svg><i class="dc-cur" hidden></i><span class="dc-tip" hidden></span></div>${marks.bottom || ''}
     <div class="det-mins">${labels}</div>
     <div class="det-scale"><span>±${k1(max)}</span><span>${t('det.goldEnd')}: ${sign(diff[diff.length - 1])}</span></div></div>`;
+}
+// a player's kills (crossed swords) and deaths (a skull) along a chart, at their second; pos(sec):
+// 0–100 % of the chart's width; side 'l' / 'r' / 'me': the colour (the player's line). Hovering one
+// says when and against whom. Not in the score's small window (too much there).
+const KM_SWORDS = '<svg viewBox="0 0 16 16"><path d="M2.5 2.5l8 8M13.5 2.5l-8 8M9 12.5l3.5-3.5M7 12.5L3.5 9M11.5 11.5l2 2M4.5 11.5l-2 2"/></svg>';
+const KM_SKULL = '<svg viewBox="0 0 16 16"><path class="hd" d="M8 1.8a5.4 5.4 0 0 0-5.4 5.4c0 1.8.9 3.2 2.2 4.1v2.4h6.4v-2.4c1.3-.9 2.2-2.3 2.2-4.1A5.4 5.4 0 0 0 8 1.8z"/><circle class="ey" cx="5.9" cy="7.4" r="1.3"/><circle class="ey" cx="10.1" cy="7.4" r="1.3"/><path class="ey" d="M7.3 10.4h1.4l-.7-1.3z"/></svg>';
+function killMarks(g, p, pos, side) {
+  const i = p ? g.players.indexOf(p) : -1;
+  if (i < 0 || !Stats.hasKills(g)) return '';
+  const ev = [];
+  Stats.eachKill(g, (s, by, v) => { if (v >= 0 && by === i) ev.push(['k', s, v]); else if (v === i) ev.push(['d', s, by]); return false; });
+  if (!ev.length) return '';
+  const nm = j => (g.players[j] ? champName(g.players[j].champ) || '?' : '');
+  return `<div class="km-row ${side}">${ev.map(([k, s, o]) => {
+    const tip = k === 'k' ? t('km.kill', { t: knTime(s), champ: nm(o) }) : o >= 0 ? t('km.death', { t: knTime(s), champ: nm(o) }) : t('km.deathX', { t: knTime(s) });
+    return `<i class="km ${k}" style="left:${Math.max(0, Math.min(100, pos(s))).toFixed(2)}%" title="${esc((p.name ? p.name + ' · ' : '') + tip)}">${k === 'k' ? KM_SWORDS : KM_SKULL}</i>`;
+  }).join('')}</div>`;
 }
 function goldChart(g, left) {
   // blue minus red (left minus right) team gold per minute
@@ -55,7 +73,10 @@ function goldChart(g, left) {
   const R = g.players.map((_, i) => i).filter(i => !L.includes(i));
   const sumAt = (m, ids) => ids.reduce((s, i) => s + (Stats.val(g.gold, m, i) || 0), 0);
   const diff = Array.from({ length: Stats.mins(g.gold) }, (_, m) => sumAt(m, L) - sumAt(m, R));
-  return diffChart(diff, 't' + g.id, 'team');
+  // your own kills and deaths (the player whose list this is) over the team's lead
+  const me = MatchFilter.me(g);
+  const pos = s => (100 * s) / 60 / Math.max(1, diff.length - 1);
+  return diffChart(diff, 't' + g.id, 'team', { top: killMarks(g, me, pos, 'me') });
 }
 // hover: a line and the lead at that minute
 document.addEventListener('mousemove', e => {
@@ -232,12 +253,14 @@ function scoreHtml(g, a, b, roles, mine) {
   const ms = [5, 10, 15, 20, 25, 30, 35, 40].filter(m => m - 1 < n - 1);
   const labels = ms.map(m => `<span style="left:${(100 * (m - 1) / Math.max(1, n - 1)).toFixed(2)}%">${m}′</span>`).join('');
   const end = (p, v, cls) => `<span class="${cls}">${esc(p.name || '?')} <b>${pgRate(v)}</b></span>`;
-  return `${pr.head}<div class="det-chart sc-chart">
+  // point j is minute j + 1: a second's place on that scale
+  const pos = s => (100 * (s / 60 - 1)) / Math.max(1, n - 1);
+  return `${pr.head}<div class="det-chart sc-chart">${killMarks(g, pr.P, pos, 'l')}
     <div class="sc-plot" data-a="${s1.join(',')}" data-b="${s2.join(',')}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
       ${ms.map(m => `<line x1="${x(m - 1)}" x2="${x(m - 1)}" y1="0" y2="${H}" class="gl"/>`).join('')}
       <line x1="0" x2="${W}" y1="${y(5)}" y2="${y(5)}" class="mid"/>
       <polyline points="${line(s2)}" class="ln2"/><polyline points="${line(s1)}" class="ln1"/></svg>
-      <span class="sc-axis"><i>10</i><i>5</i><i>0</i></span><i class="dc-cur" hidden></i><span class="dc-tip" hidden></span></div>
+      <span class="sc-axis"><i>10</i><i>5</i><i>0</i></span><i class="dc-cur" hidden></i><span class="dc-tip" hidden></span></div>${killMarks(g, pr.Q, pos, 'r')}
     <div class="det-mins">${labels}</div>
     <div class="det-scale sc-end"><span>${t('det.scoreEnd')}</span>${end(pr.P, s1[n - 1], 'l')}${end(pr.Q, s2[n - 1], 'r')}</div></div>
     <p class="fine">${t('det.scoreNote')}</p>`;
@@ -277,7 +300,8 @@ function compareHtml(g, a, b, roles, mine) {
   if (Stats.mins(g.gold) > 2) {
     const s1 = Stats.col(g.gold, i1).map(v => v || 0), s2 = Stats.col(g.gold, i2).map(v => v || 0);
     const at = m => `<span>${t('det.goldAt', { m })} <b class="${s1[m] > s2[m] ? 'up' : s1[m] < s2[m] ? 'down' : ''}">${sign(s1[m] - s2[m])}</b></span>`;
-    chart = `<div class="det-h cmp-gh">${t('det.goldLead', { a: esc(P.name || '?'), b: esc(Q.name || '?') })}</div>${diffChart(s1.map((v, i) => v - s2[i]), 'c' + g.id, 'cmp-chart')}
+    const pos = s => (100 * s) / 60 / Math.max(1, s1.length - 1);
+    chart = `<div class="det-h cmp-gh">${t('det.goldLead', { a: esc(P.name || '?'), b: esc(Q.name || '?') })}</div>${diffChart(s1.map((v, i) => v - s2[i]), 'c' + g.id, 'cmp-chart', { top: killMarks(g, P, pos, 'l'), bottom: killMarks(g, Q, pos, 'r') })}
       <div class="det-scale cmp-at">${[10, 15, 20].filter(m => m < s1.length).map(at).join('')}</div>`;
   }
   return `${pr.head}<div class="cmp-rows">${rows}</div>${chart}`;

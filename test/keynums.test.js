@@ -19,7 +19,8 @@ const byId = list => Object.fromEntries(list.map(x => [x.id, x]));
 test('key numbers: the best game for every figure, eight marked to show at once', () => {
   const games = [
     game(1, { k: 15, dmg: 40000, x: { alive: 1500, dead: 30, spree: 9 } }),
-    game(2, { k: 3, d: 0, a: 10, vis: 70, x: { alive: 300, dead: 0 } }, { dur: 1300 }),
+    // no death: alive the whole game (Riot says 0 or anything there)
+    game(2, { k: 3, d: 0, a: 10, vis: 70, x: { alive: 0, dead: 0 } }, { dur: 1300 }),
     game(3, { k: 1, d: 9, a: 0, dmg: 4000, win: false }, { dur: 2700 }),
   ];
   const r = byId(K.records(rows(games), 'sr'));
@@ -28,7 +29,8 @@ test('key numbers: the best game for every figure, eight marked to show at once'
   assert.equal(r.kda.g.id, '2', 'no death: perfect, above every KDA');
   assert.equal(r.vis.g.id, '2');
   assert.equal(r.alive.v, 1500);
-  assert.equal(r.aliveShort.v, 300);
+  assert.ok(!r.aliveShort, 'no "shortest longest stretch" any more');
+  assert.equal(r.firstDeath, undefined, 'no deaths stored with a time');
   assert.equal(r.dead.g.id, '2', 'no time dead at all');
   assert.equal(r.deaths.g.id, '3');
   assert.equal(r.leastDmg.g.id, '3');
@@ -41,7 +43,7 @@ test('key numbers: the best game for every figure, eight marked to show at once'
   assert.deepEqual(defs, ['score', 'kills', 'kda', 'dmg', 'csMin', 'vis', 'alive'], 'no lane stomp without a timeline');
   // another player: nothing that shows them up
   const others = byId(K.records(rows(games), 'sr', { others: true }));
-  assert.ok(!others.deaths && !others.leastDmg && !others.aliveShort && others.kills);
+  assert.ok(!others.deaths && !others.leastDmg && !others.firstDeath && others.kills);
   // a Summoner's Rift record isn't one in ARAM
   assert.ok(!byId(K.records(rows(games.map(g => ({ ...g, q: 450, mode: 'ARAM' }))), 'aram')).vis);
 });
@@ -51,7 +53,11 @@ test('key numbers: lane stomp, CS lead and the comeback come from the timeline',
   // gold per minute: me (0) far ahead of my lane opponent (5, the enemy top) at 15; my team 3,000 behind at 8, then won
   g.gold = Array.from({ length: 20 }, (_, m) => g.players.map((p, i) => (i === 0 ? 500 * m + (m >= 15 ? 4000 : 0) : i < 5 ? (m === 8 ? 400 * m - 750 : 400 * m) : 400 * m)));
   g.csm = Array.from({ length: 20 }, (_, m) => g.players.map((p, i) => (i === 0 ? 9 * m : 7 * m)));
+  // kills: [seconds, killer, victim, assists] – me (0) dies at 2:10 and 7:00, kills at 4:00
+  g.kills = [[130, 5, 0, []], [240, 0, 6, []], [420, 7, 0, []]];
   const r = byId(K.records(rows([g]), 'sr'));
+  assert.equal(r.firstDeath.v, 130);
+  assert.equal(r.firstKill.v, 240);
   assert.equal(r.stomp.v, 500 * 15 + 4000 - 400 * 15);
   assert.equal(r.csLead.v, 20);
   assert.ok(r.comeback && r.comeback.v > 0);

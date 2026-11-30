@@ -327,6 +327,18 @@ test('the score\'s window: a sentence about the game under the curve – a lead 
     assert.doesNotMatch(pop.textContent, /Lead lost/);
     assert.ok(!pop.querySelector('.sp-story p.bad'), 'nothing bad about another player');
     assert.ok(![...pop.querySelectorAll('.sp-who')].some(x => x.textContent === 'You'), 'another player is "Player"');
+    // kills and deaths: never in the small window – but along the score's chart in the details:
+    // me (player 0) killed at 5:00 (a skull) and killing at 15:00 (crossed swords)
+    assert.equal(pop.querySelector('.km'), null);
+    const sc = app.$('.mh-det .sc-chart');
+    const mine = sc.querySelector('.km-row.l');
+    assert.deepEqual([...mine.querySelectorAll('.km')].map(x => x.classList.contains('k') ? 'kill' : 'death'), ['death', 'kill']);
+    assert.match(mine.querySelector('.km.d').title, /5:00 – killed by/);
+    assert.ok(sc.querySelector('.km-row.r .km'), 'the other player below');
+    assert.ok(parseFloat(mine.querySelector('.km.k').style.left) > parseFloat(mine.querySelector('.km.d').style.left));
+    // the team's gold: my own kills and deaths above it
+    await app.click('.mh-det [data-sec="gold"]');
+    assert.equal(app.$$('.mh-det .det-chart.team .km-row.me .km').length, 2);
     // in German
     app.w.eval("S.settings.lang = 'de'");
     hover(app.$$('.mh-det .pg-row')[0].querySelector('.pg-pl'));

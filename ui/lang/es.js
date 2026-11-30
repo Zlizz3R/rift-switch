@@ -1135,7 +1135,7 @@
     'kn.vis': "Mayor puntuación de visión",
     'kn.vis.t': "La partida con la mayor puntuación de visión",
     'kn.alive': "Más tiempo con vida",
-    'kn.alive.t': "El tiempo más largo sin morir en una partida",
+    'kn.alive.t': "El tiempo más largo sin morir en una partida; una partida sin muertes cuenta entera",
     'kn.deaths': "Más muertes",
     'kn.deaths.t': "La partida con más muertes",
     'kn.kp': "Mayor participación en asesinatos",
@@ -1178,8 +1178,6 @@
     'kn.crit.t': "El mayor golpe crítico",
     'kn.dead': "Menos tiempo muerto",
     'kn.dead.t': "La partida con menos tiempo muerto",
-    'kn.aliveShort': "Menos tiempo con vida",
-    'kn.aliveShort.t': "El tiempo máximo con vida más corto de una partida",
     'kn.leastDmg': "Menos daño",
     'kn.leastDmg.t': "La partida con menos daño a campeones",
     'kn.long': "Partida más larga",
@@ -1189,6 +1187,11 @@
     'kn.shortWin': "Victoria más rápida",
     'kn.shortWin.t': "La victoria más rápida",
     'kn.all': "Todos los récords ({n})",
+    'kn.firstDeath': "Muerte más temprana",
+    'kn.firstDeath.t': "Tu primera muerte, la más temprana de una partida (minuto:segundo)",
+    'km.kill': "{t} – mató a {champ}",
+    'km.death': "{t} – muerto por {champ}",
+    'km.deathX': "{t} – murió (torre, súbditos o un monstruo)",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).es = L;
