@@ -203,7 +203,7 @@ function renderPlayer() {
 
 // the match list's queue bar: All, Solo/Duo, Flex … Custom – the own match history's (index.html)
 const PL_MQ = () => [['', t('mh.allQueues')], ['solo', 'Solo/Duo'], ['flex', 'Flex'], ['r5', 'Ranked 5v5'], ['clash', 'Clash'], ['classic', 'Classic 5v5'],
-  ['normal', t('mh.normal')], ['aram', 'ARAM'], ['arena', 'Arena'], ['custom', t('mh.custom')]];
+  ['normal', t('mh.normal')], ['swift', 'Swiftplay'], ['aram', 'ARAM'], ['arena', 'Arena'], ['custom', t('mh.custom')]];
 const plQueueBar = () => `<div class="seg pl-mq">${PL_MQ().map(([k, l]) => `<button data-plmq="${k}"${(k ? plv.mq.has(k) : !plv.mq.size) ? ' class="on"' : ''}>${esc(l)}</button>`).join('')}</div>`;
 // a game in one of the chosen groups (custom games by their mark, like matches.rs)
 function plInQueues(g) {

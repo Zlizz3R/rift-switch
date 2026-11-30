@@ -16,12 +16,14 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
-pub const QUEUE_GROUPS: [(&str, &[i64]); 9] = [
+pub const QUEUE_GROUPS: [(&str, &[i64]); 10] = [
     ("solo", &[420]),
     ("flex", &[440]),
     ("r5", &[710]),
     ("classic", &[4310]),
-    ("normal", &[400, 430, 490, 480]),
+    ("normal", &[400, 430, 490]),
+    // Swiftplay: a mode of its own (shorter games, both roles picked before the queue)
+    ("swift", &[480]),
     ("aram", &[450, 2400]),
     // Arena: two-player teams (1700, 1710), since 2026 six teams of three (1740, 1750)
     ("arena", &[1700, 1710, 1740, 1750]),
@@ -934,8 +936,9 @@ pub fn read_entries(file: &Path, entries: &[Entry]) -> Vec<Value> {
     out
 }
 
-/// Every number of a player the details view shows (kept short: about 0.3 KB per player).
-fn extra(s: &Value) -> Value {
+/// Every number of a player the details view shows (kept short: about 0.3 KB per player). The
+/// end-of-game block uses the same names (live.rs eog_game).
+pub fn extra(s: &Value) -> Value {
     const KEYS: [(&str, &str); 22] = [
         ("totalDamageTaken", "taken"),
         ("physicalDamageDealtToChampions", "phys"),
@@ -1245,6 +1248,11 @@ fn players_of(g: &Value) -> Option<Vec<Value>> {
             let place = num_of(s.get("subteamPlacement")) as i64;
             if place > 0 {
                 o["place"] = json!(place);
+            }
+            // the role quest's item (its own slot: the ADC's boots, the top's Teleport …)
+            let rq = num_of(s.get("roleBoundItem")) as i64;
+            if rq > 0 {
+                o["rq"] = json!(rq);
             }
             o
         })

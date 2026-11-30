@@ -165,3 +165,16 @@ test('positions: the draft order and the mid quest\'s boots beat the timeline\'s
   // a lite game: tier-3 boots = mid, whatever the timeline said
   assert.equal(St.role({ mode: 'CLASSIC', lite: true, players: [] }, q(100, 99, 'top', [4, 12], [3175], 0)), 'mid');
 });
+
+test('positions: the role quest\'s item is certain – against every other sign', () => {
+  const q = (team, champ, pos, spells, items, cs, rq) => ({ ...p({ puuid: `${team}-${champ}`, team, champ, pos, spells, items, cs }), rq });
+  // everything says the listed order – the quest items say otherwise: the "jungler" with Smite is
+  // top (Teleport quest), the support item holder is bot (boots in the quest slot) …
+  const blue = [q(100, 1, 'top', [4, 12], [], 200, 1209), q(100, 2, 'jungle', [4, 11], [], 180, 1220), q(100, 3, 'mid', [4, 14], [], 220, 2055),
+    q(100, 4, 'bot', [4, 21], [], 230, 1206), q(100, 5, 'support', [4, 3], [3877], 30, 3158)];
+  const red = [1, 2, 3, 4, 5].map((c, i) => q(200, 10 + c, ['top', 'jungle', 'mid', 'bot', 'support'][i], [4, i === 1 ? 11 : 14], [], 200 - i * 30));
+  const game = { mode: 'CLASSIC', q: 420, players: [...blue, ...red] };
+  assert.deepEqual(blue.map(x => St.role(game, x)), ['jungle', 'top', 'support', 'mid', 'bot']);
+  // a lite game too
+  assert.equal(St.role({ mode: 'CLASSIC', lite: true, players: [] }, q(100, 1, 'top', [4, 11], [], 0, 1202)), 'bot');
+});

@@ -1118,6 +1118,7 @@
     'st.who.game': "Partida",
     'st.who.you': "Você",
     'st.who.player': "Jogador",
+    'mh.roleQuest': "Missão de rota",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).pt = L;

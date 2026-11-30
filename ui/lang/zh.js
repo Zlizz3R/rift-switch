@@ -1115,6 +1115,7 @@
     'st.who.game': "对局",
     'st.who.you': "你",
     'st.who.player': "玩家",
+    'mh.roleQuest': "位置任务",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;

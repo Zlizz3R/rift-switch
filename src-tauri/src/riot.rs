@@ -1560,6 +1560,34 @@ pub async fn live_game_time() -> Option<f64> {
     let t = r.text().await.ok()?;
     serde_json::from_str::<Value>(&t).ok()?["gameTime"].as_f64()
 }
+/// The game has really started – past the loading screen: the game's own "GameStart" event (the
+/// loading screen already answers with a game time). Without the events: a game time past a minute.
+pub async fn live_game_started() -> bool {
+    if offline_test() {
+        return false;
+    }
+    let ev = async {
+        let r = local_client()
+            .get("https://127.0.0.1:2999/liveclientdata/eventdata")
+            .timeout(Duration::from_millis(800))
+            .send()
+            .await
+            .ok()?;
+        if !r.status().is_success() {
+            return None;
+        }
+        serde_json::from_str::<Value>(&r.text().await.ok()?).ok()
+    }
+    .await;
+    if let Some(list) = ev.as_ref().and_then(|v| v["Events"].as_array()) {
+        return game_start_in(list);
+    }
+    live_game_time().await.is_some_and(|t| t > 60.0)
+}
+/// A "GameStart" among the game's events.
+pub fn game_start_in(events: &[Value]) -> bool {
+    events.iter().any(|e| e["EventName"] == "GameStart")
+}
 /// Another player's mastery: { "<champion id>": points } (the client tells it for any player).
 pub async fn mastery_points_of(puuid: &str) -> Option<Value> {
     let list = lcu(
@@ -2210,6 +2238,14 @@ mod tests {
         assert!(pick_queue(&s, "RANKED_FLEX_SR", false).is_null());
         let salt = json!({ "queueMap": { "JADE_RANKED_SOLO_5x5": { "tier": "SALT", "division": "IV", "wins": 0, "losses": 0 } } });
         assert!(pick_queue(&salt, "JADE_RANKED_SOLO_5x5", true).is_null());
+    }
+    #[test]
+    fn game_start_event() {
+        assert!(!game_start_in(&[]));
+        assert!(game_start_in(&[
+            json!({ "EventID": 0, "EventName": "GameStart", "EventTime": 0.03 })
+        ]));
+        assert!(!game_start_in(&[json!({ "EventName": "MinionsSpawning" })]));
     }
     #[test]
     fn placements_counted() {

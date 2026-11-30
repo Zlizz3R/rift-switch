@@ -1165,6 +1165,7 @@
     'st.who.game': "Game",
     'st.who.you': "You",
     'st.who.player': "Player",
+    'mh.roleQuest': "Role quest",
   };
 
   const de = {
@@ -2313,6 +2314,7 @@
     'st.who.game': "Spiel",
     'st.who.you': "Du",
     'st.who.player': "Spieler",
+    'mh.roleQuest': "Rollenquest",
   };
 
   // further languages: one file each in src/lang/ (missing keys fall back to English)

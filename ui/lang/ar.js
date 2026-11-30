@@ -1116,6 +1116,7 @@
     'st.who.game': "المباراة",
     'st.who.you': "أنت",
     'st.who.player': "اللاعب",
+    'mh.roleQuest': "مهمة الدور",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ar = L;

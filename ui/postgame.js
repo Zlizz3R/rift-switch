@@ -183,7 +183,7 @@ function pgTableHtml(g, as, mine) {
         <span class="pg-sp">${icon(as.spells, p.spells && p.spells[0], 'pg-s')}${icon(as.perks, p.keystone, 'pg-s')}${icon(as.spells, p.spells && p.spells[1], 'pg-s')}${icon(as.styles, p.sub, 'pg-s')}</span>
         <span class="pg-who"><span class="pg-name" data-player="${esc(JSON.stringify({ puuid: p.puuid, gameName: p.name, tagLine: p.tag }))}" title="${esc(p.name + (p.tag ? '#' + p.tag : ''))}">${esc(p.name || '?')}</span>${r.s ? rankChip(r.s, 'solo') : ''}</span>
         <span class="pg-place">${badge}${laneChip(lane(i))}</span>
-        <span class="pg-items">${(p.items || []).map((id, k) => (id ? icon(as.items, id, 'pg-it' + (k === 6 ? ' trinket' : '')) : `<span class="pg-it none${k === 6 ? ' trinket' : ''}"></span>`)).join('')}</span>
+        <span class="pg-items">${(p.items || []).map((id, k) => (id ? icon(as.items, id, 'pg-it' + (k === 6 ? ' trinket' : '')) : `<span class="pg-it none${k === 6 ? ' trinket' : ''}"></span>`)).join('')}${rqIcon(p, as, 'pg-it')}</span>
         <span class="pg-k"><b>${p.k} / <em>${p.d}</em> / ${p.a}</b><small><span class="${kda == null || kda >= 5 ? 'hi' : ''}">${kda == null ? t('mh.perfect') : kda.toFixed(2) + ' KDA'}</span> · ${st.kp == null ? '–' : Math.round(100 * st.kp) + '%'} KP</small></span>
         <span class="pg-k"${wards}><b>${p.cs} CS</b><small>${st.csMin.toFixed(1)}/min · ${p.vis || 0} ${t('det.vision')}</small></span>
         ${cols.map(k => { const v = colVal[k].v[i]; return v == null ? '<span class="pg-b"><b>–</b></span>' : `<span class="pg-b"><b>${colFmt(k, v)}</b>${bar(v, colVal[k].max, PG_COLS[k].bar === 'side' ? side : PG_COLS[k].bar)}</span>`; }).join('')}
@@ -193,7 +193,8 @@ function pgTableHtml(g, as, mine) {
   // the head: Columns over the items (choose the figures), then a heading per column
   const colBtn = `<button class="pg-colbtn" data-pgcols title="${esc(t('pg.colsT', { n: PG_COLS_MAX }))}"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>${esc(t('pg.cols'))}</button>`;
   const head = `<div class="pg-cols"><span></span><span></span><span></span><span></span><span>${colBtn}</span><span>K / D / A · KP</span><span>CS · ${t('det.vision')}</span>${cols.map(k => `<span>${esc(t(PG_COLS[k].h))}</span>`).join('')}${augs ? `<span>${t('pg.augs')}</span>` : ''}</div>`;
-  const grid = `40px 48px minmax(96px, 190px) 50px 186px 112px 104px ${cols.map(() => 'minmax(76px, 110px)').join(' ')}${augs ? ' minmax(116px, 170px)' : ''}`;
+  // a role quest item in the game: one slot more
+  const grid = `40px 48px minmax(96px, 190px) 50px ${g.players.some(p => p.rq) ? 212 : 186}px 112px 104px ${cols.map(() => 'minmax(76px, 110px)').join(' ')}${augs ? ' minmax(116px, 170px)' : ''}`;
   const minW = 612 + 96 * cols.length + (augs ? 140 : 0);
   return `<div class="pg-wrap" data-pgid="${esc(key)}"><div class="pg-table${augs ? ' with-aug' : ''}" style="--pg-grid: ${grid}; min-width: ${minW}px">${head}${teams.map(teamHtml).join('')}</div></div>`;
 }

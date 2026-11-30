@@ -1,12 +1,12 @@
 // Match history page: recent games of all saved accounts in one list (op.gg style, kept short).
 // Uses the globals of renderer.js / views.js (S, t, $, esc, api, CHAMP_ICON, SITES, openSite …).
 
-const QUEUE_NAMES = { 420: 'Solo/Duo', 440: 'Flex', 710: 'Ranked 5v5', 4310: 'Classic 5v5', 700: 'Clash', 720: 'ARAM Clash', 450: 'ARAM', 2400: 'ARAM', 1700: 'Arena', 1710: 'Arena', 1740: 'Arena', 1750: 'Arena', 900: 'URF', 1900: 'URF' };
+const QUEUE_NAMES = { 480: 'Swiftplay', 420: 'Solo/Duo', 440: 'Flex', 710: 'Ranked 5v5', 4310: 'Classic 5v5', 700: 'Clash', 720: 'ARAM Clash', 450: 'ARAM', 2400: 'ARAM', 1700: 'Arena', 1710: 'Arena', 1740: 'Arena', 1750: 'Arena', 900: 'URF', 1900: 'URF' };
 // a queue the list doesn't know: the game mode's name as players know it (Riot's own names are code
 // words – CHERRY is Arena, KIWI ARAM: Mayhem, STRAWBERRY Swarm)
 const MODE_NAMES = { CHERRY: 'Arena', KIWI: 'ARAM: Mayhem', STRAWBERRY: 'Swarm', ARAM: 'ARAM', CLASSIC: "Summoner's Rift", URF: 'URF', ARURF: 'ARURF',
   ONEFORALL: 'One for All', NEXUSBLITZ: 'Nexus Blitz', ULTBOOK: 'Ultimate Spellbook', TUTORIAL: 'Tutorial', PRACTICETOOL: 'Practice Tool' };
-const NORMAL_QUEUES = [400, 430, 480, 490];
+const NORMAL_QUEUES = [400, 430, 490];
 const MULTI = { 2: 'mh.double', 3: 'mh.triple', 4: 'mh.quadra', 5: 'mh.penta' };
 const MH_DEFAULT = { from: '', to: '', range: 'all', result: '', champ: 0, sort: 'new', minKills: '', maxDeaths: '', minKda: '', minMulti: '', with: '' };
 // tier -> short chip text and colour
@@ -614,6 +614,14 @@ function augIcons(p, as, cls) {
     return a && a[0] ? `<img class="aug r-${esc(a[2] || '')}" src="${esc(a[0])}" title="${esc(a[1] || '')}" alt="">` : `<span class="aug none" title="#${id}"></span>`;
   }).join('')}</span>`;
 }
+// the role quest's item in a slot of its own (the ADC's boots, the top's Teleport …), after the
+// trinket – '' when the game has none (older games were stored without it)
+function rqIcon(p, as, cls) {
+  if (!p.rq) return '';
+  const x = as && as.items && as.items[p.rq];
+  const tip = t('mh.roleQuest') + (x && x[1] ? ': ' + x[1] : '');
+  return x && x[0] ? `<img class="${cls} rq" src="${esc(x[0])}" title="${esc(tip)}" alt="">` : `<span class="${cls} rq none" title="${esc(tip)}"></span>`;
+}
 function icon(map, id, cls) {
   const x = map && map[id];
   return x && x[0] ? `<img class="${cls}" src="${esc(x[0])}" title="${esc(x[1] || '')}" alt="">` : `<span class="${cls} none"></span>`;
@@ -670,7 +678,7 @@ function gameRow(g, as) {
           <span>${t('mh.gold')} <b>${short(me.gold)}</b></span>
         </div>
       </div>
-      <div class="mh-items">${(me.items || [0, 0, 0, 0, 0, 0, 0]).map((id, i) => (id ? icon(as.items, id, 'mh-it' + (i === 6 ? ' trinket' : '')) : `<span class="mh-it none${i === 6 ? ' trinket' : ''}"></span>`)).join('')}</div>
+      <div class="mh-items">${(me.items || [0, 0, 0, 0, 0, 0, 0]).map((id, i) => (id ? icon(as.items, id, 'mh-it' + (i === 6 ? ' trinket' : '')) : `<span class="mh-it none${i === 6 ? ' trinket' : ''}"></span>`)).join('')}${rqIcon(me, as, 'mh-it')}</div>
       <div class="mh-aug-col">${augIcons(me, as, 'mh-augs')}</div>
       <div class="mh-badges">${mhPlaceChip(g, me)}${me.place ? `<span class="mh-badge place p${me.place}">${t('mh.place', { n: me.place })}</span>` : ''}${MULTI[me.multi] ? `<span class="mh-badge">${t(MULTI[me.multi])}</span>` : ''}</div>
     </div>

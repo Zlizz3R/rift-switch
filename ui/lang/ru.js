@@ -1118,6 +1118,7 @@
     'st.who.game': "Игра",
     'st.who.you': "Ты",
     'st.who.player': "Игрок",
+    'mh.roleQuest': "Задание роли",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ru = L;

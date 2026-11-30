@@ -91,6 +91,24 @@ test('live board: ten cards on their positions, tags from the player\'s games, s
   } finally { app.close(); }
 });
 
+test('live board: "Smurf?" on an enemy with a low level – never on another player of the own team', async () => {
+  const g = { ...inGame, teamOne: inGame.teamOne.map(c => (c.puuid === 'a2' ? { ...c, level: 40 } : c)), teamTwo: inGame.teamTwo.map(c => (c.puuid === 'e1' ? { ...c, level: 40 } : c)) };
+  const app = await boot({ replies: {
+    live: { clientUp: true, phase: 'InProgress', me: P(1), inGame: g },
+    'scout-games': () => scoutReply({ e1: { games: e1Games, mastery: { 24: 312000 } }, a2: { games: e1Games.map(x => ({ ...x, players: x.players.map(p => (p.puuid === 'e1' ? { ...p, puuid: 'a2' } : p)) })), mastery: {} } }),
+    champions: [{ id: 24, name: 'Jax' }],
+  } });
+  try {
+    await app.click('#navLive');
+    await app.settle();
+    await app.settle();
+    await app.click('[data-sctier="3"]');
+    assert.match(app.$('.sc-card[data-sc="e1"] .sc-tags').textContent, /Smurf\?/);
+    assert.doesNotMatch(app.$('.sc-card[data-sc="a2"] .sc-tags').textContent, /Smurf/);
+    assert.deepEqual(app.errors.map(String), []);
+  } finally { app.close(); }
+});
+
 test('live without a game: no board, the page as before', async () => {
   const app = await boot({ replies: { live: { clientUp: true, phase: 'Lobby', me: P(1) } } });
   try {

@@ -1117,6 +1117,7 @@
     'st.who.game': "गेम",
     'st.who.you': "आप",
     'st.who.player': "खिलाड़ी",
+    'mh.roleQuest': "रोल क्वेस्ट",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).hi = L;

@@ -1119,6 +1119,7 @@
     'st.who.game': "Partie",
     'st.who.you': "Toi",
     'st.who.player': "Joueur",
+    'mh.roleQuest': "Quête de rôle",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).fr = L;

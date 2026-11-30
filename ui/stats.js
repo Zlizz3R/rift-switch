@@ -68,6 +68,19 @@
   // queues with positions picked before the game: the client lists each team in that order – top,
   // jungle, mid, bot, support (normal draft, Solo/Duo, Flex, Quickplay, Clash)
   const ORDERED_QUEUES = new Set([400, 420, 440, 490, 700, 710]);
+  // The role quest's item ("rq": the match's roleBoundItem) tells the position for certain: every
+  // role has quest items of its own (in progress, done, reward – CommunityDragon's item list); a
+  // finished bot quest puts the boots there, a finished support quest the Control Ward.
+  const RQ_ROLE = new Map([
+    ...[1090, 1200, 1220, 1221, 1222].map(i => [i, 'top']),
+    ...[1094, 1204, 1205, 1209, 1210, 1211].map(i => [i, 'jungle']),
+    ...[1091, 1201, 1206].map(i => [i, 'mid']),
+    ...[1092, 1202, 1207].map(i => [i, 'bot']),
+    ...[1093, 1203, 1208, 2055].map(i => [i, 'support']),
+  ]);
+  const BOOTS = new Set([1001, 3005, 3006, 3009, 3010, 3013, 3020, 3047, 3111, 3117, 3158, ...MID_QUEST_BOOTS]);
+  // the position a player's role quest item says, or null (none stored, or one not known yet)
+  const rqRole = p => (!p || !p.rq ? null : RQ_ROLE.get(p.rq) || (BOOTS.has(p.rq) ? 'bot' : null));
   const roleCache = new WeakMap();
   // the position of every player of a Summoner's Rift game, or null. Riot's old guess from the
   // timeline ("pos" in a stored game) matched only one team in five (the top player often "jungle",
@@ -90,6 +103,9 @@
           const sp = p.spells || [];
           const smite = sp.includes(11), sup = (p.items || []).some(i => SUPPORT_ITEMS.has(i));
           const boots = (p.items || []).some(i => MID_QUEST_BOOTS.has(i));
+          // the role quest's item: certain – it outweighs every other sign
+          const rq = rqRole(p);
+          if (rq) return rq === r ? 100 : -100;
           let s = p.pos === r ? posW : 0;
           if (ordered && POSITIONS[i] === r) s += 6;
           if (r === 'mid') s += boots ? 8 : 0; else if (boots) s -= 4;
@@ -117,6 +133,7 @@
   // the rest of the team isn't known
   function liteRole(g, p) {
     if (g.mode !== 'CLASSIC') return null;
+    if (rqRole(p)) return rqRole(p);
     const items = p.items || [];
     if ((p.spells || []).includes(11)) return 'jungle';
     if (items.some(i => SUPPORT_ITEMS.has(i))) return 'support';

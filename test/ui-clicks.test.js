@@ -887,6 +887,20 @@ test('match history: every filter control works without errors', () => withApp({
   assert.equal(app.$$('.mh-row').length, 3);
 }));
 
+test('match history: the role quest\'s item in a slot of its own, in the row and in the details', () => withApp({ replies: {
+  ...mhReplies([game(1, { players: game(1).players.map((p, i) => (i === 0 ? { ...p, rq: 3158 } : p)) })]),
+  'mh-assets': { items: { 3158: ['boots.png', 'Ionian Boots of Lucidity'] }, spells: {}, perks: {}, styles: {} },
+} }, async (app) => {
+  await app.openMatches();
+  const rq = app.$('.mh-row .mh-items .mh-it.rq');
+  assert.ok(rq, 'the row has the slot');
+  assert.equal(rq.title, 'Role quest: Ionian Boots of Lucidity');
+  await app.click('.mh-row .mh-meta');
+  assert.ok(app.$('.mh-det .pg-items .pg-it.rq'));
+  assert.match(app.$('.mh-det .pg-table').style.getPropertyValue('--pg-grid'), / 212px /);
+  assert.deepEqual(app.errors.map(String), []);
+}));
+
 test('match history: shortest games and the score both ways; a teammate of "Played with" picks the games with them', () => withApp({ replies: mhReplies([
   game(1, { dur: 2400 }), game(2, { dur: 1200 }),
   // game 3: the own player (index 0) far ahead – the best score; teammate N1 is another one here
@@ -908,6 +922,8 @@ test('match history: shortest games and the score both ways; a teammate of "Play
   assert.ok(app.$('.mh-duos [data-mhduo].on'));
   await app.click('.mh-duos [data-mhduo].on');
   assert.equal(ids().length, 3);
+  // no role quest item stored: no extra slot
+  assert.equal(app.$('.mh-it.rq'), null);
   assert.deepEqual(app.errors.map(String), []);
 }));
 

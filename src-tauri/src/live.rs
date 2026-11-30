@@ -82,6 +82,23 @@ async fn players(refs: Vec<Ref>) -> Vec<Value> {
         .flatten()
         .collect()
 }
+/// A card the game keeps quiet about: champion and position only (never looked up).
+fn hidden_card(champion: &Value, position: &str) -> Value {
+    json!({ "hidden": true, "championId": champion, "position": position })
+}
+/// The players of a team in the game: every one gets a card. One the client won't name (streamer
+/// mode: its lookup comes back empty) gets the hidden card instead of none – ten cards, not nine.
+async fn team_cards(refs: Vec<Ref>) -> Vec<Value> {
+    let keep: Vec<(Value, String)> = refs
+        .iter()
+        .map(|r| (r.champion_id.clone(), r.position.clone()))
+        .collect();
+    let got = futures_util::future::join_all(refs.into_iter().map(player)).await;
+    got.into_iter()
+        .zip(keep)
+        .map(|(p, (c, pos))| p.unwrap_or_else(|| hidden_card(&c, &pos)))
+        .collect()
+}
 fn sv(v: &Value, k: &str) -> String {
     match &v[k] {
         Value::String(s) => s.clone(),
@@ -317,8 +334,10 @@ async fn in_game() -> Option<Value> {
     if !gd["teamOne"].is_array() || !gd["teamTwo"].is_array() {
         return None;
     }
-    let (mut one, mut two) =
-        tokio::join!(players(team(&gd["teamOne"])), players(team(&gd["teamTwo"])));
+    let (mut one, mut two) = tokio::join!(
+        team_cards(team(&gd["teamOne"])),
+        team_cards(team(&gd["teamTwo"]))
+    );
     // a player the game hides (streamer mode): a card with the champion and position only – never
     // looked up (Riot's policies)
     let hidden = |t: &Value| -> Vec<Value> {
@@ -326,7 +345,7 @@ async fn in_game() -> Option<Value> {
             .into_iter()
             .flatten()
             .filter(|p| !has_id(p))
-            .map(|p| json!({ "hidden": true, "championId": p["championId"], "position": sv(p, "selectedPosition") }))
+            .map(|p| hidden_card(&p["championId"], &sv(p, "selectedPosition")))
             .collect()
     };
     one.extend(hidden(&gd["teamOne"]));
@@ -483,9 +502,17 @@ pub fn eog_game(b: &Value, session_q: i64, now: i64) -> Option<Value> {
             if !pos.is_empty() {
                 o["pos"] = json!(pos);
             }
-            let taken = st(&["TOTAL_DAMAGE_TAKEN", "totalDamageTaken"]);
-            if taken > 0 {
-                o["x"] = json!({ "taken": taken });
+            // every figure the details and the columns show (mitigated, healing, objectives, crowd
+            // control, wards …) – the block has them under the match details' names, so the overview
+            // after the game is whole at once, not only when the match history has the game
+            let x = crate::matches::extra(s);
+            if x.as_object().is_some_and(|m| !m.is_empty()) {
+                o["x"] = x;
+            } else {
+                let taken = st(&["TOTAL_DAMAGE_TAKEN", "totalDamageTaken"]);
+                if taken > 0 {
+                    o["x"] = json!({ "taken": taken });
+                }
             }
             if !aug.is_empty() {
                 o["aug"] = json!(aug);
@@ -494,6 +521,10 @@ pub fn eog_game(b: &Value, session_q: i64, now: i64) -> Option<Value> {
             let place = st(&["PLAYER_SUBTEAM_PLACEMENT", "subteamPlacement"]);
             if place > 0 {
                 o["place"] = json!(place);
+            }
+            let rq = st(&["ROLE_BOUND_ITEM", "roleBoundItem"]);
+            if rq > 0 {
+                o["rq"] = json!(rq);
             }
             players.push(o);
         }
@@ -861,6 +892,21 @@ mod tests {
         assert_eq!(p["win"], true);
         assert_eq!(g["players"][7]["win"], false);
         assert_eq!(g["players"][0]["aug"], json!([1390]));
+        // the block's match-details names: every figure of the columns at once
+        let mut b3 = b.clone();
+        b3["teams"][0]["players"][1]["stats"]["damageSelfMitigated"] = json!(5000);
+        b3["teams"][0]["players"][1]["stats"]["totalDamageTaken"] = json!(15000);
+        b3["teams"][0]["players"][1]["stats"]["timeCCingOthers"] = json!(12);
+        b3["teams"][0]["players"][1]["stats"]["roleBoundItem"] = json!(1209);
+        assert_eq!(
+            super::eog_game(&b3, 0, 0).unwrap()["players"][1]["rq"],
+            1209
+        );
+        let x = &super::eog_game(&b3, 0, 0).unwrap()["players"][1]["x"];
+        assert_eq!(
+            (x["mitig"].as_i64(), x["cc"].as_i64(), x["taken"].as_i64()),
+            (Some(5000), Some(12), Some(15000))
+        );
         // the session's queue when the block names none the app knows
         let mut b2 = b.clone();
         b2["queueType"] = json!("SOMETHING_NEW");

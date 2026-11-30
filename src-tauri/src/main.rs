@@ -1715,9 +1715,10 @@ async fn scout_round() -> bool {
         }
         "GameStart" | "InProgress" | "Reconnect" => {
             let running = scout(|s| s.running);
-            if !running && riot::live_game_time().await.is_some_and(|t| t > 0.0) {
+            // not in the loading screen: there League still answers at full speed
+            if !running && riot::live_game_started().await {
                 scout(|s| s.running = true);
-                scout_log("the game runs (game time > 0)");
+                scout_log("the game runs (past the loading screen)");
                 return true;
             }
             let Some(gs) = riot::lcu("/lol-gameflow/v1/session", 3000, "GET").await else {
