@@ -33,7 +33,8 @@ test('overview → mastery: points over all accounts, split per account, sorting
   // on top: all points together and the play time behind them
   const tot = app.$('.mast-totals').textContent;
   assert.match(tot, /Total mastery points\s*[\d,]{7,}/);
-  assert.match(tot, /Play time \(approx\.\)\s*≈ [\d,]+ h/);
+  assert.match(tot, /Estimated total play time\s*≈ [\d,]+ h/);
+  assert.ok(!/Play time \(approx/.test(tot), 'one play time on top, the estimated total');
   // the table: a column per account, the one never read is marked, the best account highlighted
   assert.match(app.$('.mast-table thead').textContent, /not read yet/);
   const first = app.$('.mast-table tbody tr');
@@ -103,14 +104,14 @@ test('mastery: the play time follows the slider – games before May 2024 (~600 
   assert.equal(app.$('#mastBeforeV').textContent, '50 %');
   // all before: 1,800,000 ÷ 600 = 3,000 games × (28.5 + 7) min ≈ 1,775 h → "≈ 1,800 h"
   await app.type('#mastBefore', '100');
-  const hours = () => Number(app.$('.mast-totals > div:nth-child(2) b').textContent.replace(/[^\d]/g, ''));
+  const hours = () => Number(app.$('.mast-table tbody td:nth-child(3)').textContent.replace(/[^\d]/g, ''));
   assert.equal(hours(), 1800);
-  assert.match(app.$('.mast-totals > div:nth-child(2)').title, /Points ÷ 600 per game ≈ 3,000 games/);
-  assert.match(app.$('.mast-totals > div:nth-child(2)').title, /100 % of the games before/);
+  assert.match(app.$('.mast-table th:nth-child(3)').title, /Points ÷ 600 per game ≈ 3,000 games/);
+  assert.match(app.$('.mast-table th:nth-child(3)').title, /100 % of the games before/);
   // all after: far fewer games and hours
   await app.type('#mastBefore', '0');
   assert.ok(hours() < 1100);
-  assert.match(app.$('.mast-totals > div:nth-child(2)').title, /Points ÷ 1,075 per game/);
+  assert.match(app.$('.mast-table th:nth-child(3)').title, /Points ÷ 1,075 per game/);
 }));
 
 test('mastery: the slider sets itself by the age of each account, until it is moved', () => withApp({ replies: {
@@ -133,8 +134,7 @@ test('mastery: the slider sets itself by the age of each account, until it is mo
   // the old account's years 2010–2015: an estimated total next to the points and the hours
   // 1,000,000 points in 11.8 years = 85,000 a year × 4.4 years = 370,000
   assert.deepEqual(app.$$('.mast-totals > div > b').slice(0, 2).map(b => b.textContent), ['2,000,000', '≈ 2,400,000']);
-  const h = app.$$('.mast-totals > div > b').slice(2).map(b => Number(b.textContent.replace(/[^\d]/g, '')));
-  assert.ok(h[1] > h[0]);
+  assert.equal(app.$$('.mast-totals > div').length, 3);
   const [inPts, inTime] = app.$$('.mast-totals small');
   assert.equal(inPts.textContent, '+ ≈ 370,000 for before 2015');
   const tip = inPts.parentElement.title;

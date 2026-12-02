@@ -192,17 +192,15 @@ function renderMast() {
       }).join('')}</tr>`;
   }).join('');
   const pts = rows.reduce((x, r) => x + r.total, 0);
-  const tip = esc(mastTimeTip(total, read.map(a => a.puuid)));
   const earlyTip = [t('mast.earlyT'), ...early.map(x => t('mast.earlyAcc', { name: dispName(x.a), n: about(x.perYear), y: num(Math.round(x.years * 10) / 10), pts: about(x.pts) }))].join('\n');
   const lifeTip = [t('mast.lifeT'), ...life.map(x => t(x.months == null ? 'mast.lifeNew' : x.used || x.lvl == null ? 'mast.lifeAcc' : 'mast.lifeSkip', {
     name: dispName(x.a), a: about(x.mast), lvl: x.a.level || 1, b: x.lvl == null ? '–' : about(x.lvl),
     n: about(x.perMonth), m: num(Math.round(x.months || 0)), g: about(x.games), h: mastHours(x) }))].join('\n');
-  // what is there first, then the estimate of the whole: with the years before 2015 and with the level
+  // the points that are there, then the estimates of the whole: with the years before 2015 and with the level
   const est = (label, value, small, tp) => `<div class="est" title="${esc(tp)}"><span>${t(label)}</span><b>${esc(value)}</b>${small ? `<small>${esc(small)}</small>` : ''}</div>`;
   el.innerHTML = `<div class="mast-totals">
       <div><span>${t('mast.totalPts')}</span><b>${num(pts)}</b></div>
       ${earlyP ? est('mast.estPts', '≈ ' + about(pts + earlyP), t('mast.earlyPts', { n: about(earlyP) }), earlyTip) : ''}
-      <div title="${tip}"><span>${t('mast.time')}</span><b>${esc(mastHours(total))}</b></div>
       ${life.length ? est('mast.estTime', mastHours({ hours: lifeH }), lifeM >= 1 ? t('mast.perMonth', { n: about(lifeG / lifeM), h: about(lifeH / lifeM) }) : '', lifeTip) : ''}
     </div>
     <div class="mast-top">${top}</div>
