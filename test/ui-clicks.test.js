@@ -800,7 +800,10 @@ test('match history: a click opens the details (not on a name); a name opens the
   await app.click(app.$('.mh-row .mh-kda') || app.$('.mh-row .mh-meta'));
   assert.ok(app.$('.mh-det'), 'details open');
   assert.equal(app.$$('.mh-det .pg-row').length, 10, 'players open at first, as the post-game table');
-  assert.ok(app.$('.mh-det .pg-pl.mvp') && app.$('.mh-det .pg-pl.best-loss'), 'MVP and the best loser');
+  const badges = app.$$('.mh-det .pg-row').map((r) => r.querySelector('.pg-pl'));
+  assert.equal(badges.filter((b) => b.classList.contains('mvp')).length, 1);
+  assert.ok(badges.slice(5).some((b) => b.classList.contains('mvp')), 'the best of all ten is MVP, here one of the losing team');
+  assert.equal(app.$('.mh-det .pg-pl.best-loss'), null, 'then nobody is purple: the best loser is the MVP');
   const lanes = app.$$('.mh-det .pg-lane');
   assert.equal(lanes.length, 10, 'a lane factor for everyone with a position');
   assert.ok(lanes[0].classList.contains('down') && lanes[5].classList.contains('up'), 'top N0 (0 kills) lost his lane to N5');

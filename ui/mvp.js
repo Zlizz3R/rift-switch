@@ -16,9 +16,10 @@
   const St = node ? require('./stats.js') : root.Stats;
   const RULES = node ? (() => { try { return require('./mvp-rules.js'); } catch { return null; } })() : root.MvpRules;
   const FEAT = ['part', 'kp', 'ksh', 'dth', 'gpm', 'dpm', 'dsh', 'cpm', 'vpm', 'tsh', 'obj', 'ccm', 'lane', 'kda'];
-  // how much each part counts; a support is hardly measured by kills, farm and damage
+  // how much each part counts. A support: crowd control, vision, deaths and the kills it had a part in;
+  // hardly damage, no farm, and little kill participation (86 % of a beaten team's few kills is easy)
   const WEIGHTS = { part: 0.14, kp: 0.08, ksh: 0.07, dth: 0.16, gpm: 0.08, dpm: 0.09, dsh: 0.07, cpm: 0.04, vpm: 0.05, tsh: 0.04, obj: 0.05, ccm: 0.03, lane: 0.06, kda: 0.06 };
-  const WEIGHTS_SUPPORT = { part: 0.15, kp: 0.1, ksh: 0.01, dth: 0.18, gpm: 0.04, dpm: 0.06, dsh: 0.04, cpm: 0, vpm: 0.14, tsh: 0.04, obj: 0.02, ccm: 0.07, lane: 0.07, kda: 0.08 };
+  const WEIGHTS_SUPPORT = { part: 0.15, kp: 0.04, ksh: 0, dth: 0.18, gpm: 0.04, dpm: 0.03, dsh: 0, cpm: 0, vpm: 0.14, tsh: 0.02, obj: 0.02, ccm: 0.1, lane: 0.07, kda: 0.08 };
   const weightsOf = role => (role === 'support' ? WEIGHTS_SUPPORT : WEIGHTS);
   const LOWER_BETTER = new Set(['dth']);
   const LANE_W = { gold: 0.3, dmg: 0.25, kda: 0.25, cs: 0.1, vis: 0.1 };

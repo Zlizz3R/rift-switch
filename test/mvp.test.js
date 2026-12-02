@@ -73,7 +73,12 @@ test('the Senna game: a 2/8/17 damage support of the beaten team is not first, t
   assert.equal(n('100-bot'), 1, 'Caitlyn 9/3/9');
   assert.ok(n('100-mid') < n('200-support'), 'Locke 13/5/8 before Senna');
   assert.ok(n('100-support') < 9);
-  assert.ok(pl.rating(at(g, '200-support')) < 6.8);
+  assert.ok(pl.rating(at(g, '200-support')) - pl.rating(at(g, '100-support')) < 1.5, 'the two supports close together');
+});
+
+test('crowd control counts for a support', () => {
+  const on = cc => { const g = game({ '100-support': { x: { taken: 20000, mitig: 15000, obj: 4000, cc } } }); return Mvp.placements(g).rating(at(g, '100-support')); };
+  assert.ok(on(70) - on(20) > 0.5);
 });
 
 test('MVP is the best of all ten, ace the best loser', () => {
