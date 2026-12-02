@@ -128,14 +128,22 @@ function renderMast() {
   }
   const total = mastSum(rows.map(r => r.est));
   mastBeforeBox(total, read);
-  // the years before mastery existed, in the total only: nobody knows which champions they went to
-  // (points per year × the missing years, then hours like the account's other points)
-  const early = read.map(a => {
-    const m = by.get(a.puuid), s = accSum[a.puuid] || mastSum([]), y = MastMath.earlyYears(s.pts, m.since, m.at);
-    return y && { a, ...y, hours: s.hours * y.pts / s.pts };
-  }).filter(x => x && x.hours >= 1);
-  const earlyH = early.reduce((s, x) => s + x.hours, 0), earlyP = early.reduce((s, x) => s + x.pts, 0);
   const about = n => num(MastMath.roundNice(n));
+  // the points of the years before mastery existed, in the total only: nobody knows which champions they went to
+  const early = read.map(a => {
+    const m = by.get(a.puuid), y = MastMath.earlyYears((accSum[a.puuid] || {}).pts, m.since, m.at);
+    return y && { a, ...y };
+  }).filter(Boolean);
+  const earlyP = early.reduce((s, x) => s + x.pts, 0);
+  // the whole play time: mastery and level of every account checked against each other
+  const life = read.filter(a => (accSum[a.puuid] || {}).games > 0).map(a => {
+    const m = by.get(a.puuid), s = accSum[a.puuid], perGame = s.hours / s.games;
+    const l = MastMath.lifetime({ games: s.games, level: a.level, since: m.since, at: m.at,
+      mins: perGame * 60 - PLAYTIME_RULES.extraMinutes, perDay: MastMath.gamesPerDay((mast.games || {})[a.puuid]) });
+    return { a, ...l, hours: l.games * perGame };
+  });
+  const lifeH = life.reduce((s, x) => s + x.hours, 0), lifeG = life.reduce((s, x) => s + x.games, 0);
+  const lifeM = Math.max(0, ...life.map(x => x.months || 0)); // since the oldest account
   const nameOf = p => dispName(accs.find(a => a.puuid === p) || {});
   const split = r => Object.entries(r.accs).sort((x, y) => y[1].pts - x[1].pts)
     .map(([p, v]) => `${nameOf(p)}: ${num(v.pts)}`).join('\n');
@@ -185,14 +193,17 @@ function renderMast() {
   }).join('');
   const pts = rows.reduce((x, r) => x + r.total, 0);
   const tip = esc(mastTimeTip(total, read.map(a => a.puuid)));
-  const earlyTip = esc([t('mast.earlyT'), ...early.map(x => t('mast.earlyAcc', { name: dispName(x.a), n: about(x.perYear), y: num(Math.round(x.years * 10) / 10), pts: about(x.pts), h: mastHours(x) }))].join('\n'));
-  // what is there first, then – with accounts older than mastery – the estimate with the years before 2015
-  const est = (label, value, small) => (earlyP ? `<div class="est" title="${earlyTip}"><span>${t(label)}</span><b>${esc(value)}</b><small>${esc(small)}</small></div>` : '');
+  const earlyTip = [t('mast.earlyT'), ...early.map(x => t('mast.earlyAcc', { name: dispName(x.a), n: about(x.perYear), y: num(Math.round(x.years * 10) / 10), pts: about(x.pts) }))].join('\n');
+  const lifeTip = [t('mast.lifeT'), ...life.map(x => t(x.months == null ? 'mast.lifeNew' : x.used || x.lvl == null ? 'mast.lifeAcc' : 'mast.lifeSkip', {
+    name: dispName(x.a), a: about(x.mast), lvl: x.a.level || 1, b: x.lvl == null ? '–' : about(x.lvl),
+    n: about(x.perMonth), m: num(Math.round(x.months || 0)), g: about(x.games), h: mastHours(x) }))].join('\n');
+  // what is there first, then the estimate of the whole: with the years before 2015 and with the level
+  const est = (label, value, small, tp) => `<div class="est" title="${esc(tp)}"><span>${t(label)}</span><b>${esc(value)}</b>${small ? `<small>${esc(small)}</small>` : ''}</div>`;
   el.innerHTML = `<div class="mast-totals">
       <div><span>${t('mast.totalPts')}</span><b>${num(pts)}</b></div>
-      ${est('mast.estPts', '≈ ' + about(pts + earlyP), t('mast.earlyPts', { n: about(earlyP) }))}
+      ${earlyP ? est('mast.estPts', '≈ ' + about(pts + earlyP), t('mast.earlyPts', { n: about(earlyP) }), earlyTip) : ''}
       <div title="${tip}"><span>${t('mast.time')}</span><b>${esc(mastHours(total))}</b></div>
-      ${est('mast.estTime', mastHours({ hours: total.hours + earlyH }), t('mast.early', { h: mastHours({ hours: earlyH }) }))}
+      ${life.length ? est('mast.estTime', mastHours({ hours: lifeH }), lifeM >= 1 ? t('mast.perMonth', { n: about(lifeG / lifeM), h: about(lifeH / lifeM) }) : '', lifeTip) : ''}
     </div>
     <div class="mast-top">${top}</div>
     <div class="mast-wrap"><table class="dash-table mast-table"><thead>${head}</thead><tbody>${body || `<tr><td colspan="${3 + accs.length}" class="muted">${t('mast.noHits')}</td></tr>`}</tbody></table></div>

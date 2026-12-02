@@ -71,6 +71,45 @@
     const years = (start - born) / YEAR, perYear = pts / ((at - start) / YEAR);
     return { years, perYear, pts: perYear * years };
   }
+  // All XP from one level to another.
+  function xpBetween(from, to) {
+    let s = 0;
+    for (let l = from; l < to; l++) s += l < 50 ? R.levelXp[l - 1] : R.levelXpLoop[(l - 50) % 25];
+    return s;
+  }
+  // games on a day with games, from the account's stored games
+  function gamesPerDay(games) {
+    const ok = (games || []).filter(counts);
+    return ok.length >= R.minOwnGames ? ok.length / new Set(ok.map(x => Math.floor(x[0] / 86400000))).size : R.gamesPerDay;
+  }
+  // The games of an account's whole life from two sources checked against each other: the games behind its
+  // mastery points and those behind its level. Each gives games per month for the time it covers (mastery
+  // since spring 2015, levels beyond 30 since November 2017); the average of both × the months the account
+  // exists. Too far apart (games against bots give XP but no mastery): mastery alone. Without a known age
+  // the average of both counts as it is.
+  // o: { games: from mastery, level, since, at, mins: length of a game, perDay: gamesPerDay() }
+  // → { games, months, perMonth (null without an age), mast, lvl (games per month, or games without an
+  //     age; lvl null: says nothing), used: the level counted }
+  function lifetime(o) {
+    const MONTH = YEAR / 12, born = Date.parse(o.since || ''), dated = born > 0 && born < o.at;
+    const cap = Date.parse(R.levels), change = Date.parse(R.xpChange);
+    const perDay = o.perDay || R.gamesPerDay, raw = R.xpMinute * o.mins + R.xpBase;
+    const xpOld = raw + R.firstWin * (1 - Math.pow(0.5, perDay)) / perDay, xpNew = raw * R.xpFactor;
+    const oldAcc = dated && born < cap;
+    const xp = xpBetween(oldAcc ? 30 : 1, o.level || 1);
+    if (!dated) {
+      const lvl = xp > 0 ? xp / ((xpOld + xpNew) / 2) : null, used = apart(o.games, lvl);
+      return { games: used ? (o.games + lvl) / 2 : o.games, months: null, perMonth: null, mast: o.games, lvl, used };
+    }
+    const months = (o.at - born) / MONTH;
+    const mast = o.games / ((o.at - Math.max(born, Math.min(Date.parse(R.start), o.at - MONTH))) / MONTH);
+    const from = Math.max(born, cap);
+    const before = Math.max(0, Math.min(change, o.at) - from) / MONTH, after = Math.max(0, o.at - Math.max(change, from)) / MONTH;
+    const lvl = xp > 0 && before + after > 0 ? xp / (before * xpOld + after * xpNew) : null;
+    const used = apart(mast, lvl), perMonth = used ? (mast + lvl) / 2 : mast;
+    return { games: perMonth * months, months, perMonth, mast, lvl, used };
+  }
+  const apart = (a, b) => b != null && a > 0 && b > 0 && Math.max(a / b, b / a) <= R.maxApart;
   // Points → games → hours: points ÷ points per game × (minutes per game + 7 for queue, champ select,
   // loading and the post-game screen). One number ("approx."), no range.
   // o: { aram: share 0..1 of ARAM on this champion, min: gameMinutes() of the account, before: share
@@ -89,7 +128,7 @@
     return Math.round(x / p) * p;
   }
 
-  const api = { MILESTONES, ARAM_QUEUES, milestone, masteryTable, aramShare, avgMinutes, gameMinutes, estimate, roundNice, pointsPerGame, shareBefore, earlyYears };
+  const api = { MILESTONES, ARAM_QUEUES, milestone, masteryTable, aramShare, avgMinutes, gameMinutes, estimate, roundNice, pointsPerGame, shareBefore, earlyYears, xpBetween, gamesPerDay, lifetime };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MastMath = api;
 })(typeof window !== 'undefined' ? window : this);
