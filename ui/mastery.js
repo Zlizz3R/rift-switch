@@ -76,6 +76,8 @@ function mastAuto(puuid) {
   const m = (mast.data || []).find(x => x.puuid === puuid);
   return m ? MastMath.shareBefore(m.since, m.at) : null;
 }
+// "Oct 2010" – or just the year when only that is known ("2010-07", no day)
+const mastSince = d => new Intl.DateTimeFormat(locale(), { ...(d.length > 7 ? { month: 'short' } : {}), year: 'numeric', timeZone: 'UTC' }).format(new Date(d));
 const mastBefore = puuid => mastSet() ?? mastAuto(puuid) ?? 0.5;
 // the estimate of one account on one champion: its own game length and ARAM share where known
 const mastLen = puuid => MastMath.avgMinutes((mast.games || {})[puuid] || []);
@@ -129,12 +131,6 @@ function renderMast() {
   const total = mastSum(rows.map(r => r.est));
   mastBeforeBox(total, read);
   const about = n => num(MastMath.roundNice(n));
-  // the points of the years before mastery existed, in the total only: nobody knows which champions they went to
-  const early = read.map(a => {
-    const m = by.get(a.puuid), y = MastMath.earlyYears((accSum[a.puuid] || {}).pts, m.since, m.at);
-    return y && { a, ...y };
-  }).filter(Boolean);
-  const earlyP = early.reduce((s, x) => s + x.pts, 0);
   // the whole play time: mastery and level of every account checked against each other
   const life = read.filter(a => (accSum[a.puuid] || {}).games > 0).map(a => {
     const m = by.get(a.puuid), s = accSum[a.puuid], perGame = s.hours / s.games;
@@ -192,21 +188,19 @@ function renderMast() {
       }).join('')}</tr>`;
   }).join('');
   const pts = rows.reduce((x, r) => x + r.total, 0);
-  const earlyTip = [t('mast.earlyT'), ...early.map(x => t('mast.earlyAcc', { name: dispName(x.a), n: about(x.perYear), y: num(Math.round(x.years * 10) / 10), pts: about(x.pts) }))].join('\n');
   // per account: what its mastery points say, what its level says, and the sum
   const lifeTip = [t('mast.lifeT'), ...life.map(x => {
     const dated = x.months != null, games = n => t(dated ? 'mast.lifePerMonth' : 'mast.lifeGames', { n: about(n) });
-    return ['', dated ? t('mast.lifeSince', { name: dispName(x.a), year: by.get(x.a.puuid).since.slice(0, 4) }) : dispName(x.a),
+    return ['', dated ? t('mast.lifeSince', { name: dispName(x.a), year: mastSince(by.get(x.a.puuid).since) }) : dispName(x.a),
       '• ' + t('mast.lifeMast', { pts: mastCompact(accSum[x.a.puuid].pts), v: games(x.mast) }),
       ...(x.lvl == null ? [] : ['• ' + t('mast.lifeLvl', { lvl: x.a.level, v: games(x.lvl) }) + (x.used ? '' : ' ' + t('mast.lifeOff'))]),
       '→ ' + (dated ? t('mast.lifeSum', { v: games(x.perMonth), m: num(Math.round(x.months)), g: about(x.games), h: mastHours(x) })
         : `${games(x.games)} (${mastHours(x)})`)].join('\n');
   })].join('\n');
-  // the points that are there, then the estimates of the whole: with the years before 2015 and with the level
+  // the points and the estimated play time of the accounts' whole life
   const est = (label, value, small, tp) => `<div class="est" title="${esc(tp)}"><span>${t(label)}</span><b>${esc(value)}</b>${small ? `<small>${esc(small)}</small>` : ''}</div>`;
   el.innerHTML = `<div class="mast-totals">
       <div><span>${t('mast.totalPts')}</span><b>${num(pts)}</b></div>
-      ${earlyP ? est('mast.estPts', '≈ ' + about(pts + earlyP), t('mast.earlyPts', { n: about(earlyP) }), earlyTip) : ''}
       ${life.length ? est('mast.estTime', mastHours({ hours: lifeH }), lifeM >= 1 ? t('mast.perMonth', { n: about(lifeG / lifeM), h: about(lifeH / lifeM) }) : '', lifeTip) : ''}
     </div>
     <div class="mast-top">${top}</div>
@@ -245,7 +239,7 @@ function mastBeforeBox(total, accs) {
   $('mastAuto').title = [t('mast.autoT'), ...accs.map(a => {
     const m = mast.data.find(x => x.puuid === a.puuid) || {}, s = mastAuto(a.puuid);
     return s == null ? t('mast.autoNone', { name: dispName(a) })
-      : t('mast.autoAcc', { name: dispName(a), year: m.since.slice(0, 4), pct: Math.round(s * 100) });
+      : t('mast.autoAcc', { name: dispName(a), year: mastSince(m.since), pct: Math.round(s * 100) });
   })].join('\n');
 }
 $('mastBefore').addEventListener('input', () => {

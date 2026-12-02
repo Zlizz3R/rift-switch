@@ -62,15 +62,7 @@
     if (!(from > 0) || !(at > from)) return null;
     return Math.max(0, Math.min(1, (cut - from) / (at - from)));
   }
-  // The years before champion mastery existed (spring 2015) left no points. They are counted with the
-  // account's average points per year since: { years, perYear, pts }; null: no such years.
-  const YEAR = 365.25 * 86400000;
-  function earlyYears(pts, since, at) {
-    const born = Date.parse(since || ''), start = Date.parse(R.start);
-    if (!(born > 0 && born < start && at > start && pts > 0)) return null;
-    const years = (start - born) / YEAR, perYear = pts / ((at - start) / YEAR);
-    return { years, perYear, pts: perYear * years };
-  }
+  const MONTH = 365.25 / 12 * 86400000;
   // All XP from one level to another.
   function xpBetween(from, to) {
     let s = 0;
@@ -91,7 +83,7 @@
   // → { games, months, perMonth (null without an age), mast, lvl (games per month, or games without an
   //     age; lvl null: says nothing), used: the level counted }
   function lifetime(o) {
-    const MONTH = YEAR / 12, born = Date.parse(o.since || ''), dated = born > 0 && born < o.at;
+    const born = Date.parse(o.since || ''), dated = born > 0 && born < o.at;
     const cap = Date.parse(R.levels), change = Date.parse(R.xpChange);
     const perDay = o.perDay || R.gamesPerDay, raw = R.xpMinute * o.mins + R.xpBase;
     const xpOld = raw + R.firstWin * (1 - Math.pow(0.5, perDay)) / perDay, xpNew = raw * R.xpFactor;
@@ -128,7 +120,7 @@
     return Math.round(x / p) * p;
   }
 
-  const api = { MILESTONES, ARAM_QUEUES, milestone, masteryTable, aramShare, avgMinutes, gameMinutes, estimate, roundNice, pointsPerGame, shareBefore, earlyYears, xpBetween, gamesPerDay, lifetime };
+  const api = { MILESTONES, ARAM_QUEUES, milestone, masteryTable, aramShare, avgMinutes, gameMinutes, estimate, roundNice, pointsPerGame, shareBefore, xpBetween, gamesPerDay, lifetime };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MastMath = api;
 })(typeof window !== 'undefined' ? window : this);

@@ -231,7 +231,7 @@ pub fn quit_over(there: bool, waited: i64, silent: i64) -> bool {
     !there || silent >= 2_000 || waited >= 8_000
 }
 
-/// Since when the account exists ("2010-10-23"), from its stored collection: the date read at a login;
+/// Since when the account exists ("2010-10-23"), from its stored collection: the day read at a login;
 /// until then the year of its oldest skin – only up to 2015, a later first skin says little about the age.
 pub fn account_since(coll: Option<&Value>) -> Option<String> {
     let coll = coll?;
@@ -245,7 +245,7 @@ pub fn account_since(coll: Option<&Value>) -> Option<String> {
         .filter(|y| *y >= 2009)
         .min()
         .filter(|y| *y <= 2015)
-        .map(|y| format!("{y}-07-01")) // some day of that year
+        .map(|y| format!("{y}-07")) // the middle of that year; no day: only the year is known
 }
 
 // ---------- small decisions ----------
@@ -671,7 +671,7 @@ mod tests {
         );
         assert_eq!(
             of(json!({ "skins": [skin(0), skin(2014), skin(2010)] })).as_deref(),
-            Some("2010-07-01")
+            Some("2010-07")
         );
         // a first skin in 2026 can be on an old account
         assert_eq!(of(json!({ "skins": [skin(2026)] })), None);

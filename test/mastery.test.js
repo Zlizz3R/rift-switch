@@ -66,18 +66,6 @@ test('the share before the rework from the age of the account', () => {
   assert.equal(M.shareBefore('2012-01-01', undefined), null);
 });
 
-test('the years before mastery existed: the average per year since', () => {
-  // a million points in ten years: 100,000 a year, for the five years before March 2015 too
-  const at = Date.parse('2025-03-01'), y = M.earlyYears(1000000, '2010-03-01', at);
-  assert.ok(Math.abs(y.years - 5) < 0.01);
-  assert.ok(Math.abs(y.perYear - 100000) < 100);
-  assert.ok(Math.abs(y.pts - 500000) < 500);
-  assert.equal(M.earlyYears(1000000, '2016-01-01', at), null);
-  assert.equal(M.earlyYears(1000000, undefined, at), null);
-  assert.equal(M.earlyYears(1000000, '2010-03-01', undefined), null);
-  assert.equal(M.earlyYears(0, '2010-03-01', at), null);
-});
-
 test('the XP behind a level', () => {
   assert.equal(M.xpBetween(1, 30), 39936);
   assert.equal(M.xpBetween(1, 50), 101088);

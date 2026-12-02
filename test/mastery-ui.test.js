@@ -118,33 +118,27 @@ test('mastery: the slider sets itself by the age of each account, until it is mo
   champions: [{ id: 420, name: 'Illaoi' }],
   masteries: [
     { puuid: P(1), at: Date.parse('2026-12-02'), since: '2010-10-23', champs: { 420: [1000000, 90] } },
-    { puuid: P(2), at: Date.parse('2026-12-02'), since: '2025-03-01', champs: { 420: [1000000, 90] } },
+    { puuid: P(2), at: Date.parse('2026-12-02'), since: '2025-07', champs: { 420: [1000000, 90] } },
   ],
 } }, async (app) => {
   await app.click('#navDash');
   await app.click('[data-dt="mast"]');
   const auto = app.$('#mastAuto'), pct = () => Number(app.$('#mastBeforeV').textContent.replace(/[^\d]/g, ''));
   assert.ok(auto.classList.contains('on'));
-  assert.match(auto.title, /since 2010 → 78 %/);
+  assert.match(auto.title, /since Oct 2010 → 78 %/);
   assert.match(auto.title, /since 2025 → 0 %/);
   // both together: between the two, and nearer to the old one (more games for the same points)
   assert.ok(pct() > 39 && pct() < 78, String(pct()));
   assert.equal(app.$('#mastBefore').value, String(pct()));
   const own = pct();
-  // the old account's years 2010–2015: an estimated total next to the points and the hours
-  // 1,000,000 points in 11.8 years = 85,000 a year × 4.4 years = 370,000
-  assert.deepEqual(app.$$('.mast-totals > div > b').slice(0, 2).map(b => b.textContent), ['2,000,000', '≈ 2,400,000']);
-  assert.equal(app.$$('.mast-totals > div').length, 3);
-  const [inPts, inTime] = app.$$('.mast-totals small');
-  assert.equal(inPts.textContent, '+ ≈ 370,000 for before 2015');
-  const tip = inPts.parentElement.title;
-  assert.match(tip, /≈ 85,000 points per year × 4\.4 years = 370,000$/);
-  assert.equal(tip.split('\n').length, 2, 'only the account older than mastery');
+  // two figures: the points, and the play time of the accounts' whole life
+  assert.equal(app.$$('.mast-totals > div').length, 2);
+  const inTime = app.$('.mast-totals small');
   // the whole play time: per month, and how each account's sum comes about
   assert.match(inTime.textContent, /^≈ \d+ games · \d+ h per month$/);
   const [intro, one, two] = inTime.parentElement.title.split('\n\n');
   assert.match(intro, /^Estimated from the mastery points and the account level/);
-  assert.match(one, /\(since 2010\)\n• 1M mastery points: about \d+ games per month\n/i);
+  assert.match(one, /\(since Oct 2010\)\n• 1M mastery points: about \d+ games per month\n/i);
   assert.match(one, /\n→ \d+ games per month × 193 months = [\d,]+ games \(≈ [\d,]+ h\)$/);
   assert.match(two, /\(since 2025\)/);
   await app.type('#mastBefore', '10');
