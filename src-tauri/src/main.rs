@@ -1084,6 +1084,14 @@ async fn tick_inner(my_gen: u64) {
                         let c = c.as_object_mut().unwrap();
                         let good = new.contains_key("champs") || new.contains_key("skins");
                         for (k, v) in new {
+                            // the older date stays (right after a login the inventory may be incomplete)
+                            if k == "since"
+                                && c.get("since")
+                                    .and_then(Value::as_str)
+                                    .is_some_and(|had| v.as_str().is_none_or(|n| had <= n))
+                            {
+                                continue;
+                            }
                             // the counts too: a number the client didn't tell keeps the last one
                             if let (Value::Object(add), Some(Value::Object(had))) =
                                 (&v, c.get_mut("counts").filter(|_| k == "counts"))
@@ -3498,6 +3506,9 @@ async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
                     .map(|a| {
                         let mut x = a["mast"].clone();
                         x["puuid"] = json!(str_of(a, "puuid"));
+                        if let Some(d) = ops::account_since(a.get("coll")) {
+                            x["since"] = json!(d);
+                        }
                         x
                     })
                     .collect();

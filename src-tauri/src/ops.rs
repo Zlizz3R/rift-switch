@@ -231,6 +231,23 @@ pub fn quit_over(there: bool, waited: i64, silent: i64) -> bool {
     !there || silent >= 2_000 || waited >= 8_000
 }
 
+/// Since when the account exists ("2010-10-23"), from its stored collection: the date read at a login;
+/// until then the year of its oldest skin – only up to 2015, a later first skin says little about the age.
+pub fn account_since(coll: Option<&Value>) -> Option<String> {
+    let coll = coll?;
+    if let Some(d) = coll["since"].as_str() {
+        return Some(d.to_string());
+    }
+    coll["skins"]
+        .as_array()?
+        .iter()
+        .filter_map(|s| s.get(5)?.as_i64())
+        .filter(|y| *y >= 2009)
+        .min()
+        .filter(|y| *y <= 2015)
+        .map(|y| format!("{y}-07-01")) // some day of that year
+}
+
 // ---------- small decisions ----------
 
 /// How long until the next look at League (ms). Fast while the window is open or something waits
@@ -643,6 +660,23 @@ mod tests {
         );
         assert!(quit_over(true, 3_500, 2_100), "quiet long enough");
         assert!(quit_over(true, 8_000, 0), "never forever");
+    }
+    #[test]
+    fn the_age_of_an_account() {
+        let skin = |y: i64| json!([1001, "Goth Annie", "/t.jpg", 2, 1, y]);
+        let of = |c: Value| account_since(Some(&c));
+        assert_eq!(
+            of(json!({ "since": "2012-04-19", "skins": [skin(2011)] })).as_deref(),
+            Some("2012-04-19")
+        );
+        assert_eq!(
+            of(json!({ "skins": [skin(0), skin(2014), skin(2010)] })).as_deref(),
+            Some("2010-07-01")
+        );
+        // a first skin in 2026 can be on an old account
+        assert_eq!(of(json!({ "skins": [skin(2026)] })), None);
+        assert_eq!(of(json!({ "skins": [[1, "x", "/y"]] })), None);
+        assert_eq!(account_since(None), None);
     }
     #[test]
     fn polling_pace() {

@@ -55,6 +55,22 @@
   // points per game when this share (0..1) of the games was played before the mastery rework of May
   // 2024: ~600 then, ~1,075 after (playtime-rules.js); none given: half and half
   const pointsPerGame = (before = 0.5) => before * R.pointsBefore + (1 - before) * R.pointsAfter;
+  // The share of the games before the rework for an account that exists since then ("2010-10-23"), read at
+  // `at` – as if it had been played evenly ever since (mastery counts from spring 2015 on). null: unknown.
+  function shareBefore(since, at) {
+    const from = Math.max(Date.parse(since || ''), Date.parse(R.start)), cut = Date.parse(R.rework);
+    if (!(from > 0) || !(at > from)) return null;
+    return Math.max(0, Math.min(1, (cut - from) / (at - from)));
+  }
+  // The years before champion mastery existed (spring 2015) left no points. They are counted with the
+  // account's average points per year since: { years, perYear, pts }; null: no such years.
+  const YEAR = 365.25 * 86400000;
+  function earlyYears(pts, since, at) {
+    const born = Date.parse(since || ''), start = Date.parse(R.start);
+    if (!(born > 0 && born < start && at > start && pts > 0)) return null;
+    const years = (start - born) / YEAR, perYear = pts / ((at - start) / YEAR);
+    return { years, perYear, pts: perYear * years };
+  }
   // Points → games → hours: points ÷ points per game × (minutes per game + 7 for queue, champ select,
   // loading and the post-game screen). One number ("approx."), no range.
   // o: { aram: share 0..1 of ARAM on this champion, min: gameMinutes() of the account, before: share
@@ -73,7 +89,7 @@
     return Math.round(x / p) * p;
   }
 
-  const api = { MILESTONES, ARAM_QUEUES, milestone, masteryTable, aramShare, avgMinutes, gameMinutes, estimate, roundNice, pointsPerGame };
+  const api = { MILESTONES, ARAM_QUEUES, milestone, masteryTable, aramShare, avgMinutes, gameMinutes, estimate, roundNice, pointsPerGame, shareBefore, earlyYears };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MastMath = api;
 })(typeof window !== 'undefined' ? window : this);

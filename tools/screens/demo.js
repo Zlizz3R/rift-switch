@@ -78,7 +78,7 @@ const MAST = [
   { 86: [120300, 14], 24: [88100, 10], 64: [61000, 8] },
   { 238: [140800, 16], 103: [92000, 11] },
 ];
-const masteries = MAST.map((champs, i) => ({ puuid: P(i + 1), at: now - (i + 1) * DAY, champs }));
+const masteries = MAST.map((champs, i) => ({ puuid: P(i + 1), at: now - (i + 1) * DAY, since: ['2011-06-04', '2014-10-12', '2017-02-20', '2021-05-08'][i], champs }));
 accounts.forEach((a, i) => { if (MAST[i]) a.mastAt = now - (i + 1) * DAY; });
 
 // ---------- match history ----------

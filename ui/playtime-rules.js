@@ -7,9 +7,12 @@
     // before the mastery rework of May 2024 (patch 14.10) ~600 (Jack J Gaming 2023, 1M games: loss
     // ~100–300, win ~900–1,100; the user's own games: ~150 / ~1,050), after it ~1,075 (the user's own
     // games: loss ~800, win ~1,300 – no source names figures). The points can't be split by date: the
-    // share of games played before the rework is the user's to set (Mastery, the slider; 50 % at first).
+    // share of games played before the rework comes from the account's age (as if played evenly since
+    // then), or from the slider in Mastery; 50 % for an account whose age isn't known.
     pointsBefore: 600,
     pointsAfter: 1075,
+    start: '2015-03-01',  // champion mastery came out in spring 2015, nobody has points from before
+    rework: '2024-05-15', // patch 14.10
     pointsSrc: 'Jack J Gaming 2023 (before: win ~900–1,100, loss ~100–300); the user\'s own games (before ~600, after ~1,050–1,100)',
     // average game length in minutes when an account has too few stored games of its own
     minutes: {

@@ -6,9 +6,13 @@
       v: '1.3.7',
       en: [
         "No more two accounts online at once: before another account logs in (and with Tools → Close all Riot processes), the Riot Client is asked to quit by itself, so it logs out of the chat. It used to be ended right away – for your friends the old account stayed online for a while.",
+        "Mastery: the slider “Played before May 2024” sets itself, for each account by its age (from the oldest champion, skin or icon it owns). An account from 2010 has played far more games under the old points than one from 2022, so the same points mean more hours. Move the slider to set it yourself, Auto goes back. Accounts whose age isn't known yet count with 50 % until their next login.",
+        "Mastery: the years before champion mastery existed (spring 2015) count too. For accounts older than that, their average mastery points per year are taken for the missing years – under the total points, and in the total play time.",
       ],
       de: [
         "Nicht mehr mit zwei Accounts gleichzeitig online: Bevor ein anderer Account eingeloggt wird (und bei Tools → Alle Riot-Prozesse beenden), soll sich der Riot Client selbst beenden, damit er sich aus dem Chat abmeldet. Bisher wurde er sofort abgewürgt – für deine Freunde blieb der alte Account noch eine Weile online.",
+        "Mastery: Der Regler „Vor Mai 2024 gespielt“ stellt sich selbst ein, für jeden Account nach seinem Alter (aus dem ältesten Champion, Skin oder Icon, das er besitzt). Ein Account von 2010 hat viel mehr Spiele mit den alten Punkten gemacht als einer von 2022, dieselben Punkte bedeuten also mehr Stunden. Zieh am Regler, um ihn selbst zu setzen; „Auto“ geht zurück. Accounts, deren Alter noch nicht bekannt ist, zählen bis zum nächsten Login mit 50 %.",
+        "Mastery: Auch die Jahre, bevor es Champion-Mastery gab (Frühjahr 2015), zählen jetzt mit. Bei älteren Accounts werden ihre durchschnittlichen Mastery-Punkte pro Jahr für die fehlenden Jahre angenommen – unter den Gesamtpunkten und in der gesamten Spielzeit.",
       ],
     },
     {

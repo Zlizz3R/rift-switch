@@ -153,8 +153,10 @@ into one category.
   Your own accounts can switch to it too (*Exact* | *Play profile*) – to see yourself the way others do.
 - **Mastery** – every champion's points over all accounts, milestones up to 10 million, and the play time behind
   them (points ÷ points per game × game length + 7 minutes around each game; ~600 points a game before Riot's
-  rework of May 2024, ~1,075 since – a slider says how many of your games were before; Riot publishes no numbers). The mastery traits name every champion past a milestone (5 and 10 million
-  included).
+  rework of May 2024, ~1,075 since; Riot publishes no numbers). How many of the games were before
+  comes from each account's age – its oldest champion, skin or icon, as if played evenly since – or from you, with the
+  slider. The total also has the years before mastery existed (spring 2015), with the account's average points per year since.
+  The mastery traits name every champion past a milestone (5 and 10 million included).
 
 <img src="docs/screens/tags.png" alt="Tags: strengths and things to work on">
 

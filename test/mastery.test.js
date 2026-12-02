@@ -54,6 +54,30 @@ test('estimate: points ÷ points per game (before / after May 2024) × minutes p
   assert.equal(M.roundNice(47.4), 47);
 });
 
+test('the share before the rework from the age of the account', () => {
+  const at = Date.parse('2026-12-02');
+  const old = M.shareBefore('2010-10-23', at);
+  assert.ok(old > 0.77 && old < 0.8, String(old)); // spring 2015 – May 2024 of spring 2015 – December 2026
+  assert.equal(M.shareBefore('2015-01-01', at), old, 'no points before spring 2015');
+  assert.ok(M.shareBefore('2022-01-01', at) < 0.5);
+  assert.equal(M.shareBefore('2025-01-01', at), 0, 'newer than the rework');
+  assert.equal(M.shareBefore('2012-01-01', Date.parse('2024-01-01')), 1, 'read before the rework');
+  assert.equal(M.shareBefore(undefined, at), null);
+  assert.equal(M.shareBefore('2012-01-01', undefined), null);
+});
+
+test('the years before mastery existed: the average per year since', () => {
+  // a million points in ten years: 100,000 a year, for the five years before March 2015 too
+  const at = Date.parse('2025-03-01'), y = M.earlyYears(1000000, '2010-03-01', at);
+  assert.ok(Math.abs(y.years - 5) < 0.01);
+  assert.ok(Math.abs(y.perYear - 100000) < 100);
+  assert.ok(Math.abs(y.pts - 500000) < 500);
+  assert.equal(M.earlyYears(1000000, '2016-01-01', at), null);
+  assert.equal(M.earlyYears(1000000, undefined, at), null);
+  assert.equal(M.earlyYears(1000000, '2010-03-01', undefined), null);
+  assert.equal(M.earlyYears(0, '2010-03-01', at), null);
+});
+
 // [time, seconds, queue, champion, win, remake]
 function game(t, champ, o = {}) { return [t, o.dur ?? 1800, o.q ?? 420, champ, true, !!o.remake]; }
 

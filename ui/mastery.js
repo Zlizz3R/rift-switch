@@ -66,29 +66,35 @@ const mastCompact = n => new Intl.NumberFormat(locale(), { notation: 'compact', 
 const MS_LABEL = { 100000: '100k', 500000: '500k', 1000000: '1M', 2000000: '2M', 5000000: '5M', 10000000: '10M' };
 const mastHours = e => t('mast.hours', { h: num(MastMath.roundNice(e.hours)) });
 
-// the share of the games played before Riot's mastery rework (May 2024), set with the slider in
-// the Mastery tab – 50 % until moved (kept in this window)
-function mastBefore() {
-  try { const v = localStorage.getItem('rs.mastBefore'); if (v != null && v !== '') return Math.max(0, Math.min(100, Number(v))) / 100; } catch { /* default */ }
-  return 0.5;
+// The share of the games played before Riot's mastery rework (May 2024): each account's own, from its
+// age – or the slider's for all of them once it was moved (kept in this window; Auto goes back).
+function mastSet() {
+  try { const v = localStorage.getItem('rs.mastShare'); if (v != null && v !== '') return Math.max(0, Math.min(100, Number(v))) / 100; } catch { /* auto */ }
+  return null;
 }
+function mastAuto(puuid) {
+  const m = (mast.data || []).find(x => x.puuid === puuid);
+  return m ? MastMath.shareBefore(m.since, m.at) : null;
+}
+const mastBefore = puuid => mastSet() ?? mastAuto(puuid) ?? 0.5;
 // the estimate of one account on one champion: its own game length and ARAM share where known
 const mastLen = puuid => MastMath.avgMinutes((mast.games || {})[puuid] || []);
 function mastEstimate(puuid, id, pts) {
-  return MastMath.estimate(pts, { min: MastMath.gameMinutes(mastLen(puuid)), aram: MastMath.aramShare((mast.games || {})[puuid], id), before: mastBefore() });
+  const before = mastBefore(puuid);
+  const e = MastMath.estimate(pts, { min: MastMath.gameMinutes(mastLen(puuid)), aram: MastMath.aramShare((mast.games || {})[puuid], id), before });
+  return { ...e, pts, old: e.games * before };
 }
 // a sum of estimates (accounts or champions)
 function mastSum(list) {
-  const s = { games: 0, hours: 0, aram: 0 };
-  for (const e of list) { s.games += e.games; s.hours += e.hours; if (e.aram) s.aram++; }
+  const s = { games: 0, hours: 0, aram: 0, pts: 0, old: 0 };
+  for (const e of list) { s.games += e.games; s.hours += e.hours; s.pts += e.pts || 0; s.old += e.old || 0; if (e.aram) s.aram++; }
   return s;
 }
 // how the number comes about – the tooltip of every play time
 function mastTimeTip(e, puuids) {
   const R = PLAYTIME_RULES;
-  const before = Math.round(mastBefore() * 100);
-  const lines = [t('mast.tipGames', { n: num(MastMath.roundNice(e.games)), ppg: num(Math.round(MastMath.pointsPerGame(before / 100))) }),
-    t('mast.tipRate2', { pct: before })];
+  const lines = [t('mast.tipGames', { n: num(MastMath.roundNice(e.games)), ppg: num(Math.round(e.games ? e.pts / e.games : MastMath.pointsPerGame())) }),
+    t('mast.tipRate2', { pct: Math.round(100 * (e.games ? e.old / e.games : 0.5)) })];
   const len = MastMath.avgMinutes([].concat(...(puuids || []).map(p => (mast.games || {})[p] || [])));
   const m = MastMath.gameMinutes(len);
   lines.push(m.sr !== R.minutes.sr ? t('mast.tipOwnLen', { min: Math.round(m.sr), n: len.srN }) : t('mast.tipMin', { min: R.minutes.sr, aram: R.minutes.aram }));
@@ -108,14 +114,28 @@ function renderMast() {
   const read = accs.filter(a => by.has(a.puuid));
   const rows = MastMath.masteryTable(read.map(a => by.get(a.puuid)));
   $('mastSub').textContent = rows.length ? t('mast.sub', { champs: rows.length, read: read.length, all: accs.length }) : '';
-  mastBeforeBox();
+  mastBeforeBox(null, []);
   if (!rows.length) { el.innerHTML = `<div class="chart-empty">${t('mast.none')}</div>`; return; }
   // play time per row: the sum of each account's estimate
+  const accSum = {};
   for (const r of rows) {
-    r.est = mastSum(Object.entries(r.accs).map(([p, v]) => mastEstimate(p, r.id, v.pts)));
+    r.est = mastSum(Object.entries(r.accs).map(([p, v]) => {
+      const e = mastEstimate(p, r.id, v.pts);
+      accSum[p] = mastSum([accSum[p] || mastSum([]), e]);
+      return e;
+    }));
     r.name = mastName(r.id);
   }
   const total = mastSum(rows.map(r => r.est));
+  mastBeforeBox(total, read);
+  // the years before mastery existed, in the total only: nobody knows which champions they went to
+  // (points per year × the missing years, then hours like the account's other points)
+  const early = read.map(a => {
+    const m = by.get(a.puuid), s = accSum[a.puuid] || mastSum([]), y = MastMath.earlyYears(s.pts, m.since, m.at);
+    return y && { a, ...y, hours: s.hours * y.pts / s.pts };
+  }).filter(x => x && x.hours >= 1);
+  const earlyH = early.reduce((s, x) => s + x.hours, 0), earlyP = early.reduce((s, x) => s + x.pts, 0);
+  const about = n => num(MastMath.roundNice(n));
   const nameOf = p => dispName(accs.find(a => a.puuid === p) || {});
   const split = r => Object.entries(r.accs).sort((x, y) => y[1].pts - x[1].pts)
     .map(([p, v]) => `${nameOf(p)}: ${num(v.pts)}`).join('\n');
@@ -165,9 +185,10 @@ function renderMast() {
   }).join('');
   const pts = rows.reduce((x, r) => x + r.total, 0);
   const tip = esc(mastTimeTip(total, read.map(a => a.puuid)));
+  const earlyTip = esc([t('mast.earlyT'), ...early.map(x => t('mast.earlyAcc', { name: dispName(x.a), n: about(x.perYear), y: num(Math.round(x.years * 10) / 10), pts: about(x.pts), h: mastHours(x) }))].join('\n'));
   el.innerHTML = `<div class="mast-totals">
-      <div><span>${t('mast.totalPts')}</span><b>${num(pts)}</b></div>
-      <div title="${tip}"><span>${t('mast.time')}</span><b>${esc(mastHours(total))}</b></div>
+      <div><span>${t('mast.totalPts')}</span><b>${num(pts)}</b>${earlyP ? `<small title="${earlyTip}">${esc(t('mast.earlyPts', { n: about(earlyP) }))}</small>` : ''}</div>
+      <div title="${tip}"><span>${t('mast.time')}</span><b>${esc(mastHours({ hours: total.hours + earlyH }))}</b>${earlyH ? `<small title="${earlyTip}">${esc(t('mast.early', { h: mastHours({ hours: earlyH }) }))}</small>` : ''}</div>
     </div>
     <div class="mast-top">${top}</div>
     <div class="mast-wrap"><table class="dash-table mast-table"><thead>${head}</thead><tbody>${body || `<tr><td colspan="${3 + accs.length}" class="muted">${t('mast.noHits')}</td></tr>`}</tbody></table></div>
@@ -194,14 +215,26 @@ function mastPlayerHtml(list, puuid, games) {
     ${rows.length > shown.length ? `<button class="btn mast-more" data-mast-all>${t('mast.showAll', { n: rows.length - shown.length })}</button>` : ''}`;
 }
 
-// the slider: how many of the games were played before the rework – the play time follows at once
-function mastBeforeBox() {
-  const pct = Math.round(mastBefore() * 100);
-  if (document.activeElement !== $('mastBefore')) $('mastBefore').value = String(pct);
+// the slider: how many of the games were played before the rework – the play time follows at once.
+// On Auto it shows the share of the accounts together; Auto's tooltip names each one's age and share.
+function mastBeforeBox(total, accs) {
+  const set = mastSet();
+  const pct = Math.round(100 * (set ?? (total && total.games ? total.old / total.games : 0.5)));
+  if (set == null || document.activeElement !== $('mastBefore')) $('mastBefore').value = String(pct);
   $('mastBeforeV').textContent = `${pct} %`;
+  $('mastAuto').classList.toggle('on', set == null);
+  $('mastAuto').title = [t('mast.autoT'), ...accs.map(a => {
+    const m = mast.data.find(x => x.puuid === a.puuid) || {}, s = mastAuto(a.puuid);
+    return s == null ? t('mast.autoNone', { name: dispName(a) })
+      : t('mast.autoAcc', { name: dispName(a), year: m.since.slice(0, 4), pct: Math.round(s * 100) });
+  })].join('\n');
 }
 $('mastBefore').addEventListener('input', () => {
-  try { localStorage.setItem('rs.mastBefore', $('mastBefore').value); } catch { /* only for now */ }
+  try { localStorage.setItem('rs.mastShare', $('mastBefore').value); } catch { /* only for now */ }
+  renderMast();
+});
+$('mastAuto').addEventListener('click', () => {
+  try { localStorage.removeItem('rs.mastShare'); } catch { /* nothing kept */ }
   renderMast();
 });
 $('mastSearch').addEventListener('input', () => { mast.q = $('mastSearch').value; renderMast(); });

@@ -1148,6 +1148,21 @@ pub fn showcase_items_of(inv: &Value, g: Option<&GameData>) -> Obj {
     out
 }
 
+/// Since when the account exists ("2010-10-23"): Riot names no date, but the oldest champion, skin or
+/// icon it got is from the first days. None: the inventory isn't there yet.
+pub fn since_of(inv: &Value) -> Option<String> {
+    inv.as_array()
+        .into_iter()
+        .flatten()
+        .filter(|x| x["owned"] == true)
+        .filter_map(|x| x["purchaseDate"].as_str())
+        .filter_map(|d| d.get(0..8))
+        // League came out in 2009; anything before is a placeholder
+        .filter(|d| d.bytes().all(|b| b.is_ascii_digit()) && *d >= "20090101")
+        .min()
+        .map(|d| format!("{}-{}-{}", &d[0..4], &d[4..6], &d[6..8]))
+}
+
 /// The owned champions (ids) of the inventory – the second source when champions-minimal is empty.
 pub fn champs_of_inventory(inv: &Value) -> Vec<Value> {
     let mut ids: Vec<i64> = inv
@@ -1240,6 +1255,9 @@ pub async fn profile_data(me: &Obj) -> Obj {
         if c.get("champs").is_none() {
             c["champs"] = json!(inv_champs);
         }
+    }
+    if let Some(d) = since_of(inv.as_ref().unwrap_or(&Value::Null)) {
+        p_coll.get_or_insert_with(|| json!({}))["since"] = json!(d);
     }
     let gd_now = game_data().await;
     let show = showcase_items_of(inv.as_ref().unwrap_or(&Value::Null), gd_now.as_deref());
@@ -2679,6 +2697,21 @@ mod tests {
         assert_eq!(r["skinLegacy"], json!(0));
     }
 
+    #[test]
+    fn since_the_oldest_thing_owned() {
+        let it = |d: &str, owned: bool| json!({ "itemId": 1, "owned": owned, "purchaseDate": d });
+        let inv = json!([
+            it("20190312T101010.000Z", true),
+            it("20101023T120000.000Z", true),
+            it("20100101T120000.000Z", false),
+            it("19700101T000000.000Z", true),
+            it("", true),
+            { "itemId": 2, "owned": true }
+        ]);
+        assert_eq!(since_of(&inv).as_deref(), Some("2010-10-23"));
+        assert_eq!(since_of(&json!([it("", true)])), None);
+        assert_eq!(since_of(&Value::Null), None);
+    }
     #[test]
     fn legacy_skins_and_the_year_they_were_got() {
         let skins = json!([

@@ -112,3 +112,35 @@ test('mastery: the play time follows the slider – games before May 2024 (~600 
   assert.ok(hours() < 1100);
   assert.match(app.$('.mast-totals > div:nth-child(2)').title, /Points ÷ 1,075 per game/);
 }));
+
+test('mastery: the slider sets itself by the age of each account, until it is moved', () => withApp({ replies: {
+  champions: [{ id: 420, name: 'Illaoi' }],
+  masteries: [
+    { puuid: P(1), at: Date.parse('2026-12-02'), since: '2010-10-23', champs: { 420: [1000000, 90] } },
+    { puuid: P(2), at: Date.parse('2026-12-02'), since: '2025-03-01', champs: { 420: [1000000, 90] } },
+  ],
+} }, async (app) => {
+  await app.click('#navDash');
+  await app.click('[data-dt="mast"]');
+  const auto = app.$('#mastAuto'), pct = () => Number(app.$('#mastBeforeV').textContent.replace(/[^\d]/g, ''));
+  assert.ok(auto.classList.contains('on'));
+  assert.match(auto.title, /since 2010 → 78 %/);
+  assert.match(auto.title, /since 2025 → 0 %/);
+  // both together: between the two, and nearer to the old one (more games for the same points)
+  assert.ok(pct() > 39 && pct() < 78, String(pct()));
+  assert.equal(app.$('#mastBefore').value, String(pct()));
+  const own = pct();
+  // the old account's years 2010–2015 are in the total, on top of the champions' hours
+  // 1,000,000 points in 11.8 years = 85,000 a year × 4.4 years = 370,000
+  const [inPts, inTime] = app.$$('.mast-totals small');
+  assert.equal(inPts.textContent, '+ ≈ 370,000 for before 2015');
+  assert.match(inTime.textContent, /incl\. ≈ [\d,]+ h before 2015/);
+  assert.match(inTime.title, /≈ 85,000 points per year × 4\.4 years = 370,000 \(≈ [\d,]+ h\)/);
+  assert.equal(inTime.title.split('\n').length, 2, 'only the account older than mastery');
+  await app.type('#mastBefore', '10');
+  assert.equal(pct(), 10);
+  assert.ok(!auto.classList.contains('on'));
+  await app.click('#mastAuto');
+  assert.equal(pct(), own);
+  assert.ok(auto.classList.contains('on'));
+}));
