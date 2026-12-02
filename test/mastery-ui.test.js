@@ -142,9 +142,11 @@ test('mastery: the slider sets itself by the age of each account, until it is mo
   assert.equal(tip.split('\n').length, 2, 'only the account older than mastery');
   // the whole play time: per month, and how each account's sum comes about
   assert.match(inTime.textContent, /^≈ \d+ games · \d+ h per month$/);
-  const rows = inTime.parentElement.title.split('\n');
-  assert.equal(rows.length, 3);
-  assert.match(rows[1], /mastery \d+, level \d+: (\d+|–) games per month.* × 193 months = [\d,]+ games \(≈ [\d,]+ h\)/);
+  const [intro, one, two] = inTime.parentElement.title.split('\n\n');
+  assert.match(intro, /^Estimated from the mastery points and the account level/);
+  assert.match(one, /\(since 2010\)\n• 1M mastery points: about \d+ games per month\n/i);
+  assert.match(one, /\n→ \d+ games per month × 193 months = [\d,]+ games \(≈ [\d,]+ h\)$/);
+  assert.match(two, /\(since 2025\)/);
   await app.type('#mastBefore', '10');
   assert.equal(pct(), 10);
   assert.ok(!auto.classList.contains('on'));

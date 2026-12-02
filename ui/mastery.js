@@ -193,9 +193,15 @@ function renderMast() {
   }).join('');
   const pts = rows.reduce((x, r) => x + r.total, 0);
   const earlyTip = [t('mast.earlyT'), ...early.map(x => t('mast.earlyAcc', { name: dispName(x.a), n: about(x.perYear), y: num(Math.round(x.years * 10) / 10), pts: about(x.pts) }))].join('\n');
-  const lifeTip = [t('mast.lifeT'), ...life.map(x => t(x.months == null ? 'mast.lifeNew' : x.used || x.lvl == null ? 'mast.lifeAcc' : 'mast.lifeSkip', {
-    name: dispName(x.a), a: about(x.mast), lvl: x.a.level || 1, b: x.lvl == null ? '–' : about(x.lvl),
-    n: about(x.perMonth), m: num(Math.round(x.months || 0)), g: about(x.games), h: mastHours(x) }))].join('\n');
+  // per account: what its mastery points say, what its level says, and the sum
+  const lifeTip = [t('mast.lifeT'), ...life.map(x => {
+    const dated = x.months != null, games = n => t(dated ? 'mast.lifePerMonth' : 'mast.lifeGames', { n: about(n) });
+    return ['', dated ? t('mast.lifeSince', { name: dispName(x.a), year: by.get(x.a.puuid).since.slice(0, 4) }) : dispName(x.a),
+      '• ' + t('mast.lifeMast', { pts: mastCompact(accSum[x.a.puuid].pts), v: games(x.mast) }),
+      ...(x.lvl == null ? [] : ['• ' + t('mast.lifeLvl', { lvl: x.a.level, v: games(x.lvl) }) + (x.used ? '' : ' ' + t('mast.lifeOff'))]),
+      '→ ' + (dated ? t('mast.lifeSum', { v: games(x.perMonth), m: num(Math.round(x.months)), g: about(x.games), h: mastHours(x) })
+        : `${games(x.games)} (${mastHours(x)})`)].join('\n');
+  })].join('\n');
   // the points that are there, then the estimates of the whole: with the years before 2015 and with the level
   const est = (label, value, small, tp) => `<div class="est" title="${esc(tp)}"><span>${t(label)}</span><b>${esc(value)}</b>${small ? `<small>${esc(small)}</small>` : ''}</div>`;
   el.innerHTML = `<div class="mast-totals">

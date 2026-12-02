@@ -157,7 +157,7 @@ into one category.
   comes from each account's age – its oldest champion, skin or icon, as if played evenly since – or from you, with the
   slider. An estimated total of the points adds the years before mastery existed (spring 2015), with the account's average per
   year since. The estimated total play time checks mastery against the XP behind the account level: both give games per
-  month, their average counts for every month the account exists (more than twice apart: mastery alone).
+  month, their average counts for every month the account exists (if one says more than double the other, only mastery counts).
   The mastery traits name every champion past a milestone (5 and 10 million included).
 
 <img src="docs/screens/tags.png" alt="Tags: strengths and things to work on">
