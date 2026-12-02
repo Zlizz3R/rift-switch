@@ -23,7 +23,7 @@
   // best of the ten – a scale of their own; the first minutes are pulled towards 5 in every mode.
   const STORY = {
     sr: { comeback: 3500, comebackShare: 0.3, even: 2000, lateFrom: 20, lateShare: 0.6, swing: 1500, swings: 2, domBehind: 300, domAhead: 4000,
-      quick: 20, mid: 5, strong: [6.1, 6.5, 6.5], weak: [3.6, 3.4, 3.6], rise: 2, carried: 4.2, steady: 1.1, laneBy: 8, laneGap: 1.5, bestLoser: 4 },
+      quick: 20, mid: 5, strong: [6.1, 6.5, 6.5], weak: [3.9, 3.5, 3.7], rise: 2, carried: 4.2, steady: 1.1, laneBy: 8, laneGap: 1.5, bestLoser: 4 },
     aram: { comeback: 2500, comebackShare: 0.3, even: 1500, lateFrom: 14, lateShare: 0.6, swing: 1200, swings: 2, domBehind: 300, domAhead: 3000,
       quick: 13, mid: 6, strong: [6.3, 6.9, 6.9], weak: [5, 5.1, 5.15], rise: 1.2, carried: null, steady: 0.35, bestLoser: 4 },
     arena: { mid: 4.4, strong: [5.4, 5.7, 5.8], weak: [3.5, 3, 2.9], rise: 1.8, carried: null, steady: 0.7 },

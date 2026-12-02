@@ -398,7 +398,7 @@ test('live page: in the lobby each penalty sits on its player\'s row – own acc
 });
 
 test('live page after a game: the last game with both teams, MVP, the best loser numbered in colour, a score each, bars with the best = 100 %; opens in the match history', () => {
-  const pl = (i) => ({ puuid: i === 0 ? P(1) : 'x' + i, name: 'N' + i, tag: 'EUW', team: i < 5 ? 100 : 200, win: i < 5, champ: i + 1, lvl: 12, k: i, d: 2, a: 3, cs: 150 + i,
+  const pl = (i) => ({ puuid: i === 0 ? P(1) : 'x' + i, name: 'N' + i, tag: 'EUW', team: i < 5 ? 100 : 200, win: i < 5, champ: i + 1, lvl: 12, k: i === 4 ? 16 : i, d: 2, a: 3, cs: 150 + i,
     gold: 9000 + i * 100, dmg: 10000 + i * 1000, vis: 20, spells: [4, 14], keystone: 8112, sub: 8300, items: [3031, 0, 0, 0, 0, 0, 3340], x: { taken: 20000 + i * 500 } });
   const game = { id: '77', t: Date.now() - 40 * 60000, dur: 1800, q: 420, players: Array.from({ length: 10 }, (_, i) => pl(i)),
     teams: [{ id: 100, towers: 8, bans: [157, 238] }, { id: 200, towers: 3, bans: [] }] };
@@ -412,7 +412,7 @@ test('live page after a game: the last game with both teams, MVP, the best loser
     assert.equal(rows.length, 10);
     assert.ok(rows[0].classList.contains('me'), 'my own row is marked');
     assert.equal(app.$$('.pg-pl.mvp').length, 1);
-    assert.ok(rows.slice(0, 5).some((r) => r.querySelector('.pg-pl.mvp')), 'MVP is on the winning side');
+    assert.ok(rows.slice(0, 5).some((r) => r.querySelector('.pg-pl.mvp')), 'MVP is the winner with 16 kills');
     const best = rows.slice(5).map((r) => r.querySelector('.pg-pl.best-loss')).find(Boolean);
     assert.ok(best, 'the best loser is marked on the losing side');
     assert.match(best.firstChild.textContent, /^#\d+$/, 'with its number, no ACE');

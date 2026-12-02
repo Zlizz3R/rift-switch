@@ -222,11 +222,11 @@ A tab of the Overview – its accounts are the Overview's chips.
 - **Open a game**: every player's stats, items, runes and ranks (and in Arena and ARAM: Mayhem every player's
   augments, right of the gold; Arena's six teams by their placing) – the table's figures are yours to choose
   (*Columns*: damage, taken, gold, per minute, mitigated, healing, objectives, towers, crowd control, wards; up to
-  five) – the **placement** of all ten with MVP (the best of the losers keeps its number, in purple) and a **score**
+  five) – the **placement** of all ten with MVP (the best of the losers in purple) and a **score**
   from 0 to 10 (5 = an average game; hover it for that player's curve and a sentence or two about the game – a comeback, a
   lead lost, even until a late Baron, ahead of the lane opponent, the best of the losers …; other players get only neutral or
-  good ones): every player against players on the same role with the same result, tuned on
-  thousands of stored games so that every role is MVP equally often – the **score over the game**, minute by minute,
+  good ones): only the performance counts, not the result – every player against what is usual for that champion on
+  that role, tuned on thousands of stored games so that every role is MVP equally often – the **score over the game**, minute by minute,
   for any two players (the game as if it had ended then) – team gold over time (hover for the lead at each
   minute), any two players side by side – and its **replay**: download it and watch it in League (games of the
   current patch on the server League runs on).
