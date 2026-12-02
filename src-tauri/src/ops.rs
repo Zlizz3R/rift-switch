@@ -225,6 +225,12 @@ pub fn settle_ms(signs_in_alone: bool, old_copy: bool) -> i64 {
     }
 }
 
+/// Asked to quit, the Riot Client has had its time: it is gone, hasn't answered for 2 s (it logs out of
+/// the chat within a second after its last answer, its background part may stay), or 8 s are over (ms).
+pub fn quit_over(there: bool, waited: i64, silent: i64) -> bool {
+    !there || silent >= 2_000 || waited >= 8_000
+}
+
 // ---------- small decisions ----------
 
 /// How long until the next look at League (ms). Fast while the window is open or something waits
@@ -626,6 +632,17 @@ mod tests {
         assert_eq!(sign_in_of(false, Some("b"), Some("b")), None);
         assert!(settle_ms(true, false) > settle_ms(false, true));
         assert!(settle_ms(false, true) > settle_ms(false, false));
+    }
+    #[test]
+    fn the_riot_client_gets_time_to_log_out() {
+        assert!(quit_over(false, 300, 0), "gone: go on at once");
+        assert!(!quit_over(true, 1_500, 0), "still answers");
+        assert!(
+            !quit_over(true, 2_500, 1_200),
+            "just went quiet: logging out"
+        );
+        assert!(quit_over(true, 3_500, 2_100), "quiet long enough");
+        assert!(quit_over(true, 8_000, 0), "never forever");
     }
     #[test]
     fn polling_pace() {

@@ -1941,8 +1941,48 @@ async fn taskkill(names: &[String]) {
         .stderr(std::process::Stdio::null());
     let _ = cmd.status().await;
 }
-/// Ends the Riot Client and League (only ever on the user's switch / tool click).
+/// Asks League and the Riot Client to quit by themselves. Only then does the Riot Client log out of
+/// the chat – simply ended, the account stays online for its friends for minutes, next to the new one.
+async fn quit_clients() {
+    const QUIT: &str = "/process-control/v1/process/quit";
+    let client_there = || {
+        running_riot_processes()
+            .iter()
+            .any(|n| n.eq_ignore_ascii_case("RiotClientServices.exe"))
+    };
+    if !client_there() {
+        return;
+    }
+    if league_running() {
+        lcu(QUIT, 2000, "POST").await;
+    }
+    let start = Instant::now();
+    let (mut asked, mut answered) = (false, start);
+    loop {
+        // asked again until it says yes (it may be busy with League's end)
+        let r = if asked {
+            rc_api("/process-control/v1/process", "GET").await
+        } else {
+            rc_api(QUIT, "POST").await
+        };
+        if r.up {
+            answered = Instant::now();
+            asked |= (200..300).contains(&r.status);
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        if crate::ops::quit_over(
+            client_there(),
+            start.elapsed().as_millis() as i64,
+            answered.elapsed().as_millis() as i64,
+        ) {
+            return;
+        }
+    }
+}
+/// Ends the Riot Client and League (only ever on the user's switch / tool click): asked first, and
+/// what is still there after that is ended.
 pub async fn close_clients() -> bool {
+    quit_clients().await;
     for _ in 0..20 {
         let mut running = running_riot_processes();
         if running.is_empty() {

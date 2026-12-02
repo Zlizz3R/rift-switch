@@ -3,6 +3,15 @@
 (function (root) {
   const CHANGELOG = [
     {
+      v: '1.3.7',
+      en: [
+        "No more two accounts online at once: before another account logs in (and with Tools → Close all Riot processes), the Riot Client is asked to quit by itself, so it logs out of the chat. It used to be ended right away – for your friends the old account stayed online for a while.",
+      ],
+      de: [
+        "Nicht mehr mit zwei Accounts gleichzeitig online: Bevor ein anderer Account eingeloggt wird (und bei Tools → Alle Riot-Prozesse beenden), soll sich der Riot Client selbst beenden, damit er sich aus dem Chat abmeldet. Bisher wurde er sofort abgewürgt – für deine Freunde blieb der alte Account noch eine Weile online.",
+      ],
+    },
+    {
       v: '1.3.6',
       en: [
         "Lolalytics and counterstats.net links that keep up by themselves: your champion as soon as you pre-pick or hover it (not only after the lock-in) against the enemy on your lane – the one Riot shows, else the likely laner (marked with ?) – without a click on him. counterstats.net opens the matchup on your lane now, not just the enemy's page.",

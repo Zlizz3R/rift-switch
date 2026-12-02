@@ -302,6 +302,8 @@ want a second opinion.
   (`%LOCALAPPDATA%\Riot Games\Riot Client\Data`). Logging in restores that snapshot – unless the folder already
   holds that account's sign-in (its `id_token` names the account): then it is left alone. The Riot Client renews
   the sign-in all the time, so the newest one is saved for its account right before another takes its place.
+  Both clients are asked to quit first and only ended if they don't (up to 8 s): the Riot Client logs out of the chat
+  while quitting – ended right away, the old account stays online for its friends for a while.
 - **A password is optional** – for when a session has expired. It is typed into the Riot Client window
   (`src-tauri/scripts/autofill.ps1`, *Stay signed in* ticked); the app never talks to Riot's servers itself. It only
   types when it recognised the login form, only while the Riot Client is the front window, and it checks that every
