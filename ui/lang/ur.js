@@ -57,7 +57,7 @@
     'cred.title': 'لاگ اِن تفصیلات', 'cred.hint': 'خفیہ کر کے محفوظ ہوتا ہے۔ محفوظ سیشن ختم ہونے پر {app} اس سے خودکار سائن اِن کرتا ہے۔',
     'cred.keep': '•••••••• محفوظ – رکھنے کے لیے خالی چھوڑیں', 'cred.saved': 'لاگ اِن تفصیلات محفوظ ہو گئیں', 'cred.deleted': 'لاگ اِن تفصیلات حذف ہو گئیں',
     'sw.already': 'یہ اکاؤنٹ پہلے سے لاگ اِن ہے۔', 'sw.confirm': '{name} پر تبدیل کریں؟', 'sw.this': 'یہ اکاؤنٹ', 'sw.restart': 'League بند ہو کر اس اکاؤنٹ سے دوبارہ شروع ہوگا۔',
-    'sw.start': 'League اس اکاؤنٹ سے شروع ہوگا۔', 'sw.btn': 'تبدیل کریں', 'sw.to': '{name} پر تبدیل ہو رہا ہے …', 'sw.starting': 'League شروع ہو رہا ہے …',
+    'sw.start': 'League اس اکاؤنٹ سے شروع ہوگا۔', 'sw.btn': 'تبدیل کریں', 'sw.to': '{name} پر تبدیل ہو رہا ہے …', 'sw.starting': 'League شروع ہو رہا ہے …', 'sw.kept': 'ابھی بھی لاگ اِن ہے – صرف League شروع ہو رہا ہے …',
     'sw.risky': 'آپ اس وقت ہیں: {phase}', 'sw.dodge': 'تبدیل کرنے سے League بند ہوگا – یہ ڈاج شمار ہوگا۔', 'sw.abort': 'تبدیل کرنے سے League فوراً بند ہوگا – جاری گیم سمیت۔',
     'drag.toCustom': 'ترتیب «اپنی ترتیب» پر بدل گئی', 'refresh.later': 'League کھلتے ہی رینک تازہ ہوں گے۔', 'refresh.done': 'تازہ ہو گیا', 'saveFailed': 'محفوظ نہیں ہو سکا ({e}) – تفصیل error.log میں',
     'set.title': 'ترتیبات', 'set.language': 'زبان', 'set.autostart': 'Windows کے ساتھ شروع کریں', 'set.autostartT': "Windows میں سائن اِن ہونے پر Rift Switch کھولتا ہے۔",

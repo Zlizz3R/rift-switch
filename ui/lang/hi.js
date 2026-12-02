@@ -57,7 +57,7 @@
     'cred.title': 'लॉगिन विवरण', 'cred.hint': 'एन्क्रिप्ट करके सेव होता है। सेव सेशन ख़त्म होने पर {app} इससे अपने-आप साइन इन करता है।',
     'cred.keep': '•••••••• सेव है – रखने के लिए खाली छोड़ें', 'cred.saved': 'लॉगिन विवरण सेव हुआ', 'cred.deleted': 'लॉगिन विवरण हटाया गया',
     'sw.already': 'यह अकाउंट पहले से लॉग-इन है।', 'sw.confirm': '{name} पर बदलें?', 'sw.this': 'यह अकाउंट', 'sw.restart': 'League बंद होकर इस अकाउंट से फिर शुरू होगा।',
-    'sw.start': 'League इस अकाउंट से शुरू होगा।', 'sw.btn': 'बदलें', 'sw.to': '{name} पर बदल रहे हैं …', 'sw.starting': 'League शुरू हो रहा है …',
+    'sw.start': 'League इस अकाउंट से शुरू होगा।', 'sw.btn': 'बदलें', 'sw.to': '{name} पर बदल रहे हैं …', 'sw.starting': 'League शुरू हो रहा है …', 'sw.kept': 'अभी भी लॉग-इन है – सिर्फ़ League शुरू हो रहा है …',
     'sw.risky': 'आप अभी हैं: {phase}', 'sw.dodge': 'बदलने से League बंद होगा – इसे डॉज माना जाएगा।', 'sw.abort': 'बदलने से League तुरंत बंद होगा – चलता हुआ गेम भी।',
     'drag.toCustom': 'क्रम "अपना क्रम" पर बदल गया', 'refresh.later': 'League खुलते ही रैंक रीफ़्रेश होंगे।', 'refresh.done': 'रीफ़्रेश हो गया', 'saveFailed': 'सेव नहीं हो सका ({e}) – विवरण error.log में',
     'set.title': 'सेटिंग्स', 'set.language': 'भाषा', 'set.autostart': 'Windows के साथ शुरू करें', 'set.autostartT': "Windows में साइन इन करने पर Rift Switch खोलता है।",

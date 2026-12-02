@@ -57,7 +57,7 @@
     'cred.title': 'بيانات الدخول', 'cred.hint': 'تُحفظ مشفّرة. يستخدمها {app} لتسجيل دخولك تلقائياً عند انتهاء الجلسة المحفوظة.',
     'cred.keep': '•••••••• محفوظة – اتركها فارغة للإبقاء عليها', 'cred.saved': 'تم حفظ بيانات الدخول', 'cred.deleted': 'تم حذف بيانات الدخول',
     'sw.already': 'هذا الحساب مسجّل الدخول بالفعل.', 'sw.confirm': 'التبديل إلى {name}؟', 'sw.this': 'هذا الحساب', 'sw.restart': 'ستُغلق League وتُعاد تشغيلها بهذا الحساب.',
-    'sw.start': 'ستُشغَّل League بهذا الحساب.', 'sw.btn': 'تبديل', 'sw.to': 'جارٍ التبديل إلى {name} …', 'sw.starting': 'جارٍ تشغيل League …',
+    'sw.start': 'ستُشغَّل League بهذا الحساب.', 'sw.btn': 'تبديل', 'sw.to': 'جارٍ التبديل إلى {name} …', 'sw.starting': 'جارٍ تشغيل League …', 'sw.kept': 'ما زال مسجّل الدخول – يتم تشغيل League فقط …',
     'sw.risky': 'أنت حالياً في: {phase}', 'sw.dodge': 'التبديل يغلق League – ويُحتسب انسحاباً.', 'sw.abort': 'التبديل يغلق League فوراً – بما في ذلك المباراة الجارية.',
     'drag.toCustom': 'تم تغيير الترتيب إلى «ترتيب مخصص»', 'refresh.later': 'ستُحدَّث الرتب عند فتح League.', 'refresh.done': 'تم التحديث', 'saveFailed': 'فشل الحفظ ({e}) – التفاصيل في error.log',
     'set.title': 'الإعدادات', 'set.language': 'اللغة', 'set.autostart': 'التشغيل مع Windows', 'set.autostartT': "يفتح Rift Switch عند تسجيل الدخول إلى Windows.",

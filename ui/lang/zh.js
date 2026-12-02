@@ -56,7 +56,7 @@
     'cred.title': '登录信息', 'cred.hint': '加密保存。登录过期时 {app} 会用它自动登录。', 'cred.keep': '•••••••• 已保存 – 留空则保留',
     'cred.saved': '登录信息已保存', 'cred.deleted': '登录信息已删除',
     'sw.already': '该账号已登录。', 'sw.confirm': '切换到 {name}？', 'sw.this': '此账号', 'sw.restart': '英雄联盟会关闭并用此账号重新启动。',
-    'sw.start': '英雄联盟会用此账号启动。', 'sw.btn': '切换', 'sw.to': '正在切换到 {name} …', 'sw.starting': '英雄联盟正在启动 …',
+    'sw.start': '英雄联盟会用此账号启动。', 'sw.btn': '切换', 'sw.to': '正在切换到 {name} …', 'sw.starting': '英雄联盟正在启动 …', 'sw.kept': '仍处于登录状态 – 只启动英雄联盟 …',
     'sw.risky': '你当前处于：{phase}', 'sw.dodge': '切换会关闭英雄联盟 – 这算作秒退。', 'sw.abort': '切换会立即关闭英雄联盟 – 包括正在进行的对局。',
     'drag.toCustom': '排序已切换为“自定义顺序”', 'refresh.later': '英雄联盟运行后会刷新段位。', 'refresh.done': '已刷新', 'saveFailed': '保存失败（{e}）– 详情见 error.log',
     'set.title': '设置', 'set.language': '语言', 'set.autostart': '开机启动', 'set.autostartT': "登录 Windows 时打开 Rift Switch。",

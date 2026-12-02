@@ -3,7 +3,10 @@
 //! (the files in %LOCALAPPDATA%\Riot Games\Riot Client\Data).
 
 use crate::accounts::{num_of, Obj};
-use base64::{engine::general_purpose::STANDARD as B64, Engine};
+use base64::{
+    engine::general_purpose::{STANDARD as B64, URL_SAFE_NO_PAD as B64_URL},
+    Engine,
+};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -1747,18 +1750,79 @@ pub fn capture_session() -> Option<String> {
     (!files.is_empty()).then(|| json!({ "v": 1, "files": files }).to_string())
 }
 
+/// The sign-in lying in the Riot Client's Data folder right now – told by the files alone, so it
+/// also works while the Riot Client is closed.
+pub struct SignIn {
+    pub json: String,
+    /// a "Stay signed in" login: the client signs in with it by itself
+    pub remembered: bool,
+    /// the account it belongs to (None: the files don't say)
+    pub owner: Option<String>,
+}
+pub fn sign_in_here() -> Option<SignIn> {
+    let json = capture_session()?;
+    Some(SignIn {
+        remembered: session_persisted(&json),
+        owner: session_owner(&json),
+        json,
+    })
+}
+
+/// The Riot Client's private settings inside a captured session.
+fn private_settings(json: &str) -> Option<String> {
+    let v = serde_json::from_str::<Value>(json).ok()?;
+    let b = B64
+        .decode(v["files"]["RiotGamesPrivateSettings.yaml"].as_str()?)
+        .ok()?;
+    Some(String::from_utf8_lossy(&b).into_owned())
+}
+/// One value of a YAML text by the path of its keys – nested blocks as the Riot Client writes them
+/// (no lists, no values over several lines).
+fn yaml_at<'a>(text: &'a str, path: &[&str]) -> Option<&'a str> {
+    let mut open: Vec<(usize, &str)> = vec![];
+    for line in text.lines() {
+        let body = line.trim_start();
+        let indent = line.len() - body.len();
+        let Some((key, value)) = body.split_once(':') else {
+            continue;
+        };
+        while open.last().is_some_and(|o| o.0 >= indent) {
+            open.pop();
+        }
+        open.push((indent, key.trim_matches('"')));
+        if open.iter().map(|o| o.1).eq(path.iter().copied()) {
+            return Some(value.trim().trim_matches('"'));
+        }
+    }
+    None
+}
+/// Since November 2026 the Riot Client keeps its sign-in here (before: riot-login → persist).
+const SIGN_IN: [&str; 3] = ["psl", "authorization", "riot-client"];
+fn sign_in_value<'a>(yaml: &'a str, key: &str) -> Option<&'a str> {
+    let [a, b, c] = SIGN_IN;
+    yaml_at(yaml, &[a, b, c, key]).filter(|v| !v.is_empty() && *v != "null" && *v != "~")
+}
+/// Whose sign-in a captured session is: the account id in its id token (the token also says it after
+/// it ran out – the refresh token next to it is what signs in again).
+pub fn session_owner(json: &str) -> Option<String> {
+    let y = private_settings(json)?;
+    let payload = sign_in_value(&y, "id_token")?.split('.').nth(1)?;
+    let claims: Value = serde_json::from_slice(&B64_URL.decode(payload).ok()?).ok()?;
+    claims["sub"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+}
+
 /// Does a captured session hold a remembered ("Stay signed in") login?
 pub fn session_persisted(json: &str) -> bool {
-    let Ok(v) = serde_json::from_str::<Value>(json) else {
+    let Some(y) = private_settings(json) else {
         return false;
     };
-    let Some(b) = v["files"]["RiotGamesPrivateSettings.yaml"]
-        .as_str()
-        .and_then(|s| B64.decode(s).ok())
-    else {
-        return false;
-    };
-    let y = String::from_utf8_lossy(&b);
+    sign_in_value(&y, "refresh_token").is_some() || old_login_persisted(&y)
+}
+/// The same for Riot Clients before November 2026.
+fn old_login_persisted(y: &str) -> bool {
     let Some(i) = y.find("riot-login:") else {
         return false;
     };
@@ -2290,6 +2354,37 @@ mod tests {
         assert!(!session_persisted(&mk("riot-login:\n    persist: null\n")));
         assert!(!session_persisted(&mk("other: 1")));
         assert!(session_persisted(&mk("riot-login:\n  persist: abc\n")));
+        // the format since November 2026
+        let psl = |id: &str, refresh: &str| {
+            mk(&format!(
+                "psl:\n    authorization:\n        riot-client:\n            claims: []\n            id_token: {id}\n            is_dpop_bound: false\n            refresh_token: {refresh}\n            scopes:\n                - \"openid\"\nrso-authenticator:\n    tdid:\n        name: \"tdid\"\n        value: \"x.y.z\"\n"
+            ))
+        };
+        assert!(session_persisted(&psl("\"a.b.c\"", "\"abc..def\"")));
+        assert!(!session_persisted(&psl("\"a.b.c\"", "null")));
+        assert!(!session_persisted(&psl("\"a.b.c\"", "\"\"")));
+        // signed out: only the device's own cookie is left
+        assert!(!session_persisted(&mk(
+            "psl:\n    authorization:\n        riot-client: null\nrso-authenticator:\n    tdid:\n        value: \"x\"\n"
+        )));
+        // the same key somewhere else is no sign-in
+        assert!(!session_persisted(&mk(
+            "psl:\n    authorization:\n        other:\n            refresh_token: \"abc\"\n"
+        )));
+
+        // whose sign-in it is
+        let token = |claims: Value| format!("\"h.{}.s\"", B64_URL.encode(claims.to_string()));
+        let of = |claims: Value| session_owner(&psl(&token(claims), "\"abc\""));
+        assert_eq!(
+            of(json!({ "sub": "p-1", "acct": { "game_name": "Ä" } })).as_deref(),
+            Some("p-1")
+        );
+        assert_eq!(of(json!({ "sub": "" })), None);
+        assert_eq!(of(json!({ "acct": {} })), None);
+        assert_eq!(session_owner(&psl("\"no-token\"", "\"abc\"")), None);
+        assert_eq!(session_owner(&psl("null", "\"abc\"")), None);
+        assert_eq!(session_owner(&mk("riot-login:\n  persist: abc\n")), None);
+        assert_eq!(session_owner("not json"), None);
     }
     #[test]
     fn passwords_with_umlauts_reach_powershell() {

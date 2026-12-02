@@ -58,7 +58,7 @@
     'cred.title': 'Datos de acceso', 'cred.hint': 'Se guarda cifrado. {app} lo usa para iniciar sesión automáticamente cuando la sesión guardada caduca.',
     'cred.keep': '•••••••• guardada – déjalo vacío para mantenerla', 'cred.saved': 'Datos de acceso guardados', 'cred.deleted': 'Datos de acceso eliminados',
     'sw.already': 'Esta cuenta ya tiene la sesión iniciada.', 'sw.confirm': '¿Cambiar a {name}?', 'sw.this': 'esta cuenta', 'sw.restart': 'League se cerrará y se reiniciará con esta cuenta.',
-    'sw.start': 'League se iniciará con esta cuenta.', 'sw.btn': 'Cambiar', 'sw.to': 'Cambiando a {name} …', 'sw.starting': 'Iniciando League …',
+    'sw.start': 'League se iniciará con esta cuenta.', 'sw.btn': 'Cambiar', 'sw.to': 'Cambiando a {name} …', 'sw.starting': 'Iniciando League …', 'sw.kept': 'La sesión sigue iniciada: solo se inicia League …',
     'sw.risky': 'Ahora mismo estás en: {phase}', 'sw.dodge': 'Cambiar cierra League – cuenta como abandono de la selección.', 'sw.abort': 'Cambiar cierra League al instante – también una partida en curso.',
     'drag.toCustom': 'Orden cambiado a «Orden propio»', 'refresh.later': 'Los rangos se actualizan en cuanto League esté abierto.', 'refresh.done': 'Actualizado',
     'saveFailed': 'Error al guardar ({e}) – detalles en error.log',

@@ -901,7 +901,8 @@ async function switchTo(id) {
   }
   toast(t('sw.to', { name: a ? dispName(a) : '…' }));
   const r = await api.switchTo(id);
-  if (!r.ok) toast(errText(r), true); else toast(t('sw.starting'));
+  // open: Riot and League run as this account already; kept: its sign-in was still there, only League starts
+  if (!r.ok) toast(errText(r), true); else toast(t(r.fast === 'open' ? 'sw.already' : r.fast === 'kept' ? 'sw.kept' : 'sw.starting'));
 }
 
 function openDrawer(open) {

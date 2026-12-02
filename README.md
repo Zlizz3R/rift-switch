@@ -50,7 +50,9 @@ anyway**. The full source is right here.
 
 - **Log in** with a double click, the button in the panel, the tray menu or the Windows jump list. The app checks
   where the Riot Client is first: already signed in → it just presses *Play*; login screen open → it signs in
-  without a restart; otherwise it leaves your lobby, closes League, swaps the session and presses *Play* for you.
+  without a restart; Riot closed, but this account is still the one it would sign in with → its sign-in stays
+  untouched and League just starts; otherwise it leaves your lobby, closes League, swaps the session and presses
+  *Play* for you.
 - **Every tile** shows Riot ID, icon, level, server and ranks (Solo/Duo, Flex, Ranked 5v5, Classic 5v5) with win
   rate – which of these you see is up to you (the slider button).
 - **The panel** on the right: ranks, last played, decay warning, Blue Essence, RP, champions, skins, honor and mastery
@@ -297,7 +299,9 @@ want a second opinion.
 ## How it works – and what it stores
 
 - **An account is a snapshot** of the Riot Client's *Stay signed in* session
-  (`%LOCALAPPDATA%\Riot Games\Riot Client\Data`). Logging in restores that snapshot.
+  (`%LOCALAPPDATA%\Riot Games\Riot Client\Data`). Logging in restores that snapshot – unless the folder already
+  holds that account's sign-in (its `id_token` names the account): then it is left alone. The Riot Client renews
+  the sign-in all the time, so the newest one is saved for its account right before another takes its place.
 - **A password is optional** – for when a session has expired. It is typed into the Riot Client window
   (`src-tauri/scripts/autofill.ps1`, *Stay signed in* ticked); the app never talks to Riot's servers itself. It only
   types when it recognised the login form, only while the Riot Client is the front window, and it checks that every

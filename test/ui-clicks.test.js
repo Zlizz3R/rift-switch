@@ -52,6 +52,24 @@ test('without "confirm switch" a double click switches right away', () => withAp
   assert.equal(lastCall(app, 'switch').args[0], P(3));
 }));
 
+test('the answer to a login says what happened: still signed in, already open, or a normal start', async () => {
+  for (const [fast, text] of [['kept', /Still signed in/], ['open', /already logged in/], [undefined, /League is starting/], ['login', /League is starting/]]) {
+    await withApp({ replies: { switch: () => ({ ok: true, fast }) } }, async (app) => {
+      await app.click(tile(app, 3));
+      await app.click('#dSwitch');
+      await app.click('#confirmYes');
+      assert.match(app.$('#toast').textContent, text);
+    });
+  }
+});
+
+test('the steps of a login that keeps the sign-in start with the Riot Client, not with closing', () => withApp({}, async (app) => {
+  await app.push({ ...app.S.state, switching: { id: P(2), n: 1, steps: ['client', 'signin', 'play', 'launch'], step: 'client', detail: '' } });
+  assert.ok(app.visible('#swBox'));
+  assert.equal(app.$('#swSteps').children.length, 4);
+  assert.match(app.$('#swSteps li.now').textContent, /Starting the Riot Client/);
+}));
+
 // ---------- several at once ----------
 test('Ctrl+click picks several tiles; the panel offers note / move / open with / remove; Esc clears', () => withApp({}, async (app) => {
   await app.click(tile(app, 1));

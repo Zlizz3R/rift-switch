@@ -57,7 +57,7 @@
     'cred.title': 'Dados de login', 'cred.hint': 'Salvo criptografado. O {app} usa isso para entrar automaticamente quando a sessão salva expira.',
     'cred.keep': '•••••••• salva – deixe vazio para manter', 'cred.saved': 'Dados de login salvos', 'cred.deleted': 'Dados de login excluídos',
     'sw.already': 'Esta conta já está logada.', 'sw.confirm': 'Trocar para {name}?', 'sw.this': 'esta conta', 'sw.restart': 'O League será fechado e reiniciado com esta conta.',
-    'sw.start': 'O League será iniciado com esta conta.', 'sw.btn': 'Trocar', 'sw.to': 'Trocando para {name} …', 'sw.starting': 'Iniciando o League …',
+    'sw.start': 'O League será iniciado com esta conta.', 'sw.btn': 'Trocar', 'sw.to': 'Trocando para {name} …', 'sw.starting': 'Iniciando o League …', 'sw.kept': 'Ainda conectado – só o League está iniciando …',
     'sw.risky': 'Você está agora em: {phase}', 'sw.dodge': 'Trocar fecha o League – conta como dodge.', 'sw.abort': 'Trocar fecha o League na hora – inclusive uma partida em andamento.',
     'drag.toCustom': 'Ordenação mudou para “Ordem própria”', 'refresh.later': 'Os elos são atualizados assim que o League estiver aberto.', 'refresh.done': 'Atualizado',
     'saveFailed': 'Falha ao salvar ({e}) – detalhes em error.log',

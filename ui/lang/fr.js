@@ -58,7 +58,7 @@
     'cred.title': 'Identifiants', 'cred.hint': 'Enregistré chiffré. {app} l’utilise pour te reconnecter automatiquement quand la session enregistrée a expiré.',
     'cred.keep': '•••••••• enregistré – laisser vide pour conserver', 'cred.saved': 'Identifiants enregistrés', 'cred.deleted': 'Identifiants supprimés',
     'sw.already': 'Ce compte est déjà connecté.', 'sw.confirm': 'Passer à {name} ?', 'sw.this': 'ce compte', 'sw.restart': 'League va être fermé puis relancé avec ce compte.',
-    'sw.start': 'League va être lancé avec ce compte.', 'sw.btn': 'Changer', 'sw.to': 'Passage à {name} …', 'sw.starting': 'Lancement de League …',
+    'sw.start': 'League va être lancé avec ce compte.', 'sw.btn': 'Changer', 'sw.to': 'Passage à {name} …', 'sw.starting': 'Lancement de League …', 'sw.kept': 'Toujours connecté – seul League est lancé …',
     'sw.risky': 'Tu es actuellement : {phase}', 'sw.dodge': 'Changer ferme League – cela compte comme une esquive.', 'sw.abort': 'Changer ferme League immédiatement – même une partie en cours.',
     'drag.toCustom': 'Tri passé à « Ordre personnalisé »', 'refresh.later': 'Les rangs seront actualisés dès que League sera ouvert.', 'refresh.done': 'Actualisé',
     'saveFailed': 'Échec de l’enregistrement ({e}) – détails dans error.log',

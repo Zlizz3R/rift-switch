@@ -566,22 +566,35 @@ fn check_crypto() {
 }
 
 /// Saves the Riot Client's session for this account – only a usable one: it must hold a
-/// remembered login and (unless verified) the client must be signed in as this very account.
-async fn store_session(id: &str, verified: bool) -> bool {
-    let Some(json) = riot::capture_session() else {
+/// remembered login, and it must be this very account's (the files say so, else the client).
+async fn store_session(id: &str) -> bool {
+    let Some(here) = riot::sign_in_here() else {
         return false;
     };
-    if !riot::session_persisted(&json) {
+    if !here.remembered {
         with(|c| c.no_persist = Some(id.to_string()));
         return false;
     }
-    if !verified {
-        let st = riot::rc_login_state().await;
-        if !st.up || st.subject.as_deref() != Some(id) {
-            return false;
-        }
+    let owner = match here.owner {
+        Some(o) => Some(o),
+        None => riot::rc_login_state().await.subject,
+    };
+    owner.as_deref() == Some(id) && write_secret(&session_file(id), &here.json)
+}
+/// Before the Data folder is replaced or the clients are closed: the sign-in in it is saved for the
+/// account it belongs to. The Riot Client renews it all the time – an older copy may not work any more.
+fn save_sign_in_here(here: Option<riot::SignIn>, signed_in: Option<&str>) -> bool {
+    let Some(here) = here else { return false };
+    let Some(id) = ops::sign_in_of(here.remembered, here.owner.as_deref(), signed_in)
+        .filter(|id| with(|c| c.st.has(id)))
+    else {
+        return false;
+    };
+    let ok = write_secret(&session_file(id), &here.json);
+    if !ok {
+        log_error("session", "the current sign-in could not be saved");
     }
-    write_secret(&session_file(id), &json)
+    ok
 }
 fn sealed_on(c: &Core) -> bool {
     c.st.lock.as_ref().is_some_and(|l| l["sealLogins"] == true)
@@ -1018,7 +1031,7 @@ async fn tick_inner(my_gen: u64) {
         }
         let skip = with(|c| c.no_persist.as_deref() == Some(id.as_str()));
         if pending_add || new_puuid || (!skip && !session_file(&id).exists()) {
-            store_session(&id, false).await;
+            store_session(&id).await;
         }
         if let Some((u, p)) = with(|c| {
             if c.pending_add {
@@ -2215,6 +2228,11 @@ fn pl_of(a: Option<&Obj>) -> &'static str {
     }
 }
 async fn auto_play(pl: &'static str) {
+    auto_play_kept(pl, None).await;
+}
+/// kept: the account whose sign-in was left in place for this start (`ops::keep_sign_in`). Should the
+/// client come up as another one after all, the normal login follows.
+async fn auto_play_kept(pl: &'static str, kept: Option<String>) {
     let token = with(|c| {
         c.play_line = pl;
         c.play_token += 1;
@@ -2233,6 +2251,13 @@ async fn auto_play(pl: &'static str) {
             sw_step("signin", "");
         }
         if let Some(subject) = st.subject {
+            if ops::kept_wrong(kept.as_deref(), &subject) {
+                log_error(
+                    "login",
+                    "the sign-in left in place was another account's – logging in the normal way",
+                );
+                return switch_after_all(kept.unwrap_or_default());
+            }
             signed_in_since.get_or_insert(now_ms());
             sw_step("play", "");
             // once per login: which platform is this account on? (PBE1 = PBE account)
@@ -2357,27 +2382,14 @@ async fn save_active_before_leaving() -> bool {
     if riot::leave_lobby().await {
         sleep(1200).await;
     }
-    let who = with(|c| {
-        c.live
-            .puuid
-            .clone()
-            .or(c.st.active.clone())
-            .filter(|w| c.st.has(w))
-    });
-    let signed_in_as_who = match &who {
-        Some(w) => riot::rc_login_state().await.subject.as_deref() == Some(w.as_str()),
-        None => false,
-    };
-    if signed_in_as_who {
-        store_session(who.as_deref().unwrap(), true).await;
-    }
+    // also with the Riot Client closed: the files say whose sign-in they are
+    let signed_in = riot::rc_login_state().await.subject;
+    save_sign_in_here(riot::sign_in_here(), signed_in.as_deref());
     if !riot::close_clients().await {
         return false;
     }
     // the client may write its newest tokens on exit: keep that copy too
-    if signed_in_as_who {
-        store_session(who.as_deref().unwrap(), true).await;
-    }
+    save_sign_in_here(riot::sign_in_here(), signed_in.as_deref());
     true
 }
 
@@ -2396,14 +2408,39 @@ async fn with_busy<F: std::future::Future<Output = Value>>(f: F) -> Value {
     r
 }
 
-async fn do_switch(id: String) -> Value {
+/// Is the Riot Client's own sign-in already this account's? (Asks the files, so also while it is closed.)
+fn signed_in_here(id: &str) -> bool {
+    if is_placeholder(id) {
+        return false; // a saved login: nobody knows yet whose it is
+    }
+    let active = with(|c| c.st.active.clone());
+    riot::sign_in_here()
+        .is_some_and(|s| ops::keep_sign_in(id, s.remembered, s.owner.as_deref(), active.as_deref()))
+}
+/// The sign-in that was left in place turned out to be another account's: swap it after all.
+fn switch_after_all(id: String) {
+    tauri::async_runtime::spawn(async move {
+        let r = with_busy(switch_to(id, false)).await;
+        if let Some(k) = r["errorKey"].as_str() {
+            emit("toast", json!({ "key": k, "err": true }));
+        }
+    });
+}
+type Answer = std::pin::Pin<Box<dyn std::future::Future<Output = Value> + Send>>;
+/// may_keep: leave the Riot Client's sign-in alone if it is this account's already.
+/// (Boxed: it can start itself again through auto_play_kept and switch_after_all.)
+fn switch_to(id: String, may_keep: bool) -> Answer {
+    Box::pin(do_switch(id, may_keep))
+}
+async fn do_switch(id: String, may_keep: bool) -> Value {
     if !is_id(&id) {
         return json!({ "ok": false });
     }
     let acc = with(|c| c.st.account(&id).cloned());
     let session = read_secret(&session_file(&id));
     let cred = load_cred(&id);
-    if session.is_none() && cred.is_none() {
+    let kept = may_keep && signed_in_here(&id);
+    if !kept && session.is_none() && cred.is_none() {
         return err_key(
             if acc.as_ref().is_some_and(|a| truthy(a.get("credBroken"))) {
                 "m.credBroken"
@@ -2422,8 +2459,29 @@ async fn do_switch(id: String) -> Value {
     };
     let pl = pl_of(acc.as_ref());
 
-    // a full restart is only needed when another account is signed in or League is running
+    // a copy the Riot Client signs in with by itself (older copies don't name their account)
+    let good_copy = session.as_deref().is_some_and(|s| {
+        riot::session_persisted(s) && riot::session_owner(s).as_deref() == Some(id.as_str())
+    });
+
+    // a full restart is only needed when another account is signed in
     let rc = riot::rc_login_state().await;
+    if rc.subject.as_deref() == Some(id.as_str()) && riot::league_running() {
+        let lol = riot::current_account().await;
+        if lol.is_some_and(|a| str_of(&a, "puuid") == id) {
+            // everything is open as this account already: nothing to close, nothing to start
+            with(|c| c.st.active = Some(id.clone()));
+            save();
+            return json!({ "ok": true, "fast": "open" });
+        }
+        // League of another account (or one that doesn't answer): close just League, not the sign-in
+        if !riot::gameflow_phase()
+            .await
+            .is_some_and(|p| RISKY_PHASES.contains(&p.as_str()))
+        {
+            riot::close_league_only().await;
+        }
+    }
     if rc.up && !riot::league_running() {
         if rc.subject.as_deref() == Some(id.as_str()) {
             // already signed in as this account, League just isn't open: only press Play
@@ -2462,7 +2520,10 @@ async fn do_switch(id: String) -> Value {
             });
             return json!({ "ok": true, "fast": "play" });
         }
-        if rc.subject.is_none() {
+        // signed out with a good copy at hand: swap it in below – a typed login may ask for a code.
+        // Unless this very login was just tried: then the copy didn't help, the password is typed
+        let tried = with(|c| c.expecting.as_deref() == Some(id.as_str()));
+        if rc.subject.is_none() && (kept || tried || !good_copy) {
             if let Some(cr) = &cred {
                 // login screen already open and we have the password: type it straight in
                 sw_start(&id, &["signin", "play", "launch"]);
@@ -2478,10 +2539,11 @@ async fn do_switch(id: String) -> Value {
                     cr.0.clone(),
                     cr.1.clone(),
                     name(cr),
-                    1500,
+                    // the client may just be starting and about to sign in by itself
+                    ops::settle_ms(kept, false),
                     None,
                 ));
-                tauri::async_runtime::spawn(auto_play(pl));
+                tauri::async_runtime::spawn(auto_play_kept(pl, kept.then(|| id.clone())));
                 return json!({ "ok": true, "fast": "login" });
             }
         }
@@ -2490,24 +2552,33 @@ async fn do_switch(id: String) -> Value {
     if !riot::riot_client_found() {
         return err_key("m.noRiotClient");
     }
-    sw_start(&id, &["close", "client", "signin", "play", "launch"]);
+    let mut steps = vec!["close", "client", "signin", "play", "launch"];
+    if kept && riot::running_riot_processes().is_empty() {
+        steps.remove(0);
+    }
+    sw_start(&id, &steps);
     if !save_active_before_leaving().await {
         sw_clear();
         return err_key("m.closeFailed");
     }
+    // looked at again: closing the client may have changed its files
+    let kept = kept && signed_in_here(&id);
     let restored = match &session {
+        // already the right sign-in, and newer than any copy: hands off
+        _ if kept => true,
         Some(s) => riot::restore_session(s),
-        None => {
+        None if cred.is_some() => {
             riot::clear_session();
             true
         }
+        None => false,
     };
     // the sign-in couldn't be put back: with a password it is typed instead, else say so
     if !restored && cred.is_none() {
         sw_clear();
         return err_key("m.restoreFailed");
     }
-    let session = session.filter(|_| restored);
+    let copy_in = !kept && restored && session.is_some();
     with(|c| {
         c.st.active = Some(id.clone());
         c.expecting = Some(id.clone());
@@ -2526,12 +2597,16 @@ async fn do_switch(id: String) -> Value {
             cr.0.clone(),
             cr.1.clone(),
             name(cr),
-            if session.is_some() { 4000 } else { 1500 },
+            ops::settle_ms(kept || (copy_in && good_copy), copy_in),
             Some(started),
         ));
     }
-    tauri::async_runtime::spawn(auto_play(pl));
-    json!({ "ok": true })
+    tauri::async_runtime::spawn(auto_play_kept(pl, kept.then(|| id.clone())));
+    if kept {
+        json!({ "ok": true, "fast": "kept" })
+    } else {
+        json!({ "ok": true })
+    }
 }
 
 async fn do_add_new(c_in: Value) -> Value {
@@ -3501,7 +3576,7 @@ async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
                 .and_then(|a| a.get("rankedGames").cloned())
                 .unwrap_or(json!([]))
         }),
-        "switch" => with_busy(do_switch(s(0))).await,
+        "switch" => with_busy(switch_to(s(0), true)).await,
         "add-new" => with_busy(do_add_new(a(0))).await,
         "add-saved" => do_add_saved(a(0)).await,
         "add-current" => {
@@ -3513,7 +3588,7 @@ async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
                 let id = str_of(&cur, "puuid").to_string();
                 upsert(cur);
                 with(|c| c.st.active = Some(id.clone()));
-                let stored = store_session(&id, false).await;
+                let stored = store_session(&id).await;
                 save();
                 if stored {
                     json!({ "ok": true, "puuid": id })
@@ -4778,6 +4853,33 @@ mod tests {
         std::fs::write(cred_file(P2), b"garbage").unwrap();
         assert!(matches!(cred_state(P2), Cred::Broken));
         let _ = std::fs::remove_file(cred_file(P2));
+
+        // the sign-in in the Riot Client's folder is saved for the account it belongs to – also while
+        // the client is closed and whatever account was used last
+        let yaml = |sub: &str| {
+            use base64::{engine::general_purpose as b64, Engine};
+            let id = b64::URL_SAFE_NO_PAD.encode(json!({ "sub": sub }).to_string());
+            let y = format!("psl:\n  authorization:\n    riot-client:\n      id_token: \"h.{id}.s\"\n      refresh_token: \"r\"\n");
+            json!({ "v": 1, "files": { "RiotGamesPrivateSettings.yaml": b64::STANDARD.encode(y) } })
+                .to_string()
+        };
+        let here = |sub: &str| {
+            let json = yaml(sub);
+            Some(riot::SignIn {
+                remembered: riot::session_persisted(&json),
+                owner: riot::session_owner(&json),
+                json,
+            })
+        };
+        with(|c| c.st.active = Some(P2.into()));
+        assert!(save_sign_in_here(here(P1), None));
+        assert_eq!(read_secret(&session_file(P1)), Some(yaml(P1)));
+        // an account the app doesn't know, or nothing there: no file
+        assert!(!save_sign_in_here(here(P2), None));
+        assert!(!session_file(P2).exists());
+        assert!(!save_sign_in_here(None, Some(P1)));
+        with(|c| c.st.active = None);
+        let _ = std::fs::remove_file(session_file(P1));
 
         // sealed with the app password: unreadable without the key ("locked"), readable with it
         let ks = secrets::new_key_salt();

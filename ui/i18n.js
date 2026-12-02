@@ -90,7 +90,7 @@
     // switching
     'sw.already': 'This account is already logged in.', 'sw.confirm': 'Switch to {name}?', 'sw.this': 'this account',
     'sw.restart': 'League will be closed and restarted with this account.', 'sw.start': 'League will be started with this account.',
-    'sw.btn': 'Switch', 'sw.to': 'Switching to {name} …', 'sw.starting': 'League is starting …',
+    'sw.btn': 'Switch', 'sw.to': 'Switching to {name} …', 'sw.starting': 'League is starting …', 'sw.kept': 'Still signed in – only League is starting …',
     'sw.risky': 'You are currently: {phase}', 'sw.dodge': 'Switching closes League – that counts as a dodge.',
     'sw.abort': 'Switching closes League immediately – including a running game.',
     'drag.toCustom': 'Sorting switched to "Custom order"',
@@ -1334,7 +1334,7 @@
     'cred.keep': '•••••••• gespeichert – leer lassen zum Behalten', 'cred.saved': 'Login-Daten gespeichert', 'cred.deleted': 'Login-Daten gelöscht',
     'sw.already': 'Dieser Account ist schon angemeldet.', 'sw.confirm': 'Zu {name} wechseln?', 'sw.this': 'diesen Account',
     'sw.restart': 'League wird geschlossen und mit diesem Account neu gestartet.', 'sw.start': 'League wird mit diesem Account gestartet.',
-    'sw.btn': 'Wechseln', 'sw.to': 'Wechsle zu {name} …', 'sw.starting': 'League startet …',
+    'sw.btn': 'Wechseln', 'sw.to': 'Wechsle zu {name} …', 'sw.starting': 'League startet …', 'sw.kept': 'Noch angemeldet – nur League wird gestartet …',
     'sw.risky': 'Du bist gerade: {phase}', 'sw.dodge': 'Wechseln schließt League – das zählt als Dodge.',
     'sw.abort': 'Wechseln schließt League sofort – auch ein laufendes Spiel.',
     'drag.toCustom': 'Sortierung auf „Eigene Reihenfolge“ umgestellt',

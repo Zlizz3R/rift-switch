@@ -188,6 +188,43 @@ pub fn set_low_prio(
     })
 }
 
+// ---------- logging in ----------
+
+/// The wanted account is already the one the Riot Client signs in with by itself: its files stay
+/// untouched, only the client is started. `remembered` / `owner`: what the Data folder holds and whose
+/// it is; `active`: the account the app saw last – only counts when the folder doesn't say.
+pub fn keep_sign_in(
+    want: &str,
+    remembered: bool,
+    owner: Option<&str>,
+    active: Option<&str>,
+) -> bool {
+    remembered && owner.or(active) == Some(want)
+}
+/// For which account the sign-in in the Data folder is saved before another one replaces it: the one
+/// it names itself, else the one the Riot Client is signed in to. Never a guess – a copy saved for the
+/// wrong account would log in the wrong one.
+pub fn sign_in_of<'a>(
+    remembered: bool,
+    owner: Option<&'a str>,
+    signed_in: Option<&'a str>,
+) -> Option<&'a str> {
+    owner.or(signed_in).filter(|_| remembered)
+}
+/// Kept the files, but the client came up as another account: log in the normal way after all.
+pub fn kept_wrong(kept: Option<&str>, signed_in: &str) -> bool {
+    kept.is_some_and(|k| k != signed_in)
+}
+/// How long the Riot Client must stay signed out until the password is typed (ms). With a sign-in of
+/// its own it needs a while (about 5 s on a fast PC) – a login typed over it would ask for a new code.
+pub fn settle_ms(signs_in_alone: bool, old_copy: bool) -> i64 {
+    match (signs_in_alone, old_copy) {
+        (true, _) => 12_000,
+        (false, true) => 4_000,
+        (false, false) => 1_500,
+    }
+}
+
 // ---------- small decisions ----------
 
 /// How long until the next look at League (ms). Fast while the window is open or something waits
@@ -559,6 +596,37 @@ mod tests {
         assert!(a.get("penalties").is_none());
     }
 
+    #[test]
+    fn the_right_sign_in_stays() {
+        // the files name the wanted account: kept, whatever the app saw last
+        assert!(keep_sign_in("a", true, Some("a"), None));
+        assert!(keep_sign_in("a", true, Some("a"), Some("b")));
+        // another account's (the app saw "a" last, then someone logged in by hand as "b")
+        assert!(!keep_sign_in("a", true, Some("b"), Some("a")));
+        // without "Stay signed in" nothing would sign in by itself
+        assert!(!keep_sign_in("a", false, Some("a"), Some("a")));
+        // files that don't say whose they are: the account seen last
+        assert!(keep_sign_in("a", true, None, Some("a")));
+        assert!(!keep_sign_in("a", true, None, Some("b")));
+        assert!(!keep_sign_in("a", true, None, None));
+        // … and if that was wrong, the normal login follows
+        assert!(kept_wrong(Some("a"), "b"));
+        assert!(!kept_wrong(Some("a"), "a"));
+        assert!(!kept_wrong(None, "b"));
+    }
+    #[test]
+    fn whose_sign_in_is_saved() {
+        // Riot closed: the files say it
+        assert_eq!(sign_in_of(true, Some("b"), None), Some("b"));
+        // they win over the client's answer (it is the files that are saved)
+        assert_eq!(sign_in_of(true, Some("b"), Some("a")), Some("b"));
+        assert_eq!(sign_in_of(true, None, Some("a")), Some("a"));
+        // unknown or nothing remembered: no copy
+        assert_eq!(sign_in_of(true, None, None), None);
+        assert_eq!(sign_in_of(false, Some("b"), Some("b")), None);
+        assert!(settle_ms(true, false) > settle_ms(false, true));
+        assert!(settle_ms(false, true) > settle_ms(false, false));
+    }
     #[test]
     fn polling_pace() {
         assert_eq!(
