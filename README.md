@@ -336,6 +336,7 @@ want a second opinion.
 | League doesn't start after logging in | Make sure *Start League automatically* is on (Settings → Logging in). The app presses *Play* as soon as the Riot Client accepts it. |
 | "Log in once by hand" | The account has no saved sign-in yet (or it expired and no password is saved): log in once in the Riot Client with *Stay signed in*. |
 | A code or captcha while signing in | Click *Open Riot Client* in the box, enter the code or solve the captcha – the app notices the sign-in and goes on. |
+| A code at **every** switch, for the same account | Update Rift Switch: Riot may have changed how the Riot Client stores its sign-in. Still there with the newest version → [issue](https://github.com/Zlizz3R/rift-switch/issues). (Developers: *Development notes* below, "I have to type the e-mail code again".) |
 | Signed in as another account than picked | The saved login of that account belongs to another Riot ID: open *Login* on the tile and fix it. |
 | Ranks, collection or match history stay empty | They come from the League client: open League on that account once. Accounts of another server are filled in when League runs on that server. |
 | The Riot Client window is blank or broken | Tools → *Clear Riot Client cache* (sign-ins stay), then restart League. |
@@ -392,6 +393,33 @@ npm run dist     # installer in src-tauri/target/release/bundle/nsis/
   GitHub Actions then builds and publishes the installer, installed copies update themselves
 - Test copy on its own data folder: `$env:RS_DATA='<folder>'; .\src-tauri\target\debug\rift-switch.exe`
   (never touches autostart, the jump list or the real data)
+- **"I have to type the e-mail code again" / „ich muss den Mailcode eintippen, bitte fixen"** (or the password, at
+  every switch): most likely Riot changed how the Riot Client stores its *Stay signed in* login. It happened in
+  November 2026 (fixed in commit `4b422e7`): the app looked in the old place, so it saved no new sign-in and put an
+  outdated copy back at every login. How to find it:
+  1. **Once or always?** One code per account is normal when its saved sign-in ran out, the password was changed or
+     the copy is from before a fix. It is this problem when the same account asks again although it signed in with
+     *Stay signed in* and the app switched away from it since.
+  2. **What the Riot Client did** – `%LOCALAPPDATA%\Riot Games\Riot Client\Logs\Riot Client Logs`, the newest files,
+     lines `PSL state changed to …`: `RestoreAuthorization` = signed in with the saved login (good);
+     `PendingLoginStrategy` = it found none that works, the password was typed; `PendingMultifactor` = it asked for
+     the code.
+  3. **Does the app still save?** `%APPDATA%\rift-switch\sessions\*.bin`: the file of the account you left must be as
+     new as the last switch. Old dates = the app no longer recognises the sign-in (next step). New dates but still no
+     `RestoreAuthorization` = the copy is incomplete (is there a new file outside the `Data` folder?) or Riot refuses it.
+  4. **Where the login is now** – the keys of the Riot Client's file, without their values:
+     ```powershell
+     (Get-Content "$env:LOCALAPPDATA\Riot Games\Riot Client\Data\RiotGamesPrivateSettings.yaml") -match '^\s*[\w-]+:' -replace ':.*', ':'
+     ```
+     Known so far: `psl` → `authorization` → `riot-client` with `refresh_token` (the login) and `id_token` (its `sub`
+     is the account's puuid); before November 2026 `riot-login` → `persist`.
+     **Never print, log or commit the values: whoever has them may get into the account.**
+  5. **Fix it** in `src-tauri/src/riot.rs`: `SIGN_IN` (the path), `session_persisted` (is there a login?),
+     `session_owner` (whose?) – keep the older formats, add the new one to the test `stay_signed_in` with made-up
+     values. Saving and swapping are in `main.rs` (`store_session`, `save_sign_in_here`, `do_switch`), the decisions in
+     `ops.rs` (`keep_sign_in`, `sign_in_of`, `settle_ms`).
+  6. **Check it**: every account signs in once more with *Stay signed in* (a last code), then switch there and back:
+     the log must say `RestoreAuthorization`.
 - **After every change** (AI helpers working on this project do all of this on their own):
   1. run **all** tests: `npm test` (the window tests and `cargo test`);
   2. **commit** – right away, without asking;
