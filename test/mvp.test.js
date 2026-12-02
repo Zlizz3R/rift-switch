@@ -76,6 +76,14 @@ test('the Senna game: a 2/8/17 damage support of the beaten team is not first, t
   assert.ok(pl.rating(at(g, '200-support')) - pl.rating(at(g, '100-support')) < 1.5, 'the two supports close together');
 });
 
+test('kill participation is set against the kills of both teams', () => {
+  // 100: 23 kills, the support in on 13 of them – the others with as many kills, then with twice as many
+  const even = game(), behind = game(Object.fromEntries(ROLES.map(r => [`200-${r}`, { k: base[r].k * 2 }])));
+  const kp = g => Mvp.features(g)[at(g, '100-support')].kp;
+  assert.ok(Math.abs(kp(even) - 13 / 23) < 1e-9, 'an even game: the plain share');
+  assert.ok(Math.abs(kp(behind) - 13 / ((23 + 34.5) / 2)) < 1e-9, 'a beaten team: a smaller one');
+});
+
 test('crowd control counts for a support', () => {
   const on = cc => { const g = game({ '100-support': { x: { taken: 20000, mitig: 15000, obj: 4000, cc } } }); return Mvp.placements(g).rating(at(g, '100-support')); };
   assert.ok(on(70) - on(20) > 0.5);

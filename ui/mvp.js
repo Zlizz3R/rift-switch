@@ -16,10 +16,10 @@
   const St = node ? require('./stats.js') : root.Stats;
   const RULES = node ? (() => { try { return require('./mvp-rules.js'); } catch { return null; } })() : root.MvpRules;
   const FEAT = ['part', 'kp', 'ksh', 'dth', 'gpm', 'dpm', 'dsh', 'cpm', 'vpm', 'tsh', 'obj', 'ccm', 'lane', 'kda'];
-  // how much each part counts. A support: crowd control, vision, deaths and the kills it had a part in;
-  // hardly damage, no farm, and little kill participation (86 % of a beaten team's few kills is easy)
+  // how much each part counts. A support: deaths, the kills it had a part in, vision, kill
+  // participation and crowd control; hardly damage, no farm
   const WEIGHTS = { part: 0.14, kp: 0.08, ksh: 0.07, dth: 0.16, gpm: 0.08, dpm: 0.09, dsh: 0.07, cpm: 0.04, vpm: 0.05, tsh: 0.04, obj: 0.05, ccm: 0.03, lane: 0.06, kda: 0.06 };
-  const WEIGHTS_SUPPORT = { part: 0.15, kp: 0.04, ksh: 0, dth: 0.18, gpm: 0.04, dpm: 0.03, dsh: 0, cpm: 0, vpm: 0.14, tsh: 0.02, obj: 0.02, ccm: 0.1, lane: 0.07, kda: 0.08 };
+  const WEIGHTS_SUPPORT = { part: 0.15, kp: 0.1, ksh: 0, dth: 0.18, gpm: 0.04, dpm: 0.03, dsh: 0, cpm: 0, vpm: 0.14, tsh: 0.02, obj: 0.02, ccm: 0.1, lane: 0.07, kda: 0.08 };
   const weightsOf = role => (role === 'support' ? WEIGHTS_SUPPORT : WEIGHTS);
   const LOWER_BETTER = new Set(['dth']);
   const LANE_W = { gold: 0.3, dmg: 0.25, kda: 0.25, cs: 0.1, vis: 0.1 };
@@ -51,6 +51,7 @@
     const xs = (p, k) => (p.x && p.x[k]) || 0;
     const sum = (ps, f) => ps.reduce((s, o) => s + (f(o) || 0), 0);
     const tank = o => xs(o, 'taken') + xs(o, 'mitig');
+    const all = sum(g.players, o => o.k);
     return g.players.map(p => {
       const tm = g.players.filter(o => o.team === p.team);
       const tk = sum(tm, o => o.k), td = sum(tm, o => o.dmg), tt = sum(tm, tank), to = sum(tm, o => xs(o, 'obj'));
@@ -58,7 +59,9 @@
       return {
         role: ro.get(p), champ: p.champ, win: !!p.win, lane_: l,
         part: (p.k + p.a) / min,
-        kp: tk ? (p.k + p.a) / tk : null,
+        // set against the kills of the game too: 19 of 22 while the others got 39 is less than 19 of 22
+        // in an even game – half the own team's kills, half the average of both teams
+        kp: tk ? (p.k + p.a) / ((tk + all / 2) / 2) : null,
         ksh: tk ? p.k / tk : null,
         dth: p.d / min,
         gpm: (p.gold || 0) / min,
