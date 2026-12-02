@@ -1120,6 +1120,8 @@
     'mast.autoAcc': "{name} : depuis {year} → {pct} %",
     'mast.autoNone': "{name} : âge encore inconnu, 50 % jusqu'à sa prochaine connexion",
     'mast.early': "dont {h} avant 2015",
+    'mast.estPts': "Total de points estimé",
+    'mast.estTime': "Temps de jeu total estimé",
     'mast.earlyT': "La maîtrise des champions existe depuis le printemps 2015. Pour les comptes plus anciens, les années manquantes comptent avec la moyenne de points de maîtrise par an depuis. Seulement dans le total : d'autres champions étaient joués alors.",
     'mast.earlyPts': "+ ≈ {n} pour avant 2015",
     'mast.earlyAcc': "{name} : ≈ {n} points par an × {y} ans = {pts} ({h})",

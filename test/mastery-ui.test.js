@@ -32,7 +32,7 @@ test('overview → mastery: points over all accounts, split per account, sorting
   assert.match(card.textContent, /≈ [\d,]+ h/);             // one number, no range
   // on top: all points together and the play time behind them
   const tot = app.$('.mast-totals').textContent;
-  assert.match(tot, /Mastery points \(all accounts\)\s*[\d,]{7,}/);
+  assert.match(tot, /Total mastery points\s*[\d,]{7,}/);
   assert.match(tot, /Play time \(approx\.\)\s*≈ [\d,]+ h/);
   // the table: a column per account, the one never read is marked, the best account highlighted
   assert.match(app.$('.mast-table thead').textContent, /not read yet/);
@@ -130,13 +130,17 @@ test('mastery: the slider sets itself by the age of each account, until it is mo
   assert.ok(pct() > 39 && pct() < 78, String(pct()));
   assert.equal(app.$('#mastBefore').value, String(pct()));
   const own = pct();
-  // the old account's years 2010–2015 are in the total, on top of the champions' hours
+  // the old account's years 2010–2015: an estimated total next to the points and the hours
   // 1,000,000 points in 11.8 years = 85,000 a year × 4.4 years = 370,000
+  assert.deepEqual(app.$$('.mast-totals > div > b').slice(0, 2).map(b => b.textContent), ['2,000,000', '≈ 2,400,000']);
+  const h = app.$$('.mast-totals > div > b').slice(2).map(b => Number(b.textContent.replace(/[^\d]/g, '')));
+  assert.ok(h[1] > h[0]);
   const [inPts, inTime] = app.$$('.mast-totals small');
   assert.equal(inPts.textContent, '+ ≈ 370,000 for before 2015');
   assert.match(inTime.textContent, /incl\. ≈ [\d,]+ h before 2015/);
-  assert.match(inTime.title, /≈ 85,000 points per year × 4\.4 years = 370,000 \(≈ [\d,]+ h\)/);
-  assert.equal(inTime.title.split('\n').length, 2, 'only the account older than mastery');
+  const tip = inTime.parentElement.title;
+  assert.match(tip, /≈ 85,000 points per year × 4\.4 years = 370,000 \(≈ [\d,]+ h\)/);
+  assert.equal(tip.split('\n').length, 2, 'only the account older than mastery');
   await app.type('#mastBefore', '10');
   assert.equal(pct(), 10);
   assert.ok(!auto.classList.contains('on'));

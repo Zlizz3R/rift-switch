@@ -186,9 +186,13 @@ function renderMast() {
   const pts = rows.reduce((x, r) => x + r.total, 0);
   const tip = esc(mastTimeTip(total, read.map(a => a.puuid)));
   const earlyTip = esc([t('mast.earlyT'), ...early.map(x => t('mast.earlyAcc', { name: dispName(x.a), n: about(x.perYear), y: num(Math.round(x.years * 10) / 10), pts: about(x.pts), h: mastHours(x) }))].join('\n'));
+  // what is there first, then – with accounts older than mastery – the estimate with the years before 2015
+  const est = (label, value, small) => (earlyP ? `<div class="est" title="${earlyTip}"><span>${t(label)}</span><b>${esc(value)}</b><small>${esc(small)}</small></div>` : '');
   el.innerHTML = `<div class="mast-totals">
-      <div><span>${t('mast.totalPts')}</span><b>${num(pts)}</b>${earlyP ? `<small title="${earlyTip}">${esc(t('mast.earlyPts', { n: about(earlyP) }))}</small>` : ''}</div>
-      <div title="${tip}"><span>${t('mast.time')}</span><b>${esc(mastHours({ hours: total.hours + earlyH }))}</b>${earlyH ? `<small title="${earlyTip}">${esc(t('mast.early', { h: mastHours({ hours: earlyH }) }))}</small>` : ''}</div>
+      <div><span>${t('mast.totalPts')}</span><b>${num(pts)}</b></div>
+      ${est('mast.estPts', '≈ ' + about(pts + earlyP), t('mast.earlyPts', { n: about(earlyP) }))}
+      <div title="${tip}"><span>${t('mast.time')}</span><b>${esc(mastHours(total))}</b></div>
+      ${est('mast.estTime', mastHours({ hours: total.hours + earlyH }), t('mast.early', { h: mastHours({ hours: earlyH }) }))}
     </div>
     <div class="mast-top">${top}</div>
     <div class="mast-wrap"><table class="dash-table mast-table"><thead>${head}</thead><tbody>${body || `<tr><td colspan="${3 + accs.length}" class="muted">${t('mast.noHits')}</td></tr>`}</tbody></table></div>

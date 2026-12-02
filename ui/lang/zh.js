@@ -1116,6 +1116,8 @@
     'mast.autoAcc': "{name}：自 {year} 年 → {pct}%",
     'mast.autoNone': "{name}：年龄未知，下次登录前按 50% 计算",
     'mast.early': "含 2015 年前 {h}",
+    'mast.estPts': "估算总点数",
+    'mast.estTime': "估算总游戏时间",
     'mast.earlyT': "英雄成就自 2015 年春季起才有。对于更早的账号，缺少的年份按此后每年的平均成就点数计算。仅计入总数：当时玩的是其他英雄。",
     'mast.earlyPts': "+ ≈ {n}（2015 年前）",
     'mast.earlyAcc': "{name}：每年 ≈ {n} 点 × {y} 年 = {pts}（{h}）",

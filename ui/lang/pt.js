@@ -1119,6 +1119,8 @@
     'mast.autoAcc': "{name}: desde {year} → {pct} %",
     'mast.autoNone': "{name}: idade ainda desconhecida, 50 % até o próximo login",
     'mast.early': "incl. {h} antes de 2015",
+    'mast.estPts': "Total de pontos estimado",
+    'mast.estTime': "Tempo de jogo total estimado",
     'mast.earlyT': "A maestria de campeões existe desde o primeiro semestre de 2015. Nas contas mais antigas, os anos que faltam contam com a média de pontos de maestria por ano desde então. Só no total: na época jogavam-se outros campeões.",
     'mast.earlyPts': "+ ≈ {n} por antes de 2015",
     'mast.earlyAcc': "{name}: ≈ {n} pontos por ano × {y} anos = {pts} ({h})",

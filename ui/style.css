@@ -1575,6 +1575,8 @@ div.mh-more { gap: 10px; }
 .mast-totals { display: flex; gap: 28px; margin: 0 0 14px; }
 .mast-totals div { display: flex; flex-direction: column; gap: 2px; }
 .mast-totals span { color: var(--muted); font-size: 11.5px; }
+.mast-totals .est { cursor: help; }
+.mast-totals .est b { color: var(--gold2); }
 .mast-totals small { color: var(--muted); font-size: 11.5px; cursor: help; }
 .mast-totals b { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .mast-wrap { overflow-x: auto; }
