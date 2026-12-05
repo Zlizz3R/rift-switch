@@ -291,7 +291,7 @@ pub fn replace(tmp: &Path, file: &Path) -> std::io::Result<()> {
 
 // ---------- export / import ----------
 
-const EXPORT_FIELDS: [&str; 21] = [
+const EXPORT_FIELDS: [&str; 22] = [
     "puuid",
     "gameName",
     "tagLine",
@@ -308,6 +308,7 @@ const EXPORT_FIELDS: [&str; 21] = [
     "lastPlayed",
     "history",
     "rankedGames",
+    "lpGames",
     "goal",
     "goals",
     "coll",

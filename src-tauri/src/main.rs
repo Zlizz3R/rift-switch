@@ -267,6 +267,12 @@ fn snapshot(c: &Core) -> Value {
                     a.insert("mastAt".into(), at);
                 }
                 a.insert("historyLen".into(), json!(n));
+                // the LP per game (the match history asks for it): only how many
+                let lp = a
+                    .remove("lpGames")
+                    .and_then(|m| m.as_object().map(|m| m.len()))
+                    .unwrap_or(0);
+                a.insert("lpLen".into(), json!(lp));
                 Value::Object(a)
             })
             .collect();
@@ -1056,12 +1062,13 @@ async fn tick_inner(my_gen: u64) {
         let every = if incomplete { 30_000 } else { 300_000 };
         if new_puuid || with(|c| now - c.last_profile_at > every) {
             with(|c| c.last_profile_at = now);
-            let (p, hs, elig, notices, rview) = tokio::join!(
+            let (p, hs, elig, notices, rview, lps) = tokio::join!(
                 riot::profile_data(&cur),
                 riot::history_summary(&id),
                 riot::ranked_eligibility(),
                 riot::leaver_notices(),
-                riot::restriction_view()
+                riot::restriction_view(),
+                riot::lp_notifications()
             );
             if stale() {
                 return;
@@ -1069,6 +1076,8 @@ async fn tick_inner(my_gen: u64) {
             let mast_line = with(|c| {
                 let mut line = None;
                 if let Some(a) = c.st.account_mut(&id) {
+                    // the LP of its games from League's end screens (missed events too)
+                    accounts::note_lp(a, &lps, now);
                     let mut prof = a
                         .get("profile")
                         .and_then(Value::as_object)
@@ -3478,7 +3487,8 @@ async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
                     .map(|a| {
                         json!({ "puuid": str_of(a, "puuid"),
                         "history": a.get("history").cloned().unwrap_or(json!([])),
-                        "games": a.get("rankedGames").cloned().unwrap_or(json!([])) })
+                        "games": a.get("rankedGames").cloned().unwrap_or(json!([])),
+                        "lp": a.get("lpGames").cloned().unwrap_or(json!({})) })
                     })
                     .collect();
             Value::Array(list)
@@ -4597,6 +4607,18 @@ fn on_lcu_event(ev: events::Event) {
                 }
             }
             soon_tick(300);
+        }
+        // the end screen's LP of the game just played: noted for the signed-in account at once
+        "/lol-ranked/v1/current-lp-change-notification" => {
+            let now = now_ms();
+            let noted = with(|c| {
+                let id = c.live.puuid.clone().unwrap_or_default();
+                c.st.account_mut(&id)
+                    .is_some_and(|a| accounts::note_lp(a, std::slice::from_ref(&ev.data), now))
+            });
+            if noted {
+                save();
+            }
         }
         "/lol-matchmaking/v1/ready-check" => {
             if ev.data["state"] == "InProgress" && ev.data["playerResponse"] == "None" {

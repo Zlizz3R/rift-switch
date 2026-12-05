@@ -70,7 +70,8 @@ test('match history: the LP badge sits before the champion, only where it is kno
     k: 2, d: 3, a: 4, cs: 150, gold: 9000, dmg: 15000, vis: 20, lvl: 14, items: [0, 0, 0, 0, 0, 0, 0], spells: [4, 14], keystone: 0, sub: 0, ...o });
   const game = (id, t, win) => ({ id, t, dur: 1800, q: 440, mode: 'CLASSIC', remake: false, v: 3,
     players: [pl(0, { puuid: P(1), win }), ...Array.from({ length: 9 }, (_, i) => pl(i + 1, { win: i < 4 ? win : !win }))] });
-  const g = [game('11', now - 3 * H, true), game('12', now - 2 * H, false), game('13', now - H, true)];
+  const g = [game('10', now - 4 * H, true), game('11', now - 3 * H, true), game('12', now - 2 * H, false), game('13', now - H, true)];
+  g[0].q = 450;    // ARAM: no LP, but the same empty place
   const history = [
     { t: now - 9 * H, solo: null, flex: flex(30) },
     { t: now - 2.4 * H, solo: null, flex: flex(52) },
@@ -80,17 +81,23 @@ test('match history: the LP badge sits before the champion, only where it is kno
   const app = await boot({ replies: {
     matches: { index: g.map(x => [x.id, x.t, 440, P(1)]), waiting: 0, loadingOlder: false, clientUp: true },
     'matches-get': g,
-    dashboard: [{ puuid: P(1), history, games: [] }],
+    // League's end screen said -17 for game 12 (it wins over the LP history's -18)
+    dashboard: [{ puuid: P(1), history, games: [], lp: { 12: { d: -17, q: 'RANKED_FLEX_SR', t: now } } }],
   } });
   try {
     await app.openMatches();
     await app.settle();
     const lp = id => app.$(`.mh-row[data-gid="${id}"] .mh-top > .mh-lp`);
-    assert.equal(lp('11'), null, 'the oldest game: not certain');
+    for (const id of ['10', '11']) {
+      assert.equal(lp(id).textContent, '', 'not known: an empty place, so the champions stay in line');
+      assert.ok(lp(id).nextElementSibling.classList.contains('mh-champ'));
+    }
     assert.ok(lp('12').classList.contains('down'));
-    assert.match(lp('12').textContent, /18\s*LP/);
+    assert.match(lp('12').textContent, /^17\s*LP$/);
+    assert.match(lp('12').title, /after the game/);
     assert.ok(lp('13').classList.contains('up'));
     assert.match(lp('13').textContent, /22\s*LP/);
+    assert.match(lp('13').title, /recorded before and after/);
     assert.ok(lp('13').nextElementSibling.classList.contains('mh-champ'), 'right before the champion');
     assert.deepEqual(app.errors.map(String), []);
   } finally { app.close(); }

@@ -1273,6 +1273,7 @@
     'live.laneDrag': "– drag him onto another lane if you know better; the others are placed again around him.",
     'live.laneUnplace': "Release – he is guessed again like the others",
     'mh.lpT': "LP in this game – from the ranks Rift Switch recorded before and after it",
+    'mh.lpTx': "LP in this game – as League showed it after the game",
   };
 
   const de = {
@@ -2529,6 +2530,7 @@
     'live.laneDrag': "– zieh ihn auf eine andere Lane, wenn du es besser weißt; die anderen werden um ihn herum neu verteilt.",
     'live.laneUnplace': "Lösen – er wird wieder wie die anderen geschätzt",
     'mh.lpT': "LP in diesem Spiel – aus den Rängen, die Rift Switch davor und danach gespeichert hat",
+    'mh.lpTx': "LP in diesem Spiel – so, wie League sie nach dem Spiel angezeigt hat",
   };
 
   // further languages: one file each in src/lang/ (missing keys fall back to English)

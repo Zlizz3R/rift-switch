@@ -1443,6 +1443,22 @@ pub fn low_prio_of_restrictions(v: &Value) -> (i64, Option<i64>) {
 /// LeaverBuster messages the client keeps for the signed-in account (e.g. a low priority queue for
 /// the next game, already before you queue). Their exact form isn't documented: only entries whose
 /// type speaks of a penalty are taken.
+/// The ranked notifications of the signed-in account: the LP of its recent games as the end screen
+/// showed them (accounts::lp_note_of reads them). The list and the one of the last game.
+pub async fn lp_notifications() -> Vec<Value> {
+    let (list, cur) = tokio::join!(
+        get("/lol-ranked/v1/notifications"),
+        get("/lol-ranked/v1/current-lp-change-notification")
+    );
+    let mut out = match list {
+        Some(Value::Array(l)) => l,
+        _ => vec![],
+    };
+    if let Some(c) = cur.filter(Value::is_object) {
+        out.push(c);
+    }
+    out
+}
 pub async fn leaver_notices() -> Vec<Value> {
     let Some(Value::Array(list)) = get("/lol-leaver-buster/v1/notifications").await else {
         return vec![];

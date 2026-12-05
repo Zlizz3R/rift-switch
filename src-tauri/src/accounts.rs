@@ -166,6 +166,56 @@ pub fn merge_ranked_games(a: &mut Obj, games: &[Value]) {
     a.insert("rankedGames".into(), Value::Array(list));
 }
 
+/// The LP of one ranked game as League shows it after the game – its ranked notification
+/// (/lol-ranked/v1/current-lp-change-notification and /notifications: gameId, queueType,
+/// leaguePointsDelta) -> (game id, { d, q, t, afk? }). None without a game (decay, a new season)
+/// and for TFT.
+pub fn lp_note_of(n: &Value, now: i64) -> Option<(String, Value)> {
+    let id = n.get("gameId").and_then(Value::as_u64).filter(|x| *x > 0)?;
+    let d = n.get("leaguePointsDelta").and_then(Value::as_i64)?;
+    let q = n.get("queueType").and_then(Value::as_str).unwrap_or("");
+    if q.contains("TFT") {
+        return None;
+    }
+    let mut e = json!({ "d": d, "q": q, "t": now });
+    if n.get("wasAfkOrLeaver") == Some(&json!(true)) {
+        e["afk"] = json!(true);
+    }
+    Some((id.to_string(), e))
+}
+
+/// The ranked notifications of the signed-in account noted as "lpGames" (game id -> LP, newest 500).
+/// A game keeps its first note. Returns whether something new came in.
+pub fn note_lp(a: &mut Obj, list: &[Value], now: i64) -> bool {
+    let notes: Vec<(String, Value)> = list.iter().filter_map(|n| lp_note_of(n, now)).collect();
+    if notes.is_empty() {
+        return false;
+    }
+    let m = a.entry("lpGames").or_insert_with(|| json!({}));
+    if !m.is_object() {
+        *m = json!({});
+    }
+    let m = m.as_object_mut().unwrap();
+    let mut changed = false;
+    for (id, e) in notes {
+        if !m.contains_key(&id) {
+            m.insert(id, e);
+            changed = true;
+        }
+    }
+    if m.len() > 500 {
+        let mut ids: Vec<(f64, String)> = m
+            .iter()
+            .map(|(k, v)| (num_of(v.get("t")), k.clone()))
+            .collect();
+        ids.sort_by(|x, y| x.0.total_cmp(&y.0));
+        for (_, k) in ids.iter().take(m.len() - 500) {
+            m.remove(k);
+        }
+    }
+    changed
+}
+
 /// Unknown win/loss (another account's view) -> keep the last real numbers from its own login.
 pub fn keep_wl(q: Value, prev: Option<&Value>) -> Value {
     let Some(prev) = prev else { return q };
@@ -317,6 +367,45 @@ mod tests {
 
     fn obj(v: Value) -> Obj {
         v.as_object().unwrap().clone()
+    }
+
+    #[test]
+    fn lp_from_ranked_notifications() {
+        let n = |id: u64, d: i64, q: &str| json!({ "gameId": id, "leaguePointsDelta": d, "queueType": q, "tier": "DIAMOND" });
+        let mut a = obj(json!({}));
+        assert!(note_lp(
+            &mut a,
+            &[n(7, 22, "RANKED_FLEX_SR"), n(8, -18, "RANKED_SOLO_5x5")],
+            100
+        ));
+        assert_eq!(a["lpGames"]["7"]["d"], 22);
+        assert_eq!(a["lpGames"]["8"]["d"], -18);
+        assert_eq!(a["lpGames"]["8"]["q"], "RANKED_SOLO_5x5");
+        // the same game again (the event and the poll): kept as it was
+        assert!(!note_lp(&mut a, &[n(7, 5, "RANKED_FLEX_SR")], 200));
+        assert_eq!(a["lpGames"]["7"]["d"], 22);
+        // no game (decay), TFT, no delta: nothing
+        let none = [
+            n(0, -30, "RANKED_SOLO_5x5"),
+            n(9, 40, "RANKED_TFT"),
+            json!({ "gameId": 10, "queueType": "RANKED_SOLO_5x5" }),
+        ];
+        assert!(!note_lp(&mut a, &none, 300));
+        // an AFK loss is marked; the newest 500 stay
+        note_lp(
+            &mut a,
+            &[
+                json!({ "gameId": 11, "leaguePointsDelta": -25, "queueType": "RANKED_SOLO_5x5", "wasAfkOrLeaver": true }),
+            ],
+            400,
+        );
+        assert_eq!(a["lpGames"]["11"]["afk"], true);
+        let many: Vec<Value> = (1000..1600).map(|i| n(i, 20, "RANKED_SOLO_5x5")).collect();
+        for (k, x) in many.iter().enumerate() {
+            note_lp(&mut a, std::slice::from_ref(x), 1000 + k as i64);
+        }
+        assert_eq!(a["lpGames"].as_object().unwrap().len(), 500);
+        assert!(a["lpGames"].get("1599").is_some() && a["lpGames"].get("7").is_none());
     }
 
     #[test]

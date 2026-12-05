@@ -208,6 +208,9 @@ A tab of the Overview – its accounts are the Overview's chips.
   with every Load – and it **loads by itself** when an account signs in (Settings → Logging in; once per account in
   30 minutes, never while queueing, in champion select or a game). Your own games also keep the client's raw data (gzip, up to 2 × 100 MB); other players'
   games (from Live) stay 30 days – a year in their short form from the match list – and at most 1 GB (Settings → Data: 500 MB to 5 GB).
+- **LP per ranked game**, left of the champion: what League's end screen said (Rift Switch notes it the moment the
+  client reports it); for older games worked out from the ranks it recorded before and after – and left empty where
+  that isn't certain (Rift Switch wasn't running between two games, say).
 - **Filters**: account, any combination of queues (Swiftplay is one of its own), time or your own dates, wins/losses,
   champion, sorting (also the shortest games and your score, highest or lowest), and more (kills, deaths, KDA,
   multikills). The summary above the list counts what the filters show: win rate, KDA, CS/min,
@@ -374,7 +377,8 @@ npm run dist     # installer in src-tauri/target/release/bundle/nsis/
     `mastmath.js` + `playtime-rules.js`, `seasons-view.js` + `seasonparse.js`, `insights.js`
   - tags: `tag-rules.js` (every threshold, Summoner's Rift and ARAM), `tags.js` (the engine), `tags-view.js`;
     thresholds from the stored games: `node tools/tag-thresholds.js`, `node tools/aram-thresholds.js`
-  - collection: `collection.js`; match history: `matches-view.js`, `matchfilter.js`, `postgame.js`; placement and score:
+  - collection: `collection.js`; match history: `matches-view.js`, `matchfilter.js`, `postgame.js`, `lpgain.js` (LP per
+    game from the LP history; the end screen's LP is `accounts.rs` `note_lp`); placement and score:
     `mvp.js` + `mvp-rules.js` (`node tools/mvp-calibrate.js`), the score window's sentences: `story.js` (how often each one
     comes: `node tools/story-shares.js`)
   - Live: `scout-view.js` (the ten cards), `live-more.js` (premades, damage mix, helper by phase)

@@ -1223,6 +1223,7 @@
     'live.laneDrag': "—— 如果你更清楚，可以把他拖到另一条分路；其他人会围绕他重新分配。",
     'live.laneUnplace': "解除 —— 他会像其他人一样重新被推测",
     'mh.lpT': "本局的 LP 变化 —— 根据 Rift Switch 在对局前后记录的段位",
+    'mh.lpTx': "本局的 LP 变化 —— 与英雄联盟赛后显示的一致",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;

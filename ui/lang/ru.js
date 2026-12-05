@@ -1226,6 +1226,7 @@
     'live.laneDrag': "– перетащи его на другую линию, если знаешь лучше; остальные расставляются заново вокруг него.",
     'live.laneUnplace': "Освободить – его снова угадывают, как остальных",
     'mh.lpT': "LP за эту игру – по рангам, которые Rift Switch сохранил до и после неё",
+    'mh.lpTx': "LP за эту игру – как League показала их после игры",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ru = L;

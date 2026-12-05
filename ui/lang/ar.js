@@ -1224,6 +1224,7 @@
     'live.laneDrag': "– اسحبه إلى مسار آخر إن كنت تعرف أفضل؛ يُعاد توزيع الآخرين حوله.",
     'live.laneUnplace': "تحرير – يُقدَّر مجددًا مثل الآخرين",
     'mh.lpT': "نقاط LP في هذه المباراة – من الرتب التي حفظها Rift Switch قبلها وبعدها",
+    'mh.lpTx': "نقاط LP في هذه المباراة – كما عرضتها League بعد المباراة",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ar = L;

@@ -10,12 +10,14 @@ use tokio::sync::mpsc::UnboundedSender;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::Message;
 
-pub const TOPICS: [&str; 5] = [
+pub const TOPICS: [&str; 6] = [
     "/lol-gameflow/v1/gameflow-phase",
     "/lol-matchmaking/v1/ready-check",
     "/lol-summoner/v1/current-summoner",
     "/lol-ranked/v1/current-ranked-stats",
     "/lol-end-of-game/v1/eog-stats-block",
+    // the LP of the game just played, as the end screen shows it (gameId, leaguePointsDelta)
+    "/lol-ranked/v1/current-lp-change-notification",
 ];
 pub fn event_name(uri: &str) -> String {
     format!("OnJsonApiEvent{}", uri.replace('/', "_"))

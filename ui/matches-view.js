@@ -491,33 +491,39 @@ async function mhGames(index) {
   }
   return index.filter(r => mh.cache.has(r[0])).map(r => ({ ...mh.cache.get(r[0]), owners: r.slice(3) }));
 }
-// LP won or lost per game and account (ui/lpgain.js): every account's LP history with its games –
-// the shown ones and its ranked games from the client's list (a game missing from both would add
-// its LP to the next one). Fetched again only when an account's LP history grew.
+// LP won or lost per game and account. First what League's end screen said (the ranked
+// notification, noted by the background part as the account's "lp"); else worked out from the LP
+// history (ui/lpgain.js) with the account's games – the shown ones and its ranked games from the
+// client's list. Fetched again only when one of the two grew.
 async function mhLpLoad(games) {
-  const n = S.accounts.reduce((s, a) => s + (a.historyLen || 0), 0);
+  const n = S.accounts.map(a => (a.historyLen || 0) + '/' + (a.lpLen || 0)).join();
   if (!mh.lpDash || mh.lpDash.n !== n) {
     const d = await api.dashboard();
     mh.lpDash = { n, list: Array.isArray(d) ? d : [] };
   }
   const lp = new Map();
   for (const d of mh.lpDash.list) {
-    if (!(d.history || []).length) continue;
-    const mine = [];
-    for (const g of games) {
-      if (!g.owners.includes(d.puuid)) continue;
-      const p = (g.players || []).find(x => x.puuid === d.puuid);
-      if (p) mine.push({ id: g.id, t: g.t, dur: g.dur, q: g.q, win: !!p.win, remake: Stats.isRemake(g) });
+    if ((d.history || []).length) {
+      const mine = [];
+      for (const g of games) {
+        if (!g.owners.includes(d.puuid)) continue;
+        const p = (g.players || []).find(x => x.puuid === d.puuid);
+        if (p) mine.push({ id: g.id, t: g.t, dur: g.dur, q: g.q, win: !!p.win, remake: Stats.isRemake(g) });
+      }
+      for (const [id, v] of LpGain.forAccount([...mine, ...(d.games || [])], d.history)) lp.set(id + '|' + d.puuid, { v });
     }
-    for (const [id, v] of LpGain.forAccount([...mine, ...(d.games || [])], d.history)) lp.set(id + '|' + d.puuid, v);
+    for (const [id, e] of Object.entries(d.lp || {})) if (typeof e.d === 'number') lp.set(id + '|' + d.puuid, { v: e.d, x: true });
   }
   mh.lp = lp;
 }
-// the LP of a game for its account, in the gap before the champion; none when it isn't certain
+// the LP of a game for its account, in the gap before the champion – the place is kept in every
+// row (empty when it isn't known), so the champions stand in one line
 function mhLpHtml(g, puuid) {
-  const v = mh.lp && mh.lp.get(String(g.id) + '|' + puuid);
-  if (v == null) return '';
-  return `<div class="mh-lp ${v > 0 ? 'up' : 'down'}" title="${esc(t('mh.lpT'))}"><b><svg viewBox="0 0 10 8"><path d="${v > 0 ? 'M5 0L10 8H0z' : 'M0 0H10L5 8z'}"/></svg>${Math.abs(v)}</b><small>LP</small></div>`;
+  const e = !Stats.isRemake(g) && mh.lp && mh.lp.get(String(g.id) + '|' + puuid);
+  if (!e) return '<div class="mh-lp"></div>';
+  const v = e.v, k = v > 0 ? 'up' : v < 0 ? 'down' : 'zero';
+  const arrow = v ? `<svg viewBox="0 0 10 8"><path d="${v > 0 ? 'M5 0L10 8H0z' : 'M0 0H10L5 8z'}"/></svg>` : '';
+  return `<div class="mh-lp ${k}" title="${esc(t(e.x ? 'mh.lpTx' : 'mh.lpT'))}"><b>${arrow}${Math.abs(v)}</b><small>LP</small></div>`;
 }
 // every stored game of every account – the Overview's numbers come from the same games
 async function allGames() {
