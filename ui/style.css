@@ -649,6 +649,12 @@ body.locked #passBox { background: var(--bg); }
 .mh-champ img { width: 48px; height: 48px; border-radius: 50%; }
 .mh-champ span { position: absolute; right: -3px; bottom: -3px; font-size: 10px; font-weight: 600; padding: 0 4px; border-radius: 8px;
   background: #0b0e14; color: var(--text); }
+/* LP won or lost (ui/lpgain.js), left of the champion */
+.mh-lp { flex: none; display: flex; flex-direction: column; align-items: center; min-width: 46px; margin-right: 12px; line-height: 1.15; }
+.mh-lp b { display: flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.mh-lp svg { width: 9px; height: 7px; fill: currentColor; }
+.mh-lp small { font-size: 10.5px; font-weight: 600; letter-spacing: .05em; color: var(--muted); }
+.mh-lp.up { color: #5383e8; } .mh-lp.down { color: #e84057; }
 .mh-col { display: flex; flex-direction: column; gap: 2px; flex: none; }
 .mh-ic { width: 22px; height: 22px; border-radius: 5px; background: rgba(0,0,0,.35); }
 .mh-ic.round { border-radius: 50%; } .mh-ic.small { padding: 3px; }

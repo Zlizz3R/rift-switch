@@ -491,6 +491,34 @@ async function mhGames(index) {
   }
   return index.filter(r => mh.cache.has(r[0])).map(r => ({ ...mh.cache.get(r[0]), owners: r.slice(3) }));
 }
+// LP won or lost per game and account (ui/lpgain.js): every account's LP history with its games –
+// the shown ones and its ranked games from the client's list (a game missing from both would add
+// its LP to the next one). Fetched again only when an account's LP history grew.
+async function mhLpLoad(games) {
+  const n = S.accounts.reduce((s, a) => s + (a.historyLen || 0), 0);
+  if (!mh.lpDash || mh.lpDash.n !== n) {
+    const d = await api.dashboard();
+    mh.lpDash = { n, list: Array.isArray(d) ? d : [] };
+  }
+  const lp = new Map();
+  for (const d of mh.lpDash.list) {
+    if (!(d.history || []).length) continue;
+    const mine = [];
+    for (const g of games) {
+      if (!g.owners.includes(d.puuid)) continue;
+      const p = (g.players || []).find(x => x.puuid === d.puuid);
+      if (p) mine.push({ id: g.id, t: g.t, dur: g.dur, q: g.q, win: !!p.win, remake: Stats.isRemake(g) });
+    }
+    for (const [id, v] of LpGain.forAccount([...mine, ...(d.games || [])], d.history)) lp.set(id + '|' + d.puuid, v);
+  }
+  mh.lp = lp;
+}
+// the LP of a game for its account, in the gap before the champion; none when it isn't certain
+function mhLpHtml(g, puuid) {
+  const v = mh.lp && mh.lp.get(String(g.id) + '|' + puuid);
+  if (v == null) return '';
+  return `<div class="mh-lp ${v > 0 ? 'up' : 'down'}" title="${esc(t('mh.lpT'))}"><b><svg viewBox="0 0 10 8"><path d="${v > 0 ? 'M5 0L10 8H0z' : 'M0 0H10L5 8z'}"/></svg>${Math.abs(v)}</b><small>LP</small></div>`;
+}
 // every stored game of every account – the Overview's numbers come from the same games
 async function allGames() {
   const d = await api.matches({ puuid: null, queue: null });
@@ -512,6 +540,7 @@ async function loadMatches() {
         ? d.index.filter(r => r.slice(3).some(o => accs.has(o))).map(r => [r[0], r[1], r[2], ...r.slice(3).filter(o => accs.has(o))])
         : d.index;
       const games = await mhGames(index);
+      await mhLpLoad(games);
       mh.data = { games, waiting: d.waiting, clientUp: d.clientUp, assets: assets || {} };
     }
   } catch (e) { console.warn('matches', e); }
@@ -788,6 +817,7 @@ function gameRow(g, as) {
     </div>
     <div class="mh-main">
       <div class="mh-top">
+        ${mhLpHtml(g, ownerId)}
         <div class="mh-champ"><img src="${CHAMP_ICON(me.champ)}" alt=""><span>${me.lvl}</span></div>
         <div class="mh-col">${icon(as.spells, (me.spells || [])[0], 'mh-ic')}${icon(as.spells, (me.spells || [])[1], 'mh-ic')}</div>
         <div class="mh-col">${icon(as.perks, me.keystone, 'mh-ic round')}${icon(as.styles, me.sub, 'mh-ic round small')}</div>

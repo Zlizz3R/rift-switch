@@ -1226,6 +1226,7 @@
     'live.lanePlaced': "puesto en esta línea por ti",
     'live.laneDrag': "– arrástralo a otra línea si lo sabes mejor; los demás se recolocan a su alrededor.",
     'live.laneUnplace': "Soltar: se vuelve a estimar como los demás",
+    'mh.lpT': "LP de esta partida: según los rangos que Rift Switch guardó antes y después",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).es = L;

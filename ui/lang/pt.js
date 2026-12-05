@@ -1225,6 +1225,7 @@
     'live.lanePlaced': "colocado nesta rota por você",
     'live.laneDrag': "– arraste-o para outra rota se você souber melhor; os outros são redistribuídos em volta dele.",
     'live.laneUnplace': "Soltar – ele volta a ser estimado como os outros",
+    'mh.lpT': "LP nesta partida – dos ranks que o Rift Switch guardou antes e depois dela",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).pt = L;

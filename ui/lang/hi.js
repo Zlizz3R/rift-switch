@@ -1224,6 +1224,7 @@
     'live.lanePlaced': "आपने इस लेन पर रखा",
     'live.laneDrag': "– अगर आप बेहतर जानते हैं तो उसे दूसरी लेन पर खींचें; बाकी उसके हिसाब से फिर से रखे जाते हैं।",
     'live.laneUnplace': "छोड़ें – उसका फिर से बाकियों की तरह अनुमान लगाया जाएगा",
+    'mh.lpT': "इस गेम के LP – Rift Switch ने गेम से पहले और बाद में जो रैंक सेव की, उनसे",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).hi = L;

@@ -1226,6 +1226,7 @@
     'live.lanePlaced': "placé sur cette voie par toi",
     'live.laneDrag': "– fais-le glisser sur une autre voie si tu sais mieux ; les autres sont replacés autour de lui.",
     'live.laneUnplace': "Libérer – il est de nouveau estimé comme les autres",
+    'mh.lpT': "LP de cette partie – d'après les rangs enregistrés par Rift Switch avant et après",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).fr = L;

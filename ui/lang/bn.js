@@ -1223,6 +1223,7 @@
     'live.lanePlaced': "তুমি এই লেনে রেখেছ",
     'live.laneDrag': "– ভালো জানলে তাকে অন্য লেনে টেনে নাও; বাকিরা তার চারপাশে আবার বসানো হয়।",
     'live.laneUnplace': "ছেড়ে দাও – তাকে আবার বাকিদের মতো অনুমান করা হবে",
+    'mh.lpT': "এই গেমের LP – গেমের আগে ও পরে Rift Switch যে র‍্যাঙ্ক সেভ করেছে তা থেকে",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).bn = L;
