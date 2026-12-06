@@ -129,7 +129,7 @@ function quickHtml(a, o) {
 }
 // something in the loot runs out within LOOT_WARN_DAYS: a red "!" (rare – mostly event tokens);
 // its hover text lists it, and what else waits there (chests, keys, key fragments)
-const LOOT_WARN_DAYS = 14;
+const LOOT_WARN_DAYS = 30;
 function lootHtml(a, o, now = Date.now()) {
   const l = o.loot && a.profile && a.profile.loot;
   if (!l || !Array.isArray(l.exp)) return '';

@@ -333,6 +333,15 @@ test('the score\'s window: a sentence about the game under the curve – a lead 
     assert.match(story.querySelector('p').textContent, /^GameComeback: up to 4,000 gold behind – ahead for good from minute 22\.$/);
     if (story.querySelectorAll('p').length > 1) assert.equal(story.querySelectorAll('p .sp-who')[1].textContent, 'You');
     assert.ok(story.querySelector('p').classList.contains('good'));
+    // the traits of this one game: what the number is in this game – nothing about averages
+    const titles = [];
+    for (const row of app.$$('.mh-det .pg-row')) {
+      hover(row.querySelector('.pg-pl'));
+      titles.push(...[...pop.querySelectorAll('.sp-tags .tchip')].map(x => x.title));
+    }
+    assert.ok(titles.length, 'some traits in a game like this');
+    for (const tt of titles) assert.doesNotMatch(tt, /average|on the Rift/, tt);
+    assert.ok(titles.every(tt => /\nIn this game: /.test(tt)));
     // an enemy (another player): the same game seen from the losers – no "lead lost" for them
     hover(app.$$('.mh-det .pg-row')[5].querySelector('.pg-pl'));
     assert.doesNotMatch(pop.textContent, /Lead lost/);

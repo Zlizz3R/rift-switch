@@ -276,6 +276,18 @@ function pgscStoryHtml(g, i, pl) {
 const pgscPop = document.createElement('div');
 pgscPop.className = 'sc-pop'; pgscPop.id = 'scPop'; pgscPop.hidden = true;
 document.body.appendChild(pgscPop);
+// what a trait's number is in one game ('tg.*') – the season texts ('tag.<id>.d') speak of averages
+const TAG_GAME_TEXT = {
+  farm: 'farm', damage: 'dmg', arDamage: 'dmg', arnDamage: 'dmg', kda: 'kda', arKda: 'kda', arnKda: 'kda', deaths: 'deaths',
+  arDeaths: 'deaths10', arnDeaths: 'deaths10', vision: 'vision', laneGold: 'laneGold', earlyFarm: 'earlyFarm', laneCs: 'laneCs',
+  earlyShare: 'earlyShare', midShare: 'midShare', gold: 'gold', arGold: 'gold', arnGold: 'gold', wardHunter: 'wardHunter', xpLead: 'xpLead',
+  teamPlayer: 'kp', arTeam: 'kp', objectives: 'objectives', firstBlood: 'firstBlood', arFirstBlood: 'firstBlood', fbVictim: 'fbVictim',
+  roamer: 'roamer', stealer: 'stealer', invader: 'invader', invaded: 'invaded', arTank: 'tank', arnTank: 'tank', arHeal: 'heal', arnHeal: 'heal',
+  arCc: 'cc', arnCc: 'cc', arKills: 'kills10', arnKills: 'kills10', arAssists: 'assists10', arnAssists: 'assists10', arPoke: 'poke',
+  arTowers: 'towers', arWave: 'wave', arDoubles: 'doubles', arnDoubles: 'doubles', arMitig: 'mitig', arnMitig: 'mitig',
+  arCrit: 'crit', arnCrit: 'crit', arSpree: 'spree', arnSpree: 'spree', arnPlace: 'place',
+};
+const tagGameText = id => t(TAG_GAME_TEXT[id] ? 'tg.' + TAG_GAME_TEXT[id] : 'tag.' + id + '.d');
 function pgscPopHtml(g, i) {
   const p = g.players[i];
   if (!p) return '';
@@ -303,7 +315,7 @@ function pgscPopHtml(g, i) {
   // the traits of this one game (tags.js ofGame): strengths only; their text on hover
   const tags = typeof Tags !== 'undefined' && typeof tagName === 'function' ? Tags.ofGame(g, i) : [];
   // all of them, the strongest (★) first – a big game shows many, and that's the point
-  const tagsHtml = tags.length ? `<div class="sp-tags">${tags.map(x => `<span class="tchip tc-${x.level === 'master' ? 'master' : 'good'}" title="${esc(t('tag.' + x.id + '.d') + '\n' + t('sc.tagIn', { v: tagFmt(x, x.value) }))}">${esc(tagName(x))}</span>`).join('')}</div>` : '';
+  const tagsHtml = tags.length ? `<div class="sp-tags">${tags.map(x => `<span class="tchip tc-${x.level === 'master' ? 'master' : 'good'}" title="${esc(tagGameText(x.id) + '\n' + t('sc.tagIn', { v: tagFmt(x, x.value) }))}">${esc(tagName(x))}</span>`).join('')}</div>` : '';
   return `<div class="sp-head"><img src="${CHAMP_ICON(p.champ)}" alt=""><span><b>${esc(p.name || '?')}</b><small>${esc(t('sc.title'))}</small></span><em class="${best}">${pgRate(pl.rating(i))}</em></div>
     ${chart}${phases}${tagsHtml}
     <div class="sp-foot"><span class="sp-pl ${best}">${esc(place)}</span><span class="${p.win ? 'win' : 'loss'}">${esc(t(p.win ? 'mh.win' : 'mh.loss'))}</span>${i === pl.ace ? `<small>${esc(t('pg.bestLossT'))}</small>` : ''}</div>`;

@@ -1948,19 +1948,80 @@ div.mh-more { gap: 10px; }
 .mh-rec-scope { width: 100%; color: var(--muted); font-size: 11.5px; }
 
 /* ---------- Overview → Seasons ---------- */
-.ss-acc { padding: 12px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); margin-bottom: 10px; }
-.ss-head { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
-.ss-row { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: start; padding: 5px 0; }
+.ss-acc { padding: 14px 16px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); margin-bottom: 12px; }
+.ss-head { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.ss-head > b { font-size: 15px; }
+.ss-head .btn { margin-left: auto; }
+/* tier colours, as on the Overview's rank cards */
+.ss-acc [class*="t-"] { --tc: #59647a; }
+.ss-acc .t-iron { --tc: #8c7c72; } .ss-acc .t-bronze { --tc: #b0764f; } .ss-acc .t-silver { --tc: #9aaab6; } .ss-acc .t-gold { --tc: #d9ad4c; }
+.ss-acc .t-platinum { --tc: #3fb4a4; } .ss-acc .t-emerald { --tc: #2ec27e; } .ss-acc .t-diamond { --tc: #7b96ff; } .ss-acc .t-master { --tc: #bf6be6; }
+.ss-acc .t-grandmaster { --tc: #e65c62; } .ss-acc .t-challenger { --tc: #f4c874; }
+.ss-crest { width: 22px; height: 22px; flex: none; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--tc) 50%, transparent)); }
+span.ss-crest.none { border-radius: 50%; border: 1.5px dashed #3a4560; width: 16px; height: 16px; margin: 3px; filter: none; }
+.ss-best { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 6px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: color-mix(in srgb, var(--tc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--tc) 40%, transparent); }
+.ss-best .ss-crest { width: 18px; height: 18px; }
+/* the client: one tile per season and queue */
+.ss-tiles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.ss-tiles > .muted { font-size: 12px; }
+.ss-tile { display: flex; align-items: center; gap: 10px; min-width: 190px; padding: 7px 14px 7px 8px; border-radius: 10px;
+  background: var(--panel2); border: 1px solid var(--line); box-shadow: inset 3px 0 0 var(--tc); }
+.ss-tile .ss-crest { width: 38px; height: 38px; }
+.ss-tile span.ss-crest.none { width: 30px; height: 30px; margin: 4px; }
+.ss-tile > div { display: flex; flex-direction: column; min-width: 0; }
+.ss-tile small { font-size: 11px; color: var(--muted); }
+.ss-tile b { font-size: 14px; }
+.ss-tile b i { font-style: normal; font-weight: 500; color: var(--muted); font-size: 12px; }
+/* entered by hand: the ladder and the table */
+.ss-hand { margin-bottom: 10px; }
+.ss-hand > .ss-l, .ss-cl > .ss-l { display: block; margin-bottom: 6px; padding: 0; }
+.ss-ladder { position: relative; height: 128px; margin: 4px 0 30px; padding: 0; border-radius: 8px;
+  background: linear-gradient(180deg, rgba(255,255,255,.025), transparent); border: 1px solid rgba(255,255,255,.04); }
+.ss-lad-in { position: absolute; inset: 20px 0; }
+.ss-ladder svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ss-ladder polyline { fill: none; stroke: rgba(200,170,110,.45); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.ss-step { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; }
+.ss-step .ss-dot { width: 26px; height: 26px; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--tc) 70%, transparent)); }
+.ss-step span.ss-dot.none { border-radius: 50%; border: 1.5px dashed #3a4560; width: 14px; height: 14px; }
+.ss-step.now .ss-dot { width: 32px; height: 32px; }
+.ss-axis { position: absolute; left: 0; right: 0; bottom: -24px; display: grid; grid-template-columns: repeat(var(--n), 1fr); }
+.ss-axis span { text-align: center; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ss-axis span.now { color: var(--gold, #c8aa6e); font-weight: 600; }
+.ss-table { display: flex; flex-direction: column; gap: 3px; max-width: 620px; }
+.ss-tr { display: grid; grid-template-columns: 110px minmax(150px, 1fr) 56px 140px; align-items: center; gap: 10px; padding: 5px 12px;
+  border-radius: 7px; font-size: 13px; background: var(--panel2); box-shadow: inset 3px 0 0 var(--tc); }
+.ss-tr.ss-th { background: none; box-shadow: none; padding-top: 0; padding-bottom: 2px; font-size: 11px; font-weight: 600; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .6px; }
+.ss-tr.best { background: color-mix(in srgb, var(--tc) 12%, var(--panel2)); }
+.ss-se { display: flex; align-items: center; gap: 6px; }
+.ss-se b { padding: 1px 7px; border-radius: 5px; background: rgba(255,255,255,.06); font-size: 12px; font-weight: 700; }
+.ss-se i { font-style: normal; font-size: 10.5px; color: var(--muted); }
+.ss-ti { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ss-ti b { font-weight: 500; color: color-mix(in srgb, var(--tc) 55%, var(--text)); }
+.ss-star { font-style: normal; color: var(--gold, #c8aa6e); font-size: 12px; }
+.ss-lp { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.ss-wl { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ss-wl em { font-style: normal; color: var(--text); }
+.ss-empty { font-size: 12px; margin: 0 0 10px; }
+.ss-row { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: start; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.05); margin-top: 6px; padding-top: 10px; }
 .ss-l { color: var(--muted); font-size: 12px; padding-top: 3px; }
-.ss-chips, .ss-prev { display: flex; flex-wrap: wrap; gap: 6px; }
+.ss-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .ss-chip { padding: 3px 9px; border-radius: 999px; font-size: 12px; background: var(--panel2); border: 1px solid var(--line); }
 .ss-chip b { font-weight: 600; }
-.ss-chip.manual { border-style: dashed; }
 .ss-chips .muted { color: var(--muted); font-size: 12px; }
-.ss-edit { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
-.ss-edit textarea { min-height: 90px; resize: vertical; padding: 8px 10px; border-radius: 8px; font: inherit; font-size: 12.5px; color: var(--text); background: #0d1119; border: 1px solid var(--line); }
+/* the editor: text left, what it reads right */
+.ss-edit { margin: 4px 0 10px; display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 14px; align-items: start; }
+.ss-edit-in { display: flex; flex-direction: column; gap: 6px; }
+.ss-edit-in small { font-size: 11.5px; line-height: 1.4; }
+.ss-edit textarea { min-height: 260px; resize: vertical; padding: 8px 10px; border-radius: 8px; font: 12.5px/1.45 ui-monospace, Consolas, monospace;
+  color: var(--text); background: #0d1119; border: 1px solid var(--line); }
+.ss-edit-out { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ss-prev { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow: auto; }
+.ss-prev > .muted { font-size: 12px; padding: 8px 0; }
 .ss-bad { color: #e0a84a; font-size: 12px; }
 .ss-btns { display: flex; justify-content: flex-end; }
+@media (max-width: 900px) { .ss-edit { grid-template-columns: 1fr; } .ss-tr { grid-template-columns: 90px 1fr 44px 110px; } }
 
 /* ---------- Overview: the accounts that count (ovfilter.js) ---------- */
 .ov-accs { display: inline-flex; flex-wrap: wrap; margin: -4px 0 14px; }

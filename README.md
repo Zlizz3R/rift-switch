@@ -62,7 +62,7 @@ anyway**. The full source is right here.
 - **Two marks top right** – a check: *Auto-login ready* (a password is saved and typed for you); a bolt:
   *Quick-Switch* – green when a saved "Stay signed in" sign-in swaps in and signs in by itself, amber when it was
   last renewed over 30 days ago (Riot may ask for the password again), faint and dashed when there is none yet.
-  Now and then a red **!** joins them: something in the account's loot runs out within 14 days (its hover text says
+  Now and then a red **!** joins them: something in the account's loot runs out within 30 days (its hover text says
   what, and which chests and keys wait there).
 - **The split** – next to the title: which split of the season it is and the days left (from the League client).
 - **Penalties on the tile** – leaver locks and dodge timers with the time left; a low priority queue with the games
@@ -186,8 +186,9 @@ into one category.
   phase – before 10 minutes, 10–20, after 20 – or any minutes you pick on the minute chart under the map (kills and
   assists up, deaths down). Seen from the blue side, with the spots that stand out ("Before 10 min: 45 % of the
   deaths: top river") and every zone with each kind's number and bar.
-- **Seasons** – what the client tells about the last season, your stored games per year, and earlier seasons you
-  paste in yourself – three sources, never added up.
+- **Seasons** – what the client tells about the last season (tiles with the crest), your stored games per year, and
+  earlier seasons you paste in yourself – op.gg's season table just as it is copied, or one season per line – as a
+  table with a line of crests up to now. Three sources, never added up.
 </details>
 
 ### 🧰 Collection

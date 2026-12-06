@@ -433,7 +433,7 @@ pub fn goal_of(v: &Value) -> Option<Value> {
 
 // ---------- past seasons, entered by hand ----------
 
-/// Earlier seasons the user typed in or pasted: [{ season, queue, tier, division, wins, losses }],
+/// Earlier seasons the user typed in or pasted: [{ season, queue, tier, division, lp, wins, losses }],
 /// cleaned (unknown values dropped, at most 40). Kept apart from anything read from games.
 pub fn seasons_of(v: &Value) -> Vec<Value> {
     const TIERS: [&str; 10] = [
@@ -468,14 +468,14 @@ pub fn seasons_of(v: &Value) -> Vec<Value> {
             let tier = e["tier"].as_str().filter(|t| TIERS.contains(t)).unwrap_or("");
             let div = e["division"]
                 .as_str()
-                .filter(|d| ["I", "II", "III", "IV"].contains(d) && !tier.is_empty())
+                .filter(|d| ["I", "II", "III", "IV", "V"].contains(d) && !tier.is_empty())
                 .unwrap_or("");
             let n = |k: &str| e[k].as_i64().filter(|n| (0..=5000).contains(n));
-            let (w, l) = (n("wins"), n("losses"));
-            if tier.is_empty() && w.is_none() && l.is_none() {
+            let (lp, w, l) = (n("lp"), n("wins"), n("losses"));
+            if tier.is_empty() && lp.is_none() && w.is_none() && l.is_none() {
                 return None;
             }
-            Some(json!({ "season": season.trim(), "queue": queue, "tier": tier, "division": div, "wins": w, "losses": l }))
+            Some(json!({ "season": season.trim(), "queue": queue, "tier": tier, "division": div, "lp": lp, "wins": w, "losses": l }))
         })
         .take(40)
         .collect()
@@ -821,9 +821,18 @@ mod tests {
         assert_eq!(list[0]["division"], "II");
         assert_eq!(
             list[1],
-            json!({ "season": "S2024-1scrip", "queue": "flex", "tier": "", "division": "", "wins": 10, "losses": null })
+            json!({ "season": "S2024-1scrip", "queue": "flex", "tier": "", "division": "", "lp": null, "wins": 10, "losses": null })
         );
         assert_eq!(list[2]["queue"], "solo");
+        // old seasons had a fifth division; LP as op.gg shows them
+        let old = seasons_of(
+            &json!([{ "season": "S7", "tier": "DIAMOND", "division": "V", "lp": 20 }, { "season": "S9", "lp": 9000 }]),
+        );
+        assert_eq!(old.len(), 1);
+        assert_eq!(
+            (old[0]["division"].as_str(), old[0]["lp"].as_i64()),
+            (Some("V"), Some(20))
+        );
         assert!(list[2]["wins"].is_null() && list[2]["losses"].is_null());
         assert_eq!(seasons_of(&json!("x")).len(), 0);
     }
