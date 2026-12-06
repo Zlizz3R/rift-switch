@@ -65,6 +65,8 @@
     champDamage: ids => call('champ-damage', ids),
     replay: (gameId, action) => call('replay', String(gameId), action || 'state'),
     replayFolder: (kind = 'replays') => call('replay-folder', kind),
+    clip: (gameId, start, end, rule, champ, date, follow) => call('clip', String(gameId), start, end, rule, champ, date, follow),
+    onClip: on('clip'),
     leagueFolders: () => call('league-folders'),
     randomSkin: () => call('random-skin'),
     clientLanguage: () => call('client-language'),

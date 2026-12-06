@@ -1397,6 +1397,19 @@
     'tile.lootFrag': "1 个钥匙碎片",
     'hl.folderHl': "打开精彩时刻文件夹",
     'hl.folderT': "与 League 中的设置一致（设置 → 游戏内 → 回放）",
+    'hl.clip': "剪辑片段",
+    'hl.clipT': "League 会播放回放，并把你最长的连杀（第一个击杀前 8 秒到最后一个击杀后 4 秒）录成 .webm 存进它的 Highlights 文件夹。回放窗口大约开一分钟，会自动关闭。游戏中不可用。",
+    'hl.clipLoading': "正在加载回放 …",
+    'hl.clipRec': "录制中 {pct} %",
+    'hl.clipSaving': "正在保存 …",
+    'hl.clipDone': "片段已保存：{file}",
+    'hl.clipBusy': "一次只能剪一个片段——上一个还在进行。",
+    'hl.clipReplayOn': "已有回放在播放——请先关闭它。",
+    'hl.clipNoClient': "请先打开 League。",
+    'hl.clipNoReplay': "League 已没有这个回放——它来自旧版本或已被删除。",
+    'hl.clipCfg': "无法开启 League 的回放接口（Config\\game.cfg）。",
+    'hl.clipFail': "剪辑片段失败（{why}）。",
+    'hl.clipNoKills': "这局的时间线里没有你的击杀——或时间线尚未保存（对局记录 → 加载）。",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;

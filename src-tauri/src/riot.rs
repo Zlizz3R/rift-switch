@@ -363,6 +363,40 @@ pub fn league_folder_default(kind: &str) -> Option<String> {
     };
     Some(format!(r"{home}\Documents\League of Legends\{sub}"))
 }
+/// The install folder of the League League runs from (live, or the PBE while that is open).
+pub fn league_dir() -> String {
+    let (live, pbe) = league_dirs();
+    match pbe {
+        Some(p) if patchline() == "pbe" => p,
+        _ => live,
+    }
+}
+/// The game's Replay API (port 2999, only while a replay plays and only with `EnableReplayApi=1`
+/// in game.cfg): /replay/playback, /replay/render, /replay/recording. GET without a body, POST
+/// with one; None on any error or non-2xx.
+pub async fn replay_api(path: &str, body: Option<&Value>) -> Option<Value> {
+    if offline_test() {
+        return None;
+    }
+    let url = format!("https://127.0.0.1:2999{path}");
+    let req = match body {
+        Some(b) => local_client()
+            .post(url)
+            .header("Content-Type", "application/json")
+            .body(b.to_string()),
+        None => local_client().get(url),
+    };
+    let res = req.timeout(Duration::from_millis(3000)).send().await.ok()?;
+    if !res.status().is_success() {
+        return None;
+    }
+    let b = res.bytes().await.ok()?;
+    Some(serde_json::from_slice(&b).unwrap_or(Value::Bool(true)))
+}
+/// Ends the game window (League of Legends.exe) – only for a replay Rift Switch played itself.
+pub async fn close_game_window() {
+    taskkill(&["League of Legends.exe".into()]).await;
+}
 // ---------- the removed "appear offline" ----------
 
 /// Online again in League's chat – only to undo "appear offline" (removed in 1.3.2: Riot's

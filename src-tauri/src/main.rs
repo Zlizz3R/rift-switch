@@ -6,6 +6,7 @@
 
 mod accounts;
 mod backup;
+mod clip;
 mod commands;
 mod events;
 mod gamecfg;

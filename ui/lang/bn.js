@@ -1398,6 +1398,19 @@
     'tile.lootFrag': "1টি চাবির টুকরো",
     'hl.folderHl': "হাইলাইটস ফোল্ডার খুলুন",
     'hl.folderT': "League-এ যেমন সেট করা (সেটিংস → ইন-গেম → রিপ্লে)",
+    'hl.clip': "ক্লিপ কাটুন",
+    'hl.clipT': "League রিপ্লে চালায় এবং তোমার সবচেয়ে লম্বা কিল-সিরিজ (প্রথম কিলের 8 s আগে থেকে শেষটির 4 s পর পর্যন্ত) .webm হিসেবে তার Highlights ফোল্ডারে রেকর্ড করে। রিপ্লে উইন্ডো প্রায় এক মিনিট খোলা থাকে এবং নিজে থেকেই বন্ধ হয়। খেলার সময় নয়।",
+    'hl.clipLoading': "রিপ্লে লোড হচ্ছে …",
+    'hl.clipRec': "রেকর্ডিং {pct} %",
+    'hl.clipSaving': "সংরক্ষণ হচ্ছে …",
+    'hl.clipDone': "ক্লিপ সংরক্ষিত: {file}",
+    'hl.clipBusy': "একবারে একটি ক্লিপ – অন্যটি এখনও কাটা হচ্ছে।",
+    'hl.clipReplayOn': "একটি রিপ্লে আগে থেকেই চলছে – আগে সেটি বন্ধ করো।",
+    'hl.clipNoClient': "আগে League খোলো।",
+    'hl.clipNoReplay': "League-এর কাছে এই রিপ্লে আর নেই – এটি পুরোনো প্যাচের বা মুছে ফেলা হয়েছে।",
+    'hl.clipCfg': "League-এর রিপ্লে ইন্টারফেস চালু করা গেল না (Config\\game.cfg)।",
+    'hl.clipFail': "ক্লিপ কাটা ব্যর্থ ({why})।",
+    'hl.clipNoKills': "এই খেলার টাইমলাইনে তোমার কোনো কিল নেই – অথবা টাইমলাইন এখনও সংরক্ষিত হয়নি (ম্যাচ হিস্ট্রি → লোড)।",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).bn = L;

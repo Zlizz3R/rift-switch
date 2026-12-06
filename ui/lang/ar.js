@@ -1398,6 +1398,19 @@
     'tile.lootFrag': "جزء مفتاح واحد",
     'hl.folderHl': "افتح مجلد اللقطات المميزة",
     'hl.folderT': "كما في إعدادات League (الإعدادات ← داخل اللعبة ← الإعادات)",
+    'hl.clip': "قصّ مقطع",
+    'hl.clipT': "يشغّل League الإعادة ويسجّل أطول سلسلة قتل لك (من 8 ث قبل أول قتل إلى 4 ث بعد آخره) كملف ‎.webm في مجلد Highlights. تبقى نافذة الإعادة مفتوحة نحو دقيقة ثم تُغلق وحدها. ليس أثناء مباراة.",
+    'hl.clipLoading': "جارٍ تحميل الإعادة …",
+    'hl.clipRec': "جارٍ التسجيل {pct} %",
+    'hl.clipSaving': "جارٍ الحفظ …",
+    'hl.clipDone': "تم حفظ المقطع: {file}",
+    'hl.clipBusy': "مقطع واحد في كل مرة – الآخر ما زال قيد القصّ.",
+    'hl.clipReplayOn': "هناك إعادة قيد التشغيل – أغلقها أولًا.",
+    'hl.clipNoClient': "افتح League أولًا.",
+    'hl.clipNoReplay': "لم يعد لدى League هذه الإعادة – إنها من تحديث أقدم أو حُذفت.",
+    'hl.clipCfg': "تعذّر تشغيل واجهة الإعادة في League ‏(Config\\game.cfg).",
+    'hl.clipFail': "فشل قصّ المقطع ({why}).",
+    'hl.clipNoKills': "لا يوجد قتل لك في الخط الزمني لهذه المباراة – أو لم يُحفظ بعد (سجل المباريات ← تحميل).",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ar = L;

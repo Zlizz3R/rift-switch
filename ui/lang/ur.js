@@ -1399,6 +1399,19 @@
     'tile.lootFrag': "1 چابی کا ٹکڑا",
     'hl.folderHl': "ہائی لائٹس فولڈر کھولیں",
     'hl.folderT': "جیسا League میں سیٹ ہے (سیٹنگز → اِن گیم → ری پلے)",
+    'hl.clip': "کلپ کاٹیں",
+    'hl.clipT': "League ری پلے چلاتا ہے اور آپ کی سب سے لمبی کِل سیریز (پہلے کِل سے 8 s پہلے سے آخری کے 4 s بعد تک) کو ‎.webm کے طور پر اپنے Highlights فولڈر میں ریکارڈ کرتا ہے۔ ری پلے ونڈو تقریباً ایک منٹ کھلی رہتی ہے اور خود بند ہو جاتی ہے۔ گیم کے دوران نہیں۔",
+    'hl.clipLoading': "ری پلے لوڈ ہو رہا ہے …",
+    'hl.clipRec': "ریکارڈنگ {pct} %",
+    'hl.clipSaving': "محفوظ ہو رہا ہے …",
+    'hl.clipDone': "کلپ محفوظ: {file}",
+    'hl.clipBusy': "ایک وقت میں ایک کلپ – دوسرا ابھی کٹ رہا ہے۔",
+    'hl.clipReplayOn': "ایک ری پلے پہلے سے چل رہا ہے – پہلے اسے بند کریں۔",
+    'hl.clipNoClient': "پہلے League کھولیں۔",
+    'hl.clipNoReplay': "League کے پاس یہ ری پلے اب نہیں – یہ پرانے پیچ کا ہے یا حذف ہو گیا۔",
+    'hl.clipCfg': "League کا ری پلے انٹرفیس آن نہیں ہو سکا (Config\\game.cfg)۔",
+    'hl.clipFail': "کلپ کاٹنا ناکام ({why})۔",
+    'hl.clipNoKills': "اس گیم کی ٹائم لائن میں آپ کا کوئی کِل نہیں – یا ٹائم لائن ابھی محفوظ نہیں ہوئی (میچ ہسٹری ← لوڈ)۔",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ur = L;

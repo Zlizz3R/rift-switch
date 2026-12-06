@@ -1447,6 +1447,19 @@
     'tile.lootFrag': "1 key fragment",
     'hl.folderHl': "Open highlights folder",
     'hl.folderT': "As set in League (Settings → In-Game → Replays)",
+    'hl.clip': "Cut clip",
+    'hl.clipT': "League plays the replay and films your longest kill chain (from 8 s before the first kill to 4 s after the last) as a .webm in its Highlights folder. The replay window is open for about a minute and closes by itself. Not during a game.",
+    'hl.clipLoading': "Loading replay …",
+    'hl.clipRec': "Recording {pct} %",
+    'hl.clipSaving': "Saving …",
+    'hl.clipDone': "Clip saved: {file}",
+    'hl.clipBusy': "One clip at a time – the other one is still being cut.",
+    'hl.clipReplayOn': "A replay is playing already – close it first.",
+    'hl.clipNoClient': "Open League first.",
+    'hl.clipNoReplay': "League doesn't have this replay any more – it is from an older patch or was deleted.",
+    'hl.clipCfg': "Couldn't switch on League's replay interface (Config\\game.cfg).",
+    'hl.clipFail': "Cutting the clip failed ({why}).",
+    'hl.clipNoKills': "No kill of yours in this game's timeline to cut around – or its timeline isn't stored yet (Match history → Load).",
   };
 
   const de = {
@@ -2877,6 +2890,19 @@
     'tile.lootFrag': "1 Schlüsselfragment",
     'hl.folderHl': "Highlights-Ordner öffnen",
     'hl.folderT': "Wie in League eingestellt (Einstellungen → Im Spiel → Replays)",
+    'hl.clip': "Clip schneiden",
+    'hl.clipT': "League spielt das Replay ab und filmt deine längste Kill-Serie (8 s vor dem ersten bis 4 s nach dem letzten Kill) als .webm in seinen Highlights-Ordner. Das Replay-Fenster ist etwa eine Minute offen und schließt sich von selbst. Nicht während eines Spiels.",
+    'hl.clipLoading': "Replay lädt …",
+    'hl.clipRec': "Nimmt auf {pct} %",
+    'hl.clipSaving': "Speichert …",
+    'hl.clipDone': "Clip gespeichert: {file}",
+    'hl.clipBusy': "Ein Clip nach dem anderen – der andere wird noch geschnitten.",
+    'hl.clipReplayOn': "Es läuft schon ein Replay – schließ es zuerst.",
+    'hl.clipNoClient': "Öffne zuerst League.",
+    'hl.clipNoReplay': "League hat dieses Replay nicht mehr – es ist von einem älteren Patch oder wurde gelöscht.",
+    'hl.clipCfg': "Konnte die Replay-Schnittstelle von League nicht einschalten (Config\\game.cfg).",
+    'hl.clipFail': "Clip schneiden ging schief ({why}).",
+    'hl.clipNoKills': "Kein Kill von dir in der Zeitleiste dieses Spiels – oder sie ist noch nicht gespeichert (Spielverlauf → Laden).",
   };
 
   // further languages: one file each in src/lang/ (missing keys fall back to English)

@@ -317,7 +317,10 @@ want a second opinion.
   accounts your rules are checked – ready-made ones (Penta Kill, Quadra Kill or more, score 9 or more, MVP) and your
   own from conditions (kills, deaths, assists, KDA, damage, score, multikill, MVP, won, ranked only). The League client
   fetches the replay a few minutes after the game, while it is still on the current patch; the last downloads are
-  listed with *Watch*.
+  listed with *Watch* and *Cut clip*: League plays the replay and films your longest kill chain (8 s before the first
+  kill to 4 s after the last) through its Replay API into its Highlights folder, named like
+  `Rift Switch – Penta Kill – Jinx – 2026-12-06.webm`; the replay window closes by itself. Not during a game. It
+  needs `EnableReplayApi=1` in League's `Config\game.cfg`, which is set the first time (a read-only file stays so).
 - **Keyboard** – Ctrl+F search, Ctrl+1…6 pages (Ctrl+5: the match history), Ctrl+N add (Ctrl+Shift+N many), arrow keys + Enter to log in,
   E note, P the account's Overview, Del remove, Ctrl+A pick all – `?` shows them all.
 - **Auto-accept** and **full screen** in the title bar, **streamer mode** – in the app (hide names, ranks … – you choose) and **in the
@@ -391,7 +394,8 @@ npm run dist     # installer in src-tauri/target/release/bundle/nsis/
   own): `commands.rs` every channel of the one `call` command the window uses, `login.rs` logging in and
   the account actions, `watcher.rs` polling while League is open, `scout.rs` Live and the player page,
   `sessions.rs` the encrypted logins and sign-ins, `backup.rs` export / import, `tray.rs` window, tray,
-  jump list and League's events; `gamecfg.rs` game-settings profiles and backups, `pnotes.rs` your notes on
+  jump list and League's events; `gamecfg.rs` game-settings profiles and backups, `itemsets.rs` item sets for every
+  account, `clip.rs` highlight clips through League's Replay API, `pnotes.rs` your notes on
   other players; `regions.rs` every server's names (also read from League's `system.yaml`);
   `riot.rs` Riot Client / League Client API, sessions, processes; `events.rs` client events (WebSocket);
   `live.rs` live page data, champion data, matchups; `matches.rs` the match history store (no limit:

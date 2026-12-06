@@ -1399,6 +1399,19 @@
     'tile.lootFrag': "1 चाबी का टुकड़ा",
     'hl.folderHl': "हाइलाइट्स फ़ोल्डर खोलें",
     'hl.folderT': "जैसा League में सेट है (सेटिंग्स → इन-गेम → रीप्ले)",
+    'hl.clip': "क्लिप काटें",
+    'hl.clipT': "League रीप्ले चलाता है और आपकी सबसे लंबी किल-सीरीज़ (पहले किल से 8 s पहले से आख़िरी के 4 s बाद तक) को .webm के रूप में अपने Highlights फ़ोल्डर में रिकॉर्ड करता है। रीप्ले विंडो लगभग एक मिनट खुली रहती है और अपने आप बंद हो जाती है। गेम के दौरान नहीं।",
+    'hl.clipLoading': "रीप्ले लोड हो रहा है …",
+    'hl.clipRec': "रिकॉर्डिंग {pct} %",
+    'hl.clipSaving': "सहेजा जा रहा है …",
+    'hl.clipDone': "क्लिप सहेजी गई: {file}",
+    'hl.clipBusy': "एक बार में एक क्लिप – दूसरी अभी कट रही है।",
+    'hl.clipReplayOn': "एक रीप्ले पहले से चल रहा है – पहले उसे बंद करें।",
+    'hl.clipNoClient': "पहले League खोलें।",
+    'hl.clipNoReplay': "League के पास अब यह रीप्ले नहीं है – यह पुराने पैच का है या हटा दिया गया।",
+    'hl.clipCfg': "League का रीप्ले इंटरफ़ेस चालू नहीं हो सका (Config\\game.cfg)।",
+    'hl.clipFail': "क्लिप काटना विफल रहा ({why})।",
+    'hl.clipNoKills': "इस गेम की टाइमलाइन में आपका कोई किल नहीं – या टाइमलाइन अभी सहेजी नहीं गई (मैच हिस्ट्री → लोड)।",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).hi = L;

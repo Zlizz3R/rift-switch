@@ -1401,6 +1401,19 @@
     'tile.lootFrag': "1 fragmento de llave",
     'hl.folderHl': "Abrir la carpeta de momentos destacados",
     'hl.folderT': "Como está en League (Ajustes → En partida → Repeticiones)",
+    'hl.clip': "Cortar clip",
+    'hl.clipT': "League reproduce la repetición y graba tu racha de asesinatos más larga (de 8 s antes del primero a 4 s después del último) como .webm en su carpeta Highlights. La ventana de la repetición se abre durante un minuto aprox. y se cierra sola. No durante una partida.",
+    'hl.clipLoading': "Cargando repetición …",
+    'hl.clipRec': "Grabando {pct} %",
+    'hl.clipSaving': "Guardando …",
+    'hl.clipDone': "Clip guardado: {file}",
+    'hl.clipBusy': "Un clip cada vez: el otro aún se está cortando.",
+    'hl.clipReplayOn': "Ya hay una repetición en curso: ciérrala primero.",
+    'hl.clipNoClient': "Abre League primero.",
+    'hl.clipNoReplay': "League ya no tiene esta repetición: es de un parche anterior o se borró.",
+    'hl.clipCfg': "No se pudo activar la interfaz de repeticiones de League (Config\\game.cfg).",
+    'hl.clipFail': "No se pudo cortar el clip ({why}).",
+    'hl.clipNoKills': "No hay ningún asesinato tuyo en la línea de tiempo de esta partida, o aún no está guardada (Historial → Cargar).",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).es = L;

@@ -1400,6 +1400,19 @@
     'tile.lootFrag': "1 fragmento de chave",
     'hl.folderHl': "Abrir a pasta de destaques",
     'hl.folderT': "Como definido no League (Configurações → Em jogo → Replays)",
+    'hl.clip': "Cortar clipe",
+    'hl.clipT': "O League reproduz o replay e grava a tua maior sequência de abates (de 8 s antes do primeiro a 4 s depois do último) como .webm na pasta Highlights. A janela do replay fica aberta cerca de um minuto e fecha sozinha. Não durante uma partida.",
+    'hl.clipLoading': "A carregar replay …",
+    'hl.clipRec': "A gravar {pct} %",
+    'hl.clipSaving': "A guardar …",
+    'hl.clipDone': "Clipe guardado: {file}",
+    'hl.clipBusy': "Um clipe de cada vez – o outro ainda está a ser cortado.",
+    'hl.clipReplayOn': "Já está a decorrer um replay – fecha-o primeiro.",
+    'hl.clipNoClient': "Abre primeiro o League.",
+    'hl.clipNoReplay': "O League já não tem este replay – é de um patch anterior ou foi apagado.",
+    'hl.clipCfg': "Não foi possível ativar a interface de replays do League (Config\\game.cfg).",
+    'hl.clipFail': "Falhou cortar o clipe ({why}).",
+    'hl.clipNoKills': "Nenhum abate teu na linha do tempo deste jogo – ou ainda não está guardada (Histórico → Carregar).",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).pt = L;

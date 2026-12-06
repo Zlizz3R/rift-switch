@@ -2463,3 +2463,4 @@ main { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 .hl-done { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 9px; background: rgba(0,0,0,.18); font-size: 12.5px; }
 .hl-done span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hl-done small { color: var(--muted); }
+.hl-done [data-hlclip] { min-width: 112px; }

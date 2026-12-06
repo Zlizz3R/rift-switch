@@ -155,6 +155,71 @@ api.onMatchesChanged(() => hlLook());
 setInterval(() => { if (hl.queue.length) hlLook(); }, 60000);
 setTimeout(hlLook, 8000);
 
+// ---------- a clip of a downloaded replay (clip.rs films it through League's Replay API) ----------
+// The moment: the player's longest kill chain – each kill within 10 s of the one before (League's
+// multikill timer; a Penta may come up to 30 s after the Quadra), from 8 s before the first kill to
+// 4 s after the last. Kills: [second, killer, victim, …] from the stored timeline. null: no kill.
+const HL_CLIP_BEFORE = 8, HL_CLIP_AFTER = 4;
+function hlClipSpan(g, i) {
+  const ks = ((g && g.kills) || []).filter(k => k[1] === i).map(k => k[0]).sort((a, b) => a - b);
+  if (!ks.length) return null;
+  let best = { a: ks[0], b: ks[0], n: 1 }, cur = best;
+  for (const s of ks.slice(1)) {
+    const gap = s - cur.b;
+    cur = gap <= 10 || (cur.n === 4 && gap <= 30) ? { a: cur.a, b: s, n: cur.n + 1 } : { a: s, b: s, n: 1 };
+    if (cur.n > best.n) best = cur;
+  }
+  return { start: Math.max(0, best.a - HL_CLIP_BEFORE), end: best.b + HL_CLIP_AFTER, kills: best.n };
+}
+const hlDay = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+// the clip being cut: { id, step: loading | recording | saving, pct } (one at a time)
+let hlClipNow = null;
+const HL_CLIP_WHY = { inGame: 'hl.watchInGame', replayOn: 'hl.clipReplayOn', noClient: 'hl.clipNoClient', noReplay: 'hl.clipNoReplay', cfg: 'hl.clipCfg', busy: 'hl.clipBusy', noKills: 'hl.clipNoKills' };
+const hlClipWhy = why => (HL_CLIP_WHY[why] ? t(HL_CLIP_WHY[why]) : t('hl.clipFail', { why: why || '?' }));
+function hlClipLabel(id) {
+  const c = hlClipNow && hlClipNow.id === id ? hlClipNow : null;
+  if (!c) return t('hl.clip');
+  if (c.step === 'recording') return t('hl.clipRec', { pct: c.pct || 0 });
+  return t(c.step === 'saving' ? 'hl.clipSaving' : 'hl.clipLoading');
+}
+function hlClipShow() {
+  for (const b of document.querySelectorAll('#hlPanel [data-hlclip]')) {
+    b.textContent = hlClipLabel(b.dataset.hlclip);
+    b.disabled = !!hlClipNow;
+  }
+}
+async function hlClip(id) {
+  if (hlClipNow) return toast(t('hl.clipBusy'), true);
+  const x = hlCfg().done.find(d => d.id === id) || {};
+  const g = ((await api.matchesGet([id])) || [])[0];
+  const own = new Set((S.accounts || []).map(a => a.puuid));
+  const ps = (g && Array.isArray(g.players)) ? g.players : [];
+  let i = ps.findIndex(p => own.has(p.puuid) && (!x.champ || p.champ === x.champ));
+  if (i < 0) i = ps.findIndex(p => own.has(p.puuid));
+  const span = i >= 0 ? hlClipSpan(g, i) : null;
+  if (!span) return toast(t('hl.clipNoKills'), true);
+  await hlChamps();
+  const p = ps[i], c = (typeof champById === 'function' && champById(p.champ)) || {};
+  const follow = [...new Set([c.alias, c.name, p.name].filter(Boolean))];
+  hlClipNow = { id, step: 'loading', pct: 0 };
+  hlClipShow();
+  const r = await api.clip(id, span.start, span.end, x.rule || '', hlChamp(p.champ), hlDay(g.t || x.at || Date.now()), follow);
+  if (!r || !r.ok) {
+    hlClipNow = null;
+    hlClipShow();
+    toast(hlClipWhy(r && r.why), true);
+  }
+}
+api.onClip(e => {
+  if (!e || !e.id) return;
+  if (e.step === 'done' || e.step === 'failed') {
+    hlClipNow = null;
+    if (e.step === 'done') toast(t('hl.clipDone', { file: e.file || '' }));
+    else toast(hlClipWhy(e.why), true);
+  } else hlClipNow = { id: e.id, step: e.step, pct: e.pct || 0 };
+  hlClipShow();
+});
+
 // ---------- Settings → Highlights: the switch and the rules, right on that page ----------
 // The rules are drawn again after a change of their own and when the page is shown – not while a
 // field of theirs is in use (a state push would throw away what is being typed); then when it's left.
@@ -204,7 +269,8 @@ function hlRender() {
   const h = hlCfg();
   const presets = Object.keys(HL_PRESETS).filter(id => !h.rules.some(r => r.id === id));
   const done = h.done.map(x => `<div class="hl-done"><span><b>${esc(hlChamp(x.champ))}</b> · ${esc(x.rule)}</span>
-    <small>${esc(fmtDate(x.at))}</small><button type="button" class="btn small" data-hlwatch="${esc(x.id)}">${esc(t('hl.watch'))}</button></div>`).join('');
+    <small>${esc(fmtDate(x.at))}</small><button type="button" class="btn small" data-hlclip="${esc(x.id)}" title="${esc(t('hl.clipT'))}"${hlClipNow ? ' disabled' : ''}>${esc(hlClipLabel(x.id))}</button>
+    <button type="button" class="btn small" data-hlwatch="${esc(x.id)}">${esc(t('hl.watch'))}</button></div>`).join('');
   box.innerHTML = `<p class="fine">${esc(t('hl.intro'))}</p>
     <div class="hl-g">${esc(t('hl.rulesHead'))}</div>
     <div class="hl-rules">${h.rules.map(hlRuleHtml).join('') || `<p class="fine">${esc(t('hl.noRules'))}</p>`}</div>
@@ -259,6 +325,7 @@ async function hlClick(e) {
     return hlSave(h);
   }
   if (b.dataset.hlx) return hlEdit(hlRuleOf(b), r => { r.all = r.all.filter(c => c.k !== b.dataset.hlx); });
+  if (b.dataset.hlclip) return hlClip(b.dataset.hlclip);
   if (b.dataset.hlwatch) {
     const r = (await api.replay(b.dataset.hlwatch, 'watch')) || {};
     if (!r.started) toast(t(r.state === 'inGame' ? 'hl.watchInGame' : 'hl.watchFailed'), true);

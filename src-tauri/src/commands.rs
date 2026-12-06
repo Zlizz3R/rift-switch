@@ -907,6 +907,8 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
         // the game settings of every account (Tools): profiles, backups, the profile at sign-in
         "gs" => gamecfg::command(&s(0), args.get(1..).unwrap_or(&[])).await,
         "is" => itemsets::command(&s(0), args.get(1..).unwrap_or(&[])).await,
+        // a downloaded replay cut to a clip (Settings → Highlights; clip.rs)
+        "clip" => clip::command(&args).await,
         "data-export" => do_export(a(0), a(1)).await,
         // the match notification needs Windows notifications on (the settings say so if they aren't)
         "toasts-enabled" => json!(winsys::toasts_enabled()),
@@ -944,7 +946,7 @@ pub(crate) fn lock_now() {
 
 /// One of League's folders (replays / highlights): from League while it is open – remembered in
 /// `league-folders.json` for when it is closed – else League's default.
-async fn league_folder(kind: &str) -> Option<String> {
+pub(crate) async fn league_folder(kind: &str) -> Option<String> {
     let file = data().join("league-folders.json");
     let mut known: serde_json::Map<String, Value> = std::fs::read(&file)
         .ok()

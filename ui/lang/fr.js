@@ -1401,6 +1401,19 @@
     'tile.lootFrag': "1 fragment de clé",
     'hl.folderHl': "Ouvrir le dossier des temps forts",
     'hl.folderT': "Comme réglé dans League (Paramètres → En jeu → Replays)",
+    'hl.clip': "Couper un clip",
+    'hl.clipT': "League lit le replay et filme ta plus longue série d'éliminations (de 8 s avant la première à 4 s après la dernière) en .webm dans son dossier Highlights. La fenêtre du replay reste ouverte environ une minute et se ferme toute seule. Pas pendant une partie.",
+    'hl.clipLoading': "Chargement du replay …",
+    'hl.clipRec': "Enregistrement {pct} %",
+    'hl.clipSaving': "Enregistrement du fichier …",
+    'hl.clipDone': "Clip enregistré : {file}",
+    'hl.clipBusy': "Un clip à la fois – l'autre est encore en cours.",
+    'hl.clipReplayOn': "Un replay est déjà en cours – ferme-le d'abord.",
+    'hl.clipNoClient': "Ouvre d'abord League.",
+    'hl.clipNoReplay': "League n'a plus ce replay – il date d'un ancien patch ou a été supprimé.",
+    'hl.clipCfg': "Impossible d'activer l'interface de replay de League (Config\\game.cfg).",
+    'hl.clipFail': "La découpe du clip a échoué ({why}).",
+    'hl.clipNoKills': "Aucune élimination de ta part dans la chronologie de cette partie – ou elle n'est pas encore enregistrée (Historique → Charger).",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).fr = L;

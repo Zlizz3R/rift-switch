@@ -24,6 +24,7 @@
         "Live: an enemy in streamer mode the client leaves out of its list still gets a card (champion only) – ten cards, not nine – and the Lolalytics / counterstats links have your lane opponent again.",
         "The Tools page draws the game settings at once with “Loading …” instead of an empty gap; the Overview tab “Mastery” is called “Mastery & play time”.",
         "Highlights (Settings): “Open replay folder” and “Open highlights folder” – both as set in League (Settings → In-Game → Replays), with their paths shown; remembered for when League is closed.",
+        "Highlights: “Cut clip” next to each downloaded replay – League plays the replay and films your longest kill chain (8 s before the first kill to 4 s after the last, the camera on your champion) into its Highlights folder, named like “Rift Switch – Penta Kill – Jinx – 2026-12-06.webm”. The replay window is open for about a minute and closes by itself; never during a game. The first time, League's Replay API is switched on in its game.cfg.",
       ],
       de: [
         "Matchverlauf: die LP, die du in jedem Ranked-Spiel gewonnen oder verloren hast, links neben dem Champion – so, wie der Endbildschirm von League sie angezeigt hat (gemerkt, sobald der Client sie meldet); bei älteren Spielen aus den Rängen, die Rift Switch davor und danach gespeichert hat. Fehlt, wo das nicht sicher ist (z. B. lief Rift Switch zwischen zwei Spielen nicht).",
@@ -45,6 +46,7 @@
         "Live: Ein Gegner im Streamer-Modus, den der Client aus seiner Liste lässt, bekommt trotzdem eine Karte (nur der Champion) – zehn Karten statt neun – und die Lolalytics-/counterstats-Links haben deinen Lane-Gegner wieder.",
         "Die Tools-Seite zeigt die Spieleinstellungen sofort mit „Lädt …“ statt einer leeren Lücke; der Übersichts-Tab „Mastery“ heißt jetzt „Mastery & Spielzeit“.",
         "Highlights (Einstellungen): „Replay-Ordner öffnen“ und „Highlights-Ordner öffnen“ – beide wie in League eingestellt (Einstellungen → Im Spiel → Replays), mit ihrem Pfad; gemerkt für geschlossenes League.",
+        "Highlights: „Clip schneiden“ neben jedem geladenen Replay – League spielt das Replay ab und filmt deine längste Kill-Serie (8 s vor dem ersten bis 4 s nach dem letzten Kill, die Kamera auf deinem Champion) in seinen Highlights-Ordner, benannt wie „Rift Switch – Penta Kill – Jinx – 2026-12-06.webm“. Das Replay-Fenster ist etwa eine Minute offen und schließt sich von selbst; nie während eines Spiels. Beim ersten Mal wird die Replay-Schnittstelle von League in seiner game.cfg eingeschaltet.",
       ],
     },
     {

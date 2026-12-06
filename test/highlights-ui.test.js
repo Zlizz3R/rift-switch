@@ -131,3 +131,59 @@ test('highlights: League’s replay and highlights folders – shown with their 
     await app.click('#hlPanel [data-hlfolder="replays"]');
     assert.deepEqual(app.called('replay-folder').slice(-1)[0].args, ['replays']);
   }));
+
+test('highlights: the clip window is the longest kill chain – 10 s between kills, a Penta up to 30 s after the Quadra', () =>
+  withApp({}, async (app) => {
+    const span = (g, i) => JSON.parse(JSON.stringify(app.w.hlClipSpan(g, i)));
+    const K = (...secs) => ({ kills: secs.map(s => [s, 0, 5, []]).concat([[500, 3, 0, []]]) });
+    assert.equal(span({ kills: [] }, 0), null);
+    assert.deepEqual(span(K(100), 0), { start: 92, end: 104, kills: 1 });
+    // a double at 100, then a triple 600–615: the triple
+    assert.deepEqual(span(K(100, 105, 600, 608, 615), 0), { start: 592, end: 619, kills: 3 });
+    // the Penta 25 s after the Quadra still belongs to it; a 6th kill 25 s later not
+    assert.deepEqual(span(K(900, 905, 910, 915, 940, 965), 0), { start: 892, end: 944, kills: 5 });
+    // another player's kills don't count
+    assert.deepEqual(span(K(10), 3), { start: 492, end: 504, kills: 1 });
+  }));
+
+test('highlights: "Cut clip" sends the kill chain, the champion to follow and the clip name, then shows the progress', () => {
+  const g = game('701', { multi: 5, name: 'Me' }, { kills: [[1200, 0, 5, []], [1204, 0, 6, []], [1209, 0, 7, []], [1215, 0, 8, []], [1222, 0, 9, []]] });
+  const h = { on: true, rules: [], done: [{ id: '701', at: Date.now(), rule: 'Penta Kill', champ: 10 }] };
+  return withApp({ state: withHl(h), replies: { 'matches-get': () => [g], champions: [{ id: 10, name: 'Jinx', alias: 'Jinx' }], clip: { ok: true } } }, async (app) => {
+    await app.click('#navSettings');
+    await app.click([...app.$$('.set-nav [data-setjump]')].find(b => /Highlights/.test(b.textContent)));
+    await app.settle();
+    const btn = () => app.$('#hlPanel [data-hlclip="701"]');
+    assert.equal(btn().textContent, 'Cut clip');
+    await app.click(btn());
+    await app.settle();
+    const c = JSON.parse(JSON.stringify(app.called('clip').slice(-1)[0].args));
+    const d = new Date(g.t);
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    assert.deepEqual(c, ['701', 1192, 1226, 'Penta Kill', 'Jinx', day, ['Jinx', 'Me']]);
+    assert.equal(btn().textContent, 'Loading replay …');
+    assert.ok(btn().disabled);
+    await app.emit('clip', { id: '701', step: 'recording', pct: 40 });
+    assert.equal(btn().textContent, 'Recording 40 %');
+    // one at a time
+    await app.emit('clip', { id: '701', step: 'done', file: 'Rift Switch – Penta Kill – Jinx – ' + day + '.webm' });
+    assert.equal(btn().textContent, 'Cut clip');
+    assert.ok(!btn().disabled);
+    assert.match(app.$('#toast').textContent, /Clip saved: Rift Switch – Penta Kill – Jinx/);
+    await app.emit('clip', { id: '701', step: 'failed', why: 'replayOn' });
+    assert.match(app.$('#toast').textContent, /A replay is playing already/);
+  });
+});
+
+test('highlights: "Cut clip" without a kill in the timeline says so and asks nothing of League', () => {
+  const g = game('702', { multi: 1 }, { kills: [[300, 4, 0, []]] });
+  const h = { on: true, rules: [], done: [{ id: '702', at: Date.now(), rule: 'Score 9', champ: 10 }] };
+  return withApp({ state: withHl(h), replies: { 'matches-get': () => [g], clip: { ok: true } } }, async (app) => {
+    await app.click('#navSettings');
+    await app.click([...app.$$('.set-nav [data-setjump]')].find(b => /Highlights/.test(b.textContent)));
+    await app.click('#hlPanel [data-hlclip="702"]');
+    await app.settle();
+    assert.equal(app.called('clip').length, 0);
+    assert.match(app.$('#toast').textContent, /No kill of yours/);
+  });
+});

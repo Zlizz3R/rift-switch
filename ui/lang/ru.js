@@ -1400,6 +1400,19 @@
     'tile.lootFrag': "1 фрагмент ключа",
     'hl.folderHl': "Открыть папку с хайлайтами",
     'hl.folderT': "Как задано в League (Настройки → В игре → Повторы)",
+    'hl.clip': "Вырезать клип",
+    'hl.clipT': "League воспроизводит повтор и записывает вашу самую длинную серию убийств (от 8 с до первого до 4 с после последнего) в .webm в папку Highlights. Окно повтора открыто около минуты и закрывается само. Не во время игры.",
+    'hl.clipLoading': "Загрузка повтора …",
+    'hl.clipRec': "Запись {pct} %",
+    'hl.clipSaving': "Сохранение …",
+    'hl.clipDone': "Клип сохранён: {file}",
+    'hl.clipBusy': "По одному клипу – другой ещё режется.",
+    'hl.clipReplayOn': "Повтор уже идёт – сначала закройте его.",
+    'hl.clipNoClient': "Сначала откройте League.",
+    'hl.clipNoReplay': "У League больше нет этого повтора – он со старого патча или удалён.",
+    'hl.clipCfg': "Не удалось включить интерфейс повторов League (Config\\game.cfg).",
+    'hl.clipFail': "Не удалось вырезать клип ({why}).",
+    'hl.clipNoKills': "В хронологии этой игры нет ваших убийств – или она ещё не сохранена (История матчей → Загрузить).",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ru = L;
