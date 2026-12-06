@@ -341,6 +341,18 @@ pub async fn replay(game_id: u64, action: &str) -> Value {
         None => json!({ "state": "missingOrExpired" }),
     }
 }
+/// The replay folder: the client's own setting, else League's default under Documents.
+pub async fn replay_folder() -> Option<String> {
+    if let Some(p) = get("/lol-replays/v1/rofls/path")
+        .await
+        .and_then(|v| v.as_str().map(String::from))
+        .filter(|p| !p.is_empty())
+    {
+        return Some(p);
+    }
+    let home = std::env::var("USERPROFILE").ok()?;
+    Some(format!(r"{home}\Documents\League of Legends\Replays"))
+}
 // ---------- the removed "appear offline" ----------
 
 /// Online again in League's chat – only to undo "appear offline" (removed in 1.3.2: Riot's

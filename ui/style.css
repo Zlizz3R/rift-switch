@@ -2401,3 +2401,39 @@ main { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 .mast-auto { height: 32px; }
 .mast-auto.on { border-color: var(--gold); color: var(--gold2); background: rgba(200,170,110,.1); }
 .mast-before b { min-width: 40px; text-align: right; color: var(--gold2); font-variant-numeric: tabular-nums; }
+
+/* ---------- Highlights (Settings → Highlights: rules for automatic replay downloads) ---------- */
+.hl-card { width: min(560px, 94vw); max-height: 88vh; overflow: auto; text-align: left; display: flex; flex-direction: column; gap: 10px; }
+.hl-card h2 { text-align: center; margin-bottom: 0; }
+.hl-g { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+.hl-rules { display: flex; flex-direction: column; gap: 8px; }
+.hl-rule { border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; background: var(--panel2); display: flex; flex-direction: column; gap: 8px; }
+.hl-rule.off { opacity: .6; }
+.hl-head { display: flex; align-items: center; gap: 10px; }
+.toggle.mini { padding: 0; border: 0; background: none; }
+.hl-name { flex: 1; min-width: 0; background: transparent; border: 1px solid transparent; border-radius: 7px; padding: 5px 8px; font-weight: 600; color: var(--text); }
+.hl-name::placeholder { color: var(--text); opacity: 1; }
+.hl-name:focus::placeholder { color: var(--muted); }
+.hl-name:hover, .hl-name:focus { border-color: var(--line); background: var(--panel); }
+.hl-del { width: 26px; height: 26px; border-radius: 7px; color: var(--muted); font-size: 16px; flex: none; }
+.hl-del:hover { color: var(--red); background: rgba(229,72,77,.1); }
+.hl-conds { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.hl-cond { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 9px; border-radius: 8px; font-size: 12px;
+  border: 1px solid rgba(200,170,110,.35); background: rgba(200,170,110,.08); }
+.hl-cond input, .hl-cond select, .hl-add { height: 26px; padding: 0 8px; border-radius: 6px; font: inherit; font-size: 12px; color: var(--text);
+  background: #0d1119; border: 1px solid var(--line); outline: none; }
+.hl-cond input { width: 78px; }
+.hl-cond select, .hl-add { appearance: none; cursor: pointer; padding-right: 24px;
+  background: #0d1119 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a93a6' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 6px center / 12px; }
+.hl-cond input:focus, .hl-cond select:focus, .hl-add:focus { border-color: var(--gold); }
+.hl-cond select option, .hl-add option { background: #141925; }
+.hl-x { width: 20px; height: 20px; border-radius: 6px; color: var(--muted); line-height: 1; }
+.hl-x:hover { color: var(--red); background: rgba(229,72,77,.1); }
+.hl-add { border-style: dashed; color: var(--muted); }
+.hl-empty { color: #e0a84a; font-size: 11.5px; }
+.hl-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip.gold { border-color: rgba(200,170,110,.45); color: var(--gold); }
+.hl-donelist { display: flex; flex-direction: column; gap: 4px; }
+.hl-done { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 9px; background: rgba(0,0,0,.18); font-size: 12.5px; }
+.hl-done span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hl-done small { color: var(--muted); }

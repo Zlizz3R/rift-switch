@@ -184,7 +184,11 @@ const counters = { Zed: { share: 88, list: [{ name: 'Ahri', wr: 51.8, rating: 6.
 
 const state = {
   accounts, categories: [{ id: 'c1', name: 'Duo & Flex', collapsed: false }, { id: 'c2', name: 'Other servers', collapsed: false }], active: P(1),
-  settings: { split: { start: now - 130 * DAY, end: now + 31 * DAY, n: 3, of: 3 }, lang: process.env.DEMO_LANG || 'en', theme: 'dark', uiScale: '100', confirmSwitch: true, autoPlay: true, sort: 'custom', tile: null, layout: 'tiles',
+  settings: { split: { start: now - 130 * DAY, end: now + 31 * DAY, n: 3, of: 3 },
+    highlights: { on: true, rules: [{ id: 'penta', on: true, name: '', all: [{ k: 'multi', v: 5 }] }, { id: 'score9', on: true, name: '', all: [{ k: 'score', v: 9 }] },
+      { id: 'own1', on: true, name: 'Clean carry', all: [{ k: 'kda', v: 8 }, { k: 'd', v: 2 }, { k: 'ranked', v: 1 }] }],
+      done: [{ id: '7012345671', at: now - 2 * 3600000, rule: 'Penta Kill', champ: 222 }, { id: '7012345602', at: now - 3 * DAY, rule: 'Clean carry', champ: 103 }] },
+    lang: process.env.DEMO_LANG || 'en', theme: 'dark', uiScale: '100', confirmSwitch: true, autoPlay: true, sort: 'custom', tile: null, layout: 'tiles',
     champPool: [103, 238, 517, 157, 91], lane: 'mid', seenVersion: '1.2.0', askedStart: true },
   live: { clientUp: true, puuid: P(1), phase: 'ChampSelect', waits: [] }, hasLock: false, sealLogins: false, pendingAdd: false, busy: false, login: null,
   version: '1.2.0', update: { status: 'current' }, switching: null,
@@ -212,6 +216,7 @@ const shim = `<script>
     switch (ch) {
       case 'get-state': return D.state;
       case 'gs': return args[0] === 'get' ? D.gs : { ok: true };
+      case 'replay-folder': return { ok: true };
       case 'pnotes': return { e3: { t: 'Roams bot after level 6 – ward the river', tone: 'bad', at: Date.now() - 86400000 * 3, n: 'Shadow Step#EUW' },
         a2: { t: 'Great jungler, plays for mid', tone: 'good', at: Date.now() - 86400000 * 12, n: 'Jungle Diff#EUW' } };
       case 'dashboard': return D.dashboard;

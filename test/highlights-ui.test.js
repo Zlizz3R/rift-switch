@@ -1,0 +1,115 @@
+// Highlights (highlights.js): after a game of your accounts the League client downloads the replay
+// when one of your rules matches; the rules are edited in Settings → Highlights.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { boot, sampleState, P } = require('./harness');
+
+async function withApp(opts, fn) {
+  const app = await boot(opts);
+  try {
+    await fn(app);
+    assert.deepEqual(app.errors.map(String), [], 'no script errors');
+  } finally { app.close(); }
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const lastHl = app => app.called('set-setting').filter(c => c.args[0] === 'highlights').slice(-1)[0].args[1];
+// one game: your account (P(1)) with these numbers, nine others
+function game(id, mine, o = {}) {
+  const players = Array.from({ length: 10 }, (_, i) => ({ puuid: i === 0 ? P(1) : 'x' + i, team: i < 5 ? 100 : 200, champ: 10 + i,
+    k: 2, d: 5, a: 3, cs: 150, gold: 9000, dmg: 15000, vis: 20, win: i < 5, multi: 1, pos: '' }));
+  Object.assign(players[0], mine);
+  return { id, t: Date.now() - 40 * 60000, dur: 1800, q: 420, players, ...o };
+}
+const withHl = (h) => { const s = sampleState(); s.settings.highlights = h; return s; };
+
+test('highlights: a Penta Kill game is downloaded once Riot has the replay, then listed', () => {
+  const games = { 701: game(701, { multi: 5, champ: 222 }), 702: game(702, { multi: 3 }), 600: { ...game(600, { multi: 5 }), t: Date.now() - 9 * 3600000 } };
+  let state = 'checking';
+  const replies = {
+    matches: () => ({ index: Object.values(games).map(g => [g.id, g.t, g.q, P(1)]) }),
+    'matches-get': ids => ids.map(id => games[id]),
+    replay: (id, action) => (action === 'download' ? (state = 'downloading', { state }) : { state: id === '701' ? state : 'download' }),
+  };
+  const h = { on: true, done: [], rules: [{ id: 'penta', on: true, name: '', all: [{ k: 'multi', v: 5 }] }] };
+  return withApp({ state: withHl(h), replies }, async (app) => {
+    await app.emit('matches-changed');
+    await wait(50);
+    // 600 ended too long ago, 702 has no Penta: only 701 is asked for
+    assert.deepEqual(app.called('replay').map(c => c.args[0]), ['701']);
+    state = 'download';
+    app.w.eval('hlLook()');
+    await wait(50);
+    assert.deepEqual(app.called('replay').filter(c => c.args[1] === 'download').map(c => c.args[0]), ['701']);
+    state = 'watch';
+    app.w.eval('hlLook()');
+    await wait(50);
+    const saved = lastHl(app);
+    assert.equal(saved.done.length, 1);
+    assert.equal(saved.done[0].id, '701');
+    assert.equal(saved.done[0].champ, 222);
+    assert.equal(saved.done[0].rule, 'Penta Kill');
+    // never twice
+    app.w.eval('hlLook()');
+    await wait(50);
+    assert.equal(app.called('replay').filter(c => c.args[1] === 'download').length, 1);
+  });
+});
+
+test('highlights: own rules need all their conditions; off means nothing is looked at', async () => {
+  const g = game(801, { k: 12, d: 1, a: 9, dmg: 52000 });
+  const rule = all => ({ on: true, done: [], rules: [{ id: 'own1', on: true, name: 'x', all }] });
+  const own = new Set([P(1)]);
+  await withApp({}, async (app) => {
+    const m = (h, x = g) => app.w.hlFirstMatch(x, h, own);
+    assert.ok(m(rule([{ k: 'k', v: 10 }, { k: 'd', v: 2 }, { k: 'ranked', v: 1 }])));
+    assert.equal(m(rule([{ k: 'k', v: 10 }, { k: 'd', v: 0 }])), null, 'one death too many');
+    assert.equal(m(rule([{ k: 'kda', v: 22 }])), null, 'KDA 21');
+    assert.ok(m(rule([{ k: 'kda', v: 21 }, { k: 'dmg', v: 50000 }, { k: 'win', v: 1 }])));
+    assert.equal(m(rule([{ k: 'ranked', v: 1 }]), { ...g, q: 450 }), null, 'ARAM is not ranked');
+    assert.equal(m(rule([{ k: 'k', v: 1 }]), { ...g, dur: 200 }), null, 'a remake');
+    assert.equal(m(rule([])), null, 'a rule without conditions');
+    assert.equal(m({ ...rule([{ k: 'k', v: 1 }]), rules: [{ id: 'a', on: false, name: '', all: [{ k: 'k', v: 1 }] }] }), null, 'turned off');
+    const top = app.w.Mvp.placements(g);
+    assert.equal(!!m(rule([{ k: 'mvp', v: 1 }])), top.mvp === 0);
+    assert.equal(!!m(rule([{ k: 'score', v: 9 }])), top.rating(0) >= 9);
+  });
+  const p5 = game(802, { multi: 5 });
+  await withApp({ state: withHl({ on: false, done: [], rules: [{ id: 'penta', on: true, name: '', all: [{ k: 'multi', v: 5 }] }] }),
+    replies: { matches: () => ({ index: [[p5.id, p5.t, p5.q, P(1)]] }), 'matches-get': () => [p5], replay: () => ({ state: 'download' }) } }, async (app) => {
+    await app.emit('matches-changed');
+    await wait(30);
+    assert.equal(app.called('replay').length, 0);
+  });
+});
+
+test('highlights: the editor adds presets, conditions and own rules, and turns it on', () =>
+  withApp({}, async (app) => {
+    app.w.eval('hlOpen()');
+    await app.settle();
+    // the defaults: Penta Kill and Score 9, off
+    assert.deepEqual([...app.$$('#hlBox [data-hlr]')].map(r => r.dataset.hlr), ['penta', 'score9']);
+    assert.ok(!app.$('#hlBox [data-hlall]').checked);
+    await app.click('#hlBox [data-hlall]');
+    app.$('#hlBox [data-hlall]').dispatchEvent(new app.w.Event('change', { bubbles: true }));
+    await app.settle();
+    assert.equal(lastHl(app).on, true);
+    await app.click('#hlBox [data-hlpreset="mvp"]');
+    assert.deepEqual(lastHl(app).rules.map(r => r.id), ['penta', 'score9', 'mvp']);
+    // an own rule: name, two conditions, a value changed, one taken away
+    await app.click('#hlBox [data-hlnew]');
+    const own = () => app.$('#hlBox [data-hlr="own1"]');
+    await app.type(own().querySelector('[data-hlname]'), 'Clean carry');
+    await app.type(own().querySelector('[data-hladd]'), 'kda');
+    await app.type(own().querySelector('[data-hladd]'), 'd');
+    await app.type(own().querySelector('[data-hlv="d"]'), '1');
+    let r = lastHl(app).rules.find(x => x.id === 'own1');
+    assert.equal(r.name, 'Clean carry');
+    assert.deepEqual(r.all, [{ k: 'kda', v: 6 }, { k: 'd', v: 1 }]);
+    await app.click(own().querySelector('[data-hlx="kda"]'));
+    r = lastHl(app).rules.find(x => x.id === 'own1');
+    assert.deepEqual(r.all, [{ k: 'd', v: 1 }]);
+    // a rule deleted; the summary in Settings follows
+    await app.click(app.$('#hlBox [data-hlr="score9"] [data-hldel]'));
+    assert.deepEqual(lastHl(app).rules.map(x => x.id), ['penta', 'mvp', 'own1']);
+    assert.match(app.$('#hlSub').textContent, /Penta Kill · MVP of the game · Clean carry/);
+  }));

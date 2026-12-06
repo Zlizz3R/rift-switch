@@ -59,6 +59,10 @@ anyway**. The full source is right here.
   score, LP chart, the last game, *Overview* (this account alone in the Overview), *Login* (edit the saved login,
   copy its name or password), *Open with* (op.gg, Porofessor, League of Graphs, Mobalytics, u.gg), note, move and
   remove.
+- **Two marks top right** – a check: *Auto-login ready* (a password is saved and typed for you); a bolt:
+  *Quick-Switch* – green when a saved "Stay signed in" sign-in swaps in and signs in by itself, amber when it was
+  last renewed over 30 days ago (Riot may ask for the password again), faint and dashed when there is none yet.
+- **The split** – next to the title: which split of the season it is and the days left (from the League client).
 - **Penalties on the tile** – leaver locks and dodge timers with the time left; a low priority queue with the games
   left and the wait per game.
 - **Ranked readiness** – what a fresh account still needs (level 30, 20 champions, 10 normal games) plus Riot's own
@@ -267,6 +271,9 @@ A tab of the Overview – its accounts are the Overview's chips.
   from the client's end-of-game numbers: K/D/A, CS, items, damage, taken, gold, placement, MVP and score. When the match history
   has the game it takes over (with what changed in your tags, ▲ / ▼); lane against lane, the gold lead and the replay
   are one click away in the match history.
+- **Your own notes on other players** – free text and a good / bad mark, written with the pencil on a card or row
+  or on the player page; shown wherever you meet that player again. Only on this PC (`player-notes.json`), never in
+  streamer mode.
 - A **blue dot** on *Live* while a game is on (champion select or in game), whatever page you are on.
 
 <details>
@@ -297,6 +304,11 @@ want a second opinion.
   profile for all; per account *like all*, *off* for shared accounts, or another one). A profile carries the
   parts you pick. Before anything is written the account's own settings are kept – its first backup, the
   original, always stays – and every backup comes back with one click (`game-settings.json`).
+- **Highlights** (Settings) – the replays of your best games are downloaded by themselves: after each game of your
+  accounts your rules are checked – ready-made ones (Penta Kill, Quadra Kill or more, score 9 or more, MVP) and your
+  own from conditions (kills, deaths, assists, KDA, damage, score, multikill, MVP, won, ranked only). The League client
+  fetches the replay a few minutes after the game, while it is still on the current patch; the last downloads are
+  listed with *Watch*.
 - **Keyboard** – Ctrl+F search, Ctrl+1…6 pages (Ctrl+5: the match history), Ctrl+N add (Ctrl+Shift+N many), arrow keys + Enter to log in,
   E note, P the account's Overview, Del remove, Ctrl+A pick all – `?` shows them all.
 - **Auto-accept** and **full screen** in the title bar, **streamer mode** – in the app (hide names, ranks … – you choose) and **in the
@@ -370,7 +382,8 @@ npm run dist     # installer in src-tauri/target/release/bundle/nsis/
   own): `commands.rs` every channel of the one `call` command the window uses, `login.rs` logging in and
   the account actions, `watcher.rs` polling while League is open, `scout.rs` Live and the player page,
   `sessions.rs` the encrypted logins and sign-ins, `backup.rs` export / import, `tray.rs` window, tray,
-  jump list and League's events; `regions.rs` every server's names (also read from League's `system.yaml`);
+  jump list and League's events; `gamecfg.rs` game-settings profiles and backups, `pnotes.rs` your notes on
+  other players; `regions.rs` every server's names (also read from League's `system.yaml`);
   `riot.rs` Riot Client / League Client API, sessions, processes; `events.rs` client events (WebSocket);
   `live.rs` live page data, champion data, matchups; `matches.rs` the match history store (no limit:
   `matches/games.jsonl`, only an index stays in memory); `lanes.rs` the lane table of every stored game;
@@ -390,7 +403,9 @@ npm run dist     # installer in src-tauri/target/release/bundle/nsis/
     game from the LP history; the end screen's LP is `accounts.rs` `note_lp`); placement and score:
     `mvp.js` + `mvp-rules.js` (`node tools/mvp-calibrate.js`), the score window's sentences: `story.js` (how often each one
     comes: `node tools/story-shares.js`)
-  - Live: `scout-view.js` (the ten cards), `live-more.js` (premades, damage mix, helper by phase)
+  - Live: `scout-view.js` (the ten cards), `live-more.js` (premades, damage mix, helper by phase), `pnotes.js` (notes on
+    players)
+  - Tools and settings: `gamecfg-view.js` (game settings), `highlights.js` (automatic replay downloads)
   - shared figures: `stats.js` (every key figure), `rankmath.js`
   - texts: `i18n.js` (English, German) + `lang/*.js` (loaded only when chosen)
 - Tray and jump-list texts are copied from the window's texts: `npm run strings` after changing one

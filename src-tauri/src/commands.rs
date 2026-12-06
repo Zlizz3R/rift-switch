@@ -507,6 +507,11 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
             Ok(_) => json!({ "state": "inGame" }),
             Err(_) => json!({ "state": "missingOrExpired" }),
         },
+        // where the League client keeps its replays (Settings → Highlights): opened in Explorer
+        "replay-folder" => {
+            let p = riot::replay_folder().await;
+            json!({ "ok": p.is_some_and(|p| std::path::Path::new(&p).is_dir() && open_path(&p)) })
+        }
         // champion select: a random owned skin of the picked champion, maybe in one of its chromas
         "random-skin" => riot::random_skin().await,
         // League's own language: which ones there are and which is set; set one (League closed)

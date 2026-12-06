@@ -13,7 +13,7 @@ pub fn defaults() -> Obj {
         "autostart": false, "startMinimized": false, "askedStart": false, "updateCheck": true, "autoAccept": false, "matchNotify": false, "autoPlay": true, "confirmSwitch": true,
         "sort": "level", "lang": "en", "theme": "system", "champPool": null, "lane": "top", "laneChosen": false, "tile": null,
         "streamer": false, "streamerHide": null, "streamerGame": false, "uiScale": "100", "layout": "tiles", "seenVersion": "", "uiTabs": null,
-        "othersLimit": "1000", "tagsLong": false, "tagTier": "2", "autoLoad": true, "ovLayout": null, "showcase": null
+        "othersLimit": "1000", "tagsLong": false, "tagTier": "2", "autoLoad": true, "ovLayout": null, "showcase": null, "highlights": null
     })
     .as_object()
     .unwrap()
@@ -112,6 +112,87 @@ const OV_CARDS: [&str; 10] = [
 /// The Overview's showcase (ui/showcase.js): { size: 1–3, items: [{ k, id, n, p }] } – at most 24
 /// items of the four kinds, a name and a game-data picture path; anything else is dropped.
 const SHOW_KINDS: [&str; 4] = ["icon", "skin", "ward", "emote"];
+/// Highlights: which games' replays the League client downloads by itself (ui/highlights.js).
+/// { on, rules: [{ id, on, name, all: [{ k, v }] }], done: [{ id, at, rule, champ }] } – a rule
+/// counts when all its conditions hold; done: the last downloads (shown, and never twice).
+const HL_KEYS: [(&str, f64, f64); 10] = [
+    ("multi", 2.0, 5.0),
+    ("score", 0.0, 10.0),
+    ("mvp", 1.0, 1.0),
+    ("win", 1.0, 1.0),
+    ("ranked", 1.0, 1.0),
+    ("k", 0.0, 99.0),
+    ("d", 0.0, 99.0),
+    ("a", 0.0, 99.0),
+    ("kda", 0.0, 99.0),
+    ("dmg", 0.0, 999_999.0),
+];
+fn hl_text(v: &Value, max: usize) -> String {
+    v.as_str()
+        .unwrap_or("")
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(max)
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
+fn highlights(v: &Value) -> Value {
+    let Some(o) = v.as_object() else {
+        return Value::Null;
+    };
+    let mut rules: Vec<Value> = vec![];
+    for (i, r) in o
+        .get("rules")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .take(12)
+        .enumerate()
+    {
+        let id = r["id"]
+            .as_str()
+            .filter(|s| (1..=20).contains(&s.len()) && s.chars().all(|c| c.is_ascii_alphanumeric()))
+            .map_or_else(|| format!("r{i}"), String::from);
+        if rules.iter().any(|x| x["id"] == id.as_str()) {
+            continue;
+        }
+        let mut all: Vec<Value> = vec![];
+        for c in r["all"].as_array().into_iter().flatten().take(8) {
+            let Some(&(k, lo, hi)) = HL_KEYS.iter().find(|x| c["k"].as_str() == Some(x.0)) else {
+                continue;
+            };
+            let Some(n) = c["v"].as_f64().filter(|n| n.is_finite()) else {
+                continue;
+            };
+            if all.iter().any(|x| x["k"] == k) {
+                continue;
+            }
+            all.push(json!({ "k": k, "v": (n.clamp(lo, hi) * 10.0).round() / 10.0 }));
+        }
+        rules.push(json!({ "id": id, "on": r["on"] == true, "name": hl_text(&r["name"], 40), "all": all }));
+    }
+    let mut done: Vec<Value> = vec![];
+    for d in o
+        .get("done")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let Some(id) = d["id"]
+            .as_str()
+            .filter(|s| (1..=20).contains(&s.len()) && s.chars().all(|c| c.is_ascii_digit()))
+        else {
+            continue;
+        };
+        if done.iter().any(|x| x["id"] == id) || done.len() >= 40 {
+            continue;
+        }
+        done.push(json!({ "id": id, "at": d["at"].as_i64().unwrap_or(0), "rule": hl_text(&d["rule"], 40),
+            "champ": d["champ"].as_i64().unwrap_or(0) }));
+    }
+    json!({ "on": o.get("on") == Some(&json!(true)), "rules": rules, "done": done })
+}
 fn showcase(v: &Value) -> Value {
     let Some(o) = v.as_object() else {
         return Value::Null;
@@ -212,6 +293,7 @@ pub fn clean_setting(key: &str, value: &Value) -> Option<Value> {
         // Overview → At a glance: { order: [card …], hidden: [card …], size: { card: 1–4 } }
         "ovLayout" => ov_layout(value),
         "showcase" => showcase(value),
+        "highlights" => highlights(value),
         "champPool" => match value.as_array() {
             Some(a) => Value::Array(
                 a.iter()
@@ -269,6 +351,30 @@ pub fn merge_settings(target: &mut Obj, incoming: &Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn highlights_are_cleaned() {
+        let v = clean_setting(
+            "highlights",
+            &json!({ "on": true, "rules": [
+                { "id": "penta", "on": true, "name": " Pentakill
+ ", "all": [{ "k": "multi", "v": 9 }, { "k": "multi", "v": 2 }, { "k": "evil", "v": 1 }] },
+                { "id": "../x", "on": "yes", "name": 5, "all": [{ "k": "score", "v": 9.04 }, { "k": "k", "v": "x" }] },
+                { "id": "penta", "all": [] }
+            ], "done": [{ "id": "7012345678", "at": 5, "rule": "Pentakill", "champ": 222 }, { "id": "x1" }, { "id": "7012345678" }] }),
+        )
+        .unwrap();
+        assert_eq!(v["on"], true);
+        let r = v["rules"].as_array().unwrap();
+        assert_eq!(r.len(), 2, "the second \"penta\" is dropped");
+        assert_eq!(r[0]["name"], "Pentakill");
+        assert_eq!(r[0]["all"], json!([{ "k": "multi", "v": 5.0 }]));
+        assert_eq!(r[1]["id"], "r1");
+        assert_eq!(r[1]["on"], false);
+        assert_eq!(r[1]["all"], json!([{ "k": "score", "v": 9.0 }]));
+        assert_eq!(v["done"].as_array().unwrap().len(), 1);
+        assert_eq!(clean_setting("highlights", &json!("x")), Some(Value::Null));
+    }
+
     #[test]
     fn at_a_glance_layout_keeps_known_cards_only() {
         let v = clean_setting(

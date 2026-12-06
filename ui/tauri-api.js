@@ -64,6 +64,7 @@
     findPlayer: q => call('find-player', q),
     champDamage: ids => call('champ-damage', ids),
     replay: (gameId, action) => call('replay', String(gameId), action || 'state'),
+    replayFolder: () => call('replay-folder'),
     randomSkin: () => call('random-skin'),
     clientLanguage: () => call('client-language'),
     setClientLanguage: loc => call('client-language-set', loc),
