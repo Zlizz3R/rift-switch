@@ -1306,6 +1306,12 @@
     'pn.lineT': "Sua nota ({date}) – clique para mudar",
     'pn.editT': "Clique para mudar ou apagar sua nota",
     'pn.yours': "Sua nota · {date}",
+    'te.quick': "Quick-Switch pronto",
+    'tile.quickReady': "Quick-Switch pronto – o login salvo entra sozinho, sem senha (renovado em {date})",
+    'tile.quickOld': "Quick-Switch: o login salvo foi renovado há {n} dias – a Riot pode pedir a senha de novo. Cada troca para esta conta o renova.",
+    'tile.quickNone': "Quick-Switch não está pronto – não há login salvo com “Manter conectado”. Entre nesta conta uma vez com “Manter conectado” marcado.",
+    'tile.quickBroken': "Quick-Switch não está pronto – o login salvo não pode ser descriptografado. Entre uma vez com “Manter conectado” para salvar um novo.",
+    'tile.quickCred': "Até lá, a senha salva é digitada por você.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).pt = L;

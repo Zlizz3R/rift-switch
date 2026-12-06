@@ -587,6 +587,7 @@ fn main() {
             check_crypto();
             recover_orphans();
             check_creds();
+            check_sessions();
             save();
             update_tray();
             // test copies: RS_TRAY_AFTER=<s> sends the window to the tray after that time
@@ -708,6 +709,27 @@ mod tests {
         with(|c| c.st.active = Some(P2.into()));
         assert!(save_sign_in_here(here(P1), None));
         assert_eq!(read_secret(&session_file(P1)), Some(yaml(P1)));
+        // Quick-Switch: the tile says so; a copy without "Stay signed in" or of another account doesn't count
+        assert_eq!(with(|c| c.st.account(P1).unwrap()["quick"].clone()), json!("ready"));
+        assert!(with(|c| c.st.account(P1).unwrap()["quickAt"].as_i64()).is_some_and(|t| t > 0));
+        assert_eq!(quick_state(P2), ("none", None));
+        write_secret(&session_file(P2), &yaml(P1));
+        assert_eq!(quick_state(P2).0, "none");
+        // signed in without "Stay signed in": no refresh token
+        let unremembered = {
+            use base64::{engine::general_purpose as b64, Engine};
+            let y = "psl:
+  authorization:
+    riot-client:
+      refresh_token: null
+";
+            json!({ "v": 1, "files": { "RiotGamesPrivateSettings.yaml": b64::STANDARD.encode(y) } }).to_string()
+        };
+        write_secret(&session_file(P2), &unremembered);
+        assert_eq!(quick_state(P2).0, "none");
+        std::fs::write(session_file(P2), b"not encrypted").unwrap();
+        assert_eq!(quick_state(P2).0, "broken");
+        let _ = std::fs::remove_file(session_file(P2));
         // an account the app doesn't know, or nothing there: no file
         assert!(!save_sign_in_here(here(P2), None));
         assert!(!session_file(P2).exists());

@@ -162,7 +162,61 @@ pub(crate) async fn store_session(id: &str) -> bool {
         Some(o) => Some(o),
         None => riot::rc_login_state().await.subject,
     };
-    owner.as_deref() == Some(id) && write_secret(&session_file(id), &here.json)
+    let ok = owner.as_deref() == Some(id) && write_secret(&session_file(id), &here.json);
+    if ok {
+        mark_quick(id);
+    }
+    ok
+}
+/// Quick-Switch: can the saved sign-in of this account sign in by itself (no password typed)?
+/// "ready": a "Stay signed in" copy that is this account's (or doesn't say whose), "none": no copy,
+/// or one without "Stay signed in", or another account's; "broken": it can't be decrypted.
+/// at: when the copy was last renewed (the app renews it every time the account is left).
+/// Only the state is kept – never anything of the file's content.
+pub(crate) fn quick_state(id: &str) -> (&'static str, Option<i64>) {
+    let f = session_file(id);
+    let at = std::fs::metadata(&f)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as i64);
+    if at.is_none() {
+        return ("none", None);
+    }
+    let Some(json) = read_secret(&f) else {
+        return ("broken", at);
+    };
+    let mine = riot::session_owner(&json).is_none_or(|o| o == id);
+    if riot::session_persisted(&json) && mine {
+        ("ready", at)
+    } else {
+        ("none", at)
+    }
+}
+/// Puts the Quick-Switch state on the account's tile.
+pub(crate) fn mark_quick(id: &str) {
+    if !is_id(id) {
+        return;
+    }
+    let (state, at) = quick_state(id);
+    with(|c| {
+        if let Some(a) = c.st.account_mut(id) {
+            a.insert("quick".into(), json!(state));
+            a.insert("quickAt".into(), json!(at));
+        }
+    });
+}
+/// All accounts (at start and when the app is unlocked).
+pub(crate) fn check_sessions() {
+    let ids: Vec<String> = with(|c| {
+        c.st.accounts
+            .iter()
+            .map(|a| str_of(a, "puuid").to_string())
+            .collect()
+    });
+    for id in ids {
+        mark_quick(&id);
+    }
 }
 /// Before the Data folder is replaced or the clients are closed: the sign-in in it is saved for the
 /// account it belongs to. The Riot Client renews it all the time – an older copy may not work any more.
@@ -174,7 +228,9 @@ pub(crate) fn save_sign_in_here(here: Option<riot::SignIn>, signed_in: Option<&s
         return false;
     };
     let ok = write_secret(&session_file(id), &here.json);
-    if !ok {
+    if ok {
+        mark_quick(id);
+    } else {
         log_error("session", "the current sign-in could not be saved");
     }
     ok

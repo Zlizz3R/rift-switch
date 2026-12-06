@@ -1307,6 +1307,12 @@
     'pn.lineT': "Ta note ({date}) – clique pour la modifier",
     'pn.editT': "Clique pour modifier ou supprimer ta note",
     'pn.yours': "Ta note · {date}",
+    'te.quick': "Quick-Switch prêt",
+    'tile.quickReady': "Quick-Switch prêt – la connexion enregistrée se connecte toute seule, sans mot de passe (renouvelée le {date})",
+    'tile.quickOld': "Quick-Switch : la connexion enregistrée a été renouvelée il y a {n} jours – Riot peut redemander le mot de passe. Chaque passage sur ce compte la renouvelle.",
+    'tile.quickNone': "Quick-Switch pas prêt – aucune connexion enregistrée avec « Rester connecté ». Connecte-toi une fois à ce compte en cochant « Rester connecté ».",
+    'tile.quickBroken': "Quick-Switch pas prêt – la connexion enregistrée ne peut pas être déchiffrée. Connecte-toi une fois avec « Rester connecté » pour en enregistrer une nouvelle.",
+    'tile.quickCred': "D’ici là, le mot de passe enregistré est saisi pour toi.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).fr = L;

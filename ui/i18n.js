@@ -1353,6 +1353,12 @@
     'pn.lineT': "Your note ({date}) – click to change it",
     'pn.editT': "Click to change or delete your note",
     'pn.yours': "Your note · {date}",
+    'te.quick': "Quick-Switch ready",
+    'tile.quickReady': "Quick-Switch ready – the saved sign-in signs in by itself, no password typed (renewed {date})",
+    'tile.quickOld': "Quick-Switch: the saved sign-in was last renewed {n} days ago – Riot may ask for the password again. Every switch to this account renews it.",
+    'tile.quickNone': "Quick-Switch not ready – there is no saved sign-in with “Stay signed in”. Sign in to this account once with “Stay signed in” ticked.",
+    'tile.quickBroken': "Quick-Switch not ready – the saved sign-in can't be decrypted. Sign in once with “Stay signed in” to save a new one.",
+    'tile.quickCred': "Until then the saved password is typed for you.",
   };
 
   const de = {
@@ -2689,6 +2695,12 @@
     'pn.lineT': "Deine Notiz ({date}) – klick, um sie zu ändern",
     'pn.editT': "Klick, um deine Notiz zu ändern oder zu löschen",
     'pn.yours': "Deine Notiz · {date}",
+    'te.quick': "Quick-Switch bereit",
+    'tile.quickReady': "Quick-Switch bereit – die gespeicherte Anmeldung meldet sich von selbst an, ohne Passwort (erneuert {date})",
+    'tile.quickOld': "Quick-Switch: die gespeicherte Anmeldung wurde vor {n} Tagen zuletzt erneuert – Riot fragt evtl. wieder nach dem Passwort. Jeder Wechsel auf den Account erneuert sie.",
+    'tile.quickNone': "Quick-Switch nicht bereit – es gibt keine gespeicherte Anmeldung mit „Angemeldet bleiben“. Melde dich einmal mit angehaktem „Angemeldet bleiben“ bei diesem Account an.",
+    'tile.quickBroken': "Quick-Switch nicht bereit – die gespeicherte Anmeldung lässt sich nicht entschlüsseln. Melde dich einmal mit „Angemeldet bleiben“ an, um eine neue zu speichern.",
+    'tile.quickCred': "Bis dahin wird das gespeicherte Passwort für dich eingetippt.",
   };
 
   // further languages: one file each in src/lang/ (missing keys fall back to English)

@@ -652,6 +652,7 @@ pub(crate) async fn do_set_cred(id: String, c_in: Value) -> Value {
             Some(hit) if with(|c| c.st.has(&id)) => {
                 let hid = str_of(&hit, "puuid").to_string();
                 with(|c| resolve_placeholder(c, &id, &hid));
+                mark_quick(&hid);
                 upsert(hit);
                 found = true;
             }

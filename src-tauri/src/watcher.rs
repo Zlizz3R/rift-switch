@@ -383,6 +383,7 @@ pub(crate) async fn tick_inner(my_gen: u64) {
                     if !stale() && with(|c| c.st.has(&aid)) {
                         let hid = str_of(&hit, "puuid").to_string();
                         with(|c| resolve_placeholder(c, &aid, &hid));
+                        mark_quick(&hid);
                         upsert(hit);
                     }
                 }

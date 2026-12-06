@@ -1303,6 +1303,12 @@
     'pn.lineT': "你的备注（{date}）——点击修改",
     'pn.editT': "点击修改或删除你的备注",
     'pn.yours': "你的备注 · {date}",
+    'te.quick': "快速切换就绪",
+    'tile.quickReady': "快速切换就绪——保存的登录会自动登录，无需密码（更新于 {date}）",
+    'tile.quickOld': "快速切换：保存的登录上次更新于 {n} 天前——Riot 可能会再次要求密码。每次切换到此账号都会更新它。",
+    'tile.quickNone': "快速切换未就绪——没有勾选“保持登录”的已保存登录。请勾选“保持登录”登录此账号一次。",
+    'tile.quickBroken': "快速切换未就绪——保存的登录无法解密。请勾选“保持登录”登录一次以保存新的。",
+    'tile.quickCred': "在此之前，会替你输入保存的密码。",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;

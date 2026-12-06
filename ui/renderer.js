@@ -44,10 +44,10 @@ function applyStaticTexts() {
 }
 
 // ---------- what a tile shows (Customise tiles) ----------
-const TILE_DEFAULTS = { icon: true, level: true, tag: true, note: true, lock: true, server: true, solo: true, flex: true, r5: false, classic: false,
+const TILE_DEFAULTS = { icon: true, level: true, tag: true, note: true, lock: true, quick: true, server: true, solo: true, flex: true, r5: false, classic: false,
   winrate: true, ranked: true, inactive: true, lastPlayed: false, wallet: false };
 const TILE_GROUPS = [
-  ['te.g.head', ['icon', 'level', 'tag', 'note', 'lock', 'server']],
+  ['te.g.head', ['icon', 'level', 'tag', 'note', 'lock', 'quick', 'server']],
   ['te.g.ranks', ['solo', 'flex', 'r5', 'classic', 'winrate']],
   ['te.g.extra', ['ranked', 'inactive', 'lastPlayed', 'wallet']],
 ];
@@ -112,10 +112,28 @@ const EYE_OFF = '<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A9.8 9.8 0
 const CHEV = '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>';
 
+const BOLT = '<svg viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/></svg>';
+// a saved sign-in this many days old may not sign in by itself any more (Riot's choice, not ours)
+const QUICK_OLD_DAYS = 30;
+// Quick-Switch: the saved sign-in swaps in and signs in by itself (sessions.rs quick_state)
+function quickHtml(a, o) {
+  if (!o.quick) return '';
+  const q = a.quick || 'none';
+  const until = a.hasCred && !a.credBroken ? ' ' + t('tile.quickCred') : '';
+  if (q === 'ready') {
+    const days = a.quickAt ? Math.floor((Date.now() - a.quickAt) / 86400000) : 0;
+    if (days >= QUICK_OLD_DAYS) return `<span class="quick old" title="${esc(t('tile.quickOld', { n: days }) + until)}">${BOLT}</span>`;
+    return `<span class="quick ready" title="${esc(t('tile.quickReady', { date: a.quickAt ? fmtDate(a.quickAt) : '–' }))}">${BOLT}</span>`;
+  }
+  return `<span class="quick off" title="${esc(t(q === 'broken' ? 'tile.quickBroken' : 'tile.quickNone') + until)}">${BOLT}</span>`;
+}
+// the marks top right: Quick-Switch, then Auto-login (password saved)
 function lockHtml(a, o) {
-  if (!o.lock) return '';
-  if (a.credBroken) return `<span class="lock broken" title="${esc(t('tile.lockBroken'))}">${LOCK}</span>`;
-  return a.hasCred || a.placeholder ? `<span class="lock ready" title="${esc(t('tile.lockTitle'))}">${CHECK}</span>` : '';
+  let lock = '';
+  if (o.lock && a.credBroken) lock = `<span class="lock broken" title="${esc(t('tile.lockBroken'))}">${LOCK}</span>`;
+  else if (o.lock && (a.hasCred || a.placeholder)) lock = `<span class="lock ready" title="${esc(t('tile.lockTitle'))}">${CHECK}</span>`;
+  const quick = quickHtml(a, o);
+  return quick || lock ? `<span class="marks">${quick}${lock}</span>` : '';
 }
 
 // only real penalties (same rule as riot.rs is_penalty)

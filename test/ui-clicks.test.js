@@ -1416,3 +1416,23 @@ test('match notification: a note when Windows notifications are off (nothing wou
     assert.ok(!app.visible('#notifyOff'));
   });
 });
+
+test('tiles: the Quick-Switch mark says ready, old or not ready – next to the auto-login mark', async () => {
+  const now = Date.now();
+  const st = sampleState();
+  st.accounts[0].quick = 'ready'; st.accounts[0].quickAt = now - 2 * 86400000;
+  st.accounts[1].quick = 'ready'; st.accounts[1].quickAt = now - 45 * 86400000;
+  st.accounts[2].quick = 'none'; st.accounts[2].hasCred = false;
+  const app = await boot({ state: st });
+  try {
+    const tile = i => app.$(`.tile[data-id="${st.accounts[i].puuid}"]`);
+    assert.ok(tile(0).querySelector('.marks .quick.ready + .lock.ready'), 'bolt before the lock');
+    assert.match(tile(1).querySelector('.quick').className, /old/);
+    assert.match(tile(1).querySelector('.quick').title, /45/);
+    const off = tile(2).querySelector('.quick.off');
+    assert.ok(off && !tile(2).querySelector('.lock'));
+    assert.doesNotMatch(off.title, /password is typed/, 'no password saved: nothing is typed');
+    assert.match(tile(3).querySelector('.quick.off').title, /password is typed/, 'placeholder with a password');
+    assert.deepEqual(app.errors.map(String), []);
+  } finally { app.close(); }
+});

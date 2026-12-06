@@ -1307,6 +1307,12 @@
     'pn.lineT': "Tu nota ({date}): haz clic para cambiarla",
     'pn.editT': "Haz clic para cambiar o borrar tu nota",
     'pn.yours': "Tu nota · {date}",
+    'te.quick': "Quick-Switch listo",
+    'tile.quickReady': "Quick-Switch listo: el inicio de sesión guardado entra solo, sin contraseña (renovado {date})",
+    'tile.quickOld': "Quick-Switch: el inicio de sesión guardado se renovó hace {n} días; Riot podría pedir la contraseña otra vez. Cada cambio a esta cuenta lo renueva.",
+    'tile.quickNone': "Quick-Switch no está listo: no hay un inicio de sesión guardado con «Mantener sesión iniciada». Inicia sesión una vez en esta cuenta con esa casilla marcada.",
+    'tile.quickBroken': "Quick-Switch no está listo: el inicio de sesión guardado no se puede descifrar. Inicia sesión una vez con «Mantener sesión iniciada» para guardar uno nuevo.",
+    'tile.quickCred': "Mientras tanto, se escribe la contraseña guardada por ti.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).es = L;

@@ -32,6 +32,8 @@ const ACC = [
 const accounts = ACC.map(([name, tag, icon, level, solo, flex, cat, note, played], i) => ({
   puuid: P(i + 1), gameName: name, tagLine: tag, region: tag === 'EUNE' ? 'EUNE' : 'EUW', level, iconId: icon, note,
   hasCred: true, category: cat || undefined, historyLen: 70, addedAt: i, lastPlayed: now - played * DAY,
+  // Quick-Switch: most are ready; one copy is old, one account never ticked "Stay signed in"
+  quick: i === 4 ? 'none' : 'ready', quickAt: now - (i === 3 ? 41 : played) * DAY,
   solo: q(solo, 40 + i * 7, 33 + i * 5), flex: flex ? q(flex, 12 + i, 9 + i) : null,
   profile: { at: now - DAY, be: 34120 - i * 3000, rp: 1350 - i * 200, champs: 151 - i * 20, champsTotal: 171, skins: 63 - i * 9, honor: 3, masteryScore: 812 - i * 90,
     topMastery: [{ id: 103, level: 42, points: 512340 }, { id: 222, level: 18, points: 210400 }, { id: 412, level: 12, points: 140220 }] },
