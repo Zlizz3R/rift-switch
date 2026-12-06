@@ -170,7 +170,9 @@ fn highlights(v: &Value) -> Value {
             }
             all.push(json!({ "k": k, "v": (n.clamp(lo, hi) * 10.0).round() / 10.0 }));
         }
-        rules.push(json!({ "id": id, "on": r["on"] == true, "name": hl_text(&r["name"], 40), "all": all }));
+        rules.push(
+            json!({ "id": id, "on": r["on"] == true, "name": hl_text(&r["name"], 40), "all": all }),
+        );
     }
     let mut done: Vec<Value> = vec![];
     for d in o
@@ -188,8 +190,10 @@ fn highlights(v: &Value) -> Value {
         if done.iter().any(|x| x["id"] == id) || done.len() >= 40 {
             continue;
         }
-        done.push(json!({ "id": id, "at": d["at"].as_i64().unwrap_or(0), "rule": hl_text(&d["rule"], 40),
-            "champ": d["champ"].as_i64().unwrap_or(0) }));
+        done.push(
+            json!({ "id": id, "at": d["at"].as_i64().unwrap_or(0), "rule": hl_text(&d["rule"], 40),
+            "champ": d["champ"].as_i64().unwrap_or(0) }),
+        );
     }
     json!({ "on": o.get("on") == Some(&json!(true)), "rules": rules, "done": done })
 }

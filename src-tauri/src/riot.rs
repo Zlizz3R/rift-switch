@@ -1371,10 +1371,47 @@ pub async fn profile_data(me: &Obj) -> Obj {
                 .count()),
         );
     }
+    // what waits in the loot: chests, keys, key fragments, and what runs out (the tile warns)
+    if let Some(l) = loot.as_ref().filter(|l| l.is_array()) {
+        p.insert("loot".into(), loot_todo(l));
+    }
     if let Some(c) = p_coll {
         p.insert("_coll".into(), c);
     }
     p
+}
+
+/// The loot's to-dos: unopened chests, keys and key fragments, and every item that runs out
+/// ([name, until ms, count] – event tokens and the like; items without an end have expiryTime -1).
+pub fn loot_todo(loot: &Value) -> Value {
+    let (mut chests, mut keys, mut frags) = (0, 0, 0);
+    let mut exp: Vec<Value> = Vec::new();
+    for x in loot.as_array().into_iter().flatten() {
+        let n = x["count"].as_i64().unwrap_or(0);
+        if n <= 0 {
+            continue;
+        }
+        let id = x["lootId"].as_str().unwrap_or("");
+        match (x["type"].as_str().unwrap_or(""), id) {
+            ("CHEST", _) if !id.contains("generic") => chests += n,
+            (_, "MATERIAL_key") => keys += n,
+            (_, "MATERIAL_key_fragment") => frags += n,
+            _ => {}
+        }
+        // an end in seconds or in ms
+        let until = match x["expiryTime"].as_i64().unwrap_or(-1) {
+            e if e <= 0 => continue,
+            e if e < 100_000_000_000 => e * 1000,
+            e => e,
+        };
+        let name = [&x["localizedName"], &x["itemDesc"], &x["lootName"]]
+            .into_iter()
+            .find_map(|v| v.as_str().filter(|s| !s.is_empty()))
+            .unwrap_or(id);
+        exp.push(json!([name, until, n]));
+    }
+    exp.sort_by_key(|e| e[1].as_i64().unwrap_or(0));
+    json!({ "chests": chests, "keys": keys, "frags": frags, "exp": exp })
 }
 
 /// Only real penalties: LeaverBuster, bans, suspensions, lockouts, dodge timers, the low
@@ -2263,6 +2300,36 @@ pub async fn dismiss_pbe_dialog() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn loot_to_dos_and_what_runs_out() {
+        let loot = json!([
+            { "type": "CHEST", "lootId": "CHEST_champion_mastery", "count": 2, "expiryTime": -1 },
+            { "type": "MATERIAL", "lootId": "MATERIAL_key", "count": 1, "expiryTime": -1 },
+            { "type": "MATERIAL", "lootId": "MATERIAL_key_fragment", "count": 2, "expiryTime": -1 },
+            { "type": "CURRENCY", "lootId": "CURRENCY_event", "localizedName": "Event tokens", "count": 340, "expiryTime": 1_800_000_000_000_i64 },
+            { "type": "CURRENCY", "lootId": "CURRENCY_old", "localizedName": "", "itemDesc": "Old pass", "count": 5, "expiryTime": 1_790_000_000 },
+            { "type": "CURRENCY", "lootId": "CURRENCY_none", "count": 0, "expiryTime": 1_800_000_000_000_i64 },
+            { "type": "CURRENCY", "lootId": "CURRENCY_RP", "count": 4548, "expiryTime": -1 },
+        ]);
+        let t = loot_todo(&loot);
+        assert_eq!(
+            (
+                t["chests"].as_i64(),
+                t["keys"].as_i64(),
+                t["frags"].as_i64()
+            ),
+            (Some(2), Some(1), Some(2))
+        );
+        // soonest first; seconds read as seconds
+        assert_eq!(
+            t["exp"],
+            json!([
+                ["Old pass", 1_790_000_000_000_i64, 5],
+                ["Event tokens", 1_800_000_000_000_i64, 340]
+            ])
+        );
+    }
 
     #[test]
     fn random_skin_from_owned_skins_and_chromas() {

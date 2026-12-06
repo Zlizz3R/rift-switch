@@ -286,8 +286,19 @@ test('match details: the score over the game – two players\' curves from 0 to 
       assert.ok(pop.querySelector('.sp-plot polyline'), 'with the curve');
       assert.ok(pop.querySelectorAll('.sp-phases span').length >= 2, 'early, mid game …');
       hover(badge, 'mouseout');
-      assert.equal(pop.hidden, true);
+      await new Promise(r => setTimeout(r, 300));
+      assert.equal(pop.hidden, true, 'gone a moment after the mouse left');
     }
+    // the window can be reached with the mouse: moving onto it keeps it, leaving it closes it
+    const badge0 = app.$$('.mh-det .pg-row')[0].querySelector('.pg-pl');
+    hover(badge0);
+    badge0.dispatchEvent(new app.w.MouseEvent('mouseout', { bubbles: true, relatedTarget: pop }));
+    pop.dispatchEvent(new app.w.MouseEvent('mouseenter'));
+    await new Promise(r => setTimeout(r, 300));
+    assert.equal(pop.hidden, false, 'stays while the mouse is on it');
+    pop.dispatchEvent(new app.w.MouseEvent('mouseleave'));
+    await new Promise(r => setTimeout(r, 300));
+    assert.equal(pop.hidden, true);
     // the number in the game's row too
     hover(app.$('.mh-row .mh-pl'));
     assert.equal(pop.hidden, false);

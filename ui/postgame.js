@@ -300,8 +300,13 @@ function pgscPopHtml(g, i) {
     phases = `<div class="sp-phases">${ph.map(([k, v]) => `<span class="${v >= 5.5 ? 'up' : v <= 4.5 ? 'down' : ''}">${esc(t(k))} <b>${pgRate(v)}</b></span>`).join('')}</div>`;
   } else chart = `<p class="sp-none">${esc(t('sc.noCurve'))}</p>`;
   const place = i === pl.mvp ? 'MVP' : t('sc.of', { n: pl.place(i), all: g.players.length });
+  // the traits of this one game (tags.js ofGame): strengths only; their text on hover
+  const tags = typeof Tags !== 'undefined' && typeof tagName === 'function' ? Tags.ofGame(g, i) : [];
+  // one game passes the season's lines more easily: the strongest few (★ first), the rest behind "+n"
+  const SP_TAGS_MAX = 6, shown = tags.slice(0, SP_TAGS_MAX), more = tags.slice(SP_TAGS_MAX);
+  const tagsHtml = tags.length ? `<div class="sp-tags">${shown.map(x => `<span class="tchip tc-${x.level === 'master' ? 'master' : 'good'}" title="${esc(t('tag.' + x.id + '.d') + '\n' + t('sc.tagIn', { v: tagFmt(x, x.value) }))}">${esc(tagName(x))}</span>`).join('')}${more.length ? `<span class="tchip tc-info" title="${esc(more.map(tagName).join('\n'))}">+${more.length}</span>` : ''}</div>` : '';
   return `<div class="sp-head"><img src="${CHAMP_ICON(p.champ)}" alt=""><span><b>${esc(p.name || '?')}</b><small>${esc(t('sc.title'))}</small></span><em class="${best}">${pgRate(pl.rating(i))}</em></div>
-    ${chart}${phases}
+    ${chart}${phases}${tagsHtml}
     <div class="sp-foot"><span class="sp-pl ${best}">${esc(place)}</span><span class="${p.win ? 'win' : 'loss'}">${esc(t(p.win ? 'mh.win' : 'mh.loss'))}</span>${i === pl.ace ? `<small>${esc(t('pg.bestLossT'))}</small>` : ''}</div>`;
 }
 function pgscPopShow(el) {
@@ -317,14 +322,20 @@ function pgscPopShow(el) {
   pgscPop.style.left = left + 'px';
   pgscPop.style.top = Math.max(8, Math.min(r.top + r.height / 2 - h / 2, innerHeight - h - 8)) + 'px';
 }
+// the window can be reached with the mouse (its traits have hover texts): leaving the number it
+// waits a moment; on the window it stays, leaving that it goes
+let pgscHide = 0;
+const pgscHideSoon = () => { clearTimeout(pgscHide); pgscHide = setTimeout(() => { pgscPop.hidden = true; }, 250); };
 document.addEventListener('mouseover', e => {
   const el = e.target.closest && e.target.closest('[data-pgsc]');
-  if (el) pgscPopShow(el);
+  if (el) { clearTimeout(pgscHide); pgscPopShow(el); }
 });
 document.addEventListener('mouseout', e => {
   const el = e.target.closest && e.target.closest('[data-pgsc]');
-  if (el && !(e.relatedTarget && el.contains(e.relatedTarget))) pgscPop.hidden = true;
+  if (el && !(e.relatedTarget && (el.contains(e.relatedTarget) || pgscPop.contains(e.relatedTarget)))) pgscHideSoon();
 });
+pgscPop.addEventListener('mouseenter', () => clearTimeout(pgscHide));
+pgscPop.addEventListener('mouseleave', pgscHideSoon);
 document.addEventListener('scroll', () => { pgscPop.hidden = true; }, true);
 
 function postgameHtml() {

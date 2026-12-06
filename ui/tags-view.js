@@ -59,7 +59,7 @@ const tagPeriod = x => (x.period === 'season' ? t('perf.season', { y: new Date()
 
 // a tag's name when it has no level: the first level's name ("Great farmer", "Gets caught")
 function tagBaseName(r) {
-  if (r.id === 'mastery') return t('dash.tabMast');
+  if (r.id === 'mastery') return t('tags.g.mastery');
   const lv = r.type === 'metric' ? (r.levels.great != null ? '.great' : '.weak') : '';
   return t(`tag.${r.id}${lv}`, { champ: '…' });
 }

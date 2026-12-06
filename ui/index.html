@@ -156,11 +156,7 @@
             <button class="btn small icon-btn danger" id="mhClear" data-i18n-title="mh.clear"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>
           </div>
           <div class="mh-filter">
-            <select id="mhRange">
-              <option value="all" data-i18n="mh.rAll"></option><option value="today" data-i18n="mh.rToday"></option>
-              <option value="7" data-i18n="mh.r7"></option><option value="30" data-i18n="mh.r30"></option><option value="90" data-i18n="mh.r90"></option>
-              <option value="custom" data-i18n="mh.rCustom"></option>
-            </select>
+            <select id="mhRange"></select>
             <span class="mh-dates" id="mhDates" hidden>
               <input class="mh-input date" id="mhFrom" type="date"><span>–</span><input class="mh-input date" id="mhTo" type="date">
             </span>
@@ -231,6 +227,7 @@
           <button class="tool-card" id="toolRefresh"><b data-i18n="tools.refresh"></b><span data-i18n="tools.refreshT"></span></button>
           <button class="tool-card" data-tool="closeAll"><b data-i18n="tools.closeAll"></b><span data-i18n="tools.closeAllT"></span></button>
           <button class="tool-card" data-tool="restart"><b data-i18n="tools.restart"></b><span data-i18n="tools.restartT"></span></button>
+          <button class="tool-card" data-tool="reloadUx"><b data-i18n="tools.reloadUx"></b><span data-i18n="tools.reloadUxT"></span></button>
           <button class="tool-card" data-tool="clearCache"><b data-i18n="tools.clearCache"></b><span data-i18n="tools.clearCacheT"></span></button>
           <button class="tool-card" data-tool="openLogs"><b data-i18n="tools.openLogs"></b><span data-i18n="tools.openLogsT"></span></button>
           <button class="tool-card" data-tool="openData"><b data-i18n="tools.openData"></b><span data-i18n="tools.openDataT"></span></button>
@@ -238,7 +235,11 @@
           <div class="tool-card tool-lang"><b data-i18n="tools.lang"></b><span data-i18n="tools.langT"></span>
             <div class="tl-row"><select id="clientLang"></select><button class="btn small" id="clientLangSet" data-i18n="tools.langSet"></button></div></div>
         </div>
-        <div class="gs-box" id="gsBox"></div>
+        <div class="gs-box acct-box">
+          <div class="seg acct-tabs"><button data-acctab="gs" data-i18n="acct.gs"></button><button data-acctab="is" data-i18n="acct.is"></button></div>
+          <div class="acct-pane" id="gsBox"></div>
+          <div class="acct-pane" id="isBox" hidden></div>
+        </div>
       </section>
     </main>
 
@@ -642,6 +643,7 @@
 <script src="pnotes.js"></script>
 <script src="highlights.js"></script>
 <script src="gamecfg-view.js"></script>
+<script src="itemsets-view.js"></script>
 <script src="keys.js"></script>
 </body>
 </html>

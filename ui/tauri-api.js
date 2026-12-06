@@ -76,6 +76,7 @@
     revealPass: (puuid, pass) => call('reveal-pass', puuid, pass == null ? null : pass),
     lock: (what, pass, oldPass) => call('lock', what, pass, oldPass),
     gs: (action, ...args) => call('gs', action, ...args),
+    is: (action, ...args) => call('is', action, ...args),
     pnotes: () => call('pnotes'),
     setPnote: (puuid, note) => call('pnote-set', puuid, note),
     onState: on('state'),
@@ -84,6 +85,7 @@
     onPlayerChanged: fn => T.event.listen('player-changed', e => fn(e && e.payload)),
     onTraySwitch: on('tray-switch'),
     onGsChanged: fn => T.event.listen('gs-changed', () => fn()),
+    onIsChanged: fn => T.event.listen('is-changed', () => fn()),
     onToast: on('toast'),
   };
 

@@ -106,6 +106,36 @@ fn sv(v: &Value, k: &str) -> String {
         _ => String::new(),
     }
 }
+/// A player the client leaves out of its team list (streamer mode on the enemy side: nine cards
+/// instead of ten) still has his champion among the game's champion selections: a champion that is
+/// on neither team goes to the team that is short of players, as a hidden card. Only when exactly
+/// one team is short – otherwise the side isn't known.
+fn fill_missing(one: &mut Vec<Value>, two: &mut Vec<Value>, picks: &Value) {
+    let used: std::collections::HashSet<i64> = one
+        .iter()
+        .chain(two.iter())
+        .filter_map(|p| p["championId"].as_i64())
+        .collect();
+    let mut left: Vec<i64> = Vec::new();
+    for c in picks
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|p| p["championId"].as_i64())
+    {
+        if c > 0 && !used.contains(&c) && !left.contains(&c) {
+            left.push(c);
+        }
+    }
+    let short = match one.len().cmp(&two.len()) {
+        std::cmp::Ordering::Less => one,
+        std::cmp::Ordering::Greater => two,
+        std::cmp::Ordering::Equal => return,
+    };
+    for c in left {
+        short.push(hidden_card(&json!(c), ""));
+    }
+}
 /// A champion select cell of a player who can be looked up. Riot's policies: no product may
 /// identify or analyse players the game deliberately hides – a hidden cell (nameVisibilityType
 /// HIDDEN, or no id: its obfuscated ids are never used) shows only its champion and position.
@@ -370,6 +400,7 @@ async fn in_game() -> Option<Value> {
     };
     one.extend(hidden(&gd["teamOne"]));
     two.extend(hidden(&gd["teamTwo"]));
+    fill_missing(&mut one, &mut two, &gd["playerChampionSelections"]);
     Some(json!({ "queueId": gd["queue"]["id"], "teamOne": one, "teamTwo": two, "party": party() }))
 }
 
@@ -868,6 +899,23 @@ pub async fn game_assets(data_dir: &Path) -> Value {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_player_left_out_of_the_teams_gets_a_hidden_card() {
+        use serde_json::json;
+        let card = |c: i64| json!({ "championId": c, "puuid": format!("p{c}") });
+        let mut one: Vec<_> = [1, 2, 3, 4, 5].map(card).to_vec();
+        let mut two: Vec<_> = [6, 7, 8, 9].map(card).to_vec();
+        let picks = json!([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(|c| json!({ "championId": c })));
+        super::fill_missing(&mut one, &mut two, &picks);
+        assert_eq!(two.len(), 5);
+        assert_eq!(two[4]["hidden"], true);
+        assert_eq!(two[4]["championId"], 10);
+        // both short: the side isn't known – nothing added
+        let mut a: Vec<_> = [1, 2, 3, 4].map(card).to_vec();
+        let mut b: Vec<_> = [6, 7, 8, 9].map(card).to_vec();
+        super::fill_missing(&mut a, &mut b, &picks);
+        assert_eq!((a.len(), b.len()), (4, 4));
+    }
     #[test]
     fn own_champion_before_the_lock_in() {
         use serde_json::json;

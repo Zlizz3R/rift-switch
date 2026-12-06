@@ -159,8 +159,10 @@ pub(crate) async fn tick_inner(my_gen: u64) {
     streamer_game(&id, false).await;
     split_check().await;
     if new_puuid {
-        // its original game settings are kept the first time, its profile goes on (gamecfg.rs)
+        // its original game settings are kept the first time, its profile goes on (gamecfg.rs);
         tauri::async_runtime::spawn(gamecfg::on_sign_in(id.clone()));
+        // and the shared item sets (itemsets.rs)
+        tauri::async_runtime::spawn(itemsets::on_sign_in(id.clone()));
     }
     let now = now_ms();
     // first login of an account that was only saved so far; and: is it the one that was picked?

@@ -667,13 +667,26 @@ mod tests {
 
     #[test]
     fn every_account_follows_the_choice_for_all() {
-        let p = |id: &str| Profile { id: id.into(), name: id.into(), at: 0, from: String::new(), parts: all(), snap: Snap::default() };
-        let mut st = Store { profiles: vec![p("main"), p("aram")], ..Default::default() };
+        let p = |id: &str| Profile {
+            id: id.into(),
+            name: id.into(),
+            at: 0,
+            from: String::new(),
+            parts: all(),
+            snap: Snap::default(),
+        };
+        let mut st = Store {
+            profiles: vec![p("main"), p("aram")],
+            ..Default::default()
+        };
         st.set_auto("all", "main");
         st.set_auto("shared", "none");
         st.set_auto("fun", "aram");
         st.set_auto("same", "main");
-        assert!(!st.auto.contains_key("same"), "the same as all is not kept apart");
+        assert!(
+            !st.auto.contains_key("same"),
+            "the same as all is not kept apart"
+        );
         assert_eq!(st.auto_for("shared"), None);
         // changing the choice for all changes every account, also those set on their own
         st.set_auto("all", "");

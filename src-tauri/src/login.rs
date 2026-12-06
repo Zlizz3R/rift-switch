@@ -706,6 +706,18 @@ pub(crate) async fn do_tool(what: String) -> Value {
             json!({ "ok": logs.exists() && open_path(&logs.to_string_lossy()) })
         }
         "openData" => json!({ "ok": open_path(&data().to_string_lossy()) }),
+        // League's window only, built anew from the client's state: the cure for a lobby out of
+        // step (the others search, you don't; no accept button) or a stuck champ select ("Something
+        // went wrong") – lobby, queue and champ select go on. Not in a running game.
+        "reloadUx" => {
+            if game_on() {
+                return json!({ "ok": false, "why": "inGame" });
+            }
+            let ok = riot::lcu_json("/riotclient/kill-and-restart-ux", "POST", &json!({}))
+                .await
+                .is_some();
+            json!({ "ok": ok })
+        }
         _ => json!({ "ok": false }),
     }
 }

@@ -208,9 +208,18 @@ const gs = {
   },
 };
 
+// Tools → Item sets: four shared sets taken from the main, one own set not shared yet
+const iset = (uid, title, champs, from, days) => ({ uid, title, champs, maps: [11], blocks: 3, from, at: now - days * DAY, here: true });
+const is = {
+  me: P(1), why: null, all: true, off: [P(4)], original: true, originals: [P(1), P(2), P(3)],
+  sets: [iset('LOL_a', 'Ahri – burst mid', [103], P(1), 12), iset('LOL_b', 'Thresh support', [412], P(1), 12),
+    iset('LOL_c', 'Jinx crit', [222], P(1), 12), { ...iset('LOL_d', 'ARAM tanks', [], P(2), 3), maps: [12], here: false }],
+  own: [{ uid: 'LOL_e', title: 'Garen top', champs: [86] }],
+};
+
 const shim = `<script>
 (function () {
-  const D = ${JSON.stringify({ gs, state, dashboard, collections, masteries, ownGames, games, assets, champs, live, counters, liveGame, scoutData, scoutState })};
+  const D = ${JSON.stringify({ gs, is, state, dashboard, collections, masteries, ownGames, games, assets, champs, live, counters, liveGame, scoutData, scoutState })};
   const listeners = {};
   const answer = (ch, args) => {
     switch (ch) {
@@ -225,6 +234,15 @@ const shim = `<script>
           else if (v === (g.autoAll || 'none')) delete g.auto[who];
           else if (v === 'none' || known) g.auto[who] = v;
         }
+        return { ok: true };
+      }
+      case 'is': {
+        const s = D.is;
+        if (args[0] === 'get') return s;
+        if (args[0] === 'all') s.all = !!args[1];
+        if (args[0] === 'off') s.off = args[2] ? [...s.off, args[1]] : s.off.filter(x => x !== args[1]);
+        if (args[0] === 'drop') s.sets = s.sets.filter(x => x.uid !== args[1]);
+        if (args[0] === 'take') { const t = s.own.filter(x => !args[1] || x.uid === args[1]); s.own = s.own.filter(x => !t.includes(x)); s.sets.push(...t.map(x => ({ ...x, maps: [], blocks: 2, from: s.me, at: Date.now(), here: true }))); return { ok: true, n: t.length }; }
         return { ok: true };
       }
       case 'replay-folder': return { ok: true };

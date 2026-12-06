@@ -16,6 +16,7 @@ const gsWhen = ts => new Date(ts).toLocaleString(locale(), { day: '2-digit', mon
 // one coming back late would show a choice that was changed since
 async function loadGs() {
   const n = ++gs.ask;
+  if (!gs.data) renderGs();
   const r = await api.gs('get');
   if (n !== gs.ask || !r || !Array.isArray(r.profiles)) return;
   gs.data = { ...r, auto: r.auto || {}, backups: r.backups || {} };
@@ -60,7 +61,12 @@ function renderGs() {
   if (box.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') { gs.held = true; return; }
   gs.held = false;
   const d = gs.data;
-  if (!d) { box.innerHTML = ''; return; }
+  // the first answer takes a moment (League's settings are read): the box is there at once, loading
+  if (!d) {
+    box.innerHTML = `<div class="gs-head"><h2>${esc(t('gs.title'))}</h2><p class="fine">${esc(t('gs.intro'))}</p></div>
+      <div class="gs-status loading"><i></i>${esc(t('live.loading'))}</div>`;
+    return;
+  }
   const opts = (sel, first) => first + d.profiles.map(p => `<option value="${esc(p.id)}"${sel === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
   const accs = S.accounts.filter(a => !a.placeholder && a.region !== 'PBE');
   // what each account gets: its own choice, else the one for every account

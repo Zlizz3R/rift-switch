@@ -703,6 +703,10 @@ test('champ select helper: "who are you playing against?" shows the enemy picks,
     await app.click('[data-hpick="4"]');
     assert.equal(app.$('#hEnemy').value, 'Malphite');
     assert.ok(app.$('[data-hpick="4"]').classList.contains('on'));
+    // League's window out of step: rebuilt with one click, champ select goes on
+    await app.click('.lc-head [data-uxfix]');
+    await app.settle();
+    assert.deepEqual(app.called('tool').slice(-1)[0].args, ['reloadUx']);
   });
 });
 
@@ -969,7 +973,7 @@ test('match history: multikill chip pins those games; the bin deletes after the 
 
 test('match history: every filter control works without errors', () => withApp({ replies: mhReplies([game(1), game(2), game(30)]) }, async (app) => {
   await app.openMatches();
-  for (const v of ['today', '7', '30', '90', 'custom', 'all']) await app.type('#mhRange', v);
+  for (const v of ['today', '7', '30', '90', 'y2026', 'sp2026-1', 'custom', 'all']) { await app.type('#mhRange', v); assert.equal(app.$('#mhRange').value, v); }
   for (const b of app.$$('[data-mhr]')) await app.click(b);
   for (const b of app.$$('[data-mhq]')) await app.click(b);
   // queues add up; "All" clears them
@@ -1422,6 +1426,29 @@ test('match notification: a note when Windows notifications are off (nothing wou
     await app.settle();
     assert.ok(!app.$('#notifyBox').closest('[hidden]') && !app.visible('#notifyOff'));
   });
+});
+
+test('tiles: a red "!" only when something in the loot runs out soon – what and when in its hover text', async () => {
+  const now = Date.now(), DAY = 86400000;
+  const st = sampleState();
+  st.accounts[0].profile = { ...(st.accounts[0].profile || {}), loot: { chests: 2, keys: 0, frags: 1, exp: [['Event tokens', now + 3.5 * DAY, 340], ['Far away', now + 60 * DAY, 1]] } };
+  st.accounts[1].profile = { ...(st.accounts[1].profile || {}), loot: { chests: 4, keys: 1, frags: 0, exp: [['Next season', now + 40 * DAY, 1]] } };
+  st.accounts[2].profile = { ...(st.accounts[2].profile || {}), loot: { chests: 0, keys: 0, frags: 0, exp: [['Gone', now - DAY, 5]] } };
+  const app = await boot({ state: st });
+  try {
+    const tile = i => app.$(`.tile[data-id="${st.accounts[i].puuid}"]`);
+    const w = tile(0).querySelector('.marks .loot-warn');
+    assert.ok(w, 'runs out in 3 days');
+    assert.match(w.title, /Event tokens ×340 – in 3 days/);
+    assert.doesNotMatch(w.title, /Far away/);
+    assert.match(w.title, /Also waiting: 2 chests · 1 key fragment$/);
+    assert.ok(!tile(1).querySelector('.loot-warn'), 'nothing soon: no mark, though chests wait');
+    assert.ok(!tile(2).querySelector('.loot-warn'), 'already over');
+    // the option on the tiles
+    await app.push({ ...st, settings: { ...st.settings, tile: { loot: false } } });
+    assert.ok(!app.$('.loot-warn'));
+    assert.deepEqual(app.errors.map(String), []);
+  } finally { app.close(); }
 });
 
 test('tiles: the Quick-Switch mark says ready, old or not ready – next to the auto-login mark', async () => {

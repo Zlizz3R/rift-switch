@@ -61,7 +61,7 @@ function showView(v, o = {}) {
     navButtons();
   }
   view = v;
-  if (v === 'tools') { fillClientLang(); if (typeof loadGs === 'function') loadGs(); }
+  if (v === 'tools') { fillClientLang(); if (typeof showAcctTab === 'function') showAcctTab(); }
   openDrawer(false); openSettings(false);
   $('viewPlayer').hidden = v !== 'player';
   $('viewAccounts').hidden = v !== 'accounts';
@@ -429,7 +429,7 @@ siteMenu.addEventListener('click', e => {
 document.addEventListener('click', e => { if (!e.target.closest('#siteMenu')) siteMenu.hidden = true; });
 
 // ---------- Tools ----------
-document.querySelectorAll('[data-tool]').forEach(b => b.onclick = async () => {
+document.querySelectorAll('[data-tool]:not([data-tool="reloadUx"])').forEach(b => b.onclick = async () => {
   const what = b.dataset.tool;
   if (['closeAll', 'restart', 'clearCache'].includes(what) && RISKY.includes(S.live && S.live.phase)) {
     if (!(await guardRunningGame())) return;
@@ -604,8 +604,20 @@ function lobbyHtml(members) {
       `<div class="p-pen"><span>${esc(reasonText({ code: p.code, args: p.args }))}</span>${penLeftHtml(p, asOf)}</div>`).join('')}</div></div>`;
   });
   const n = rows.filter(r => r.startsWith('<div class="p-pen-wrap')).length;
-  return `<div class="live-card"><div class="lc-head"><h3>${t('live.lobby')}</h3>${n ? `<span class="pen-badge">${esc(t('pen.title'))}: ${n}</span>` : ''}</div>${rows.join('')}</div>`;
+  return `<div class="live-card"><div class="lc-head"><h3>${t('live.lobby')}</h3>${n ? `<span class="pen-badge">${esc(t('pen.title'))}: ${n}</span>` : ''}${uxFixHtml()}</div>${rows.join('')}</div>`;
 }
+// League's window out of step (lobby search, accept button, "Something went wrong" in champ select):
+// rebuilt from the client's state – lobby, queue and champ select go on (login.rs "reloadUx")
+const uxFixHtml = () => `<button class="btn small ux-fix" data-uxfix title="${esc(t('tools.reloadUxT'))}">${esc(t('live.uxFix'))}</button>`;
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-uxfix], [data-tool="reloadUx"]');
+  if (!b || b.disabled) return;
+  e.stopImmediatePropagation();
+  b.disabled = true;
+  const r = await api.tool('reloadUx');
+  b.disabled = false;
+  toast(t(r && r.ok ? 'tools.uxDone' : r && r.why === 'inGame' ? 'is.why.inGame' : 'tools.failed'), !(r && r.ok));
+}, true);
 // running countdowns (live page, title bar) tick every second while there is one
 setInterval(() => {
   for (const el of document.querySelectorAll('[data-until]')) {
@@ -643,7 +655,7 @@ function renderLive(force) {
     const cs = d.champSelect;
     // a new champ select: the enemy chosen by hand in the last one (or before) is gone
     if (!helper.inCs) { helper.inCs = true; helper.place = {}; if (!helper.autoEnemy) helper.enemy = 0; }
-    parts.push(`<div class="live-card"><div class="lc-head"><h3>${t('live.champSelect')}</h3></div>
+    parts.push(`<div class="live-card"><div class="lc-head"><h3>${t('live.champSelect')}</h3>${uxFixHtml()}</div>
       ${byLivePos(cs.allies).map(playerRow).join('')}
       ${cs.hiddenNames ? `<p class="fine">${t('live.hidden')}</p>` : ''}
       ${cs.enemies.some(e => e.championId) ? `<div class="enemy-row">${t('live.enemies')}: ${cs.enemies.filter(e => e.championId).map(e => `<img class="ch" title="${esc((champById(e.championId) || {}).name || '')}" src="${champIcon(e.championId)}" alt="">`).join('')}</div>` : ''}

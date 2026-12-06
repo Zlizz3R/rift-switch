@@ -513,7 +513,31 @@
     return TIER1.has(x.id) ? 1 : TIER3.has(x.id) ? 3 : 2;
   }
 
-  const api = { GROUPS, ARAM_GROUPS, METRICS, mainRole, levelOf, evaluate, evaluateAll, evaluateAram, evaluateArena, tierOf, pick, isStrength, isWeakness, forOthers, keys, liveTags };
+  // ---------- one game ----------
+  // The score window's traits of one player in one game: the season's measures (type 'metric') on
+  // this game alone – Summoner's Rift by the role played, ARAM and Arena with their own rules. Only
+  // strengths (great / master), for anyone (Riot's policies: nothing that speaks against a player).
+  function ofGame(g, i) {
+    const p = g && g.players && g.players[i];
+    if (!p || St.isRemake(g) || g.lite) return [];
+    const arena = St.isArena(g), aram = ARAM_Q.includes(Number(g.q));
+    const rules = arena ? TR.ARENA_RULES : aram ? TR.ARAM_RULES : St.offRift(g) ? [] : TR.TAG_RULES;
+    const role = arena || aram ? null : St.role(g, p);
+    const out = [];
+    for (const r of rules || []) {
+      if (r.type !== 'metric' || r.off || !METRICS[r.metric]) continue;
+      if (r.roles && !(role && r.roles.includes(role))) continue;
+      let m = null;
+      try { m = METRICS[r.metric]([{ g, p }]); } catch { m = null; }
+      if (!m || m.v == null || !m.n) continue;
+      const levels = (role && r[role]) || r.levels;
+      const lv = levels ? levelOf(m.v, levels, r.dir, null, r.id) : null;
+      if (lv === 'great' || lv === 'master') out.push({ id: r.id, group: r.group, level: lv, state: 'met', value: m.v, vars: { v: m.v, n: 1 } });
+    }
+    return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'master' ? -1 : 1));
+  }
+
+  const api = { GROUPS, ARAM_GROUPS, METRICS, mainRole, levelOf, evaluate, ofGame, evaluateAll, evaluateAram, evaluateArena, tierOf, pick, isStrength, isWeakness, forOthers, keys, liveTags };
   if (node) module.exports = api;
   else root.Tags = api;
 })(typeof window !== 'undefined' ? window : this);

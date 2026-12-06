@@ -62,6 +62,8 @@ anyway**. The full source is right here.
 - **Two marks top right** – a check: *Auto-login ready* (a password is saved and typed for you); a bolt:
   *Quick-Switch* – green when a saved "Stay signed in" sign-in swaps in and signs in by itself, amber when it was
   last renewed over 30 days ago (Riot may ask for the password again), faint and dashed when there is none yet.
+  Now and then a red **!** joins them: something in the account's loot runs out within 14 days (its hover text says
+  what, and which chests and keys wait there).
 - **The split** – next to the title: which split of the season it is and the days left (from the League client).
 - **Penalties on the tile** – leaver locks and dodge timers with the time left; a low priority queue with the games
   left and the wait per game.
@@ -137,7 +139,7 @@ into one category.
 <details>
 <summary><b>Performance, champions, play style, map, traits, mastery, seasons</b></summary>
 
-- **Performance** – one page with one filter (account, queue, season, last 7 / 30 / 90 days or your own dates, role –
+- **Performance** – one page with one filter (account, queue, season or ranked split, last 7 / 30 / 90 days or your own dates, role –
   and **only the newest games**: last 10, 20, 50, 100, 200 or a number of your own): the strip with the key figures
   and the traits on top – **the traits follow the filter too** – then four cards: Champions on the left, the map, the
   play style and the roles beside them:
@@ -215,7 +217,7 @@ A tab of the Overview – its accounts are the Overview's chips.
 - **LP per ranked game**, left of the champion: what League's end screen said (Rift Switch notes it the moment the
   client reports it); for older games worked out from the ranks it recorded before and after – and left empty where
   that isn't certain (Rift Switch wasn't running between two games, say).
-- **Filters**: account, any combination of queues (Swiftplay is one of its own), time or your own dates, wins/losses,
+- **Filters**: account, any combination of queues (Swiftplay is one of its own), time (also a season or a ranked split) or your own dates, wins/losses,
   champion, sorting (also the shortest games and your score, highest or lowest), and more (kills, deaths, KDA,
   multikills). The summary above the list counts what the filters show: win rate, KDA, CS/min,
   damage, time played, the usual game length, days played and the busiest weekday, streaks – and **Key Numbers**:
@@ -238,7 +240,7 @@ A tab of the Overview – its accounts are the Overview's chips.
   five) – the **placement** of all ten with MVP (the best of the losers in purple) and a **score**
   from 0 to 10 (5 = an average game; hover it for that player's curve and a sentence or two about the game – a comeback, a
   lead lost, even until a late Baron, ahead of the lane opponent, the best of the losers …; other players get only neutral or
-  good ones): only the performance counts, not the result – every player against what is usual for that champion on
+  good ones – and that game's traits, strengths only, each explained on hover): only the performance counts, not the result – every player against what is usual for that champion on
   that role, tuned on thousands of stored games so that every role is MVP equally often – the **score over the game**, minute by minute,
   for any two players (the game as if it had ended then) – team gold over time (hover for the lead at each
   minute), any two players side by side – and its **replay**: download it and watch it in League (games of the
@@ -298,12 +300,19 @@ want a second opinion.
 
 - **Tools** – refresh ranks, close all Riot processes, restart League, clear the Riot Client cache (sign-ins stay),
   open the logs or the app's data folder, **save a diagnostics file** for a bug report (names, ids and your user
-  folder are taken out).
+  folder are taken out). **Reload League's window** (also *Stuck? Reload* in Live's lobby and champ select) rebuilds
+  League's window from the client's state – for a lobby out of step, a missing accept button or "Something went
+  wrong" in champ select; lobby, queue and champ select go on.
 - **Game settings for every account** (Tools) – mouse speed, minimap, interface, sound and hotkeys of one
   account saved as a profile and put on any other: by a click, or by itself whenever an account signs in (one
   profile for every account – set there, it goes onto all of them – then per account *off* for shared accounts, or another one). A profile carries the
   parts you pick. Before anything is written the account's own settings are kept – its first backup, the
   original, always stays – and every backup comes back with one click (`game-settings.json`).
+- **Item sets for every account** (Tools, the tab next to the game settings) – the item sets of the account League
+  is open on go into a shared list (all or one by one), and every account gets them when it signs in, or by a click.
+  An account's own sets stay; single accounts can be left out; each account's own list before the first change is
+  kept and comes back with one click. A set taken out of the list goes off the accounts that got it from here
+  (`item-sets.json`).
 - **Highlights** (Settings) – the replays of your best games are downloaded by themselves: after each game of your
   accounts your rules are checked – ready-made ones (Penta Kill, Quadra Kill or more, score 9 or more, MVP) and your
   own from conditions (kills, deaths, assists, KDA, damage, score, multikill, MVP, won, ranked only). The League client
@@ -405,7 +414,7 @@ npm run dist     # installer in src-tauri/target/release/bundle/nsis/
     comes: `node tools/story-shares.js`)
   - Live: `scout-view.js` (the ten cards), `live-more.js` (premades, damage mix, helper by phase), `pnotes.js` (notes on
     players)
-  - Tools and settings: `gamecfg-view.js` (game settings), `highlights.js` (automatic replay downloads)
+  - Tools and settings: `gamecfg-view.js` (game settings), `itemsets-view.js` (item sets), `highlights.js` (automatic replay downloads)
   - shared figures: `stats.js` (every key figure), `rankmath.js`
   - texts: `i18n.js` (English, German) + `lang/*.js` (loaded only when chosen)
 - Tray and jump-list texts are copied from the window's texts: `npm run strings` after changing one

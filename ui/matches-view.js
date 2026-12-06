@@ -614,9 +614,26 @@ async function loadRanks(games) {
 }
 
 // ---------- filters ----------
+// the seasons (calendar years) of the games, the current one always, each followed by its ranked
+// splits that have begun – for the time filters here and on the Overview
+function seasonRanges(years) {
+  const now = Date.now();
+  const sp = MatchFilter.splits().filter(x => x.start <= now);
+  return [...new Set([new Date().getFullYear(), ...years])].sort((a, b) => b - a)
+    .flatMap(y => [['y' + y, t('perf.season', { y })], ...sp.filter(x => x.y === y).map(x => ['sp' + y + '-' + x.n, t('mh.rSplit', { n: x.n, y })])]);
+}
+function mhRangeOpts() {
+  const years = mh.data ? [...new Set(mh.data.games.map(g => new Date(g.t).getFullYear()))] : [];
+  const list = [['all', t('mh.rAll')], ['today', t('mh.rToday')], ['7', t('mh.r7')], ['30', t('mh.r30')], ['90', t('mh.r90')], ...seasonRanges(years), ['custom', t('mh.rCustom')]];
+  const key = list.map(x => x.join('=')).join('|');
+  if (mh.rangeKey === key) return;
+  mh.rangeKey = key;
+  $('mhRange').innerHTML = list.map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('');
+}
 const champName = id => ((typeof champById === 'function' && champById(id)) || {}).name || '';
 function syncFilterInputs() {
   const f = mh.f;
+  mhRangeOpts();
   $('mhRange').value = f.range; $('mhSort').value = f.sort;
   $('mhDates').hidden = f.range !== 'custom';
   if (document.activeElement !== $('mhFrom')) $('mhFrom').value = f.from;

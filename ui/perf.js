@@ -69,9 +69,9 @@ function renderPerfFilter() {
   $('perfQueues').innerHTML = `<button data-pq=""${!f.queues.length ? ' class="on"' : ''}>${t('mh.allQueues')}</button>`
     + `<button data-pq="ranked" title="${esc(t('perf.allRankedT'))}"${rk ? ' class="on"' : ''}>${esc(t('perf.allRanked'))}</button>` +
     PERF_QUEUES().map(([k, l]) => `<button data-pq="${k}"${!rk && f.queues.includes(k) ? ' class="on"' : ''}>${esc(l)}</button>`).join('');
-  // seasons (calendar years) with games, the current one always; then the usual ranges
+  // seasons (calendar years) with games, the current one always, with their splits; then the usual ranges
   const years = [...new Set([new Date().getFullYear(), ...PerfMath.years(perf.games || [])])].sort((a, b) => b - a);
-  const ranges = [...years.map(y => ['y' + y, t('perf.season', { y })]), ['90', t('mh.r90')], ['30', t('mh.r30')], ['7', t('mh.r7')], ['all', t('mh.rAll')], ['custom', t('mh.rCustom')]];
+  const ranges = [...seasonRanges(years), ['90', t('mh.r90')], ['30', t('mh.r30')], ['7', t('mh.r7')], ['all', t('mh.rAll')], ['custom', t('mh.rCustom')]];
   $('perfRange').innerHTML = ranges.map(([k, l]) => opt(k, l, f.range === k)).join('');
   // own dates: both days included (matchfilter.js)
   $('perfDates').hidden = f.range !== 'custom';

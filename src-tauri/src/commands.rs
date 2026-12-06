@@ -422,6 +422,7 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
                 let _ = std::fs::remove_file(cred_file(&id));
                 let _ = std::fs::remove_file(mastery_file(&id));
                 gamecfg::forget(&id);
+                itemsets::forget(&id);
                 save();
             }
             Value::Null
@@ -894,6 +895,7 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
         "pnote-set" => pnotes::set(&s(0), &a(1)),
         // the game settings of every account (Tools): profiles, backups, the profile at sign-in
         "gs" => gamecfg::command(&s(0), args.get(1..).unwrap_or(&[])).await,
+        "is" => itemsets::command(&s(0), args.get(1..).unwrap_or(&[])).await,
         "data-export" => do_export(a(0), a(1)).await,
         // the match notification needs Windows notifications on (the settings say so if they aren't)
         "toasts-enabled" => json!(winsys::toasts_enabled()),

@@ -34,6 +34,21 @@ test('select: queue, account, season, role – and remakes never', () => {
   assert.deepEqual(MF.rangeBounds({ range: 'y2026' }), [new Date(2026, 0, 1).getTime(), new Date(2027, 0, 1).getTime()]);
 });
 
+test('splits: the known ones of 2026 back to back; the client’s own times win; one learned later is added', () => {
+  const [a, b] = MF.rangeBounds({ range: 'sp2026-2' });
+  assert.equal(a, new Date(2026, 3, 29).getTime());
+  assert.equal(b, MF.rangeBounds({ range: 'sp2026-3' })[0], 'no gap');
+  // the running split as the client tells it
+  MF.splitsAdd({ start: Date.UTC(2026, 6, 29, 11), end: Date.UTC(2027, 0, 6, 23, 59), n: 3, of: 3 });
+  assert.deepEqual(MF.rangeBounds({ range: 'sp2026-3' }), [Date.UTC(2026, 6, 29, 11), Date.UTC(2027, 0, 6, 23, 59)]);
+  assert.equal(MF.rangeBounds({ range: 'sp2026-2' })[1], Date.UTC(2026, 6, 29, 11), 'split 2 ends where 3 starts');
+  MF.splitsAdd({ start: Date.UTC(2027, 0, 8, 11), end: Date.UTC(2027, 3, 28), n: 1, of: 3 });
+  assert.equal(MF.rangeBounds({ range: 'sp2026-3' })[1], Date.UTC(2027, 0, 8, 11));
+  assert.deepEqual(MF.splits().slice(0, 2).map(x => [x.y, x.n]), [[2027, 1], [2026, 3]]);
+  // an unknown split: no limit
+  assert.deepEqual(MF.rangeBounds({ range: 'sp2019-2' }), [0, Infinity]);
+});
+
 test('roles: the rows add up to the key figures; ARAM has no lane', () => {
   const games = [game(), game(), game({ meAt: 1 }), game({ q: 450, mode: 'ARAM' }), game({ q: 450, mode: 'ARAM', me: { champ: 7 } })];
   const parts = PM.select(games, { queue: 'all', range: 'all' });

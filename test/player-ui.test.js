@@ -34,7 +34,7 @@ test('player page: rank, then the Overview tabs for any player – performance, 
     const body = app.$('#plBody').textContent;
     assert.match(body, /12 games known/);
     // the Overview's tabs, Performance first (no LP history: there is none for another player)
-    assert.deepEqual(app.$$('[data-pltab]').map(b => b.textContent), ['Performance', 'Traits', 'Mastery', 'Match history', 'Seasons']);
+    assert.deepEqual(app.$$('[data-pltab]').map(b => b.textContent), ['Performance', 'Traits', 'Mastery & play time', 'Match history', 'Seasons']);
     assert.ok(app.$('[data-pltab="stats"]').classList.contains('on'));
     // Performance: the key figures and traits, then champions, roles, play style and map – no accounts
     // column, no jumps into the own match history

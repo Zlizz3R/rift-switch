@@ -9,6 +9,7 @@ mod backup;
 mod commands;
 mod events;
 mod gamecfg;
+mod itemsets;
 mod lanes;
 mod live;
 mod login;
@@ -710,7 +711,10 @@ mod tests {
         assert!(save_sign_in_here(here(P1), None));
         assert_eq!(read_secret(&session_file(P1)), Some(yaml(P1)));
         // Quick-Switch: the tile says so; a copy without "Stay signed in" or of another account doesn't count
-        assert_eq!(with(|c| c.st.account(P1).unwrap()["quick"].clone()), json!("ready"));
+        assert_eq!(
+            with(|c| c.st.account(P1).unwrap()["quick"].clone()),
+            json!("ready")
+        );
         assert!(with(|c| c.st.account(P1).unwrap()["quickAt"].as_i64()).is_some_and(|t| t > 0));
         assert_eq!(quick_state(P2), ("none", None));
         write_secret(&session_file(P2), &yaml(P1));
@@ -723,7 +727,8 @@ mod tests {
     riot-client:
       refresh_token: null
 ";
-            json!({ "v": 1, "files": { "RiotGamesPrivateSettings.yaml": b64::STANDARD.encode(y) } }).to_string()
+            json!({ "v": 1, "files": { "RiotGamesPrivateSettings.yaml": b64::STANDARD.encode(y) } })
+                .to_string()
         };
         write_secret(&session_file(P2), &unremembered);
         assert_eq!(quick_state(P2).0, "none");

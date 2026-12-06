@@ -13,6 +13,31 @@
   // "2026-11-03" -> local midnight of that day (ms), or null
   const dayStart = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : null; };
 
+  // ---------- ranked splits ----------
+  // League's client only tells the running split (settings.split: start, end, n, of); the earlier ones
+  // of 2026 are known here, every split the app saw is added (splitsAdd). A split lasts until the
+  // next one starts. Range id: 'sp2026-3' (the year of its start, its number).
+  const day = (y, m, d) => new Date(y, m - 1, d).getTime();
+  let SPLITS = [{ y: 2026, n: 1, start: day(2026, 1, 8), end: day(2026, 4, 29) }, { y: 2026, n: 2, start: day(2026, 4, 29), end: day(2026, 7, 29) },
+    { y: 2026, n: 3, start: day(2026, 7, 29), end: 0 }];
+  // one seen by the client ({start, end, n}): the same split replaces the known one (exact times)
+  function splitsAdd(sp) {
+    if (!sp || !(sp.start > 0) || !(sp.n > 0)) return false;
+    const y = new Date(sp.start).getFullYear();
+    const one = { y, n: sp.n, start: sp.start, end: sp.end > sp.start ? sp.end : 0 };
+    const old = SPLITS.find(x => x.y === y && x.n === sp.n);
+    if (old && old.start === one.start && old.end === one.end) return false;
+    SPLITS = [...SPLITS.filter(x => x !== old), one].sort((a, b) => a.start - b.start);
+    return true;
+  }
+  // every known split, newest first, with its end: the next one's start (no gap between two), else
+  // its own end, else open
+  function splits() {
+    const l = [...SPLITS].sort((a, b) => a.start - b.start);
+    return l.map((x, i) => ({ ...x, end: l[i + 1] ? l[i + 1].start : x.end || Infinity })).reverse();
+  }
+  const splitOf = id => { const m = /^sp(\d{4})-(\d+)$/.exec(String(id || '')); return m ? splits().find(x => x.y === +m[1] && x.n === +m[2]) || null : null; };
+
   // f: { range: 'all'|'today'|'7'|'30'|'90'|'custom', from: 'YYYY-MM-DD', to: 'YYYY-MM-DD', result: ''|'win'|'loss', champ: id, minKills, maxDeaths,
   //      minKda, minMulti, with: teammate puuid, sort: 'new'|'kda'|'kills'|'deaths'|'dmg'|'cs'|'long'|'short'|'scoreHi'|'scoreLo' }
   // the time window of a range filter: [from, to) in ms. Also used by the Overview (perfmath.js).
@@ -20,7 +45,9 @@
   function rangeBounds(f = {}, now = Date.now()) {
     let from = 0, to = Infinity;
     const y = /^y(\d{4})$/.exec(String(f.range || ''));
-    if (y) { from = new Date(+y[1], 0, 1).getTime(); to = new Date(+y[1] + 1, 0, 1).getTime(); }
+    const sp = splitOf(f.range);
+    if (sp) { from = sp.start; to = sp.end; }
+    else if (y) { from = new Date(+y[1], 0, 1).getTime(); to = new Date(+y[1] + 1, 0, 1).getTime(); }
     else if (f.range === 'today') { const d = new Date(now); d.setHours(0, 0, 0, 0); from = d.getTime(); }
     else if (['7', '30', '90'].includes(String(f.range))) from = now - Number(f.range) * DAY;
     else if (f.range === 'custom') {
@@ -159,7 +186,7 @@
     return { win: first, n };
   }
 
-  const api = { dayStart, rangeBounds, filterGames, summarize, streakOf, kda, me, score };
+  const api = { dayStart, rangeBounds, splits, splitsAdd, splitOf, filterGames, summarize, streakOf, kda, me, score };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MatchFilter = api;
 })(typeof window !== 'undefined' ? window : this);

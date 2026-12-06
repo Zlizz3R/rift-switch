@@ -425,3 +425,23 @@ test('Arena: the team figures – six teams of three by their place; finalist, c
   const r2 = T.evaluateArena({ games: [lite], own: ['me'], now: NOW });
   assert.equal(r2.results.find(x => x.id === 'arnCarry').state, 'few');
 });
+
+test('one game: the season measures on this game alone – strengths only, by the role played', () => {
+  // mid, 12 CS/min and a big KDA in 30 minutes
+  const g = game({ me: { cs: 360, k: 12, d: 1, a: 8 } });
+  const got = T.ofGame(g, 2);
+  const ids = got.map(x => x.id);
+  assert.ok(ids.includes('farm'), 'great farmer in this game');
+  assert.ok(ids.includes('kda'));
+  assert.ok(got.every(x => x.level === 'great' || x.level === 'master'), 'never a weakness');
+  // a poor game: nothing (no weak traits, also not for the own account)
+  const bad = game({ me: { cs: 60, k: 0, d: 12, a: 1, dmg: 3000 } });
+  assert.ok(T.ofGame(bad, 2).every(x => x.level === 'great' || x.level === 'master'));
+  assert.ok(!T.ofGame(bad, 2).some(x => x.id === 'deaths' || x.id === 'farm'));
+  // a remake or a player that isn't there: none
+  assert.deepEqual(T.ofGame({ ...g, dur: 100 }, 2), []);
+  assert.deepEqual(T.ofGame(g, 42), []);
+  // ARAM: its own rules
+  const aram = game({ q: 450, me: { k: 25, d: 2, a: 30, dmg: 80000 } });
+  assert.ok(T.ofGame(aram, 2).every(x => x.id.startsWith('ar')), 'ARAM traits');
+});

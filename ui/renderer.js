@@ -44,10 +44,10 @@ function applyStaticTexts() {
 }
 
 // ---------- what a tile shows (Customise tiles) ----------
-const TILE_DEFAULTS = { icon: true, level: true, tag: true, note: true, lock: true, quick: true, server: true, solo: true, flex: true, r5: false, classic: false,
+const TILE_DEFAULTS = { icon: true, level: true, tag: true, note: true, lock: true, quick: true, loot: true, server: true, solo: true, flex: true, r5: false, classic: false,
   winrate: true, ranked: true, inactive: true, lastPlayed: false, wallet: false };
 const TILE_GROUPS = [
-  ['te.g.head', ['icon', 'level', 'tag', 'note', 'lock', 'quick', 'server']],
+  ['te.g.head', ['icon', 'level', 'tag', 'note', 'lock', 'quick', 'loot', 'server']],
   ['te.g.ranks', ['solo', 'flex', 'r5', 'classic', 'winrate']],
   ['te.g.extra', ['ranked', 'inactive', 'lastPlayed', 'wallet']],
 ];
@@ -127,13 +127,27 @@ function quickHtml(a, o) {
   }
   return `<span class="quick off" title="${esc(t(q === 'broken' ? 'tile.quickBroken' : 'tile.quickNone') + until)}">${BOLT}</span>`;
 }
-// the marks top right: Quick-Switch, then Auto-login (password saved)
+// something in the loot runs out within LOOT_WARN_DAYS: a red "!" (rare – mostly event tokens);
+// its hover text lists it, and what else waits there (chests, keys, key fragments)
+const LOOT_WARN_DAYS = 14;
+function lootHtml(a, o, now = Date.now()) {
+  const l = o.loot && a.profile && a.profile.loot;
+  if (!l || !Array.isArray(l.exp)) return '';
+  const soon = l.exp.filter(e => e[1] > now && e[1] - now < LOOT_WARN_DAYS * 86400000);
+  if (!soon.length) return '';
+  const left = until => { const d = Math.floor((until - now) / 86400000); return d < 1 ? t('tile.lootToday') : t('tile.lootDays', { n: d }); };
+  const todo = [[l.chests, 'tile.lootChest'], [l.keys, 'tile.lootKey'], [l.frags, 'tile.lootFrag']].filter(([n]) => n > 0).map(([n, k]) => (n === 1 ? t(k) : t(k + 's', { n })));
+  const tip = [t('tile.lootT'), ...soon.map(([name, until, n]) => '• ' + t('tile.lootRow', { name, n: num(n), left: left(until) })),
+    ...(todo.length ? [t('tile.lootTodo', { what: todo.join(' · ') })] : [])].join('\n');
+  return `<span class="loot-warn" title="${esc(tip)}">!</span>`;
+}
+// the marks top right: loot running out, Quick-Switch, then Auto-login (password saved)
 function lockHtml(a, o) {
   let lock = '';
   if (o.lock && a.credBroken) lock = `<span class="lock broken" title="${esc(t('tile.lockBroken'))}">${LOCK}</span>`;
   else if (o.lock && (a.hasCred || a.placeholder)) lock = `<span class="lock ready" title="${esc(t('tile.lockTitle'))}">${CHECK}</span>`;
-  const quick = quickHtml(a, o);
-  return quick || lock ? `<span class="marks">${quick}${lock}</span>` : '';
+  const quick = quickHtml(a, o), loot = lootHtml(a, o);
+  return loot || quick || lock ? `<span class="marks">${loot}${quick}${lock}</span>` : '';
 }
 
 // only real penalties (same rule as riot.rs is_penalty)
@@ -749,7 +763,23 @@ function splitLeft(sp, now = Date.now()) {
   if (!sp || !(sp.end > now)) return null;
   return { days: Math.ceil((sp.end - now) / 86400000), n: sp.n, of: sp.of, end: sp.end };
 }
+// every split the client ever told is kept (rs.splits) – the time filters offer them later on too
+function splitsLearn() {
+  if (typeof MatchFilter === 'undefined' || !MatchFilter.splitsAdd) return;
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem('rs.splits') || '[]'); } catch { seen = []; }
+  const cur = S.settings && S.settings.split;
+  if (cur && cur.start > 0 && cur.n > 0) {
+    const i = seen.findIndex(x => x.start === cur.start && x.n === cur.n);
+    if (i < 0 || seen[i].end !== cur.end) {
+      seen = [...seen.filter((x, j) => j !== i), { start: cur.start, end: cur.end, n: cur.n }];
+      try { localStorage.setItem('rs.splits', JSON.stringify(seen)); } catch { /* full */ }
+    }
+  }
+  seen.forEach(MatchFilter.splitsAdd);
+}
 function renderSplit() {
+  splitsLearn();
   const el = $('splitChip');
   const s = splitLeft(S.settings && S.settings.split);
   el.hidden = !s;
