@@ -438,7 +438,9 @@ npm run dist     # installer in src-tauri/target/release/bundle/nsis/
   `node tools/release-notes.js vX.Y.Z`), then `npm run release X.Y.Z` – it runs every check of the release workflow
   first (on main, nothing uncommitted, changelog entry, `cargo fmt --check`, clippy, all tests), sets the version in
   `tauri.conf.json`, `Cargo.toml` and `package.json`, commits and tags; `--push` also pushes main and the tag.
-  GitHub Actions then builds and publishes the installer, installed copies update themselves
+  GitHub Actions then builds and publishes the installer, installed copies update themselves. A release is done
+  only when the Releases tab shows it as the latest version: `--push` waits for that (about 15 minutes) and names
+  the failed run otherwise; `npm run release X.Y.Z -- --wait` waits for a tag pushed already
 - Test copy on its own data folder: `$env:RS_DATA='<folder>'; .\src-tauri\target\debug\rift-switch.exe`
   (never touches autostart, the jump list or the real data)
 - **"I have to type the e-mail code again" / „ich muss den Mailcode eintippen, bitte fixen"** (or the password, at
