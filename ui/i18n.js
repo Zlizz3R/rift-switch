@@ -1338,6 +1338,11 @@
     'gs.restoreText': "All its settings go back onto this account. What it has now is kept as a backup first – so this can be undone.",
     'gs.restored': "Restored.",
     'gs.unknownAcc': "an account that's gone",
+    'split.nOf': "Split {n}/{of}",
+    'split.split': "Split",
+    'split.days': "{n} days left",
+    'split.lastDay': "last day",
+    'split.title': "The ranked split ends on {date} – League's client says so. Rewards go by your rank then.",
   };
 
   const de = {
@@ -2659,6 +2664,11 @@
     'gs.restoreText': "Alle ihre Einstellungen kommen zurück auf diesen Account. Was er jetzt hat, wird vorher gesichert – das lässt sich also rückgängig machen.",
     'gs.restored': "Zurückgeholt.",
     'gs.unknownAcc': "ein entfernter Account",
+    'split.nOf': "Split {n}/{of}",
+    'split.split': "Split",
+    'split.days': "noch {n} Tage",
+    'split.lastDay': "letzter Tag",
+    'split.title': "Der Ranked-Split endet am {date} – so sagt es der League-Client. Die Belohnungen richten sich nach deinem Rang zu diesem Zeitpunkt.",
   };
 
   // further languages: one file each in src/lang/ (missing keys fall back to English)

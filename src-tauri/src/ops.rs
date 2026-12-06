@@ -299,6 +299,23 @@ pub fn opgg_multi_url(region: &str, ids: &[Value]) -> Option<String> {
     Some(format!("https://op.gg/multisearch/{reg}?summoners={q}"))
 }
 
+/// The ranked split from League's `/lol-seasons/v1/season/product/LOL`: when it started and ends,
+/// and which split of the year it is ({ start, end, n, of }); None when the client says nothing usable.
+pub fn split_of(v: &Value) -> Option<Value> {
+    let end = v.get("seasonEnd")?.as_i64().filter(|e| *e > 0)?;
+    let start = v.get("seasonStart").and_then(Value::as_i64).unwrap_or(0);
+    let m = v.get("metadata");
+    let n = m
+        .and_then(|m| m.get("currentSplit"))
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    let of = m
+        .and_then(|m| m.get("totalSplit"))
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    Some(serde_json::json!({ "start": start, "end": end, "n": n, "of": of }))
+}
+
 /// Links the window may open: the stats sites and the support page, nothing else.
 pub fn allowed_url(u: &str) -> bool {
     [
@@ -720,6 +737,15 @@ mod tests {
             "5 at most"
         );
         assert!(allowed_url("https://www.op.gg/summoners/euw/A-1"));
+        // what the client said in December 2026: split 3 of 3, ends on 6 January 2027
+        let s = json!({ "act": true, "metadata": { "currentSplit": 3, "totalSplit": 3, "year": 0 },
+                        "seasonEnd": 1799279940000i64, "seasonId": 23, "seasonStart": 1785322800000i64 });
+        assert_eq!(
+            split_of(&s),
+            Some(json!({ "start": 1785322800000i64, "end": 1799279940000i64, "n": 3, "of": 3 }))
+        );
+        assert_eq!(split_of(&json!({ "seasonEnd": 0 })), None);
+        assert_eq!(split_of(&json!({})), None);
         assert!(allowed_url("https://buymeacoffee.com/zlizz3r"));
         assert!(!allowed_url("https://op.gg.evil.com/"));
         assert!(!allowed_url("http://op.gg/"));

@@ -1290,6 +1290,11 @@
     'gs.restoreText': "اس کی تمام سیٹنگز اس اکاؤنٹ پر واپس آئیں گی۔ موجودہ پہلے بیک اپ ہوں گی – یعنی اسے واپس کیا جا سکتا ہے۔",
     'gs.restored': "واپس آ گیا۔",
     'gs.unknownAcc': "ہٹایا گیا اکاؤنٹ",
+    'split.nOf': "اسپلٹ {n}/{of}",
+    'split.split': "اسپلٹ",
+    'split.days': "{n} دن باقی",
+    'split.lastDay': "آخری دن",
+    'split.title': "رینکڈ اسپلٹ {date} کو ختم ہوتا ہے – League کلائنٹ کے مطابق۔ انعامات اس وقت کے رینک پر ملتے ہیں۔",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ur = L;

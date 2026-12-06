@@ -1292,6 +1292,11 @@
     'gs.restoreText': "Todos sus ajustes vuelven a esta cuenta. Los actuales se guardan antes, así que se puede deshacer.",
     'gs.restored': "Restaurado.",
     'gs.unknownAcc': "una cuenta eliminada",
+    'split.nOf': "Split {n}/{of}",
+    'split.split': "Split",
+    'split.days': "quedan {n} días",
+    'split.lastDay': "último día",
+    'split.title': "El split clasificatorio termina el {date}, según el cliente de League. Las recompensas dependen de tu rango en ese momento.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).es = L;

@@ -1288,6 +1288,11 @@
     'gs.restoreText': "其中所有设置都会写回此账号。当前设置会先备份——因此可以撤销。",
     'gs.restored': "已恢复。",
     'gs.unknownAcc': "已移除的账号",
+    'split.nOf': "第 {n}/{of} 赛段",
+    'split.split': "赛段",
+    'split.days': "还剩 {n} 天",
+    'split.lastDay': "最后一天",
+    'split.title': "排位赛段将于 {date} 结束——来自英雄联盟客户端。奖励按届时的段位发放。",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;

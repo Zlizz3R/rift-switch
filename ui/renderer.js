@@ -726,6 +726,21 @@ function renderMismatch() {
   $('mmFix').disabled = risky;
 }
 const LIVE_GAME_PHASES = ['ChampSelect', 'GameStart', 'InProgress', 'Reconnect'];
+// the ranked split: days left until it ends (League's client says when; kept for when it's closed)
+function splitLeft(sp, now = Date.now()) {
+  if (!sp || !(sp.end > now)) return null;
+  return { days: Math.ceil((sp.end - now) / 86400000), n: sp.n, of: sp.of, end: sp.end };
+}
+function renderSplit() {
+  const el = $('splitChip');
+  const s = splitLeft(S.settings && S.settings.split);
+  el.hidden = !s;
+  if (!s) return;
+  const which = s.n && s.of ? t('split.nOf', { n: s.n, of: s.of }) : t('split.split');
+  el.className = 'split-chip' + (s.days <= 7 ? ' soon' : '');
+  el.textContent = `${which} · ${s.days <= 1 ? t('split.lastDay') : t('split.days', { n: s.days })}`;
+  el.title = t('split.title', { date: new Date(s.end).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }) });
+}
 function render() {
   try { renderMain(); } finally { if (window.afterRender) window.afterRender(); }
 }
@@ -734,6 +749,7 @@ function renderMain() {
   document.querySelectorAll('[data-layout]').forEach(b => b.classList.toggle('on', b.dataset.layout === layout()));
   $('cryptoWarn').hidden = !S.cryptoBroken;
   renderMismatch();
+  renderSplit();
   const accs = S.accounts;
   $('empty').hidden = accs.length > 0;
   renderBoard();

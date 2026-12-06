@@ -157,6 +157,7 @@ pub(crate) async fn tick_inner(my_gen: u64) {
     let id = cur_id.unwrap();
     undo_offline().await;
     streamer_game(&id, false).await;
+    split_check().await;
     if new_puuid {
         // its original game settings are kept the first time, its profile goes on (gamecfg.rs)
         tauri::async_runtime::spawn(gamecfg::on_sign_in(id.clone()));
@@ -661,4 +662,36 @@ pub(crate) async fn fetch_games(ids: Vec<String>) -> usize {
         }
     }
     got
+}
+
+/// When the ranked split ends (the Accounts page shows the days left): asked every 3 hours while
+/// League is open and kept in the settings, so it is there with League closed too.
+static SPLIT_AT: Mutex<i64> = Mutex::new(0);
+async fn split_check() {
+    let now = now_ms();
+    {
+        let mut last = SPLIT_AT.lock().unwrap_or_else(|e| e.into_inner());
+        if now - *last < 3 * 3_600_000 {
+            return;
+        }
+        *last = now;
+    }
+    let Some(info) = riot::get("/lol-seasons/v1/season/product/LOL")
+        .await
+        .and_then(|v| ops::split_of(&v))
+    else {
+        // asked again in a minute (League may still be starting)
+        *SPLIT_AT.lock().unwrap_or_else(|e| e.into_inner()) = now - 3 * 3_600_000 + 60_000;
+        return;
+    };
+    let changed = with(|c| {
+        if c.st.settings.get("split") == Some(&info) {
+            return false;
+        }
+        c.st.settings.insert("split".into(), info);
+        true
+    });
+    if changed {
+        save();
+    }
 }

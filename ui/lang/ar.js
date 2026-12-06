@@ -1289,6 +1289,11 @@
     'gs.restoreText': "تعود كل إعداداتها إلى هذا الحساب. وتُحفظ الحالية أولًا – فيمكن التراجع.",
     'gs.restored': "تمت الاستعادة.",
     'gs.unknownAcc': "حساب محذوف",
+    'split.nOf': "المرحلة {n}/{of}",
+    'split.split': "المرحلة",
+    'split.days': "متبقٍ {n} يوم",
+    'split.lastDay': "اليوم الأخير",
+    'split.title': "تنتهي مرحلة التصنيف في {date} – بحسب عميل League. وتُمنح المكافآت حسب رتبتك حينها.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ar = L;

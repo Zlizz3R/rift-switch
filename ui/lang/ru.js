@@ -1291,6 +1291,11 @@
     'gs.restoreText': "Все её настройки вернутся на этот аккаунт. Текущие сначала сохранятся – это можно отменить.",
     'gs.restored': "Восстановлено.",
     'gs.unknownAcc': "удалённый аккаунт",
+    'split.nOf': "Сплит {n}/{of}",
+    'split.split': "Сплит",
+    'split.days': "осталось дней: {n}",
+    'split.lastDay': "последний день",
+    'split.title': "Рейтинговый сплит заканчивается {date} – так говорит клиент League. Награды зависят от вашего ранга на тот момент.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ru = L;

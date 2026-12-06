@@ -1290,6 +1290,11 @@
     'gs.restoreText': "इसकी सारी सेटिंग्स इस अकाउंट पर वापस आएँगी। अभी वाली पहले बैकअप में रखी जाएँगी – यानी इसे पलटा जा सकता है।",
     'gs.restored': "वापस आ गया।",
     'gs.unknownAcc': "हटाया गया अकाउंट",
+    'split.nOf': "स्प्लिट {n}/{of}",
+    'split.split': "स्प्लिट",
+    'split.days': "{n} दिन बाकी",
+    'split.lastDay': "आखिरी दिन",
+    'split.title': "रैंक्ड स्प्लिट {date} को खत्म होता है – League क्लाइंट के अनुसार। इनाम तब की आपकी रैंक पर मिलते हैं।",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).hi = L;

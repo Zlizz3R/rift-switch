@@ -131,6 +131,19 @@ test('every server gets its own site links: the client says LA1 / OC1 / SG2, the
   assert.equal(app.w.eval(`regionLabel('LA1')`), 'LAN', 'the tile says LAN, not LA1');
 }));
 
+test('the ranked split: days left at the top of the Accounts page, red in the last week, gone once over', () => withApp({}, async (app) => {
+  const now = Date.now(), DAY = 86400000;
+  assert.ok(app.$('#splitChip').hidden, 'nothing known yet');
+  const st = app.S.state;
+  await app.push({ ...st, settings: { ...st.settings, split: { start: now - 90 * DAY, end: now + 30.5 * DAY, n: 3, of: 3 } } });
+  assert.equal(app.$('#splitChip').textContent, 'Split 3/3 · 31 days left');
+  assert.ok(!app.$('#splitChip').classList.contains('soon'));
+  await app.push({ ...st, settings: { ...st.settings, split: { end: now + 3 * DAY, n: 1, of: 3 } } });
+  assert.ok(app.$('#splitChip').classList.contains('soon'));
+  await app.push({ ...st, settings: { ...st.settings, split: { end: now - DAY, n: 1, of: 3 } } });
+  assert.ok(app.$('#splitChip').hidden, 'an old split says nothing');
+}));
+
 test('picked tiles: one note for all of them', () => withApp({}, async (app) => {
   await app.click(tile(app, 1));
   await app.click(tile(app, 3), { ctrlKey: true });

@@ -1289,6 +1289,11 @@
     'gs.restoreText': "এর সব সেটিংস এই অ্যাকাউন্টে ফিরবে। এখনকারগুলো আগে ব্যাকআপ হবে – তাই এটি ফেরানো যায়।",
     'gs.restored': "ফিরেছে।",
     'gs.unknownAcc': "সরানো অ্যাকাউন্ট",
+    'split.nOf': "স্প্লিট {n}/{of}",
+    'split.split': "স্প্লিট",
+    'split.days': "আর {n} দিন",
+    'split.lastDay': "শেষ দিন",
+    'split.title': "র‍্যাঙ্কড স্প্লিট শেষ হবে {date} – League ক্লায়েন্ট অনুযায়ী। পুরস্কার তখনকার র‍্যাঙ্ক অনুযায়ী।",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).bn = L;

@@ -1291,6 +1291,11 @@
     'gs.restoreText': "Todas as configurações voltam para esta conta. As atuais ficam num backup antes – dá para desfazer.",
     'gs.restored': "Restaurado.",
     'gs.unknownAcc': "uma conta removida",
+    'split.nOf': "Split {n}/{of}",
+    'split.split': "Split",
+    'split.days': "faltam {n} dias",
+    'split.lastDay': "último dia",
+    'split.title': "O split ranqueado termina em {date} – segundo o cliente do League. As recompensas dependem do seu elo nesse momento.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).pt = L;

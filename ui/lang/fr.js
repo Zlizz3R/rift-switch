@@ -1292,6 +1292,11 @@
     'gs.restoreText': "Tous ses paramètres reviennent sur ce compte. Les actuels sont sauvegardés avant – on peut donc annuler.",
     'gs.restored': "Restauré.",
     'gs.unknownAcc': "un compte supprimé",
+    'split.nOf': "Split {n}/{of}",
+    'split.split': "Split",
+    'split.days': "encore {n} jours",
+    'split.lastDay': "dernier jour",
+    'split.title': "Le split classé se termine le {date} – selon le client League. Les récompenses dépendent de ton rang à ce moment-là.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).fr = L;
