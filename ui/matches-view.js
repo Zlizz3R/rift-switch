@@ -763,7 +763,7 @@ function summaryHtml(list, opts = {}) {
       ${s.time ? `<span title="${esc(t('mh.timeT'))}">⏱ <b>${playTime(s.time)}</b> ${t('mh.time')}</span>` : ''}
       ${s.streak && s.streak.n >= 2 ? `<span class="${s.streak.win ? 'good' : 'bad'}">${t(s.streak.win ? 'mh.streakW' : 'mh.streakL', { n: s.streak.n })}</span>` : ''}
     </div>
-    ${mhActivityHtml(list)}
+    ${mhActivityHtml(list, pl)}
     ${[5, 4, 3, 2].some(m => s.multis[m]) ? `<div class="mh-multis">${[5, 4, 3, 2].filter(m => s.multis[m]).map(m => (pl
       ? `<span class="mh-multi m${m}">${s.multis[m]}× ${esc(t(MULTI[m]))}</span>`
       : `<button class="mh-multi m${m}${mh.pin === m ? ' on' : ''}" data-pin="${m}">${s.multis[m]}× ${esc(t(MULTI[m]))}</button>`)).join('')}</div>` : ''}
@@ -809,22 +809,46 @@ function knChip(x, on) {
   return `<button class="mh-rec${x.def ? '' : ' kn-extra'}${on ? ' on' : ''}" data-goto="${esc(x.g.id)}" data-kn="${x.id}" title="${esc(t('kn.' + x.id + '.t') + '\n' + when)}">
       <img src="${CHAMP_ICON(x.p.champ)}" alt=""><span>${esc(t('kn.' + x.id))}</span><b>${esc(knValue(x))}</b></button>`;
 }
-// the activity of what the filters show: the usual game length, days played (games a day), the
-// busiest weekday (the time played stands in the totals above)
-function mhActivityHtml(list) {
-  const games = list.filter(g => g.dur > 0);
-  if (games.length < 2) return '';
-  const secs = games.reduce((s, g) => s + g.dur, 0);
-  const days = new Set(games.map(g => new Date(g.t).toDateString())).size;
-  const wd = new Map();
-  for (const g of games) { const d = new Date(g.t).getDay(); wd.set(d, (wd.get(d) || 0) + 1); }
-  const [day] = [...wd].sort((a, b) => b[1] - a[1])[0];
-  const dayName = new Date(2024, 0, 7 + day).toLocaleDateString(locale(), { weekday: 'long' });
-  const item = (label, v) => `<span><span class="muted">${esc(label)}</span> <b>${esc(v)}</b></span>`;
-  return `<div class="mh-act">${item(t('ov.avgLen'), t('ov.min', { m: Math.round(secs / games.length / 60) }))}
-    ${item(t('ov.days'), t('ov.daysV', { d: days, g: (games.length / days).toLocaleString(locale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) }))}
-    ${item(t('ov.weekday'), dayName)}</div>`;
+// the activity of what the filters show (matchfilter.js activity): the usual game length, days
+// played (games a day), the busiest and quietest weekday, the busiest hour (the time played stands
+// in the totals above) – and the account's records: streaks, the most games in a day, the longest
+// session, the best day, the longest break; a click puts their games on top (not for another player)
+const mhAR = new Map();
+const MH_AR = [['winStreak', 'good'], ['lossStreak', 'bad'], ['mostInDay', ''], ['session', ''], ['bestDay', 'good'], ['longestBreak', '']];
+function mhActivityHtml(list, pl = false) {
+  const a = MatchFilter.activity(list);
+  if (!a) return '';
+  const wdName = d => new Date(2024, 0, 7 + d).toLocaleDateString(locale(), { weekday: 'long' });
+  const hh = h => String(h % 24).padStart(2, '0') + ':00';
+  const item = (label, v, tip = '') => `<span${tip ? ` title="${esc(tip)}"` : ''}><span class="muted">${esc(label)}</span> <b>${esc(v)}</b></span>`;
+  const wdTip = a.wd.map((n, d) => `${wdName(d)}: ${n}`).slice(1).concat(`${wdName(0)}: ${a.wd[0]}`).join('\n');
+  const act = `<div class="mh-act">${item(t('ov.avgLen'), t('ov.min', { m: Math.round(a.avgSec / 60) }))}
+    ${item(t('ov.days'), t('ov.daysV', { d: a.days, g: a.perDay.toLocaleString(locale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 }) }))}
+    ${item(t('ov.weekday'), wdName(a.busyDay), wdTip)}
+    ${a.days >= 3 ? item(t('ov.quietDay'), wdName(a.quietDay) + (a.quietN ? '' : ' (0)'), wdTip) : ''}
+    ${item(t('ov.hour'), `${hh(a.busyHour)}–${hh(a.busyHour + 1)}`, t('ov.hourT', { n: a.hours[a.busyHour] }))}</div>`;
+  const r = a.records;
+  const span = (x, y) => (dayStartOf(x) === dayStartOf(y) ? fmtDate(x) : `${fmtDate(x)} – ${fmtDate(y)}`);
+  const val = {
+    winStreak: x => [t('mh.ar.nWins', { n: x.n }), span(x.from, x.to)],
+    lossStreak: x => [t('mh.ar.nLosses', { n: x.n }), span(x.from, x.to)],
+    mostInDay: x => [t('mh.ar.nGames', { n: x.n }), `${fmtDate(x.day)} · ${x.w}W ${x.l}L`],
+    session: x => [t('mh.ar.sessionV', { n: x.n, time: playTime(x.sec) }), fmtDate(x.from)],
+    bestDay: x => [`${x.w}W ${x.l}L`, fmtDate(x.day)],
+    longestBreak: x => [t('mh.ar.nDays', { n: x.days }), span(x.from, x.to)],
+  };
+  mhAR.clear();
+  const chips = MH_AR.filter(([k]) => r[k]).map(([k, tone]) => {
+    const [v, when] = val[k](r[k]);
+    mhAR.set(k, r[k].ids);
+    const on = !pl && mh.pinIds && mh.pinKn === 'ar:' + k;
+    const inner = `<span>${esc(t('mh.ar.' + k))}</span><b class="${tone}">${esc(v)}</b><small>${esc(when)}</small>`;
+    return pl ? `<span class="mh-ar" title="${esc(t('mh.ar.' + k + 'T'))}">${inner}</span>`
+      : `<button class="mh-ar${on ? ' on' : ''}" data-mhar="${k}" title="${esc(t('mh.ar.' + k + 'T') + '\n' + t('mh.ar.click'))}">${inner}</button>`;
+  });
+  return act + (chips.length ? `<div class="mh-ars"><span class="mh-ch-t" title="${esc(t('mh.ar.titleT'))}">${esc(t('mh.ar.title'))}</span>${chips.join('')}</div>` : '');
 }
+const dayStartOf = ts => { const d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
 // the augments a player took (Arena, ARAM: Mayhem), with their rarity's colour
 function augIcons(p, as, cls) {
   if (!p.aug || !p.aug.length) return '';
@@ -993,6 +1017,18 @@ $('viewMatches').addEventListener('click', e => {
     mh.pin = mh.pin === Number(pin.dataset.pin) ? 0 : Number(pin.dataset.pin);
     renderMatches();
     if (mh.pin) $('mhList').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  // an account record: its games on top of the list – again: unpinned
+  const ar = e.target.closest('[data-mhar]');
+  if (ar) {
+    const k = ar.dataset.mhar, same = mh.pinIds && mh.pinKn === 'ar:' + k;
+    mh.pin = 0;
+    mh.pinIds = same ? null : new Set(mhAR.get(k) || []);
+    mh.pinKn = same ? '' : 'ar:' + k;
+    mh.pinLabel = t('mh.ar.' + k);
+    renderMatches();
+    if (!same) $('mhList').scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
   }
   const go = e.target.closest('[data-goto]');

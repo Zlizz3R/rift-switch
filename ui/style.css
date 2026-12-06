@@ -1976,17 +1976,21 @@ span.ss-crest.none { border-radius: 50%; border: 1.5px dashed #3a4560; width: 16
 /* entered by hand: the ladder and the table */
 .ss-hand { margin-bottom: 10px; }
 .ss-hand > .ss-l, .ss-cl > .ss-l { display: block; margin-bottom: 6px; padding: 0; }
-.ss-ladder { position: relative; height: 128px; margin: 4px 0 30px; padding: 0; border-radius: 8px;
+.ss-ladder { position: relative; height: 128px; margin: 4px 0 38px; padding: 0; border-radius: 8px;
   background: linear-gradient(180deg, rgba(255,255,255,.025), transparent); border: 1px solid rgba(255,255,255,.04); }
 .ss-lad-in { position: absolute; inset: 20px 0; }
 .ss-ladder svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.ss-ladder polyline { fill: none; stroke: rgba(200,170,110,.45); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.ss-ladder line { stroke: rgba(200,170,110,.45); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.ss-ladder line.gap { stroke: rgba(200,170,110,.25); stroke-dasharray: 3 4; }
+.ss-step.elo .ss-dot { opacity: .6; }
 .ss-step { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; }
 .ss-step .ss-dot { width: 26px; height: 26px; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--tc) 70%, transparent)); }
 .ss-step span.ss-dot.none { border-radius: 50%; border: 1.5px dashed #3a4560; width: 14px; height: 14px; }
 .ss-step.now .ss-dot { width: 32px; height: 32px; }
-.ss-axis { position: absolute; left: 0; right: 0; bottom: -24px; display: grid; grid-template-columns: repeat(var(--n), 1fr); }
-.ss-axis span { text-align: center; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ss-axis { position: absolute; left: 0; right: 0; bottom: -30px; height: 28px; }
+.ss-axis span { position: absolute; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; line-height: 1.2;
+  font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.ss-axis small { font-size: 9px; opacity: .75; }
 .ss-axis span.now { color: var(--gold, #c8aa6e); font-weight: 600; }
 .ss-table { display: flex; flex-direction: column; gap: 3px; max-width: 620px; }
 .ss-tr { display: grid; grid-template-columns: 110px minmax(150px, 1fr) 56px 140px; align-items: center; gap: 10px; padding: 5px 12px;
@@ -1997,6 +2001,13 @@ span.ss-crest.none { border-radius: 50%; border: 1.5px dashed #3a4560; width: 16
 .ss-se { display: flex; align-items: center; gap: 6px; }
 .ss-se b { padding: 1px 7px; border-radius: 5px; background: rgba(255,255,255,.06); font-size: 12px; font-weight: 700; }
 .ss-se i { font-style: normal; font-size: 10.5px; color: var(--muted); }
+.ss-se small, .ss-ti small { font-size: 11px; color: var(--muted); }
+.ss-tr.elo .ss-crest { opacity: .6; }
+.ss-tr.ss-th .ss-lp { text-align: right; }
+.ss-gap { display: flex; align-items: center; gap: 10px; padding: 2px 12px; font-size: 11.5px; color: var(--muted);
+  border: 1px dashed rgba(255,255,255,.08); border-radius: 7px; }
+.ss-gap span { font-weight: 600; }
+.ss-gap i { font-style: normal; opacity: .8; }
 .ss-ti { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ss-ti b { font-weight: 500; color: color-mix(in srgb, var(--tc) 55%, var(--text)); }
 .ss-star { font-style: normal; color: var(--gold, #c8aa6e); font-size: 12px; }
@@ -2319,6 +2330,16 @@ main { isolation: isolate; }
 /* the match history: the activity under the totals */
 .mh-act { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 8px; font-size: 12.5px; }
 .mh-act .muted { color: var(--muted); }
+/* the account's records: streaks, days, sessions – a click puts their games on top */
+.mh-ars { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.mh-ar { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 11px; border-radius: 20px; border: 1px solid var(--line);
+  background: var(--panel2); color: var(--muted); font: inherit; font-size: 12px; }
+button.mh-ar { cursor: pointer; }
+button.mh-ar:hover { border-color: rgba(200,170,110,.5); }
+.mh-ar.on { border-color: var(--gold, #c8aa6e); background: rgba(200,170,110,.12); }
+.mh-ar b { color: var(--text); font-size: 13px; }
+.mh-ar b.good { color: #5fd08a; } .mh-ar b.bad { color: #e86a6a; }
+.mh-ar small { font-size: 11px; opacity: .8; }
 /* the player page's match history: the games with you on top */
 .pl-with { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 12px; padding: 10px 14px; border-radius: 12px;
   border: 1px solid var(--line); background: linear-gradient(90deg, rgba(200,170,110,.07), transparent 60%), var(--panel); font-size: 12.5px; }

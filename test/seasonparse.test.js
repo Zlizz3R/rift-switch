@@ -14,11 +14,11 @@ test('season lines in many shapes, English and German', () => {
     'nonsense here',
     '2020 gm 5001 3',
   ].join('\n'));
-  assert.deepEqual(entries[0], { season: '2023', queue: 'solo', tier: 'GOLD', division: 'II', lp: null, wins: 54, losses: 50 });
-  assert.deepEqual(entries[1], { season: '2024-1', queue: 'flex', tier: 'PLATINUM', division: 'III', lp: null, wins: 20, losses: 18 });
-  assert.deepEqual(entries[2], { season: '2022', queue: 'solo', tier: 'DIAMOND', division: 'IV', lp: null, wins: 100, losses: 90 });
-  assert.deepEqual(entries[3], { season: 'S13', queue: 'solo', tier: 'MASTER', division: '', lp: null, wins: 210, losses: 190 });
-  assert.deepEqual(entries[4], { season: '2021', queue: 'solo', tier: 'SILVER', division: 'IV', lp: null, wins: null, losses: null });
+  assert.deepEqual(entries[0], { season: '2023', queue: 'solo', tier: 'GOLD', division: 'II', lp: null, elo: null, wins: 54, losses: 50 });
+  assert.deepEqual(entries[1], { season: '2024-1', queue: 'flex', tier: 'PLATINUM', division: 'III', lp: null, elo: null, wins: 20, losses: 18 });
+  assert.deepEqual(entries[2], { season: '2022', queue: 'solo', tier: 'DIAMOND', division: 'IV', lp: null, elo: null, wins: 100, losses: 90 });
+  assert.deepEqual(entries[3], { season: '2023', queue: 'solo', tier: 'MASTER', division: '', lp: null, elo: null, wins: 210, losses: 190 });
+  assert.deepEqual(entries[4], { season: '2021', queue: 'solo', tier: 'SILVER', division: 'IV', lp: null, elo: null, wins: null, losses: null });
   assert.equal(entries.length, 5);
   assert.deepEqual(bad, [7, 8]);
   // back to a line and parsed again: the same
@@ -49,4 +49,17 @@ test("op.gg's season table pasted as it is: every season with tier and LP, old f
 test('seasons in order, newest first: splits after their year, S9 = 2019', () => {
   const list = ['S9', '2024-1', '2025', '2024-3', 'S3', '2020'];
   assert.deepEqual([...list].sort((a, b) => SP.order(b) - SP.order(a)), ['2025', '2024-3', '2024-1', '2020', 'S9', 'S3']);
+});
+
+test('Elo of seasons 1 and 2, the year of every old season, S10 and later by their year', () => {
+  const { entries } = SP.parseSeasons('S1 998 Elo 1W 1L\nS2\n1320 Elo\nS10 Gold 2\nS13 Platin 4 20 LP');
+  assert.deepEqual(entries.map(e => [e.season, e.elo, e.wins, e.losses, e.tier]), [['S1', 998, 1, 1, ''], ['S2', 1320, null, null, ''], ['2020', null, null, null, 'GOLD'], ['2023', null, null, null, 'PLATINUM']]);
+  assert.equal(SP.lineOf(entries[0]), 'S1 Solo 998 Elo 1W 1L');
+  assert.deepEqual(SP.parseLine(SP.lineOf(entries[0])), entries[0]);
+  assert.equal(SP.eloTier(998).tier, 'BRONZE');
+  assert.equal(SP.eloTier(1320).tier, 'SILVER');
+  assert.equal(SP.eloTier(2400).tier, 'DIAMOND');
+  assert.deepEqual(['S1', 'S2', 'S5', 'S9', '2023-1'].map(SP.yearOf), ['2010–11', '2011–12', '2015', '2019', '']);
+  assert.deepEqual(SP.seasonList(2026).map(x => x.key).slice(8), ['S9', '2020', '2021', '2022', '2023-1', '2023-2', '2024-1', '2024-2', '2024-3', '2025', '2026']);
+  assert.ok(SP.covers('2023', '2023-2') && !SP.covers('2023-1', '2023-2'));
 });

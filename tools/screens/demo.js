@@ -43,9 +43,10 @@ accounts[0].solo.peak = { tier: 'DIAMOND', division: 'III' }; accounts[0].solo.l
 accounts[1].solo.peak = { tier: 'EMERALD', division: 'IV' }; accounts[1].solo.lastSeason = { tier: 'PLATINUM', division: 'II' };
 // earlier seasons as pasted from op.gg (Overview → Seasons)
 accounts[0].seasonsManual = [['2025', 'EMERALD', 'II', 40], ['2024-3', 'PLATINUM', 'I', 75], ['2024-2', 'EMERALD', 'IV', 12], ['2024-1', 'PLATINUM', 'II', 30],
-  ['2023', 'PLATINUM', 'III', 61], ['2022', 'GOLD', 'I', 90], ['S9', 'DIAMOND', 'V', 20], ['S8', 'PLATINUM', 'III', 0], ['S7', 'GOLD', 'II', 44]]
+  ['2023', 'PLATINUM', 'III', 61], ['2022', 'GOLD', 'I', 90], ['S9', 'DIAMOND', 'V', 20], ['S7', 'GOLD', 'II', 44], ['S5', 'SILVER', 'I', 10]]
   .map(([season, tier, division, lp]) => ({ season, queue: 'solo', tier, division, lp, wins: null, losses: null }));
-accounts[0].seasonsManual.push({ season: '2024-3', queue: 'flex', tier: 'GOLD', division: 'I', lp: null, wins: 31, losses: 24 });
+accounts[0].seasonsManual.push({ season: '2024-3', queue: 'flex', tier: 'GOLD', division: 'I', lp: null, wins: 31, losses: 24 },
+  { season: 'S2', queue: 'solo', tier: '', division: '', lp: null, elo: 1320, wins: 41, losses: 37 }, { season: 'S1', queue: 'solo', tier: '', division: '', lp: null, elo: 998, wins: 1, losses: 1 });
 accounts[2].lowPrio = { games: 2, perGame: 300, at: now };
 accounts.push({ puuid: 'new-' + P(9), placeholder: true, gameName: 'sm•••01', tagLine: '', note: 'from the list', hasCred: true, category: 'c2' });
 

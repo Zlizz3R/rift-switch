@@ -1,6 +1,7 @@
 // Overview → Seasons: every account's seasons from three sources, never added up – what the client
-// tells (last season's end and peak, this season's peak), what the stored ranked games say per
-// calendar year, and what the user entered by hand (pasted text, with a preview).
+// tells (last season's end and peak, this season's peak), what the user entered by hand (typed or
+// pasted, op.gg's season table too, with a preview; Elo for seasons 1 and 2) and what the stored
+// ranked games say per year.
 
 const ssv = { games: null, edit: '', text: '' };
 
@@ -11,7 +12,13 @@ async function loadSeasonsView() {
 const ssRank = r => (r && r.tier ? tierName(r.tier) + (APEX.includes(r.tier) || !r.division || r.division === 'NA' ? '' : ' ' + r.division) : '');
 // one rank as a number to compare (old seasons had a fifth division; apex tiers by LP)
 const SS_DIV = { V: 0, IV: 1, III: 2, II: 3, I: 4 };
-const ssScore = e => (e && e.tier ? RankMath.TIERS.indexOf(e.tier) * 10 + (APEX.includes(e.tier) ? Math.min(9, (e.lp || 0) / 200) : SS_DIV[e.division] ?? 0) : -1);
+// an Elo of seasons 1 and 2 counts as the tier it roughly was
+const ssScore = e => {
+  if (e && !e.tier && e.elo != null) { const x = SeasonParse.eloTier(e.elo); return RankMath.TIERS.indexOf(x.tier) * 10 + x.frac * 4; }
+  return e && e.tier ? RankMath.TIERS.indexOf(e.tier) * 10 + (APEX.includes(e.tier) ? Math.min(9, (e.lp || 0) / 200) : SS_DIV[e.division] ?? 0) : -1;
+};
+// what a season shows: its tier, or the one its Elo roughly was
+const ssShown = e => (e && !e.tier && e.elo != null ? { tier: SeasonParse.eloTier(e.elo).tier } : e);
 const ssTier = e => (e && e.tier ? e.tier.toLowerCase() : 'none');
 const ssCrest = (e, cls = 'ss-crest') => (e && e.tier ? `<img class="${cls}" src="${crestUrl(e.tier)}" alt="">` : `<span class="${cls} none"></span>`);
 const ssWl = e => (e.wins != null || e.losses != null
@@ -38,32 +45,60 @@ function ssClientTiles(a) {
     return out;
   });
 }
-// the seasons entered by hand: a ladder (Solo/Duo, oldest left, now from the client at the end) and a table
+// the seasons entered by hand: a ladder (Solo/Duo, oldest left, now from the client at the end;
+// every season in between has its place, a gap is a dashed line) and a table
 function ssLadder(list, now) {
-  const pts = list.filter(e => e.queue !== 'flex' && e.tier).sort((p, q) => SeasonParse.order(p.season) - SeasonParse.order(q.season))
-    .map(e => ({ e, label: SeasonParse.label(e.season) }));
-  if (now && now.tier) pts.push({ e: now, label: t('ss.nowT'), now: true });
-  if (pts.length < 2) return '';
-  const sc = pts.map(x => ssScore(x.e));
+  const all = SeasonParse.seasonList();
+  const slot = season => all.findIndex(x => SeasonParse.covers(season, x.key));
+  const pts = list.filter(e => e.queue !== 'flex' && ssScore(e) >= 0 && slot(e.season) >= 0)
+    .map(e => ({ e, i: slot(e.season), label: SeasonParse.label(e.season), year: SeasonParse.yearOf(e.season) }));
+  if (now && now.tier) pts.push({ e: now, i: all.length - 1, label: t('ss.nowT'), now: true });
+  pts.sort((p, q) => p.i - q.i);
+  // one point a season (the later entry wins)
+  const one = pts.filter((p, k) => !pts[k + 1] || pts[k + 1].i !== p.i);
+  if (one.length < 2) return '';
+  const first = one[0].i, span = Math.max(1, one[one.length - 1].i - first);
+  const sc = one.map(x => ssScore(x.e));
   const lo = Math.max(0, Math.min(...sc) - 6), hi = Math.max(...sc) + 4;
   const y = v => 100 - ((v - lo) / (hi - lo || 1)) * 100;
-  const x = i => ((i + 0.5) / pts.length) * 100;
-  const line = pts.map((_, i) => `${x(i).toFixed(2)},${y(sc[i]).toFixed(2)}`).join(' ');
-  return `<div class="ss-ladder" style="--n:${pts.length}">
-    <div class="ss-lad-in"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${line}"/></svg>
-    ${pts.map((p, i) => `<div class="ss-step t-${ssTier(p.e)}${p.now ? ' now' : ''}" style="left:${x(i).toFixed(2)}%;top:${y(sc[i]).toFixed(2)}%" title="${esc(p.label + ' · ' + ssRank(p.e))}">${ssCrest(p.e, 'ss-dot')}</div>`).join('')}</div>
-    <div class="ss-axis">${pts.map(p => `<span class="${p.now ? 'now' : ''}">${esc(p.label)}</span>`).join('')}</div>
+  const x = i => 3 + ((i - first) / span) * 94;
+  const seg = one.slice(1).map((p, k) => `<line class="${p.i - one[k].i > 1 ? 'gap' : ''}" x1="${x(one[k].i).toFixed(2)}" y1="${y(sc[k]).toFixed(2)}" x2="${x(p.i).toFixed(2)}" y2="${y(sc[k + 1]).toFixed(2)}"/>`).join('');
+  const tip = p => [p.label, p.year, p.e.elo != null ? `${p.e.elo} Elo (≈ ${tierName(p.e.tier || SeasonParse.eloTier(p.e.elo).tier)})` : ssRank(p.e)].filter(Boolean).join(' · ');
+  return `<div class="ss-ladder">
+    <div class="ss-lad-in"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${seg}</svg>
+    ${one.map((p, k) => `<div class="ss-step t-${ssTier(ssShown(p.e))}${p.now ? ' now' : ''}${p.e.elo != null && !p.e.tier ? ' elo' : ''}" style="left:${x(p.i).toFixed(2)}%;top:${y(sc[k]).toFixed(2)}%" title="${esc(tip(p))}">${ssCrest(ssShown(p.e), 'ss-dot')}</div>`).join('')}</div>
+    <div class="ss-axis">${one.map(p => `<span class="${p.now ? 'now' : ''}" style="left:${x(p.i).toFixed(2)}%">${esc(p.label)}${p.year ? `<small>${esc(p.year)}</small>` : ''}</span>`).join('')}</div>
   </div>`;
 }
-function ssTable(list, best) {
+// seasons nobody entered between two rows (newest first): "S2020 – S2022"
+function ssGapRow(newer, older) {
+  const all = SeasonParse.seasonList();
+  const idx = season => { const i = all.map(x => x.key).filter(k => SeasonParse.covers(season, k)); return i.map(k => all.findIndex(x => x.key === k)); };
+  const from = older == null ? -1 : Math.max(...idx(older)), to = newer == null ? all.length - 1 : Math.min(...idx(newer));
+  if (!(to - from > 1)) return '';
+  const a = all[from + 1], b = all[to - 1];
+  const lab = x => SeasonParse.label(x.key) + (SeasonParse.yearOf(x.key) ? ` (${SeasonParse.yearOf(x.key)})` : '');
+  return `<div class="ss-gap"><span>${esc(a === b ? lab(a) : lab(a) + ' – ' + lab(b))}</span><i>${esc(t('ss.gap', { n: to - from - 1 }))}</i></div>`;
+}
+function ssTable(list, best, gaps) {
   const rows = [...list].sort((p, q) => SeasonParse.order(q.season) - SeasonParse.order(p.season) || (p.queue === 'flex') - (q.queue === 'flex'));
-  return `<div class="ss-table">
-    <div class="ss-tr ss-th"><span>${t('ss.colSeason')}</span><span>${t('ss.colTier')}</span><span>LP</span><span>${t('ss.colWl')}</span></div>
-    ${rows.map(e => `<div class="ss-tr t-${ssTier(e)}${e === best ? ' best' : ''}">
-      <span class="ss-se"><b>${esc(SeasonParse.label(e.season))}</b>${e.queue === 'flex' ? '<i>Flex</i>' : ''}</span>
-      <span class="ss-ti">${ssCrest(e)}<b>${esc(ssRank(e) || '–')}</b>${e === best ? `<i class="ss-star" title="${esc(t('ss.bestT'))}">★</i>` : ''}</span>
+  const solo = rows.filter(e => e.queue !== 'flex' && SeasonParse.seasonList().some(x => SeasonParse.covers(e.season, x.key)));
+  // the season before the current one is the last that can be missing (the current one is the client's)
+  const cur = SeasonParse.seasonList().slice(-1)[0].key;
+  let html = gaps && solo.length ? ssGapRow(cur, solo[0].season) : '';
+  for (const e of rows) {
+    const elo = e.elo != null && !e.tier ? SeasonParse.eloTier(e.elo) : null;
+    const yr = SeasonParse.yearOf(e.season);
+    html += `<div class="ss-tr t-${ssTier(ssShown(e))}${e === best ? ' best' : ''}${elo ? ' elo' : ''}">
+      <span class="ss-se"><b>${esc(SeasonParse.label(e.season))}</b>${yr ? `<small>${esc(yr)}</small>` : ''}${e.queue === 'flex' ? '<i>Flex</i>' : ''}</span>
+      <span class="ss-ti">${ssCrest(ssShown(e))}<b>${elo ? `${e.elo} Elo` : esc(ssRank(e) || '–')}</b>${elo ? `<small title="${esc(t('ss.eloT'))}">≈ ${esc(tierName(elo.tier))}</small>` : e.elo != null ? `<small>${e.elo} Elo</small>` : ''}${e === best ? `<i class="ss-star" title="${esc(t('ss.bestT'))}">★</i>` : ''}</span>
       <span class="ss-lp">${e.lp != null ? e.lp : ''}</span>
-      <span class="ss-wl">${ssWl(e)}</span></div>`).join('')}
+      <span class="ss-wl">${ssWl(e)}</span></div>`;
+    if (gaps && e.queue !== 'flex') { const k = solo.indexOf(e); if (k >= 0 && solo[k + 1]) html += ssGapRow(e.season, solo[k + 1].season); }
+  }
+  return `<div class="ss-table">
+    <div class="ss-tr ss-th"><span>${t('ss.colSeason')}</span><span>${t('ss.colTier')}</span><span class="ss-lp">LP</span><span>${t('ss.colWl')}</span></div>
+    ${html}
   </div>`;
 }
 // one account's (or player's) seasons: a = { puuid, solo, flex, seasonsManual }, mine = their ranked
@@ -71,6 +106,7 @@ function ssTable(list, best) {
 function ssAccHtml(a, mine, own) {
   const manual = a.seasonsManual || [];
   const best = manual.reduce((b, e) => (ssScore(e) > ssScore(b) ? e : b), null);
+  const bestShown = best && ssShown(best);
   // the stored ranked games, per calendar year
   const years = [...new Set(mine.map(x => new Date(x.g.t).getFullYear()))].sort((p, q) => q - p);
   const stored = years.map(yr => {
@@ -80,10 +116,10 @@ function ssAccHtml(a, mine, own) {
   const tiles = ssClientTiles(a);
   const editing = own && ssv.edit === a.puuid;
   return `<div class="ss-acc">
-    ${own ? `<div class="ss-head"><b>${esc(dispName(a))}</b>${best ? `<span class="ss-best t-${ssTier(best)}">${ssCrest(best)}${esc(t('ss.best', { r: ssRank(best), s: SeasonParse.label(best.season) }))}</span>` : ''}
+    ${own ? `<div class="ss-head"><b>${esc(dispName(a))}</b>${best ? `<span class="ss-best t-${ssTier(bestShown)}">${ssCrest(bestShown)}${esc(t('ss.best', { r: best.tier ? ssRank(best) : `${best.elo} Elo`, s: SeasonParse.label(best.season) }))}</span>` : ''}
       <button class="btn small" data-ssedit="${esc(a.puuid)}">${t(editing ? 'ss.close' : manual.length ? 'ss.editAll' : 'ss.edit')}</button></div>` : ''}
     <div class="ss-cl"><span class="ss-l">${t('ss.fromClient')}</span><div class="ss-tiles">${tiles.length ? tiles.join('') : `<span class="muted">${t('ss.noClient')}</span>`}</div></div>
-    ${editing ? ssEditorHtml() : own ? (manual.length ? `<div class="ss-hand"><span class="ss-l">${t('ss.byHand')}</span>${ssLadder(manual, a.solo)}${ssTable(manual, best)}</div>`
+    ${editing ? ssEditorHtml() : own ? (manual.length ? `<div class="ss-hand"><span class="ss-l">${t('ss.byHand')}</span>${ssLadder(manual, a.solo)}${ssTable(manual, best, true)}</div>`
       : `<p class="ss-empty muted">${t('ss.noManual')}</p>`) : ''}
     <div class="ss-row"><span class="ss-l">${t('ss.fromGames')}</span><div class="ss-chips">${stored.length ? stored.join('') : `<span class="muted">${t('ss.noGames')}</span>`}</div></div>
   </div>`;

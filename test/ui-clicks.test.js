@@ -1491,3 +1491,24 @@ test('match history: the replay in a column of its own – download, then watch 
     assert.ok(col(1).querySelector('.mh-rpb.prog'));
   });
 });
+
+test("match history: more about when you play, and the account's records – a click pins their games", () => {
+  // three wins, then two losses (ids 5, 4 are the oldest)
+  const games = [1, 2, 3, 4, 5].map((id) => game(id, id >= 4 ? { players: game(id).players.map((p, i) => ({ ...p, win: i >= 5 })) } : {}));
+  return withApp({ replies: mhReplies(games) }, async (app) => {
+    await app.openMatches();
+    const act = app.$('.mh-act').textContent;
+    assert.match(act, /Busiest day/);
+    assert.match(act, /Busiest hour \d\d:00–\d\d:00/);
+    const chip = (k) => app.$(`[data-mhar="${k}"]`);
+    assert.match(chip('winStreak').textContent, /Longest win streak\s*3 wins/);
+    assert.match(chip('lossStreak').textContent, /Longest losing streak\s*2 losses/);
+    assert.match(chip('session').textContent, /5 games/);
+    await app.click(chip('lossStreak'));
+    assert.match(app.$('.mh-sec.pin').textContent, /Longest losing streak · 2/);
+    assert.ok(chip('lossStreak').classList.contains('on'));
+    await app.click(chip('lossStreak'));
+    assert.equal(app.$('.mh-sec.pin'), null, 'again: unpinned');
+    assert.deepEqual(app.errors.map(String), []);
+  });
+});

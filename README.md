@@ -187,8 +187,9 @@ into one category.
   assists up, deaths down). Seen from the blue side, with the spots that stand out ("Before 10 min: 45 % of the
   deaths: top river") and every zone with each kind's number and bar.
 - **Seasons** – what the client tells about the last season (tiles with the crest), your stored games per year, and
-  earlier seasons you paste in yourself – op.gg's season table just as it is copied, or one season per line – as a
-  table with a line of crests up to now. Three sources, never added up.
+  earlier seasons you paste in yourself – op.gg's season table just as it is copied, or one season per line, Elo for
+  seasons 1 and 2 (shown with the tier it roughly was) – as a table with each old season's year, the seasons in
+  between that nobody entered, and a line of crests up to now. Three sources, never added up.
 </details>
 
 ### 🧰 Collection
@@ -221,7 +222,9 @@ A tab of the Overview – its accounts are the Overview's chips.
 - **Filters**: account, any combination of queues (Swiftplay is one of its own), time (also a season or a ranked split) or your own dates, wins/losses,
   champion, sorting (also the shortest games and your score, highest or lowest), and more (kills, deaths, KDA,
   multikills). The summary above the list counts what the filters show: win rate, KDA, CS/min,
-  damage, time played, the usual game length, days played and the busiest weekday, streaks – and **Key Numbers**:
+  damage, time played, the usual game length, days played, the busiest and the quietest weekday, the busiest hour,
+  streaks; **Account records** (longest win and losing streak, most games in a day, longest session, best day,
+  longest break – a click puts their games on top) – and **Key Numbers**:
   34 records (highest score, hardest lane stomp, longest time alive, biggest comeback, earliest kill …), eight at
   once and the rest behind *All records*, each a click away from its game.
 - **Most played**: your top five champions, games and **play time per account**, and the teammates you played with

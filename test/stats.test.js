@@ -178,3 +178,28 @@ test('positions: the role quest\'s item is certain – against every other sign'
   // a lite game too
   assert.equal(St.role({ mode: 'CLASSIC', lite: true, players: [] }, q(100, 1, 'top', [4, 11], [], 0, 1202)), 'bot');
 });
+
+test("activity and the account's records: streaks, the busiest day, sessions, the best day, the longest break", () => {
+  const H = 3600000, at = (d, h, m = 0) => new Date(2026, 10, d, h, m).getTime();
+  // [day of November, hour, minute, win]
+  const plan = [[2, 20, 0, true], [2, 20, 35, true], [2, 21, 10, true], [2, 23, 0, false], // 3 in a session, then a break
+    [3, 18, 0, true], [3, 18, 40, false], [3, 19, 20, false], [3, 20, 0, false], [3, 20, 40, true], // 5 in a session
+    [10, 20, 5, true], [10, 20, 40, true]];
+  const games = plan.map(([d, h, m, win], i) => g([p({ win })], { id: 'g' + i, t: at(d, h, m), dur: 1800 }));
+  games.push(g([p({ win: false })], { id: 'remake', t: at(10, 22), dur: 120, remake: true }));
+  const a = MF.activity(games);
+  assert.equal(a.days, 3);
+  assert.equal(a.busyHour, 20, '20:00 – 21:00: six games');
+  assert.equal(a.wd[1], 4, 'Monday, 2 November');
+  const r = a.records;
+  assert.deepEqual([r.winStreak.n, r.winStreak.ids], [3, ['g0', 'g1', 'g2']]);
+  assert.deepEqual([r.lossStreak.n, r.lossStreak.ids], [3, ['g5', 'g6', 'g7']]);
+  assert.deepEqual([r.mostInDay.n, r.mostInDay.w, r.mostInDay.l], [5, 2, 3]);
+  // 18:00 to 21:10: five games, 30 minutes each with 10 minutes between
+  assert.deepEqual([r.session.n, r.session.sec, r.session.ids[0]], [5, 3 * H / 1000 + 10 * 60, 'g4']);
+  assert.deepEqual([r.bestDay.w, r.bestDay.l, r.bestDay.ids.length], [3, 1, 4]);
+  assert.deepEqual([r.longestBreak.days, r.longestBreak.ids], [6, ['g8', 'g9']], 'no game from the 4th to the 9th');
+  // too little: nothing
+  assert.equal(MF.activity(games.slice(0, 1)), null);
+  assert.equal(MF.activity([games[0], games[1]]).records.lossStreak, undefined);
+});

@@ -33,6 +33,8 @@
         "Seasons, new look: what the client knows as tiles with the crest; your earlier seasons as a table (season, rank, LP, wins / losses) with a line of crests from the oldest season up to now, and your best season marked.",
         "Seasons: op.gg's season table can be pasted just as it comes (select it on the profile, copy, paste) – season, rank and LP are read, old seasons with their fifth division too. “Edit” brings back every season as a line to change.",
         "Score window: each trait says what its number is in this game (“The biggest critical strike.”) – no “on average” any more; the season texts lost their odd asides too.",
+        "Seasons: Elo for seasons 1 and 2 (“S1 998 Elo 1W 1L”), shown with the tier it roughly was; old seasons with their year (S1 2010–11 … S9 2019); the seasons nobody entered show as a gap, in the table and as a dashed line in the ladder. The LP column lines up with its heading.",
+        "Match history: more about when you play – the quietest weekday and the busiest hour – and a row of Account records: longest win and losing streak, most games in a day, longest session, best day, longest break. A click puts their games on top of the list.",
       ],
       de: [
         "Matchverlauf: die LP, die du in jedem Ranked-Spiel gewonnen oder verloren hast, links neben dem Champion – so, wie der Endbildschirm von League sie angezeigt hat (gemerkt, sobald der Client sie meldet); bei älteren Spielen aus den Rängen, die Rift Switch davor und danach gespeichert hat. Fehlt, wo das nicht sicher ist (z. B. lief Rift Switch zwischen zwei Spielen nicht).",
@@ -63,6 +65,8 @@
         "Seasons, neu gestaltet: was der Client weiß, als Kacheln mit Wappen; deine früheren Seasons als Tabelle (Season, Rang, LP, Siege / Niederlagen) mit einer Linie aus Wappen von der ältesten Season bis heute, deine beste Season markiert.",
         "Seasons: Die Season-Tabelle von op.gg lässt sich einfach so einfügen (auf dem Profil markieren, kopieren, einfügen) – Season, Rang und LP werden gelesen, alte Seasons auch mit ihrer fünften Division. „Bearbeiten“ bringt jede Season als Zeile zum Ändern zurück.",
         "Score-Fenster: Jede Eigenschaft sagt, was ihre Zahl in diesem Spiel ist („Der größte kritische Treffer.“) – kein „im Schnitt“ mehr; auch die Saison-Texte haben ihre merkwürdigen Zusätze verloren.",
+        "Seasons: Elo für Season 1 und 2 („S1 998 Elo 1S 1N“), angezeigt mit dem Rang, dem sie ungefähr entsprach; alte Seasons mit ihrem Jahr (S1 2010–11 … S9 2019); nicht eingetragene Seasons erscheinen als Lücke, in der Tabelle und als gestrichelte Linie im Verlauf. Die LP-Spalte steht bündig unter ihrer Überschrift.",
+        "Spielverlauf: mehr darüber, wann du spielst – der ruhigste Wochentag und die Uhrzeit mit den meisten Spielen – und eine Zeile Account-Rekorde: längste Sieges- und Niederlagenserie, meiste Spiele an einem Tag, längste Session, bester Tag, längste Pause. Ein Klick holt ihre Spiele nach oben in die Liste.",
       ],
     },
     {

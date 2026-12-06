@@ -186,7 +186,74 @@
     return { win: first, n };
   }
 
-  const api = { dayStart, rangeBounds, splits, splitsAdd, splitOf, filterGames, summarize, streakOf, kda, me, score };
+  // ---------- activity and the account's records ----------
+  // When and how much is played, of the games the filters show (g.t: the start, g.dur: seconds):
+  // the usual game, days played, the busiest and the quietest weekday (0 = Sunday), the busiest
+  // hour – and the records of the account: the longest win and losing streak, the most games in a
+  // day, the longest session (less than SESSION_GAP between one game's end and the next start), the
+  // best day (most wins over losses) and the longest break. Each record with its games (ids).
+  // Remakes count for no record. null with fewer than 2 games.
+  const SESSION_GAP = 30 * 60000;
+  const dayKey = ts => { const d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+  function activity(games) {
+    const all = games.filter(g => g.dur > 0).sort((a, b) => a.t - b.t);
+    if (all.length < 2) return null;
+    const secs = all.reduce((s, g) => s + g.dur, 0);
+    const wd = new Array(7).fill(0), hours = new Array(24).fill(0);
+    for (const g of all) { const d = new Date(g.t); wd[d.getDay()]++; hours[d.getHours()]++; }
+    const days = new Set(all.map(g => dayKey(g.t))).size;
+    const argmax = a => a.indexOf(Math.max(...a)), argmin = a => a.indexOf(Math.min(...a));
+    const out = {
+      games: all.length, avgSec: secs / all.length, days, perDay: all.length / days,
+      busyDay: argmax(wd), quietDay: argmin(wd), quietN: Math.min(...wd), busyHour: argmax(hours), wd, hours, records: {},
+    };
+    const list = all.filter(g => !St.isRemake(g));
+    const ids = l => l.map(g => String(g.id));
+    const rec = out.records;
+    // streaks, oldest to newest
+    let run = [];
+    const best = { true: [], false: [] };
+    for (const g of list) {
+      const w = !!me(g).win;
+      if (run.length && !!me(run[0]).win !== w) run = [];
+      run.push(g);
+      if (run.length > best[w].length) best[w] = run.slice();
+    }
+    const streak = l => ({ n: l.length, ids: ids(l), from: l[0].t, to: l[l.length - 1].t });
+    if (best.true.length >= 2) rec.winStreak = streak(best.true);
+    if (best.false.length >= 2) rec.lossStreak = streak(best.false);
+    // days: the most games, the best balance
+    const byDay = new Map();
+    for (const g of list) { const k = dayKey(g.t); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(g); }
+    let most = null, good = null;
+    for (const [k, l] of byDay) {
+      const w = l.filter(g => me(g).win).length, x = { day: k, n: l.length, w, l: l.length - w, ids: ids(l) };
+      if (!most || x.n > most.n) most = x;
+      if (x.w - x.l >= 2 && (!good || x.w - x.l > good.w - good.l || (x.w - x.l === good.w - good.l && x.n > good.n))) good = x;
+    }
+    if (most && most.n >= 2) rec.mostInDay = most;
+    if (good) rec.bestDay = good;
+    // sessions: games one after another
+    let ses = [], top = [];
+    const span = l => (l[l.length - 1].t + l[l.length - 1].dur * 1000 - l[0].t) / 1000;
+    for (const g of list) {
+      const prev = ses[ses.length - 1];
+      if (prev && g.t - (prev.t + prev.dur * 1000) > SESSION_GAP) ses = [];
+      ses.push(g);
+      if (ses.length > top.length || (ses.length === top.length && span(ses) > span(top))) top = ses.slice();
+    }
+    if (top.length >= 2) rec.session = { n: top.length, sec: span(top), from: top[0].t, ids: ids(top) };
+    // the longest break between two games (a day or more)
+    let gap = null;
+    for (let i = 1; i < list.length; i++) {
+      const d = dayKey(list[i].t) - dayKey(list[i - 1].t);
+      if (d >= 2 * DAY && (!gap || d > gap.ms)) gap = { ms: d, days: Math.round(d / DAY) - 1, from: list[i - 1].t, to: list[i].t, ids: ids([list[i - 1], list[i]]) };
+    }
+    if (gap) rec.longestBreak = gap;
+    return out;
+  }
+
+  const api = { dayStart, rangeBounds, splits, splitsAdd, splitOf, filterGames, summarize, streakOf, activity, kda, me, score };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MatchFilter = api;
 })(typeof window !== 'undefined' ? window : this);
