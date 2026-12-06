@@ -153,6 +153,25 @@ impl Store {
             None => self.auto_all.as_deref().and_then(|id| self.profile(id)),
         }
     }
+    /// The profile at sign-in. "all": every account gets it (each one's own choice is reset), ""
+    /// or an unknown id = nothing. One account: "none" or a profile id; the same as every account
+    /// gets is not kept apart (it changes with it).
+    pub(crate) fn set_auto(&mut self, who: &str, v: &str) {
+        let known = self.profile(v).is_some();
+        if who == "all" {
+            self.auto_all = known.then(|| v.to_string());
+            self.auto.clear();
+            return;
+        }
+        if !(v == "none" || known) {
+            return;
+        }
+        if self.auto_all.as_deref().unwrap_or("none") == v {
+            self.auto.remove(who);
+        } else {
+            self.auto.insert(who.to_string(), v.to_string());
+        }
+    }
     /// Keeps the account's settings as they are now. The first backup of an account is its original
     /// and stays; the same settings as the newest backup are not kept twice. false: nothing new.
     pub(crate) fn add_backup(
@@ -531,21 +550,12 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
             persist();
             json!({ "ok": ok })
         }
-        // the profile at sign-in: "all" for every account, or one account ("" = like all, "none", id)
+        // the profile at sign-in: "all" sets every account, or one account ("none" or a profile id)
         "auto" => {
             let (who, v) = (s(0), s(1));
-            with_store(|st| {
-                let known = |v: &str| st.profile(v).is_some();
-                if who == "all" {
-                    st.auto_all = known(&v).then_some(v);
-                } else if is_id(&who) {
-                    if v == "none" || known(&v) {
-                        st.auto.insert(who, v);
-                    } else {
-                        st.auto.remove(&who);
-                    }
-                }
-            });
+            if who == "all" || is_id(&who) {
+                with_store(|st| st.set_auto(&who, &v));
+            }
             persist();
             json!({ "ok": true })
         }
@@ -653,6 +663,31 @@ mod tests {
         );
         st.remove_profile("main");
         assert_eq!(st.auto_for("new"), None);
+    }
+
+    #[test]
+    fn every_account_follows_the_choice_for_all() {
+        let p = |id: &str| Profile { id: id.into(), name: id.into(), at: 0, from: String::new(), parts: all(), snap: Snap::default() };
+        let mut st = Store { profiles: vec![p("main"), p("aram")], ..Default::default() };
+        st.set_auto("all", "main");
+        st.set_auto("shared", "none");
+        st.set_auto("fun", "aram");
+        st.set_auto("same", "main");
+        assert!(!st.auto.contains_key("same"), "the same as all is not kept apart");
+        assert_eq!(st.auto_for("shared"), None);
+        // changing the choice for all changes every account, also those set on their own
+        st.set_auto("all", "");
+        assert!(st.auto.is_empty());
+        for a in ["shared", "fun", "same", "new"] {
+            assert_eq!(st.auto_for(a), None, "{a}");
+        }
+        st.set_auto("all", "aram");
+        assert_eq!(st.auto_for("shared").map(|p| p.id.as_str()), Some("aram"));
+        // off while all get one: kept apart; an unknown profile changes nothing
+        st.set_auto("shared", "none");
+        st.set_auto("fun", "gone");
+        assert_eq!(st.auto_for("shared"), None);
+        assert_eq!(st.auto_for("fun").map(|p| p.id.as_str()), Some("aram"));
     }
 
     #[test]

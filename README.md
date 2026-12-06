@@ -301,7 +301,7 @@ want a second opinion.
   folder are taken out).
 - **Game settings for every account** (Tools) – mouse speed, minimap, interface, sound and hotkeys of one
   account saved as a profile and put on any other: by a click, or by itself whenever an account signs in (one
-  profile for all; per account *like all*, *off* for shared accounts, or another one). A profile carries the
+  profile for every account – set there, it goes onto all of them – then per account *off* for shared accounts, or another one). A profile carries the
   parts you pick. Before anything is written the account's own settings are kept – its first backup, the
   original, always stays – and every backup comes back with one click (`game-settings.json`).
 - **Highlights** (Settings) – the replays of your best games are downloaded by themselves: after each game of your

@@ -1,6 +1,7 @@
 // Tools → Game settings: mouse speed, minimap, interface, sound and hotkeys once – on every account.
 // Profiles are saved from the account League is signed in with and put onto it (by a click, or by
-// themselves at sign-in: one profile for all accounts, per account "like all" / "off" / another).
+// themselves at sign-in: one profile for all accounts – set there, it goes onto every account – and
+// then per account "off" or another one).
 // Before anything is written the account's settings are kept as a backup; its first one (the
 // original) always stays – a shared account gets its own settings back with one click.
 // The background part: src-tauri/src/gamecfg.rs (call 'gs').
@@ -61,15 +62,14 @@ function renderGs() {
   const d = gs.data;
   if (!d) { box.innerHTML = ''; return; }
   const opts = (sel, first) => first + d.profiles.map(p => `<option value="${esc(p.id)}"${sel === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
-  const allName = (d.profiles.find(p => p.id === d.autoAll) || {}).name;
   const accs = S.accounts.filter(a => !a.placeholder && a.region !== 'PBE');
+  // what each account gets: its own choice, else the one for every account
   const rows = accs.map(a => {
-    const v = d.auto[a.puuid] || '';
+    const v = d.auto[a.puuid] || d.autoAll || 'none';
     const n = (d.backups[a.puuid] || []).length;
-    const like = `<option value=""${v === '' ? ' selected' : ''}>${esc(allName ? t('gs.likeAll', { name: allName }) : t('gs.likeAllOff'))}</option>`
-      + `<option value="none"${v === 'none' ? ' selected' : ''}>${esc(t('gs.own'))}</option>`;
+    const off = `<option value="none"${v === 'none' ? ' selected' : ''}>${esc(t('gs.off'))}</option>`;
     return `<div class="gs-acc${a.puuid === d.me ? ' me' : ''}"><span class="gs-an" title="${esc(fullName(a))}">${esc(dispName(a))}</span>
-      <select data-gsauto="${esc(a.puuid)}">${opts(v, like)}</select>
+      <select data-gsauto="${esc(a.puuid)}">${opts(v, off)}</select>
       <span class="gs-bn" title="${esc(t('gs.backupsT'))}">${n ? esc(t('gs.nBackups', { n })) : ''}</span></div>`;
   }).join('');
   const mine = d.me ? (d.backups[d.me] || []) : [];
@@ -160,9 +160,12 @@ document.addEventListener('change', e => {
   if (!sel || !gs.data) return;
   // shown at once, whatever the background part takes
   const who = sel.dataset.gsauto, v = sel.value;
-  if (who === 'all') gs.data.autoAll = v || null;
-  else if (v) gs.data.auto[who] = v; else delete gs.data.auto[who];
+  // the choice for every account goes onto every account; one account keeps only what differs
+  if (who === 'all') { gs.data.autoAll = v || null; gs.data.auto = {}; }
+  else if (v === (gs.data.autoAll || 'none')) delete gs.data.auto[who];
+  else gs.data.auto[who] = v;
   sel.blur();
+  renderGs();
   // another action still running: this one waits its turn instead of being dropped
   (async () => {
     while (gs.busy) await new Promise(r => setTimeout(r, 50));

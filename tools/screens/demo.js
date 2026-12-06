@@ -215,7 +215,18 @@ const shim = `<script>
   const answer = (ch, args) => {
     switch (ch) {
       case 'get-state': return D.state;
-      case 'gs': return args[0] === 'get' ? D.gs : { ok: true };
+      case 'gs': {
+        const g = D.gs;
+        if (args[0] === 'get') return g;
+        // the profile at sign-in, like gamecfg.rs set_auto: for all -> every account
+        if (args[0] === 'auto') {
+          const [, who, v] = args, known = g.profiles.some(p => p.id === v);
+          if (who === 'all') { g.autoAll = known ? v : null; g.auto = {}; }
+          else if (v === (g.autoAll || 'none')) delete g.auto[who];
+          else if (v === 'none' || known) g.auto[who] = v;
+        }
+        return { ok: true };
+      }
       case 'replay-folder': return { ok: true };
       case 'pnotes': return { e3: { t: 'Roams bot after level 6 – ward the river', tone: 'bad', at: Date.now() - 86400000 * 3, n: 'Shadow Step#EUW' },
         a2: { t: 'Great jungler, plays for mid', tone: 'good', at: Date.now() - 86400000 * 12, n: 'Jungle Diff#EUW' } };
