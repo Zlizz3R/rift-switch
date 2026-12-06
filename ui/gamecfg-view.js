@@ -5,15 +5,18 @@
 // original) always stays – a shared account gets its own settings back with one click.
 // The background part: src-tauri/src/gamecfg.rs (call 'gs').
 const GS_PARTS = ['interface', 'gameplay', 'sound', 'hotkeys'];
-let gs = { data: null, busy: false, live: null };
+let gs = { data: null, busy: false, live: null, ask: 0, held: false };
 
 const gsAcc = id => S.accounts.find(a => a.puuid === id);
 const gsAccName = id => { const a = gsAcc(id); return a ? fullName(a) : t('gs.unknownAcc'); };
 const gsWhen = ts => new Date(ts).toLocaleString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
+// only the newest answer is drawn: 'get' reads League's settings and can take a moment, an older
+// one coming back late would show a choice that was changed since
 async function loadGs() {
+  const n = ++gs.ask;
   const r = await api.gs('get');
-  if (!r || !Array.isArray(r.profiles)) return;
+  if (n !== gs.ask || !r || !Array.isArray(r.profiles)) return;
   gs.data = { ...r, auto: r.auto || {}, backups: r.backups || {} };
   gs.live = (S.live && S.live.puuid) + '|' + (S.live && S.live.phase);
   renderGs();
@@ -51,6 +54,10 @@ function gsBackupLabel(b) {
 function renderGs() {
   const box = $('gsBox');
   if (!box) return;
+  // a list open or in use is never swapped under the mouse (the pick would land on the old one);
+  // drawn when it is left
+  if (box.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') { gs.held = true; return; }
+  gs.held = false;
   const d = gs.data;
   if (!d) { box.innerHTML = ''; return; }
   const opts = (sel, first) => first + d.profiles.map(p => `<option value="${esc(p.id)}"${sel === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
@@ -149,8 +156,21 @@ document.addEventListener('click', async e => {
   if (act === 'drop') return gsDo(() => api.gs('drop-backup', gs.data.me, at));
 });
 document.addEventListener('change', e => {
-  const sel = e.target.closest('#gsBox [data-gsauto]');
-  if (sel) gsDo(() => api.gs('auto', sel.dataset.gsauto, sel.value));
+  const sel = e.target.closest('[data-gsauto]');
+  if (!sel || !gs.data) return;
+  // shown at once, whatever the background part takes
+  const who = sel.dataset.gsauto, v = sel.value;
+  if (who === 'all') gs.data.autoAll = v || null;
+  else if (v) gs.data.auto[who] = v; else delete gs.data.auto[who];
+  sel.blur();
+  // another action still running: this one waits its turn instead of being dropped
+  (async () => {
+    while (gs.busy) await new Promise(r => setTimeout(r, 50));
+    gsDo(() => api.gs('auto', who, v));
+  })();
+});
+document.addEventListener('focusout', e => {
+  if (gs.held && e.target.tagName === 'SELECT' && e.target.closest('#gsBox')) setTimeout(renderGs, 0);
 });
 // a sign-in, a game starting or ending: what can be done changes
 api.onState(s => {

@@ -1431,8 +1431,8 @@ test('tiles: the Quick-Switch mark says ready, old or not ready – next to the 
     assert.match(tile(1).querySelector('.quick').title, /45/);
     const off = tile(2).querySelector('.quick.off');
     assert.ok(off && !tile(2).querySelector('.lock'));
-    assert.doesNotMatch(off.title, /password is typed/, 'no password saved: nothing is typed');
-    assert.match(tile(3).querySelector('.quick.off').title, /password is typed/, 'placeholder with a password');
+    assert.doesNotMatch(off.title, /saved password is used/, 'no password saved: nothing is used');
+    assert.match(tile(3).querySelector('.quick.off').title, /saved password is used/, 'placeholder with a password');
     assert.deepEqual(app.errors.map(String), []);
   } finally { app.close(); }
 });

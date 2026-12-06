@@ -1421,6 +1421,8 @@ li.now .sw-dot { border-color: var(--gold); border-top-color: transparent; anima
 .grid.compact .tile .name { font-size: 13px; }
 .grid.compact .tile .rank img { width: 26px; height: 26px; }
 .grid.compact .tile .tile-extra, .grid.compact .tile .pbe-box span { display: none; }
+/* small tiles: the marks stacked under the menu button, clear of the icon */
+.grid.compact .tile .marks { top: 38px; right: 12px; flex-direction: column; gap: 4px; }
 .grid.list { display: flex; flex-direction: column; gap: 4px; }
 .tile.row { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 7px 12px; min-height: 46px; border-radius: 10px; text-align: left; }
 .tile.row > * { flex: none; }

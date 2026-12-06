@@ -72,3 +72,36 @@ test('game settings: without League nothing can be written, and the page says wh
     assert.ok(!app.$('#gsBox .gs-bk'), 'backups only for the signed-in account');
     assert.ok(!app.$('#gsBox .gs-diff'));
   }));
+
+test('game settings: "Nothing (off)" for every account sticks – also when the page is redrawn while the list is open, or a slow answer comes late', async () => {
+  const st = { me: P(1), why: null, profiles: [{ id: 'p1', name: 'Main', at: 1, from: P(1), parts: ['interface'], diff: 0 }], autoAll: 'p1', auto: {}, backups: {} };
+  let slow = null;
+  const reply = (a, who, v) => {
+    if (a === 'get') {
+      const copy = JSON.parse(JSON.stringify(st));
+      if (slow) { const s = slow; slow = null; return new Promise(r => setTimeout(() => r(copy), s)); }
+      return copy;
+    }
+    if (a === 'auto' && who === 'all') st.autoAll = st.profiles.some(p => p.id === v) ? v : null;
+    return { ok: true };
+  };
+  await withApp({ replies: { gs: reply } }, async (app) => {
+    await app.click('#navTools');
+    const sel = () => app.$('#gsBox select[data-gsauto="all"]');
+    assert.equal(sel().value, 'p1');
+    // the list is open (focused) when the page is drawn again: it stays the same element
+    const open = sel();
+    open.focus();
+    slow = 80;
+    const late = app.w.loadGs();     // an answer that comes late, with Main still in it
+    app.w.renderGs();
+    assert.equal(sel(), open, 'not swapped while in use');
+    await app.type(open, '');
+    await late;
+    await new Promise(r => setTimeout(r, 150));
+    await app.settle();
+    assert.deepEqual(lastCall(app, 'gs').args, ['auto', 'all', '']);
+    assert.equal(st.autoAll, null);
+    assert.equal(sel().value, '', 'shows "Nothing (off)"');
+  });
+});
