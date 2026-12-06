@@ -155,23 +155,23 @@ api.onMatchesChanged(() => hlLook());
 setInterval(() => { if (hl.queue.length) hlLook(); }, 60000);
 setTimeout(hlLook, 8000);
 
-// ---------- Settings: the switch and the editor ----------
-// render: the open editor too (after a change of its own – never on a state push, that would
-// throw away what is being typed)
+// ---------- Settings → Highlights: the switch and the rules, right on that page ----------
+// The rules are drawn again after a change of their own and when the page is shown – not while a
+// field of theirs is in use (a state push would throw away what is being typed); then when it's left.
+let hlHeld = false;
 function hlSyncSettings(render = false) {
-  const h = hlCfg();
   const box = $('hlOn');
-  if (box) box.checked = !!h.on;
-  const sub = $('hlSub');
-  if (sub) {
-    const on = h.rules.filter(r => r.on && r.all.length);
-    sub.textContent = on.length ? on.map(hlRuleName).join(' · ') : t('hl.noRules');
-  }
-  if (render && $('hlBox') && !$('hlBox').hidden) hlRender();
+  if (box) box.checked = !!hlCfg().on;
+  if (render) hlRender();
 }
 if ($('hlOn')) $('hlOn').onchange = e => { const h = hlCopy(); h.on = e.target.checked; hlSave(h); if (h.on) hlLook(); };
-if ($('hlRulesBtn')) $('hlRulesBtn').onclick = () => { openSettings(false); hlOpen(); };
 api.onState(() => hlSyncSettings());
+// the page comes into view (renderer.js showSetPage): champion names for the list, fresh rules
+const hlPrevSetPage = window.onSetPage;
+window.onSetPage = sec => {
+  if (typeof hlPrevSetPage === 'function') hlPrevSetPage(sec);
+  if (sec && sec.contains($('hlPanel'))) { hlRender(); hlChamps().then(hlRender); }
+};
 
 function hlCondHtml(c) {
   const d = HL_KEYS[c.k];
@@ -197,38 +197,27 @@ function hlRuleHtml(r) {
   </div>`;
 }
 function hlRender() {
+  const box = $('hlPanel');
+  if (!box) return;
+  if (box.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) { hlHeld = true; return; }
+  hlHeld = false;
   const h = hlCfg();
-  const box = $('hlBox');
   const presets = Object.keys(HL_PRESETS).filter(id => !h.rules.some(r => r.id === id));
   const done = h.done.map(x => `<div class="hl-done"><span><b>${esc(hlChamp(x.champ))}</b> · ${esc(x.rule)}</span>
     <small>${esc(fmtDate(x.at))}</small><button type="button" class="btn small" data-hlwatch="${esc(x.id)}">${esc(t('hl.watch'))}</button></div>`).join('');
-  box.innerHTML = `<div class="card hl-card">
-    <h2>${esc(t('hl.title'))}</h2>
-    <p class="fine">${esc(t('hl.intro'))}</p>
-    <label class="toggle"><input type="checkbox" data-hlall${h.on ? ' checked' : ''}><span class="sw"></span><span><b>${esc(t('hl.on'))}</b><small>${esc(t('hl.onT'))}</small></span></label>
+  box.innerHTML = `<p class="fine">${esc(t('hl.intro'))}</p>
     <div class="hl-g">${esc(t('hl.rulesHead'))}</div>
     <div class="hl-rules">${h.rules.map(hlRuleHtml).join('') || `<p class="fine">${esc(t('hl.noRules'))}</p>`}</div>
     <div class="hl-presets">${presets.map(id => `<button type="button" class="chip" data-hlpreset="${id}">+ ${esc(t('hl.p.' + id))}</button>`).join('')}
       ${h.rules.length < 12 ? `<button type="button" class="chip gold" data-hlnew>+ ${esc(t('hl.ruleOwn'))}</button>` : ''}</div>
     <div class="hl-g">${esc(t('hl.doneHead'))}</div>
     <div class="hl-donelist">${done || `<p class="fine">${esc(t('hl.noneYet'))}</p>`}</div>
-    <div class="row"><button type="button" class="btn" data-hlfolder>${esc(t('hl.folder'))}</button><span class="grow"></span>
-      <button type="button" class="btn gold" data-hlclose>${esc(t('common.close'))}</button></div>
-  </div>`;
+    <div class="hl-foot"><button type="button" class="btn small" data-hlfolder>${esc(t('hl.folder'))}</button></div>`;
 }
-function hlOpen() {
-  let box = $('hlBox');
-  if (!box) {
-    box = document.createElement('div');
-    box.className = 'overlay';
-    box.id = 'hlBox';
-    document.body.appendChild(box);
-    box.addEventListener('click', hlClick);
-    box.addEventListener('change', hlChange);
-  }
-  box.hidden = false;
-  hlRender();
-  hlChamps().then(() => { if (!box.hidden) hlRender(); });
+if ($('hlPanel')) {
+  $('hlPanel').addEventListener('click', e => hlClick(e));
+  $('hlPanel').addEventListener('change', e => hlChange(e));
+  $('hlPanel').addEventListener('focusout', () => setTimeout(() => { if (hlHeld && !$('hlPanel').contains(document.activeElement)) hlRender(); }, 0));
 }
 // one rule changed and saved
 function hlEdit(id, fn) {
@@ -240,10 +229,7 @@ function hlEdit(id, fn) {
 }
 const hlRuleOf = el => { const r = el.closest('[data-hlr]'); return r && r.dataset.hlr; };
 async function hlClick(e) {
-  const el = e.target;
-  const box = $('hlBox');
-  if (el === box || el.closest('[data-hlclose]')) { box.hidden = true; return; }
-  const b = el.closest('button');
+  const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.hlpreset) {
     const h = hlCopy();
@@ -275,8 +261,8 @@ async function hlClick(e) {
 }
 function hlChange(e) {
   const el = e.target;
-  if (el.hasAttribute('data-hlall')) { const h = hlCopy(); h.on = el.checked; hlSave(h); if (h.on) hlLook(); return; }
   const id = hlRuleOf(el);
+  if (el.tagName === 'SELECT') el.blur();
   if (!id) return;
   if (el.hasAttribute('data-hlon')) return hlEdit(id, r => { r.on = el.checked; });
   if (el.hasAttribute('data-hlname')) return hlEdit(id, r => { r.name = el.value.trim().slice(0, 40); });
@@ -292,8 +278,4 @@ function hlChange(e) {
     return hlEdit(id, r => { const c = r.all.find(x => x.k === k); if (c) c.v = v; });
   }
 }
-document.addEventListener('keydown', e => {
-  const box = $('hlBox');
-  if (e.key === 'Escape' && box && !box.hidden) { e.stopPropagation(); box.hidden = true; }
-}, true);
-hlSyncSettings();
+hlSyncSettings(true);

@@ -319,7 +319,7 @@ test('login details: cancelling Windows Hello leaves the field empty', () => wit
 }));
 
 // ---------- settings ----------
-test('settings: a page like a book – chapters on the left jump to their part of one long list', () => withApp({}, async (app) => {
+test('settings: one page per category – a click on the left shows that one alone; the last one comes back', () => withApp({}, async (app) => {
   await app.click('#navSettings');
   assert.ok(app.$('#settingsDrawer').classList.contains('open'));
   // the page covers the accounts, it doesn't push them aside
@@ -328,16 +328,20 @@ test('settings: a page like a book – chapters on the left jump to their part o
   const jumps = app.$$('.set-nav [data-setjump]');
   assert.ok(heads.length >= 5);
   assert.equal(jumps.length, heads.length);
-  // every setting is in the list, nothing folded away
-  assert.equal(app.$$('.set-body').length, heads.length);
+  const shown = () => app.$$('.set-sec').filter((s) => !s.hidden).map((s) => s.id);
   assert.ok(app.$('#setSec2 [data-setting="streamer"]'));
   assert.match(jumps[2].textContent, /Privacy & Security/);
   assert.ok(jumps[0].classList.contains('on'));
-  let jumped = null;
-  app.$('#setSec2').scrollIntoView = function () { jumped = this.id; };
+  assert.deepEqual(shown(), ['setSec0']);
   await app.click(jumps[2]);
-  assert.equal(jumped, 'setSec2');
+  assert.deepEqual(shown(), ['setSec2']);
   assert.deepEqual(jumps.filter((b) => b.classList.contains('on')), [jumps[2]]);
+  // the legal note is on "About" only
+  assert.ok(app.$(`#setSec${heads.length - 1} .legal`));
+  // closed and opened again: the same page
+  await app.click('#settingsClose');
+  await app.click('#navSettings');
+  assert.deepEqual(shown(), ['setSec2']);
   // a language change: chapters and headings both
   await app.push({ ...app.S.state, settings: { ...app.S.state.settings, lang: 'de' } });
   assert.match(app.$$('.set-nav [data-setjump]')[2].textContent, /Privatsphäre & Sicherheit/);
@@ -1406,14 +1410,17 @@ test('match notification: a note when Windows notifications are off (nothing wou
   st.settings.matchNotify = true;
   await withApp({ state: st, replies: { 'toasts-enabled': false } }, async (app) => {
     await app.click('#navSettings');
+    // its page: "Logging in"
+    await app.click(`[data-setjump="${app.$('#notifyOff').closest('.set-sec').id.slice(6)}"]`);
     await app.settle();
     assert.ok(app.visible('#notifyOff'));
     assert.match(app.$('#notifyOff').textContent, /Windows notifications are turned off/);
   });
   await withApp({ state: st, replies: { 'toasts-enabled': true } }, async (app) => {
     await app.click('#navSettings');
+    await app.click(`[data-setjump="${app.$('#notifyOff').closest('.set-sec').id.slice(6)}"]`);
     await app.settle();
-    assert.ok(!app.visible('#notifyOff'));
+    assert.ok(!app.$('#notifyBox').closest('[hidden]') && !app.visible('#notifyOff'));
   });
 });
 

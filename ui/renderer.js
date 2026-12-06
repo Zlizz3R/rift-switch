@@ -1323,10 +1323,20 @@ document.addEventListener('focusout', () => setTimeout(() => { if (renderLater &
 $('board').addEventListener('dragend', () => { if (renderLater) { renderLater = false; render(); } });
 const stateReady = api.getState().then(s => { S = s; render(); });
 
-// ---------- settings: a page of its own, read like a book ----------
-// Every group is a chapter: the chapters on the left (a click jumps there), all settings below each
-// other on the right in one long list; the chapter being read is marked while scrolling.
-(function bookSettings() {
+// ---------- settings: a page of its own, one category at a time ----------
+// Every group is a page: the categories on the left, a click shows that one alone on the right
+// (the last one shown comes back when the settings open again). The legal note sits on "About".
+let setPageShown = 0;
+function showSetPage(i) {
+  const secs = document.querySelectorAll('#setBook .set-sec');
+  if (!secs.length) return;
+  setPageShown = Math.max(0, Math.min(secs.length - 1, i));
+  secs.forEach((s, n) => { s.hidden = n !== setPageShown; });
+  document.querySelectorAll('.set-nav [data-setjump]').forEach(b => b.classList.toggle('on', +b.dataset.setjump === setPageShown));
+  $('setBook').scrollTop = 0;
+  if (typeof window.onSetPage === 'function') window.onSetPage(secs[setPageShown]);
+}
+(function pageSettings() {
   const drawer = $('settingsDrawer');
   const top = drawer.querySelector('.drawer-head');
   const nav = document.createElement('nav');
@@ -1352,31 +1362,17 @@ const stateReady = api.getState().then(s => { S = s; render(); });
     nav.appendChild(b);
     return sec;
   });
+  const legal = book.querySelector(':scope > .legal');
+  if (legal && secs.length) secs[secs.length - 1].querySelector('.set-body').appendChild(legal);
   const page = document.createElement('div');
   page.className = 'set-page';
   page.append(nav, book);
   drawer.appendChild(page);
-  const mark = i => nav.querySelectorAll('[data-setjump]').forEach(b => b.classList.toggle('on', +b.dataset.setjump === i));
-  let jumping = 0;
   nav.addEventListener('click', e => {
     const b = e.target.closest('[data-setjump]');
-    if (!b) return;
-    const i = +b.dataset.setjump;
-    mark(i);
-    // the mark stays on the chapter clicked while the page scrolls there
-    jumping = Date.now();
-    secs[i].scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (b) showSetPage(+b.dataset.setjump);
   });
-  // the chapter being read: the last one whose heading is above the upper third (the last one at the end)
-  book.addEventListener('scroll', () => {
-    if (Date.now() - jumping < 700) return;
-    const y = book.scrollTop + book.clientHeight / 3;
-    let at = 0;
-    secs.forEach((s, i) => { if (s.offsetTop - book.offsetTop <= y) at = i; });
-    if (book.scrollTop + book.clientHeight >= book.scrollHeight - 4) at = secs.length - 1;
-    mark(at);
-  });
-  mark(0);
+  showSetPage(0);
 })();
 
 // ---------- help pages ("?"): "## " heading, "- " list item, other lines paragraphs ----------

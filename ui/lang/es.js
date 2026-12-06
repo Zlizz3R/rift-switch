@@ -1316,7 +1316,6 @@
     'hl.title': "Momentos destacados",
     'hl.on': "Descargar repeticiones automáticamente",
     'hl.onT': "Tras una partida de tus cuentas que cumpla una de tus reglas, el cliente de League descarga su repetición.",
-    'hl.rules': "Reglas de destacados …",
     'hl.intro': "Rift Switch revisa cada partida nueva de tus cuentas. Si se cumple una de estas reglas, el cliente de League descarga la repetición, unos minutos después de la partida, cuando Riot la tenga lista. Riot solo guarda repeticiones del parche actual, así que se descargan enseguida. Deben cumplirse todas las condiciones de una regla; basta con una regla.",
     'hl.rulesHead': "Reglas",
     'hl.noRules': "Ninguna regla activa",

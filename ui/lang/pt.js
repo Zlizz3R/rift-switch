@@ -1315,7 +1315,6 @@
     'hl.title': "Destaques",
     'hl.on': "Baixar replays automaticamente",
     'hl.onT': "Depois de uma partida das suas contas que cumpra uma das suas regras, o cliente do League baixa o replay.",
-    'hl.rules': "Regras de destaques …",
     'hl.intro': "O Rift Switch olha cada partida nova das suas contas. Se uma destas regras valer para você, o cliente do League baixa o replay – alguns minutos após a partida, quando a Riot o disponibiliza. A Riot só guarda replays do patch atual, então eles são baixados na hora. Todas as condições de uma regra precisam valer; basta uma regra.",
     'hl.rulesHead': "Regras",
     'hl.noRules': "Nenhuma regra ativa",

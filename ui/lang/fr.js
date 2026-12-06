@@ -1316,7 +1316,6 @@
     'hl.title': "Temps forts",
     'hl.on': "Télécharger les replays automatiquement",
     'hl.onT': "Après une partie de tes comptes qui remplit une de tes règles, le client League télécharge son replay.",
-    'hl.rules': "Règles des temps forts …",
     'hl.intro': "Rift Switch regarde chaque nouvelle partie de tes comptes. Si une de ces règles s’applique à toi, le client League télécharge le replay – quelques minutes après la partie, quand Riot l’a prêt. Riot ne garde les replays que pour le patch actuel, ils sont donc récupérés tout de suite. Toutes les conditions d’une règle doivent être remplies ; une seule règle suffit.",
     'hl.rulesHead': "Règles",
     'hl.noRules': "Aucune règle active",

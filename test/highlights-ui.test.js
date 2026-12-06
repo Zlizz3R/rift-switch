@@ -82,22 +82,25 @@ test('highlights: own rules need all their conditions; off means nothing is look
   });
 });
 
-test('highlights: the editor adds presets, conditions and own rules, and turns it on', () =>
+test('highlights: the rules are edited right on their settings page – presets, conditions, own rules', () =>
   withApp({}, async (app) => {
-    app.w.eval('hlOpen()');
-    await app.settle();
+    await app.click('#navSettings');
+    const jump = [...app.$$('.set-nav [data-setjump]')].find(b => /Highlights/.test(b.textContent));
+    await app.click(jump);
+    assert.ok(!app.$('#hlPanel').closest('.set-sec').hidden, 'its page is shown');
+    const P_ = s => app.$('#hlPanel ' + s);
     // the defaults: Penta Kill and Score 9, off
-    assert.deepEqual([...app.$$('#hlBox [data-hlr]')].map(r => r.dataset.hlr), ['penta', 'score9']);
-    assert.ok(!app.$('#hlBox [data-hlall]').checked);
-    await app.click('#hlBox [data-hlall]');
-    app.$('#hlBox [data-hlall]').dispatchEvent(new app.w.Event('change', { bubbles: true }));
+    assert.deepEqual([...app.$$('#hlPanel [data-hlr]')].map(r => r.dataset.hlr), ['penta', 'score9']);
+    assert.ok(!app.$('#hlOn').checked);
+    app.$('#hlOn').checked = true;
+    app.$('#hlOn').dispatchEvent(new app.w.Event('change', { bubbles: true }));
     await app.settle();
     assert.equal(lastHl(app).on, true);
-    await app.click('#hlBox [data-hlpreset="mvp"]');
+    await app.click(P_('[data-hlpreset="mvp"]'));
     assert.deepEqual(lastHl(app).rules.map(r => r.id), ['penta', 'score9', 'mvp']);
     // an own rule: name, two conditions, a value changed, one taken away
-    await app.click('#hlBox [data-hlnew]');
-    const own = () => app.$('#hlBox [data-hlr="own1"]');
+    await app.click(P_('[data-hlnew]'));
+    const own = () => P_('[data-hlr="own1"]');
     await app.type(own().querySelector('[data-hlname]'), 'Clean carry');
     await app.type(own().querySelector('[data-hladd]'), 'kda');
     await app.type(own().querySelector('[data-hladd]'), 'd');
@@ -108,8 +111,11 @@ test('highlights: the editor adds presets, conditions and own rules, and turns i
     await app.click(own().querySelector('[data-hlx="kda"]'));
     r = lastHl(app).rules.find(x => x.id === 'own1');
     assert.deepEqual(r.all, [{ k: 'd', v: 1 }]);
-    // a rule deleted; the summary in Settings follows
-    await app.click(app.$('#hlBox [data-hlr="score9"] [data-hldel]'));
+    await app.click(P_('[data-hlr="score9"] [data-hldel]'));
     assert.deepEqual(lastHl(app).rules.map(x => x.id), ['penta', 'mvp', 'own1']);
-    assert.match(app.$('#hlSub').textContent, /Penta Kill · MVP of the game · Clean carry/);
+    // a state push while a field is in use doesn't redraw it
+    const field = own().querySelector('[data-hlname]');
+    field.focus();
+    await app.push(app.S.state);
+    assert.equal(own().querySelector('[data-hlname]'), field);
   }));
