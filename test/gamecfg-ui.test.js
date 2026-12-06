@@ -1,0 +1,74 @@
+// Tools → Game settings (gamecfg-view.js): profiles, the profile at sign-in, backups and restoring.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { boot, P } = require('./harness');
+
+// the last action (every action reloads the page's data with 'get' afterwards)
+const lastCall = (app, ch) => app.called(ch).filter(c => c.args[0] !== 'get').slice(-1)[0];
+async function withApp(opts, fn) {
+  const app = await boot(opts);
+  try {
+    await fn(app);
+    assert.deepEqual(app.errors.map(String), [], 'no script errors');
+  } finally { app.close(); }
+}
+// the 'gs' channel: the page's data for 'get', ok for the rest
+const gsReply = (data) => (action) => (action === 'get' ? data : { ok: true });
+const DATA = {
+  me: P(1), why: null,
+  profiles: [{ id: 'p1', name: 'Main', at: 1700000000000, from: P(1), parts: ['interface', 'gameplay', 'sound', 'hotkeys'], diff: 0 },
+    { id: 'p2', name: 'Keys only', at: 1700000000000, from: P(2), parts: ['hotkeys'], diff: 7 }],
+  autoAll: 'p1', auto: { [P(3)]: 'none' },
+  backups: { [P(1)]: [{ at: 1700000500000, why: 'before', name: 'Keys only' }, { at: 1700000000000, why: 'original', name: null }], [P(2)]: [{ at: 1, why: 'original' }] },
+};
+
+test('game settings: profiles with their parts and differences, the profile at sign-in per account, backups', () =>
+  withApp({ replies: { gs: gsReply(DATA) } }, async (app) => {
+    await app.click('#navTools');
+    assert.ok(app.visible('#gsBox .gs-status.ok'), 'League open on an account');
+    const cards = app.$$('#gsBox .gs-prof');
+    assert.equal(cards.length, 2);
+    assert.match(cards[0].textContent, /same as now/);
+    assert.match(cards[1].textContent, /7 differences/);
+    assert.deepEqual([...cards[1].querySelectorAll('.chip.on')].map(c => c.dataset.gspart), ['hotkeys']);
+    // every account at sign-in: Main; Player3 keeps its own
+    assert.equal(app.$('#gsBox select[data-gsauto="all"]').value, 'p1');
+    assert.equal(app.$(`#gsBox select[data-gsauto="${P(3)}"]`).value, 'none');
+    assert.match(app.$(`#gsBox select[data-gsauto="${P(2)}"]`).selectedOptions[0].textContent, /Like all \(Main\)/);
+    // the signed-in account's backups: the original can't be thrown away
+    const bks = app.$$('#gsBox .gs-bk');
+    assert.equal(bks.length, 2);
+    assert.match(bks[0].textContent, /Before “Keys only”/);
+    assert.ok(bks[1].classList.contains('orig') && !bks[1].querySelector('[data-gs="drop"]'));
+  }));
+
+test('game settings: put a profile on, change its parts, set the profile at sign-in, restore a backup', () =>
+  withApp({ replies: { gs: gsReply(DATA) } }, async (app) => {
+    await app.click('#navTools');
+    await app.click('#gsBox [data-gsid="p2"] [data-gs="apply"]');
+    assert.deepEqual(lastCall(app, 'gs').args, ['apply', 'p2']);
+    await app.click('#gsBox [data-gsid="p2"] [data-gspart="sound"]');
+    assert.deepEqual(lastCall(app, 'gs').args, ['parts', 'p2', ['hotkeys', 'sound']]);
+    // the last part can't go
+    const before = app.called('gs').length;
+    await app.click('#gsBox [data-gsid="p2"] [data-gspart="hotkeys"]');
+    await app.click('#gsBox [data-gsid="p2"] [data-gspart="hotkeys"]');
+    assert.ok(app.called('gs').every((c, i) => i < before || c.args[0] !== 'parts' || c.args[2].length));
+    await app.type(`#gsBox select[data-gsauto="${P(2)}"]`, 'none');
+    assert.deepEqual(lastCall(app, 'gs').args, ['auto', P(2), 'none']);
+    // restoring asks first
+    await app.click('#gsBox .gs-bk.orig [data-gs="restore"]');
+    assert.ok(!app.$('#confirm').hidden);
+    await app.click('#confirmYes');
+    assert.deepEqual(lastCall(app, 'gs').args, ['restore', 1700000000000]);
+  }));
+
+test('game settings: without League nothing can be written, and the page says why', () =>
+  withApp({ replies: { gs: gsReply({ ...DATA, me: null, why: 'inGame', profiles: DATA.profiles.map(p => ({ ...p, diff: null })) }) } }, async (app) => {
+    await app.click('#navTools');
+    assert.match(app.$('#gsBox .gs-status').textContent, /Not during a game/);
+    assert.ok(app.$('#gsBox [data-gs="save"]').disabled);
+    assert.ok(app.$('#gsBox [data-gsid="p1"] [data-gs="apply"]').disabled);
+    assert.ok(!app.$('#gsBox .gs-bk'), 'backups only for the signed-in account');
+    assert.ok(!app.$('#gsBox .gs-diff'));
+  }));

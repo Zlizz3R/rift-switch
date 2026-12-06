@@ -96,14 +96,15 @@ test('multikills: games counted by their biggest multikill', () => {
 test('every call of the window exists in the background part', () => {
   const ui = path.join(__dirname, '..', 'ui');
   const shim = fs.readFileSync(path.join(ui, 'tauri-api.js'), 'utf8');
-  const main = fs.readFileSync(path.join(__dirname, '..', 'src-tauri', 'src', 'main.rs'), 'utf8');
+  // dispatch lives in commands.rs (split off main.rs)
+  const main = ['main.rs', 'commands.rs'].map(f => fs.readFileSync(path.join(__dirname, '..', 'src-tauri', 'src', f), 'utf8')).join(' ');
   // api.x used anywhere in the window -> defined in the shim
   const used = new Set();
   for (const f of fs.readdirSync(ui).filter(f => f.endsWith('.js') && f !== 'tauri-api.js'))
     for (const m of fs.readFileSync(path.join(ui, f), 'utf8').matchAll(/\bapi\.(\w+)/g)) used.add(m[1]);
   for (const k of used) assert.match(shim, new RegExp('\\b' + k + ':'), 'api.' + k + ' missing in tauri-api.js');
-  // every channel the shim calls -> handled in main.rs dispatch
-  for (const m of shim.matchAll(/call\('([\w-]+)'/g)) assert.ok(main.includes('"' + m[1] + '"'), m[1] + ' not handled in main.rs');
+  // every channel the shim calls -> handled in commands.rs dispatch
+  for (const m of shim.matchAll(/call\('([\w-]+)'/g)) assert.ok(main.includes('"' + m[1] + '"'), m[1] + ' not handled in commands.rs');
 });
 
 test('match history: teammates of 2+ games with the win rate together; games and time per account', () => {

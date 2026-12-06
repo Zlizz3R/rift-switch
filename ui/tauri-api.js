@@ -74,11 +74,13 @@
     unlock: pass => call('unlock', pass),
     revealPass: (puuid, pass) => call('reveal-pass', puuid, pass == null ? null : pass),
     lock: (what, pass, oldPass) => call('lock', what, pass, oldPass),
+    gs: (action, ...args) => call('gs', action, ...args),
     onState: on('state'),
     onMatchesChanged: fn => T.event.listen('matches-changed', e => fn(e && e.payload)),
     onScoutChanged: fn => T.event.listen('scout-changed', e => fn(e && e.payload)),
     onPlayerChanged: fn => T.event.listen('player-changed', e => fn(e && e.payload)),
     onTraySwitch: on('tray-switch'),
+    onGsChanged: fn => T.event.listen('gs-changed', () => fn()),
     onToast: on('toast'),
   };
 

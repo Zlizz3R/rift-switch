@@ -8,6 +8,7 @@ mod accounts;
 mod backup;
 mod commands;
 mod events;
+mod gamecfg;
 mod lanes;
 mod live;
 mod login;

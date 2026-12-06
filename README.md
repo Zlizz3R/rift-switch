@@ -292,6 +292,11 @@ want a second opinion.
 - **Tools** – refresh ranks, close all Riot processes, restart League, clear the Riot Client cache (sign-ins stay),
   open the logs or the app's data folder, **save a diagnostics file** for a bug report (names, ids and your user
   folder are taken out).
+- **Game settings for every account** (Tools) – mouse speed, minimap, interface, sound and hotkeys of one
+  account saved as a profile and put on any other: by a click, or by itself whenever an account signs in (one
+  profile for all; per account *like all*, *off* for shared accounts, or another one). A profile carries the
+  parts you pick. Before anything is written the account's own settings are kept – its first backup, the
+  original, always stays – and every backup comes back with one click (`game-settings.json`).
 - **Keyboard** – Ctrl+F search, Ctrl+1…6 pages (Ctrl+5: the match history), Ctrl+N add (Ctrl+Shift+N many), arrow keys + Enter to log in,
   E note, P the account's Overview, Del remove, Ctrl+A pick all – `?` shows them all.
 - **Auto-accept** and **full screen** in the title bar, **streamer mode** – in the app (hide names, ranks … – you choose) and **in the

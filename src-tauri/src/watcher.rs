@@ -157,6 +157,10 @@ pub(crate) async fn tick_inner(my_gen: u64) {
     let id = cur_id.unwrap();
     undo_offline().await;
     streamer_game(&id, false).await;
+    if new_puuid {
+        // its original game settings are kept the first time, its profile goes on (gamecfg.rs)
+        tauri::async_runtime::spawn(gamecfg::on_sign_in(id.clone()));
+    }
     let now = now_ms();
     // first login of an account that was only saved so far; and: is it the one that was picked?
     let wrong = with(|c| {

@@ -188,13 +188,28 @@ const state = {
   version: '1.2.0', update: { status: 'current' }, switching: null,
 };
 
+// Tools → Game settings: two profiles, every account "like all" but a shared one, backups of the first
+const gs = {
+  me: P(1), why: null, autoAll: 'gp1', auto: { [P(4)]: 'none' },
+  profiles: [
+    { id: 'gp1', name: 'Main', at: now - 9 * DAY, from: P(1), parts: ['interface', 'gameplay', 'sound', 'hotkeys'], diff: 0 },
+    { id: 'gp2', name: 'Hotkeys only', at: now - 30 * DAY, from: P(2), parts: ['hotkeys'], diff: 4 },
+  ],
+  backups: {
+    [P(1)]: [{ at: now - 9 * DAY, why: 'manual' }, { at: now - 40 * DAY, why: 'original' }],
+    [P(2)]: [{ at: now - 2 * DAY, why: 'before', name: 'Main' }, { at: now - 60 * DAY, why: 'original' }],
+    [P(4)]: [{ at: now - 20 * DAY, why: 'original' }],
+  },
+};
+
 const shim = `<script>
 (function () {
-  const D = ${JSON.stringify({ state, dashboard, collections, masteries, ownGames, games, assets, champs, live, counters, liveGame, scoutData, scoutState })};
+  const D = ${JSON.stringify({ gs, state, dashboard, collections, masteries, ownGames, games, assets, champs, live, counters, liveGame, scoutData, scoutState })};
   const listeners = {};
   const answer = (ch, args) => {
     switch (ch) {
       case 'get-state': return D.state;
+      case 'gs': return args[0] === 'get' ? D.gs : { ok: true };
       case 'dashboard': return D.dashboard;
       case 'collections': return D.collections;
       case 'masteries': return D.masteries;
