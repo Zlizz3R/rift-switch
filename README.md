@@ -361,7 +361,11 @@ npm run dist     # installer in src-tauri/target/release/bundle/nsis/
 <summary><b>Development notes</b></summary>
 
 - `src-tauri/src/` – the background part (Rust, Tauri 2):
-  `main.rs` window, tray, the one `call` command the window uses, logging in, polling;
+  `main.rs` the shared state, the state push and the start; split off it (they use its items as their
+  own): `commands.rs` every channel of the one `call` command the window uses, `login.rs` logging in and
+  the account actions, `watcher.rs` polling while League is open, `scout.rs` Live and the player page,
+  `sessions.rs` the encrypted logins and sign-ins, `backup.rs` export / import, `tray.rs` window, tray,
+  jump list and League's events; `regions.rs` every server's names (also read from League's `system.yaml`);
   `riot.rs` Riot Client / League Client API, sessions, processes; `events.rs` client events (WebSocket);
   `live.rs` live page data, champion data, matchups; `matches.rs` the match history store (no limit:
   `matches/games.jsonl`, only an index stays in memory); `lanes.rs` the lane table of every stored game;
