@@ -1445,6 +1445,8 @@
     'tile.lootChest': "1 chest",
     'tile.lootKey': "1 key",
     'tile.lootFrag': "1 key fragment",
+    'hl.folderHl': "Open highlights folder",
+    'hl.folderT': "As set in League (Settings → In-Game → Replays)",
   };
 
   const de = {
@@ -2873,6 +2875,8 @@
     'tile.lootChest': "1 Truhe",
     'tile.lootKey': "1 Schlüssel",
     'tile.lootFrag': "1 Schlüsselfragment",
+    'hl.folderHl': "Highlights-Ordner öffnen",
+    'hl.folderT': "Wie in League eingestellt (Einstellungen → Im Spiel → Replays)",
   };
 
   // further languages: one file each in src/lang/ (missing keys fall back to English)

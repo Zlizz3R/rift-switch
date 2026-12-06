@@ -170,7 +170,7 @@ api.onState(() => hlSyncSettings());
 const hlPrevSetPage = window.onSetPage;
 window.onSetPage = sec => {
   if (typeof hlPrevSetPage === 'function') hlPrevSetPage(sec);
-  if (sec && sec.contains($('hlPanel'))) { hlRender(); hlChamps().then(hlRender); }
+  if (sec && sec.contains($('hlPanel'))) { hlRender(); hlChamps().then(hlRender); hlLoadFolders(); }
 };
 
 function hlCondHtml(c) {
@@ -212,7 +212,17 @@ function hlRender() {
       ${h.rules.length < 12 ? `<button type="button" class="chip gold" data-hlnew>+ ${esc(t('hl.ruleOwn'))}</button>` : ''}</div>
     <div class="hl-g">${esc(t('hl.doneHead'))}</div>
     <div class="hl-donelist">${done || `<p class="fine">${esc(t('hl.noneYet'))}</p>`}</div>
-    <div class="hl-foot"><button type="button" class="btn small" data-hlfolder>${esc(t('hl.folder'))}</button></div>`;
+    <div class="hl-foot">${['replays', 'highlights'].map(k => `<div class="hl-fold"><button type="button" class="btn small" data-hlfolder="${k}">${esc(t(k === 'replays' ? 'hl.folder' : 'hl.folderHl'))}</button>
+      <small title="${esc(t('hl.folderT'))}">${esc((hlFolders && hlFolders[k]) || '')}</small></div>`).join('')}</div>`;
+}
+// League's replay and highlights folders (its settings, In-Game → Replays), shown under the buttons;
+// asked when the page is shown
+let hlFolders = null;
+async function hlLoadFolders() {
+  const r = await api.leagueFolders();
+  if (!r || (hlFolders && hlFolders.replays === r.replays && hlFolders.highlights === r.highlights)) return;
+  hlFolders = r;
+  hlRender();
 }
 if ($('hlPanel')) {
   $('hlPanel').addEventListener('click', e => hlClick(e));
@@ -255,7 +265,7 @@ async function hlClick(e) {
     return;
   }
   if (b.hasAttribute('data-hlfolder')) {
-    const r = await api.replayFolder();
+    const r = await api.replayFolder(b.dataset.hlfolder || 'replays');
     if (!r || !r.ok) toast(t('hl.noFolder'), true);
   }
 }

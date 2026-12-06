@@ -1399,6 +1399,8 @@
     'tile.lootChest': "1 coffre",
     'tile.lootKey': "1 clé",
     'tile.lootFrag': "1 fragment de clé",
+    'hl.folderHl': "Ouvrir le dossier des temps forts",
+    'hl.folderT': "Comme réglé dans League (Paramètres → En jeu → Replays)",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).fr = L;

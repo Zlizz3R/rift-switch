@@ -509,8 +509,19 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
             Err(_) => json!({ "state": "missingOrExpired" }),
         },
         // where the League client keeps its replays (Settings → Highlights): opened in Explorer
+        // League's replay and highlights folders (its settings, In-Game → Replays): the paths, or
+        // one of them opened ("replays" / "highlights")
+        "league-folders" => json!({
+            "replays": league_folder("replays").await,
+            "highlights": league_folder("highlights").await,
+        }),
         "replay-folder" => {
-            let p = riot::replay_folder().await;
+            let kind = if s(0) == "highlights" {
+                "highlights"
+            } else {
+                "replays"
+            };
+            let p = league_folder(kind).await;
             json!({ "ok": p.is_some_and(|p| std::path::Path::new(&p).is_dir() && open_path(&p)) })
         }
         // champion select: a random owned skin of the picked champion, maybe in one of its chromas
@@ -929,4 +940,26 @@ pub(crate) fn lock_now() {
         push();
         update_tray();
     }
+}
+
+/// One of League's folders (replays / highlights): from League while it is open – remembered in
+/// `league-folders.json` for when it is closed – else League's default.
+async fn league_folder(kind: &str) -> Option<String> {
+    let file = data().join("league-folders.json");
+    let mut known: serde_json::Map<String, Value> = std::fs::read(&file)
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default();
+    if let Some(p) = riot::league_folder(kind).await {
+        if known.get(kind).and_then(Value::as_str) != Some(p.as_str()) {
+            known.insert(kind.into(), json!(p));
+            let _ = store::write_atomic(&file, &serde_json::to_vec(&known).unwrap_or_default());
+        }
+        return Some(p);
+    }
+    known
+        .get(kind)
+        .and_then(Value::as_str)
+        .map(String::from)
+        .or_else(|| riot::league_folder_default(kind))
 }

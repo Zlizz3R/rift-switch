@@ -119,3 +119,15 @@ test('highlights: the rules are edited right on their settings page – presets,
     await app.push(app.S.state);
     assert.equal(own().querySelector('[data-hlname]'), field);
   }));
+
+test('highlights: League’s replay and highlights folders – shown with their paths, each opened by its button', () =>
+  withApp({ replies: { 'league-folders': { replays: 'D:\\LoL\\Replays', highlights: 'D:\\LoL\\Highlights' }, 'replay-folder': { ok: true } } }, async (app) => {
+    await app.click('#navSettings');
+    await app.click([...app.$$('.set-nav [data-setjump]')].find(b => /Highlights/.test(b.textContent)));
+    await app.settle();
+    assert.deepEqual(app.$$('#hlPanel .hl-fold small').map(x => x.textContent), ['D:\\LoL\\Replays', 'D:\\LoL\\Highlights']);
+    await app.click('#hlPanel [data-hlfolder="highlights"]');
+    assert.deepEqual(app.called('replay-folder').slice(-1)[0].args, ['highlights']);
+    await app.click('#hlPanel [data-hlfolder="replays"]');
+    assert.deepEqual(app.called('replay-folder').slice(-1)[0].args, ['replays']);
+  }));

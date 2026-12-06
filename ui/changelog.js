@@ -23,6 +23,7 @@
         "“Reload League's window” (Tools, and “Stuck? Reload” in Live's lobby and champ select): for a lobby out of step (the others search, you don't; no accept button), a lobby you already left, or “Something went wrong” in champ select. League rebuilds its window from the client's state – lobby, queue and champ select go on.",
         "Live: an enemy in streamer mode the client leaves out of its list still gets a card (champion only) – ten cards, not nine – and the Lolalytics / counterstats links have your lane opponent again.",
         "The Tools page draws the game settings at once with “Loading …” instead of an empty gap; the Overview tab “Mastery” is called “Mastery & play time”.",
+        "Highlights (Settings): “Open replay folder” and “Open highlights folder” – both as set in League (Settings → In-Game → Replays), with their paths shown; remembered for when League is closed.",
       ],
       de: [
         "Matchverlauf: die LP, die du in jedem Ranked-Spiel gewonnen oder verloren hast, links neben dem Champion – so, wie der Endbildschirm von League sie angezeigt hat (gemerkt, sobald der Client sie meldet); bei älteren Spielen aus den Rängen, die Rift Switch davor und danach gespeichert hat. Fehlt, wo das nicht sicher ist (z. B. lief Rift Switch zwischen zwei Spielen nicht).",
@@ -43,6 +44,7 @@
         "„League-Fenster neu laden“ (Tools, und „Hängt? Neu laden“ in Lobby und Champ-Auswahl unter Live): für eine Lobby, die hinterherhängt (die anderen suchen, du nicht; kein Annehmen-Knopf), eine Lobby, die du schon verlassen hast, oder „Something went wrong“ in der Champ-Auswahl. League baut sein Fenster aus dem Stand des Clients neu auf – Lobby, Warteschlange und Champ-Auswahl laufen weiter.",
         "Live: Ein Gegner im Streamer-Modus, den der Client aus seiner Liste lässt, bekommt trotzdem eine Karte (nur der Champion) – zehn Karten statt neun – und die Lolalytics-/counterstats-Links haben deinen Lane-Gegner wieder.",
         "Die Tools-Seite zeigt die Spieleinstellungen sofort mit „Lädt …“ statt einer leeren Lücke; der Übersichts-Tab „Mastery“ heißt jetzt „Mastery & Spielzeit“.",
+        "Highlights (Einstellungen): „Replay-Ordner öffnen“ und „Highlights-Ordner öffnen“ – beide wie in League eingestellt (Einstellungen → Im Spiel → Replays), mit ihrem Pfad; gemerkt für geschlossenes League.",
       ],
     },
     {

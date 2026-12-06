@@ -1396,6 +1396,8 @@
     'tile.lootChest': "صندوق واحد",
     'tile.lootKey': "مفتاح واحد",
     'tile.lootFrag': "جزء مفتاح واحد",
+    'hl.folderHl': "افتح مجلد اللقطات المميزة",
+    'hl.folderT': "كما في إعدادات League (الإعدادات ← داخل اللعبة ← الإعادات)",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ar = L;

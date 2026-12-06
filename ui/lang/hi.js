@@ -1397,6 +1397,8 @@
     'tile.lootChest': "1 चेस्ट",
     'tile.lootKey': "1 चाबी",
     'tile.lootFrag': "1 चाबी का टुकड़ा",
+    'hl.folderHl': "हाइलाइट्स फ़ोल्डर खोलें",
+    'hl.folderT': "जैसा League में सेट है (सेटिंग्स → इन-गेम → रीप्ले)",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).hi = L;

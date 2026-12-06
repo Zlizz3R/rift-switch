@@ -1396,6 +1396,8 @@
     'tile.lootChest': "1টি চেস্ট",
     'tile.lootKey': "1টি চাবি",
     'tile.lootFrag': "1টি চাবির টুকরো",
+    'hl.folderHl': "হাইলাইটস ফোল্ডার খুলুন",
+    'hl.folderT': "League-এ যেমন সেট করা (সেটিংস → ইন-গেম → রিপ্লে)",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).bn = L;

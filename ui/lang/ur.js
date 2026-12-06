@@ -1397,6 +1397,8 @@
     'tile.lootChest': "1 صندوق",
     'tile.lootKey': "1 چابی",
     'tile.lootFrag': "1 چابی کا ٹکڑا",
+    'hl.folderHl': "ہائی لائٹس فولڈر کھولیں",
+    'hl.folderT': "جیسا League میں سیٹ ہے (سیٹنگز → اِن گیم → ری پلے)",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ur = L;

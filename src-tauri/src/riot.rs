@@ -341,17 +341,27 @@ pub async fn replay(game_id: u64, action: &str) -> Value {
         None => json!({ "state": "missingOrExpired" }),
     }
 }
-/// The replay folder: the client's own setting, else League's default under Documents.
-pub async fn replay_folder() -> Option<String> {
-    if let Some(p) = get("/lol-replays/v1/rofls/path")
+/// A folder set in League's settings (In-Game → Replays): "replays" or "highlights" – None while
+/// League is closed.
+pub async fn league_folder(kind: &str) -> Option<String> {
+    let path = match kind {
+        "highlights" => "/lol-highlights/v1/highlights-folder-path",
+        _ => "/lol-replays/v1/rofls/path",
+    };
+    get(path)
         .await
-        .and_then(|v| v.as_str().map(String::from))
+        .and_then(|v| v.as_str().map(|p| p.replace('/', "\\")))
         .filter(|p| !p.is_empty())
-    {
-        return Some(p);
-    }
+}
+/// League's default for one of them (Documents\League of Legends\Replays or …\Highlights).
+pub fn league_folder_default(kind: &str) -> Option<String> {
     let home = std::env::var("USERPROFILE").ok()?;
-    Some(format!(r"{home}\Documents\League of Legends\Replays"))
+    let sub = if kind == "highlights" {
+        "Highlights"
+    } else {
+        "Replays"
+    };
+    Some(format!(r"{home}\Documents\League of Legends\{sub}"))
 }
 // ---------- the removed "appear offline" ----------
 

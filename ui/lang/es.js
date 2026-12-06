@@ -1399,6 +1399,8 @@
     'tile.lootChest': "1 cofre",
     'tile.lootKey': "1 llave",
     'tile.lootFrag': "1 fragmento de llave",
+    'hl.folderHl': "Abrir la carpeta de momentos destacados",
+    'hl.folderT': "Como está en League (Ajustes → En partida → Repeticiones)",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).es = L;

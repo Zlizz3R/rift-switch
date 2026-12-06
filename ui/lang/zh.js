@@ -1395,6 +1395,8 @@
     'tile.lootChest': "1 个宝箱",
     'tile.lootKey': "1 把钥匙",
     'tile.lootFrag': "1 个钥匙碎片",
+    'hl.folderHl': "打开精彩时刻文件夹",
+    'hl.folderT': "与 League 中的设置一致（设置 → 游戏内 → 回放）",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;

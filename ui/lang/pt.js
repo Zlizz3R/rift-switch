@@ -1398,6 +1398,8 @@
     'tile.lootChest': "1 baú",
     'tile.lootKey': "1 chave",
     'tile.lootFrag': "1 fragmento de chave",
+    'hl.folderHl': "Abrir a pasta de destaques",
+    'hl.folderT': "Como definido no League (Configurações → Em jogo → Replays)",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).pt = L;

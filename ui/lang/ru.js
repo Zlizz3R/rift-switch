@@ -1398,6 +1398,8 @@
     'tile.lootChest': "1 сундук",
     'tile.lootKey': "1 ключ",
     'tile.lootFrag': "1 фрагмент ключа",
+    'hl.folderHl': "Открыть папку с хайлайтами",
+    'hl.folderT': "Как задано в League (Настройки → В игре → Повторы)",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ru = L;
