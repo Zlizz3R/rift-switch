@@ -11,7 +11,7 @@ pub const LANGS: [&str; 11] = [
 pub fn defaults() -> Obj {
     json!({
         "autostart": false, "startMinimized": false, "askedStart": false, "updateCheck": true, "autoAccept": false, "matchNotify": false, "autoPlay": true, "confirmSwitch": true,
-        "sort": "level", "lang": "en", "theme": "system", "champPool": null, "lane": "top", "laneChosen": false, "tile": null,
+        "sort": "level", "lang": "en", "theme": "dark", "champPool": null, "lane": "top", "laneChosen": false, "tile": null,
         "streamer": false, "streamerHide": null, "streamerGame": false, "streamerMe": "off", "uiScale": "100", "layout": "tiles", "seenVersion": "", "uiTabs": null,
         "othersLimit": "1000", "tagsLong": false, "tagTier": "2", "autoLoad": true, "ovLayout": null, "showcase": null, "highlights": null
     })
@@ -310,7 +310,7 @@ pub fn clean_setting(key: &str, value: &Value) -> Option<Value> {
             None => Value::Null,
         },
         "uiScale" => pick(&["80", "90", "100", "110", "125", "150"], "100"),
-        "theme" => pick(&["system", "light", "dark"], "system"),
+        "theme" => pick(&["system", "light", "dark"], "dark"),
         // what the others see of you in League (backup.rs streamer_me)
         "streamerMe" => pick(&["off", "name", "all"], "off"),
         "layout" => pick(&["tiles", "compact", "list"], "tiles"),
@@ -421,10 +421,7 @@ mod tests {
         assert_eq!(l(&["zh-Hans-CN"]), "zh");
         assert_eq!(l(&["nl-NL"]), "en");
         assert_eq!(l(&[]), "en");
-        assert_eq!(
-            clean_setting("theme", &json!("pink")),
-            Some(json!("system"))
-        );
+        assert_eq!(clean_setting("theme", &json!("pink")), Some(json!("dark")));
         assert_eq!(clean_setting("lockHash", &json!("x")), None);
         assert_eq!(clean_setting("__proto__", &json!({})), None);
         assert_eq!(

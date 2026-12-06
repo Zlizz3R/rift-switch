@@ -3,6 +3,15 @@
 (function (root) {
   const CHANGELOG = [
     {
+      v: '1.3.8',
+      en: [
+        "Dark is the default look now – also for anyone still on “System”, once. Light or “System” can be chosen again under Settings → Appearance.",
+      ],
+      de: [
+        "Dunkel ist jetzt die Standard-Ansicht – einmalig auch für alle, die noch auf „System“ standen. Hell oder „System“ lässt sich unter Einstellungen → Darstellung wieder wählen.",
+      ],
+    },
+    {
       v: '1.3.7',
       en: [
         "Match history: the LP you won or lost in each ranked game, left of the champion – as League's end screen showed it (noted the moment the client reports it); for older games worked out from the ranks Rift Switch recorded before and after. Left out where that isn't certain (Rift Switch wasn't running between two games, say).",

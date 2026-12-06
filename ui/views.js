@@ -1,10 +1,10 @@
 // Views on top of renderer.js: appearance, the auto-accept switch, the right detail panel,
 // and the Live / Tools pages. Uses the globals of renderer.js (S, t, $, esc, api, …).
 
-// ---------- appearance: system / light / dark ----------
+// ---------- appearance: system / light / dark (dark by default) ----------
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
-  const pref = (S.settings && S.settings.theme) || 'system';
+  const pref = (S.settings && S.settings.theme) || 'dark';
   const theme = pref === 'system' ? (darkQuery.matches ? 'dark' : 'light') : pref;
   document.documentElement.dataset.theme = theme;
   $('themeSelect').value = pref;

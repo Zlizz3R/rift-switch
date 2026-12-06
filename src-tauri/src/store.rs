@@ -129,6 +129,14 @@ pub fn normalize(raw: Value) -> State {
         settings.insert("autoPlay".into(), json!(true));
         settings.insert("autoPlayDefault".into(), json!(true));
     }
+    // one-time: dark became the default (saves on "system" were the old default, never a choice;
+    // "light" stays)
+    if !truthy(settings.get("themeDarkDefault")) {
+        if settings.get("theme").and_then(Value::as_str) == Some("system") {
+            settings.insert("theme".into(), json!("dark"));
+        }
+        settings.insert("themeDarkDefault".into(), json!(true));
+    }
     let lock = o.remove("lock").filter(|l| l.is_object());
     State {
         accounts,
@@ -494,6 +502,22 @@ mod tests {
         );
         let s = normalize(json!({ "settings": { "sort": "custom", "autoPlay": false } }));
         assert_eq!(s.settings["sort"], "level");
+        // dark by default: a new file, and once for a save still on "system"; light stays light,
+        // and "system" chosen again afterwards stays too
+        assert_eq!(s.settings["theme"], "dark");
+        assert_eq!(
+            normalize(json!({ "settings": { "theme": "system" } })).settings["theme"],
+            "dark"
+        );
+        assert_eq!(
+            normalize(json!({ "settings": { "theme": "light" } })).settings["theme"],
+            "light"
+        );
+        assert_eq!(
+            normalize(json!({ "settings": { "theme": "system", "themeDarkDefault": true } }))
+                .settings["theme"],
+            "system"
+        );
         assert_eq!(s.settings["autoPlay"], true);
         assert!(s.accounts.is_empty());
         assert_eq!(
