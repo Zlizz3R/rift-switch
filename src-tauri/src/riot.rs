@@ -83,6 +83,11 @@ fn riot_client_exe() -> String {
         .unwrap_or("C:/Riot Games/Riot Client/RiotClientServices.exe");
     exe.replace('/', "\\")
 }
+/// The League install folders that exist (live first).
+pub fn league_dir_list() -> Vec<String> {
+    let (live, pbe) = league_dirs();
+    std::iter::once(live).chain(pbe).collect()
+}
 /// League install folders: live and (if installed) PBE.
 fn league_dirs() -> (String, Option<String>) {
     let j = installs();
@@ -707,7 +712,7 @@ pub async fn ranked_for(puuid: &str, own: bool) -> Option<Obj> {
 pub async fn region() -> String {
     get("/riotclient/region-locale")
         .await
-        .and_then(|r| r["region"].as_str().map(String::from))
+        .and_then(|r| r["region"].as_str().map(crate::regions::canonical))
         .unwrap_or_default()
 }
 
@@ -2064,9 +2069,9 @@ pub fn launch_league(pl: &str) -> bool {
 // ---------- Riot Client API ----------
 
 /// Platform id of the Riot Client's account ("EUW1", "PBE1" …) -> short region.
+/// The same key the League client uses (EUN1 -> EUNE, LA2 -> LA2), see regions.rs.
 pub fn platform_region(p: &str) -> String {
-    p.trim_end_matches(|c: char| c.is_ascii_digit())
-        .to_uppercase()
+    crate::regions::canonical(p)
 }
 pub struct RcAccount {
     pub region: String,
@@ -2527,6 +2532,8 @@ mod tests {
     fn regions() {
         assert_eq!(platform_region("PBE1"), "PBE");
         assert_eq!(platform_region("euw1"), "EUW");
+        assert_eq!(platform_region("EUN1"), "EUNE");
+        assert_eq!(platform_region("LA2"), "LA2");
         assert_eq!(platform_region(""), "");
     }
 

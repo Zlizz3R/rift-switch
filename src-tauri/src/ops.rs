@@ -284,16 +284,7 @@ pub fn opgg_multi_url(region: &str, ids: &[Value]) -> Option<String> {
     if list.is_empty() {
         return None;
     }
-    let reg: String = region
-        .to_lowercase()
-        .chars()
-        .filter(char::is_ascii_lowercase)
-        .collect();
-    let reg = if reg.is_empty() {
-        "euw".to_string()
-    } else {
-        reg
-    };
+    let reg = crate::regions::web(region);
     let q: String = list
         .join(",")
         .bytes()
@@ -710,6 +701,13 @@ mod tests {
             "https://op.gg/multisearch/euw?summoners=A%231"
         );
         assert!(opgg_multi_url("euw", &[]).is_none());
+        // the client's names of LAN and OCE are not op.gg's
+        assert!(opgg_multi_url("LA1", &[json!("A#1")])
+            .unwrap()
+            .contains("/multisearch/lan?"));
+        assert!(opgg_multi_url("OC1", &[json!("A#1")])
+            .unwrap()
+            .contains("/multisearch/oce?"));
         assert_eq!(
             opgg_multi_url(
                 "na1",

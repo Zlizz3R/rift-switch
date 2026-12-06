@@ -175,7 +175,7 @@ function tileHtml(a, o = tileOpt(), preview = false) {
   const rk = o.ranked && !hides('ranks') ? rankedBlock(a) : '';
   return `<div class="tile ${active ? 'active' : ''}" data-id="${esc(a.puuid)}" draggable="${draggable}">
     ${active ? `<span class="badge">${t('tile.active')}</span>` : ''}
-    ${o.server && a.region ? `<span class="srv${a.region === 'PBE' ? ' pbe' : ''}${active ? ' low' : ''}" title="${esc(t('tile.server'))}">${esc(a.region)}</span>` : ''}
+    ${o.server && a.region ? `<span class="srv${a.region === 'PBE' ? ' pbe' : ''}${active ? ' low' : ''}" title="${esc(t('tile.server'))}">${esc(regionLabel(a.region))}</span>` : ''}
     ${lockHtml(a, o)}
     <button class="more" data-more title="${esc(t('common.more'))}">${DOTS}</button>
     ${o.icon ? `<div class="avatar">
@@ -242,7 +242,7 @@ function rowHtml(a, o = tileOpt()) {
   const p = a.profile || {};
   const pen = tilePenHtml(a);
   const cells = [];
-  if (o.server) cells.push(`<span class="c-srv${a.region === 'PBE' ? ' pbe' : ''}">${esc(a.region || '')}</span>`);
+  if (o.server) cells.push(`<span class="c-srv${a.region === 'PBE' ? ' pbe' : ''}">${esc(regionLabel(a.region))}</span>`);
   if (a.placeholder) cells.push(`<span class="c-first">${t('tile.notLoggedIn')}</span>`);
   else if (hides('ranks')) cells.push(`<span class="c-first">${t('stream.ranksHidden')}</span>`);
   else for (const [k] of QUEUES.filter(([k]) => o[k])) cells.push(`<span class="c-rank" title="${esc(QUEUES.find(q => q[0] === k)[1])}">${a.region === 'PBE' ? '' : rowRank(a[k], placingText(a, k))}</span>`);
@@ -410,13 +410,26 @@ function rankedBlock(a) {
   </div>`;
 }
 // ---------- open with ----------
-const SITE_REGION = {
-  short: { EUW: 'euw', EUNE: 'eune', NA: 'na', KR: 'kr', BR: 'br', LAN: 'lan', LAS: 'las', OCE: 'oce', OC1: 'oce', TR: 'tr', RU: 'ru', JP: 'jp' },
-  ugg: { EUW: 'euw1', EUNE: 'eun1', NA: 'na1', KR: 'kr', BR: 'br1', LAN: 'la1', LAS: 'la2', OCE: 'oc1', OC1: 'oc1', TR: 'tr1', RU: 'ru', JP: 'jp1' },
-};
+// a server under every name: the key the client uses (EUNE, LA1, OC1 – what accounts store), the
+// stats sites' short name (eune, lan, oce) and the platform id (eun1, la1, oc1 – u.gg). The
+// background part sends the table (regions.rs, it also reads League's system.yaml for servers that
+// come later); this copy is only for a window without it.
+const REGIONS_KNOWN = { BR: 'br/br1', EUNE: 'eune/eun1', EUW: 'euw/euw1', JP: 'jp/jp1', KR: 'kr/kr', LA1: 'lan/la1', LA2: 'las/la2',
+  ME1: 'me/me1', NA: 'na/na1', OC1: 'oce/oc1', RU: 'ru/ru', TR: 'tr/tr1', SG2: 'sg/sg2', PH2: 'ph/ph2', TH2: 'th/th2', TW2: 'tw/tw2',
+  VN2: 'vn/vn2', PBE: 'pbe/pbe1' };
+function regionInfo(code) {
+  const R = String(code || '').trim().toUpperCase();
+  const table = S.regions && Object.keys(S.regions).length ? S.regions
+    : Object.fromEntries(Object.entries(REGIONS_KNOWN).map(([k, v]) => { const [web, platform] = v.split('/'); return [k, { web, platform, label: web.toUpperCase() }]; }));
+  const hit = table[R] || Object.values(table).find(x => x.web.toUpperCase() === R || x.platform.toUpperCase() === R);
+  if (hit) return hit;
+  const low = R.toLowerCase().replace(/[^a-z0-9]/g, '') || 'euw';
+  return { web: low, platform: low, label: R || 'EUW' };
+}
+const regionLabel = code => (code ? regionInfo(code).label : '');
 function siteUrl(a, site) {
-  const R = (a.region || 'EUW').toUpperCase();
-  const r = SITE_REGION.short[R] || 'euw';
+  const reg = regionInfo(a.region || 'EUW');
+  const r = reg.web;
   const id = encodeURIComponent(a.gameName + '-' + a.tagLine);
   const low = id.toLowerCase();
   return {
@@ -424,7 +437,7 @@ function siteUrl(a, site) {
     poro: `https://porofessor.gg/live/${r}/${low}`,
     log: `https://www.leagueofgraphs.com/summoner/${r}/${id}`,
     moba: `https://mobalytics.gg/lol/profile/${r}/${low}/overview`,
-    ugg: `https://u.gg/lol/profile/${SITE_REGION.ugg[R] || 'euw1'}/${low}/overview`,
+    ugg: `https://u.gg/lol/profile/${reg.platform}/${low}/overview`,
   }[site];
 }
 function openSite(a, site) { const u = siteUrl(a, site); if (u) api.openExternal(u); }

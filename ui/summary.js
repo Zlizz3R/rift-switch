@@ -101,7 +101,7 @@ function renderOvHero() {
     const a = chosen[0];
     const peak = a.solo && a.solo.peak && a.solo.peak.tier ? t('ov.peak', { r: sumRankTxt(a.solo.peak) }) : '';
     who = { icons: hides('icon') ? [] : [a.iconId], name: dispName(a), tag: dispTag(a),
-      sub: esc([!hides('level') && a.level ? t('scout.level', { n: a.level }) : '', a.region || '', season.length ? t('dash.nGames', { n: num(Stats.uniqueGames(season)) }) : ''].filter(Boolean).join(' · ')),
+      sub: esc([!hides('level') && a.level ? t('scout.level', { n: a.level }) : '', regionLabel(a.region), season.length ? t('dash.nGames', { n: num(Stats.uniqueGames(season)) }) : ''].filter(Boolean).join(' · ')),
       ranks: hides('ranks') ? '' : sumRank('Solo/Duo', a.solo, esc(peak)) + sumRank('Flex', a.flex) };
   } else {
     const bs = ranks('solo'), bf = ranks('flex');

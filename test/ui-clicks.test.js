@@ -120,6 +120,17 @@ test('picked tiles: "open with" – op.gg multi-search first, other sites a tab 
   assert.equal(app.called('open-external').length - before, 2, 'one tab per account');
 }));
 
+test('every server gets its own site links: the client says LA1 / OC1 / SG2, the sites lan / oce / sg', () => withApp({}, async (app) => {
+  const url = (region, site) => app.w.eval(`siteUrl(${JSON.stringify({ gameName: 'A', tagLine: '1', region })}, '${site}')`);
+  assert.equal(url('LA1', 'opgg'), 'https://op.gg/lol/summoners/lan/A-1');
+  assert.equal(url('LA2', 'ugg'), 'https://u.gg/lol/profile/la2/a-1/overview');
+  assert.equal(url('OC1', 'poro'), 'https://porofessor.gg/live/oce/a-1');
+  assert.equal(url('EUNE', 'ugg'), 'https://u.gg/lol/profile/eun1/a-1/overview');
+  assert.equal(url('SG2', 'log'), 'https://www.leagueofgraphs.com/summoner/sg/A-1');
+  assert.equal(url('ME1', 'opgg'), 'https://op.gg/lol/summoners/me/A-1');
+  assert.equal(app.w.eval(`regionLabel('LA1')`), 'LAN', 'the tile says LAN, not LA1');
+}));
+
 test('picked tiles: one note for all of them', () => withApp({}, async (app) => {
   await app.click(tile(app, 1));
   await app.click(tile(app, 3), { ctrlKey: true });

@@ -88,6 +88,11 @@ pub fn normalize(raw: Value) -> State {
                 a.insert(k.into(), json!(c));
             }
         }
+        // one name per server ("EUN" of older versions -> "EUNE", see regions.rs)
+        if let Some(Value::String(r)) = a.get("region") {
+            let c = crate::regions::canonical(r);
+            a.insert("region".into(), json!(c));
+        }
     }
     let categories = objs(o.remove("categories"));
     let active = o

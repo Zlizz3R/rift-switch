@@ -11,6 +11,7 @@ mod live;
 mod matches;
 mod menu;
 mod ops;
+mod regions;
 mod riot;
 mod secrets;
 mod settings;
@@ -291,6 +292,7 @@ fn snapshot(c: &Core) -> Value {
     m.insert("saveError".into(), json!(c.save_error));
     m.insert("cryptoBroken".into(), json!(c.crypto_broken));
     m.insert("version".into(), json!(version));
+    m.insert("regions".into(), regions::to_json());
     m.insert("update".into(), updater::get());
     o
 }
@@ -4715,6 +4717,8 @@ fn main() {
         default_hook(info);
     }));
 
+    // the servers of the League installs, before the accounts' regions are read
+    regions::load_installed(&riot::league_dir_list());
     let (st, read_only) = match store::read_state(&data_dir.join("accounts.json")) {
         store::Loaded::Ok(st) => (st, false),
         store::Loaded::Damaged(st, e) => {

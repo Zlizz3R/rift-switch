@@ -262,7 +262,7 @@ function renderDetail() {
       <div class="avatar sm">${a.iconId != null && !hides('icon') ? `<img src="${iconUrl(a.iconId)}" alt="">` : '<div class="ph"></div>'}${a.level && !hides('level') ? `<span class="level">${a.level}</span>` : ''}</div>
       <div class="d-names">
         <h2>${esc(dispName(a))}</h2>
-        <div class="p-sub">${dispTag(a) ? esc(dispName(a)) + '#' + esc(dispTag(a)) + ' · ' : ''}${esc(a.region || '')}${a.note && !hides('note') ? ' · <span class="gold">' + esc(a.note) + '</span>' : ''}</div>
+        <div class="p-sub">${dispTag(a) ? esc(dispName(a)) + '#' + esc(dispTag(a)) + ' · ' : ''}${esc(regionLabel(a.region))}${a.note && !hides('note') ? ' · <span class="gold">' + esc(a.note) + '</span>' : ''}</div>
       </div>
     </div>
     ${a.placeholder ? `<div class="chart-empty">${t('tile.firstLogin')}</div>` : `
