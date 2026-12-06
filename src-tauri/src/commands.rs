@@ -521,8 +521,9 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
             } else {
                 "replays"
             };
+            // League makes its Highlights folder only with the first recording: made here if missing
             let p = league_folder(kind).await;
-            json!({ "ok": p.is_some_and(|p| std::path::Path::new(&p).is_dir() && open_path(&p)) })
+            json!({ "ok": p.is_some_and(|p| std::fs::create_dir_all(&p).is_ok() && open_path(&p)) })
         }
         // champion select: a random owned skin of the picked champion, maybe in one of its chromas
         "random-skin" => riot::random_skin().await,
@@ -895,6 +896,11 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
                 if k == "streamerGame" {
                     if let Some(id) = with(|c| c.live.puuid.clone()) {
                         tauri::async_runtime::spawn(async move { streamer_game(&id, true).await });
+                    }
+                }
+                if k == "streamerMe" {
+                    if let Some(id) = with(|c| c.live.puuid.clone()) {
+                        tauri::async_runtime::spawn(async move { streamer_me(&id, true).await });
                     }
                 }
                 save();

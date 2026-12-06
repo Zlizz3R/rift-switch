@@ -157,6 +157,7 @@ pub(crate) async fn tick_inner(my_gen: u64) {
     let id = cur_id.unwrap();
     undo_offline().await;
     streamer_game(&id, false).await;
+    streamer_me(&id, false).await;
     split_check().await;
     if new_puuid {
         // its original game settings are kept the first time, its profile goes on (gamecfg.rs);

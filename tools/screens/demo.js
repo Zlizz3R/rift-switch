@@ -278,6 +278,8 @@ const shim = `<script>
       case 'counters': { const c = D.counters[args[0]]; return c ? { ok: true, share: c.share, list: c.list } : { ok: true, share: 0, list: [] }; }
       case 'matches': return { index: D.games.map(g => [g.id, g.t, g.q, ...g.owners]), waiting: 0, loadingOlder: false, clientUp: true };
       case 'matches-get': return D.games.filter(g => args[0].includes(g.id));
+      // the newest games: downloaded, ready to download, on its way; the rest from an older patch
+      case 'replay': { const i = D.games.findIndex(g => String(g.id) === String(args[0])); return { state: ['watch', 'download', 'downloading'][i] || 'incompatible', progress: 40 }; }
       case 'mh-assets': return D.assets;
       case 'mh-storage': return { bytes: 2400000, games: 1312 };
       case 'player-ranks': return { ranks: {}, pending: 0 };

@@ -450,3 +450,14 @@ test('match history: Arena (queue 1750, mode CHERRY) says "Arena" and shows its 
     assert.equal(app.$$('.mh-det .pg-row').length, 18);
   });
 });
+
+test('settings: streamer mode – what others see of you: one of three, saved and shown', () =>
+  withApp({}, async (app) => {
+    await app.click('#navSettings');
+    const b = (v) => app.$(`[data-streamme="${v}"]`);
+    assert.ok(b('off').classList.contains('on'), 'everything visible at first');
+    await app.click(b('all'));
+    assert.deepEqual(last(app, 'set-setting').args, ['streamerMe', 'all']);
+    assert.ok(b('all').classList.contains('on') && !b('off').classList.contains('on'));
+    assert.match(b('name').title, /Riot ID/);
+  }));

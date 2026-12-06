@@ -302,9 +302,8 @@ function pgscPopHtml(g, i) {
   const place = i === pl.mvp ? 'MVP' : t('sc.of', { n: pl.place(i), all: g.players.length });
   // the traits of this one game (tags.js ofGame): strengths only; their text on hover
   const tags = typeof Tags !== 'undefined' && typeof tagName === 'function' ? Tags.ofGame(g, i) : [];
-  // one game passes the season's lines more easily: the strongest few (★ first), the rest behind "+n"
-  const SP_TAGS_MAX = 6, shown = tags.slice(0, SP_TAGS_MAX), more = tags.slice(SP_TAGS_MAX);
-  const tagsHtml = tags.length ? `<div class="sp-tags">${shown.map(x => `<span class="tchip tc-${x.level === 'master' ? 'master' : 'good'}" title="${esc(t('tag.' + x.id + '.d') + '\n' + t('sc.tagIn', { v: tagFmt(x, x.value) }))}">${esc(tagName(x))}</span>`).join('')}${more.length ? `<span class="tchip tc-info" title="${esc(more.map(tagName).join('\n'))}">+${more.length}</span>` : ''}</div>` : '';
+  // all of them, the strongest (★) first – a big game shows many, and that's the point
+  const tagsHtml = tags.length ? `<div class="sp-tags">${tags.map(x => `<span class="tchip tc-${x.level === 'master' ? 'master' : 'good'}" title="${esc(t('tag.' + x.id + '.d') + '\n' + t('sc.tagIn', { v: tagFmt(x, x.value) }))}">${esc(tagName(x))}</span>`).join('')}</div>` : '';
   return `<div class="sp-head"><img src="${CHAMP_ICON(p.champ)}" alt=""><span><b>${esc(p.name || '?')}</b><small>${esc(t('sc.title'))}</small></span><em class="${best}">${pgRate(pl.rating(i))}</em></div>
     ${chart}${phases}${tagsHtml}
     <div class="sp-foot"><span class="sp-pl ${best}">${esc(place)}</span><span class="${p.win ? 'win' : 'loss'}">${esc(t(p.win ? 'mh.win' : 'mh.loss'))}</span>${i === pl.ace ? `<small>${esc(t('pg.bestLossT'))}</small>` : ''}</div>`;

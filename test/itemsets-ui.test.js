@@ -19,13 +19,12 @@ const DATA = () => ({
   own: [{ uid: 'LOL_c', title: 'Garen top', champs: [86] }],
 });
 
-test('item sets: a tab next to the game settings; the shared list, own sets to take, the accounts at sign-in', () =>
+test('item sets: a card of their own next to the game settings; the shared list, own sets to take, the accounts at sign-in', () =>
   withApp({ replies: { is: (a) => (a === 'get' ? DATA() : a === 'take' ? { ok: true, n: 1 } : { ok: true }) } }, async (app) => {
     await app.click('#navTools');
-    assert.ok(!app.$('#gsBox').hidden && app.$('#isBox').hidden, 'game settings first');
-    await app.click('[data-acctab="is"]');
     await app.settle();
-    assert.ok(app.$('#gsBox').hidden && !app.$('#isBox').hidden);
+    assert.ok(app.visible('#gsBox') && app.visible('#isBox'), 'both cards at once');
+    assert.match(app.$('#isBox [data-is="takeAll"]').textContent, /^Take all from /);
     assert.ok(app.visible('#isBox .gs-status.ok'));
     assert.deepEqual(app.$$('#isBox .is-set:not(.own) .is-t b').map(b => b.textContent), ['Ahri mid', 'ARAM']);
     // which ones the signed-in account has
@@ -49,16 +48,11 @@ test('item sets: a tab next to the game settings; the shared list, own sets to t
     // on now
     await app.click('#isBox [data-is="apply"]');
     assert.deepEqual(lastCall(app, 'is').args, ['apply']);
-    // the tab is kept
-    await app.click('#navAccounts');
-    await app.click('#navTools');
-    assert.ok(!app.$('#isBox').hidden);
   }));
 
 test('item sets: League closed – nothing to take or put on, the list stays', () =>
   withApp({ replies: { is: (a) => (a === 'get' ? { ...DATA(), me: null, why: 'noClient', own: null, original: false } : { ok: true }) } }, async (app) => {
     await app.click('#navTools');
-    await app.click('[data-acctab="is"]');
     await app.settle();
     assert.ok(app.$('#isBox [data-is="takeAll"]').disabled);
     assert.ok(!app.$('#isBox [data-is="apply"]'));

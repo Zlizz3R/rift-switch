@@ -235,10 +235,9 @@
           <div class="tool-card tool-lang"><b data-i18n="tools.lang"></b><span data-i18n="tools.langT"></span>
             <div class="tl-row"><select id="clientLang"></select><button class="btn small" id="clientLangSet" data-i18n="tools.langSet"></button></div></div>
         </div>
-        <div class="gs-box acct-box">
-          <div class="seg acct-tabs"><button data-acctab="gs" data-i18n="acct.gs"></button><button data-acctab="is" data-i18n="acct.is"></button></div>
-          <div class="acct-pane" id="gsBox"></div>
-          <div class="acct-pane" id="isBox" hidden></div>
+        <div class="acct-cards">
+          <div class="gs-box acct-pane" id="gsBox"></div>
+          <div class="gs-box acct-pane" id="isBox"></div>
         </div>
       </section>
     </main>
@@ -335,6 +334,8 @@
       <div class="stream-opts" id="streamOpts" hidden></div>
       <label class="toggle"><input type="checkbox" data-setting="streamerGame"><span class="sw"></span>
         <span><b data-i18n="set.streamerGame"></b><small data-i18n="set.streamerGameT"></small></span></label>
+      <div class="stream-me"><span><b data-i18n="set.streamerMe"></b><small data-i18n="set.streamerMeT"></small></span>
+        <div class="seg" id="streamMe"><button type="button" data-streamme="off" data-i18n="set.smOff"></button><button type="button" data-streamme="name" data-i18n="set.smName" data-i18n-title="set.smNameT"></button><button type="button" data-streamme="all" data-i18n="set.smAll" data-i18n-title="set.smAllT"></button></div></div>
       <button class="option" id="lockBtn"><span class="opt-title" data-i18n="lock.title"></span><span class="opt-sub" id="lockSub"></span></button>
       <div class="data-row" id="lockRow" hidden>
         <button class="option" id="lockNow"><span class="opt-title" data-i18n="lock.now"></span></button>

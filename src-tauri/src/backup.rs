@@ -203,6 +203,39 @@ pub(crate) async fn streamer_game(id: &str, now: bool) {
     }
 }
 
+/// What the others see of you (setting "streamerMe": "off" | "name" | "all" – League's "Hide my
+/// name" / "Hide my everything", kept by Riot per account): put on each account at sign-in, and at
+/// once when the setting changes; "off" only takes it off when chosen, never during a game.
+pub(crate) static STREAMER_ME_SEEN: Mutex<Option<String>> = Mutex::new(None);
+pub(crate) async fn streamer_me(id: &str, now: bool) {
+    let want = with(|c| {
+        c.st.settings
+            .get("streamerMe")
+            .and_then(Value::as_str)
+            .unwrap_or("off")
+            .to_string()
+    });
+    if (want == "off" && !now) || game_on() {
+        return;
+    }
+    let key = format!("{id}|{want}");
+    if !now
+        && STREAMER_ME_SEEN
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_deref()
+            == Some(&key)
+    {
+        return;
+    }
+    let Some(has) = riot::anonymity().await else {
+        return;
+    };
+    if has == want || riot::set_anonymity(&want).await {
+        *STREAMER_ME_SEEN.lock().unwrap_or_else(|e| e.into_inner()) = Some(key);
+    }
+}
+
 /// "Appear offline" is gone (Riot's policies allow no way into League's chat). Whoever had it on
 /// is set online once – the first time League is up after the update – and the setting goes.
 pub(crate) async fn undo_offline() {

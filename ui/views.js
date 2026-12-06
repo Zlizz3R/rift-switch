@@ -61,7 +61,7 @@ function showView(v, o = {}) {
     navButtons();
   }
   view = v;
-  if (v === 'tools') { fillClientLang(); if (typeof showAcctTab === 'function') showAcctTab(); }
+  if (v === 'tools') { fillClientLang(); if (typeof loadAcctCards === 'function') loadAcctCards(); }
   openDrawer(false); openSettings(false);
   $('viewPlayer').hidden = v !== 'player';
   $('viewAccounts').hidden = v !== 'accounts';

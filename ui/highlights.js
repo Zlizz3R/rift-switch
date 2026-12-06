@@ -182,12 +182,21 @@ function hlClipLabel(id) {
   if (c.step === 'recording') return t('hl.clipRec', { pct: c.pct || 0 });
   return t(c.step === 'saving' ? 'hl.clipSaving' : 'hl.clipLoading');
 }
+// every clip button: the one in the Highlights list (its text) and the match history's (an icon: its tip)
 function hlClipShow() {
-  for (const b of document.querySelectorAll('#hlPanel [data-hlclip]')) {
-    b.textContent = hlClipLabel(b.dataset.hlclip);
+  for (const b of document.querySelectorAll('[data-hlclip]')) {
+    const id = b.dataset.hlclip;
+    if (b.classList.contains('mh-rpb')) {
+      b.title = hlClipLabel(id) + ' – ' + t('hl.clipT');
+      b.classList.toggle('busy', !!hlClipNow && hlClipNow.id === id);
+    } else b.textContent = hlClipLabel(id);
     b.disabled = !!hlClipNow;
   }
 }
+document.addEventListener('click', e => {
+  const b = e.target.closest('.mh-rpb[data-hlclip]');
+  if (b && !b.disabled) hlClip(b.dataset.hlclip);
+});
 async function hlClip(id) {
   if (hlClipNow) return toast(t('hl.clipBusy'), true);
   const x = hlCfg().done.find(d => d.id === id) || {};
@@ -203,7 +212,9 @@ async function hlClip(id) {
   const follow = [...new Set([c.alias, c.name, p.name].filter(Boolean))];
   hlClipNow = { id, step: 'loading', pct: 0 };
   hlClipShow();
-  const r = await api.clip(id, span.start, span.end, x.rule || '', hlChamp(p.champ), hlDay(g.t || x.at || Date.now()), follow);
+  // the name: the rule that downloaded it, else the multikill of the chain ("Triple Kill")
+  const rule = x.rule || (span.kills >= 2 ? t(HL_MULTI[Math.min(5, span.kills)]) : '');
+  const r = await api.clip(id, span.start, span.end, rule, hlChamp(p.champ), hlDay(g.t || x.at || Date.now()), follow);
   if (!r || !r.ok) {
     hlClipNow = null;
     hlClipShow();

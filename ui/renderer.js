@@ -599,6 +599,12 @@ function openSettings(open) {
 function syncPush() {
   document.querySelector('.body').classList.toggle('pushed', $('drawer').classList.contains('open'));
 }
+// League's "Hide my name" / "Hide my everything": one of three, for every account at sign-in (backup.rs)
+document.querySelectorAll('[data-streamme]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-streamme]').forEach(x => x.classList.toggle('on', x === b));
+  S.settings = { ...S.settings, streamerMe: b.dataset.streamme };
+  api.setSetting('streamerMe', b.dataset.streamme);
+});
 document.querySelectorAll('[data-setting]').forEach(cb => cb.onchange = () => { api.setSetting(cb.dataset.setting, cb.checked); if (cb.dataset.setting === 'matchNotify') checkToasts(); });
 // the match notification is on but Windows shows no notifications at all: say so under it
 async function checkToasts() {
@@ -827,6 +833,7 @@ function renderMain() {
   renderLogin(S.login);
   const st = S.settings || {};
   document.querySelectorAll('[data-setting]').forEach(cb => (cb.checked = !!st[cb.dataset.setting]));
+  document.querySelectorAll('[data-streamme]').forEach(b => b.classList.toggle('on', b.dataset.streamme === (st.streamerMe || 'off')));
   // "stay in the tray" belongs to starting with Windows
   document.querySelector('[data-setting="startMinimized"]').disabled = !st.autostart;
   renderStreamOptions();

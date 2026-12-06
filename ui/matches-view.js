@@ -244,14 +244,57 @@ function rpInner(id, s) {
 function rpPaint(id) {
   const s = rp.st.get(id);
   document.querySelectorAll(`[data-replay="${CSS.escape(id)}"]`).forEach(el => { el.innerHTML = s ? rpInner(id, s) : ''; });
+  document.querySelectorAll(`[data-rprow="${CSS.escape(id)}"]`).forEach(el => { el.innerHTML = rpRowInner(id); });
+}
+
+// ---------- the replay in the folded row: a column of its own at the right, the same place in every
+// row (empty where there is nothing to do) – download, watch, cut a clip (highlights.js hlClip) ----------
+// Only own games of the last 15 days are asked about (League keeps replays of the current patch
+// only), two at a time – a long list doesn't flood the client.
+const RP_ROW_DAYS = 15;
+const RP_DL_ICON = '<svg viewBox="0 0 24 24"><path d="M12 4v10m0 0l-4-4m4 4l4-4M5 19h14"/></svg>';
+const RP_CLIP_ICON = '<svg viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.6"/><circle cx="6" cy="17" r="2.6"/><path d="M8.2 8.4L20 16M8.2 15.6L20 8"/></svg>';
+const rpq = { list: [], n: 0 };
+function rpPump() {
+  while (rpq.n < 2 && rpq.list.length) {
+    const id = rpq.list.shift();
+    rpq.n++;
+    rpAsk(id).finally(() => { rpq.n--; rpPump(); });
+  }
+}
+function rpRowAsk(id) {
+  const s = rp.st.get(id);
+  if (s && (RP_FINAL.includes(s.state) || rpBusy(s) || Date.now() - s.at < 30000)) return;
+  if (!rpq.list.includes(id)) { rpq.list.push(id); rpPump(); }
+}
+function rpRowHtml(g) {
+  const id = String(g.id);
+  const own = (g.owners || []).some(o => S.accounts.some(a => a.puuid === o));
+  if (g.lite || !own || Date.now() - g.t > RP_ROW_DAYS * 864e5) return '<div class="mh-rp"></div>';
+  rpRowAsk(id);
+  return `<div class="mh-rp" data-rprow="${esc(id)}">${rpRowInner(id)}</div>`;
+}
+function rpRowInner(id) {
+  const s = rp.st.get(id);
+  if (!s) return '';
+  const b = (act, icon, tip, cls = '') => `<button type="button" class="mh-rpb${cls}" data-rpact="${act}" data-rpid="${esc(id)}" title="${esc(tip)}">${icon}</button>`;
+  if (s.state === 'watch') {
+    const busy = typeof hlClipNow !== 'undefined' && hlClipNow;
+    const clip = typeof hlClip === 'function'
+      ? `<button type="button" class="mh-rpb${busy && hlClipNow.id === id ? ' busy' : ''}" data-hlclip="${esc(id)}" title="${esc(hlClipLabel(id) + ' – ' + t('hl.clipT'))}"${busy ? ' disabled' : ''}>${RP_CLIP_ICON}</button>` : '';
+    return b('watch', RP_ICON, t('rp.watch'), ' gold') + clip;
+  }
+  if (['download', 'retry', 'error'].includes(s.state)) return b('download', RP_DL_ICON, t('rp.download'));
+  if (rpBusy(s)) return `<span class="mh-rpb prog" style="--p:${Math.round(s.progress || 0)}" title="${esc(t('rp.downloading', { p: Math.round(s.progress || 0) }))}"></span>`;
+  return '';
 }
 // action: 'state' (also while downloading, every 1.5 s) or 'download'
 function rpAsk(id, action = 'state') {
   const key = id + '|' + action;
-  if (rp.asking.has(key)) return;
+  if (rp.asking.has(key)) return Promise.resolve();
   rp.asking.add(key);
   clearTimeout(rp.timer.get(id));
-  api.replay(id, action).then(r => {
+  return api.replay(id, action).then(r => {
     rp.asking.delete(key);
     if (!r || !r.state) return;
     const before = rp.st.get(id) || {};
@@ -261,7 +304,7 @@ function rpAsk(id, action = 'state') {
     rp.st.set(id, s);
     rpPaint(id);
     // still on its way: ask again while the game is open
-    if (rpBusy(s) && document.querySelector(`[data-replay="${CSS.escape(id)}"]`)) rp.timer.set(id, setTimeout(() => rpAsk(id), 1500));
+    if (rpBusy(s) && document.querySelector(`[data-replay="${CSS.escape(id)}"], [data-rprow="${CSS.escape(id)}"]`)) rp.timer.set(id, setTimeout(() => rpAsk(id), 1500));
   }, () => rp.asking.delete(key));
 }
 document.addEventListener('click', e => {
@@ -860,6 +903,7 @@ function gameRow(g, as) {
       <div class="mh-badges">${mhPlaceChip(g, me)}${me.place ? `<span class="mh-badge place p${me.place}">${t('mh.place', { n: me.place })}</span>` : ''}${MULTI[me.multi] ? `<span class="mh-badge">${t(MULTI[me.multi])}</span>` : ''}</div>
     </div>
     <div class="mh-teams">${teamsTable(g, mine)}</div>
+    ${rpRowHtml(g)}
     ${mh.open.has(String(g.id)) && !g.lite ? detailsHtml(g, as, mine) : ''}
   </div>`;
 }

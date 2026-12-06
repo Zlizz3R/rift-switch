@@ -25,6 +25,11 @@
         "The Tools page draws the game settings at once with “Loading …” instead of an empty gap; the Overview tab “Mastery” is called “Mastery & play time”.",
         "Highlights (Settings): “Open replay folder” and “Open highlights folder” – both as set in League (Settings → In-Game → Replays), with their paths shown; remembered for when League is closed.",
         "Highlights: “Cut clip” next to each downloaded replay – League plays the replay and films your longest kill chain (8 s before the first kill to 4 s after the last, the camera on your champion) into its Highlights folder, named like “Rift Switch – Penta Kill – Jinx – 2026-12-06.webm”. The replay window is open for about a minute and closes by itself; never during a game. The first time, League's Replay API is switched on in its game.cfg.",
+        "Match history: a column of its own at the right of every row for the replay – download (with its progress), watch, and cut a clip (the longest kill chain, named after its multikill). The same place in every row; games older than 15 days leave it empty (League keeps replays of the current patch only).",
+        "Tools: game settings and item sets are two cards side by side (no tabs any more). The buttons name the account League is open on: “Apply to …”, “Override with …'s settings”, “Save …'s settings”, “Take all from …”.",
+        "Streamer mode, all three of League's levels: besides hiding the other players' names, now what others see of you – everything, “Hide my name” or “Hide my everything”. Set on every account you log in with.",
+        "Score window: all traits of the game, not just six.",
+        "Highlights: “Open highlights folder” makes the folder when League hasn't yet.",
       ],
       de: [
         "Matchverlauf: die LP, die du in jedem Ranked-Spiel gewonnen oder verloren hast, links neben dem Champion – so, wie der Endbildschirm von League sie angezeigt hat (gemerkt, sobald der Client sie meldet); bei älteren Spielen aus den Rängen, die Rift Switch davor und danach gespeichert hat. Fehlt, wo das nicht sicher ist (z. B. lief Rift Switch zwischen zwei Spielen nicht).",
@@ -47,6 +52,11 @@
         "Die Tools-Seite zeigt die Spieleinstellungen sofort mit „Lädt …“ statt einer leeren Lücke; der Übersichts-Tab „Mastery“ heißt jetzt „Mastery & Spielzeit“.",
         "Highlights (Einstellungen): „Replay-Ordner öffnen“ und „Highlights-Ordner öffnen“ – beide wie in League eingestellt (Einstellungen → Im Spiel → Replays), mit ihrem Pfad; gemerkt für geschlossenes League.",
         "Highlights: „Clip schneiden“ neben jedem geladenen Replay – League spielt das Replay ab und filmt deine längste Kill-Serie (8 s vor dem ersten bis 4 s nach dem letzten Kill, die Kamera auf deinem Champion) in seinen Highlights-Ordner, benannt wie „Rift Switch – Penta Kill – Jinx – 2026-12-06.webm“. Das Replay-Fenster ist etwa eine Minute offen und schließt sich von selbst; nie während eines Spiels. Beim ersten Mal wird die Replay-Schnittstelle von League in seiner game.cfg eingeschaltet.",
+        "Spielverlauf: eine eigene Spalte rechts in jeder Zeile für das Replay – herunterladen (mit Fortschritt), ansehen und Clip schneiden (die längste Kill-Serie, benannt nach ihrem Multikill). In jeder Zeile an derselben Stelle; Spiele älter als 15 Tage lassen sie leer (League behält Replays nur vom aktuellen Patch).",
+        "Werkzeuge: Spieleinstellungen und Item-Sets sind zwei Kacheln nebeneinander (keine Tabs mehr). Die Knöpfe nennen den Account, auf dem League offen ist: „Auf … anwenden“, „Mit den Einstellungen von … überschreiben“, „Einstellungen von … speichern“, „Alle von … übernehmen“.",
+        "Streamer-Modus mit allen drei Stufen von League: neben „Namen der anderen verbergen“ jetzt auch, was andere von dir sehen – alles, „Namen verbergen“ oder „Alles verbergen“. Gilt für jeden Account, mit dem du dich einloggst.",
+        "Score-Fenster: alle Eigenschaften des Spiels, nicht nur sechs.",
+        "Highlights: „Highlights-Ordner öffnen“ legt den Ordner an, wenn League das noch nicht getan hat.",
       ],
     },
     {

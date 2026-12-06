@@ -46,6 +46,9 @@ test('game settings: profiles with their parts and differences, the profile at s
 test('game settings: put a profile on, change its parts, set the profile at sign-in, restore a backup', () =>
   withApp({ replies: { gs: gsReply(DATA) } }, async (app) => {
     await app.click('#navTools');
+    assert.equal(app.$('#gsBox [data-gsid="p2"] [data-gs="apply"]').textContent, 'Apply to Player1');
+    assert.equal(app.$('#gsBox [data-gsid="p2"] [data-gs="update"]').textContent, "Override with Player1's settings");
+    assert.equal(app.$('#gsBox [data-gs="save"]').textContent, "Save Player1's settings");
     await app.click('#gsBox [data-gsid="p2"] [data-gs="apply"]');
     assert.deepEqual(lastCall(app, 'gs').args, ['apply', 'p2']);
     await app.click('#gsBox [data-gsid="p2"] [data-gspart="sound"]');

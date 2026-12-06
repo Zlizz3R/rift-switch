@@ -10,6 +10,8 @@ let gs = { data: null, busy: false, live: null, ask: 0, held: false };
 
 const gsAcc = id => S.accounts.find(a => a.puuid === id);
 const gsAccName = id => { const a = gsAcc(id); return a ? fullName(a) : t('gs.unknownAcc'); };
+// on a button: the name alone (the streamer alias while that is on)
+const gsAccShort = id => { const a = gsAcc(id); return a ? dispName(a) : t('gs.unknownAcc'); };
 const gsWhen = ts => new Date(ts).toLocaleString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 // only the newest answer is drawn: 'get' reads League's settings and can take a moment, an older
@@ -40,8 +42,8 @@ function gsProfileHtml(p, me) {
     <div class="fine">${esc(t('gs.from', { acc: gsAccName(p.from), date: gsWhen(p.at) }))}</div>
     <div class="gs-parts">${parts}</div>
     <div class="gs-acts">
-      <button class="btn small gold" data-gs="apply"${dis} title="${esc(t('gs.applyT'))}">${esc(t('gs.apply'))}</button>
-      <button class="btn small" data-gs="update"${dis} title="${esc(t('gs.updateT'))}">${esc(t('gs.update'))}</button>
+      <button class="btn small gold" data-gs="apply"${dis} title="${esc(t('gs.applyT'))}">${esc(me ? t('gs.applyTo', { acc: gsAccShort(me) }) : t('gs.apply'))}</button>
+      <button class="btn small" data-gs="update"${dis} title="${esc(t('gs.updateT'))}">${esc(me ? t('gs.updateFrom', { acc: gsAccShort(me) }) : t('gs.update'))}</button>
       <button class="btn small" data-gs="delete">${esc(t('common.delete'))}</button>
     </div></div>`;
 }
@@ -89,7 +91,7 @@ function renderGs() {
     ${gsStatus(d)}
     <div class="gs-cols">
       <div class="gs-col">
-        <div class="gs-h"><h3>${esc(t('gs.profiles'))}</h3><button class="btn small gold" data-gs="save"${d.me ? '' : ' disabled'}>${esc(t('gs.save'))}</button></div>
+        <div class="gs-h"><h3>${esc(t('gs.profiles'))}</h3><button class="btn small gold" data-gs="save"${d.me ? '' : ' disabled'}>${esc(d.me ? t('gs.saveFrom', { acc: gsAccShort(d.me) }) : t('gs.save'))}</button></div>
         ${d.profiles.length ? d.profiles.map(p => gsProfileHtml(p, d.me)).join('') : `<p class="fine">${esc(t('gs.noProfiles'))}</p>`}
       </div>
       <div class="gs-col">

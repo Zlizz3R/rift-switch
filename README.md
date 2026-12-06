@@ -308,7 +308,7 @@ want a second opinion.
   profile for every account – set there, it goes onto all of them – then per account *off* for shared accounts, or another one). A profile carries the
   parts you pick. Before anything is written the account's own settings are kept – its first backup, the
   original, always stays – and every backup comes back with one click (`game-settings.json`).
-- **Item sets for every account** (Tools, the tab next to the game settings) – the item sets of the account League
+- **Item sets for every account** (Tools, the card next to the game settings) – the item sets of the account League
   is open on go into a shared list (all or one by one), and every account gets them when it signs in, or by a click.
   An account's own sets stay; single accounts can be left out; each account's own list before the first change is
   kept and comes back with one click. A set taken out of the list goes off the accounts that got it from here
@@ -321,10 +321,13 @@ want a second opinion.
   kill to 4 s after the last) through its Replay API into its Highlights folder, named like
   `Rift Switch – Penta Kill – Jinx – 2026-12-06.webm`; the replay window closes by itself. Not during a game. It
   needs `EnableReplayApi=1` in League's `Config\game.cfg`, which is set the first time (a read-only file stays so).
+  The match history has the same in a column of its own at the right of every row (games of the last 15 days):
+  download, watch, cut a clip.
 - **Keyboard** – Ctrl+F search, Ctrl+1…6 pages (Ctrl+5: the match history), Ctrl+N add (Ctrl+Shift+N many), arrow keys + Enter to log in,
   E note, P the account's Overview, Del remove, Ctrl+A pick all – `?` shows them all.
 - **Auto-accept** and **full screen** in the title bar, **streamer mode** – in the app (hide names, ranks … – you choose) and **in the
-  game** (League's own "Hide player names" for every account you log in with), system / light / dark,
+  game** – League's own three levels, for every account you log in with: hide the other players' names, and what
+  others see of you (everything, "Hide my name", "Hide my everything"; `/lol-summoner-profiles/v1/pco/privacy`), system / light / dark,
   interface size, app lock with a password (and Windows Hello to show a saved password).
 - **Export / import** – without logins (a safe backup), or with logins encrypted by a password of their own
   (scrypt + AES-256). Riot Client sign-ins, the app password and the match history are never in the file.

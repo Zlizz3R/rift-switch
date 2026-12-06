@@ -257,6 +257,32 @@ pub async fn hide_names() -> Option<bool> {
     let s = lcu("/lol-game-settings/v1/game-settings", 4000, "GET").await?;
     s["HUD"]["HidePlayerNames"].as_bool()
 }
+/// League's own anonymity for the others ("Hide my name" / "Hide my everything", League's settings →
+/// General → System; Riot keeps it per account): "off" | "name" | "all". The client stores it as
+/// { anonymityEnabled, nameOnlyAnonymityEnabled }: name = both on, everything = the first alone.
+pub fn anonymity_level(v: &Value) -> &'static str {
+    match (
+        v["anonymityEnabled"].as_bool() == Some(true),
+        v["nameOnlyAnonymityEnabled"].as_bool() == Some(true),
+    ) {
+        (true, true) => "name",
+        (true, false) => "all",
+        _ => "off",
+    }
+}
+pub async fn anonymity() -> Option<&'static str> {
+    get("/lol-summoner-profiles/v1/get-privacy-view")
+        .await
+        .filter(Value::is_object)
+        .map(|v| anonymity_level(&v))
+}
+pub async fn set_anonymity(level: &str) -> bool {
+    let body =
+        json!({ "anonymityEnabled": level != "off", "nameOnlyAnonymityEnabled": level == "name" });
+    lcu_json("/lol-summoner-profiles/v1/pco/privacy", "POST", &body)
+        .await
+        .is_some()
+}
 pub async fn set_hide_names(on: bool) -> bool {
     lcu_json(
         "/lol-game-settings/v1/game-settings",
@@ -2440,6 +2466,16 @@ mod tests {
         assert_eq!(set_client_language("de_DE", true)["why"], "leagueOpen");
     }
 
+    #[test]
+    fn anonymity_levels_as_the_client_keeps_them() {
+        let l = |a, n| {
+            anonymity_level(&json!({ "anonymityEnabled": a, "nameOnlyAnonymityEnabled": n }))
+        };
+        assert_eq!(l(false, false), "off");
+        assert_eq!(l(true, true), "name");
+        assert_eq!(l(true, false), "all");
+        assert_eq!(anonymity_level(&json!({})), "off");
+    }
     #[test]
     fn replay_state_in_short() {
         let s = |v: Value| replay_state(&v);

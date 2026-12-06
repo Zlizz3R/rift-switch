@@ -1470,3 +1470,24 @@ test('tiles: the Quick-Switch mark says ready, old or not ready – next to the 
     assert.deepEqual(app.errors.map(String), []);
   } finally { app.close(); }
 });
+
+test('match history: the replay in a column of its own – download, then watch and cut a clip; older games leave it empty', () => {
+  const states = { 1: { state: 'download' }, 2: { state: 'watch' }, 400: { state: 'incompatible' } };
+  const games = [game(1), game(2), game(400)];
+  return withApp({ replies: { ...mhReplies(games), replay: (id, act) => (act === 'download' ? { state: 'downloading', progress: 10 } : states[id] || { state: 'incompatible' }), clip: { ok: true } } }, async (app) => {
+    await app.openMatches();
+    await new Promise((r) => setTimeout(r, 50));
+    await app.settle();
+    const col = (id) => app.$(`.mh-row[data-gid="${id}"] .mh-rp`);
+    assert.equal(app.$$('.mh-row .mh-rp').length, 3, 'every row has the column');
+    assert.ok(col(1).querySelector('[data-rpact="download"]'));
+    assert.ok(col(2).querySelector('[data-rpact="watch"]') && col(2).querySelector('[data-hlclip="2"]'));
+    assert.equal(col(400).innerHTML, '', 'a game of 400 hours ago is not even asked');
+    assert.ok(!app.called('replay').some((c) => c.args[0] === '400'));
+    // downloading: no row opens, the progress shows
+    await app.click(col(1).querySelector('[data-rpact="download"]'));
+    assert.ok(!app.$('.mh-row[data-gid="1"]').classList.contains('open'));
+    assert.ok(app.called('replay').some((c) => c.args[0] === '1' && c.args[1] === 'download'));
+    assert.ok(col(1).querySelector('.mh-rpb.prog'));
+  });
+});

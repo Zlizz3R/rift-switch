@@ -443,6 +443,9 @@ h1 span[data-i18n] { font-size: inherit; color: inherit; font-weight: inherit; m
 .stream-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; padding: 8px 10px 10px; margin: -2px 0 4px;
   border-radius: 11px; border: 1px solid var(--line); background: rgba(0,0,0,.18); transition: opacity .15s; }
 .stream-opts .te-g { grid-column: 1 / -1; margin: 2px 0 2px; }
+.stream-me { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 8px 0; }
+.stream-me > span { display: flex; flex-direction: column; gap: 2px; min-width: 220px; flex: 1; }
+.stream-me small { color: var(--muted); font-size: 12px; }
 .stream-opts .te-opt { font-size: 12px; padding: 5px 6px; }
 .stream-opts.off { opacity: .45; }
 .stream-hidden { width: 100%; margin-top: 10px; padding: 12px 8px; border-radius: 9px; background: rgba(0,0,0,.22);
@@ -581,7 +584,8 @@ h1 { white-space: nowrap; }
 /* game settings for every account (Tools) */
 .gs-box { margin-top: 18px; padding: 16px 18px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); }
 .acct-pane.busy { opacity: .6; pointer-events: none; }
-.acct-tabs { margin-bottom: 12px; }
+.acct-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 18px; margin-top: 18px; align-items: start; }
+.acct-cards > .gs-box { margin-top: 0; min-width: 0; }
 .lc-head .ux-fix { margin-left: auto; color: var(--muted); }
 .lc-head .ux-fix:hover { color: var(--gold2); }
 .is-list { display: flex; flex-direction: column; gap: 4px; }
@@ -738,7 +742,7 @@ body.locked #passBox { background: var(--bg); }
 .seg button.on { background: var(--panel2); color: var(--gold2); }
 #mhList { display: flex; flex-direction: column; gap: 8px; padding-bottom: 20px; }
 .mh-empty { color: var(--muted); padding: 30px 0; text-align: center; }
-.mh-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) minmax(0, 380px); gap: 14px; align-items: center;
+.mh-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) minmax(0, 380px) 30px; gap: 14px; align-items: center;
   padding: 10px 12px 10px 14px; border-radius: 10px; border-left: 4px solid #5383e8; background: rgba(83,131,232,.10); }
 .mh-row.loss { border-left-color: #e84057; background: rgba(232,64,87,.10); }
 .mh-row.remake { border-left-color: #6b7489; background: rgba(107,116,137,.10); }
@@ -785,7 +789,7 @@ body.locked #passBox { background: var(--bg); }
 /* the role quest's item: its own slot after the trinket, with a gold ring */
 .mh-it.rq, .pg-it.rq { margin-left: 4px; box-shadow: 0 0 0 1px rgba(200,170,110,.7); }
 .mh-badge { margin-left: 8px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: #e84057; color: #fff; }
-@media (max-width: 900px) { .mh-row { grid-template-columns: 86px minmax(0, 1fr); } .mh-teams { grid-column: 1 / -1; } }
+@media (max-width: 900px) { .mh-row { grid-template-columns: 86px minmax(0, 1fr) 30px; } .mh-teams { grid-column: 1 / -1; grid-row: 2; } .mh-rp { grid-column: 3; grid-row: 1; } }
 
 /* server of the account, small in the top left corner */
 .srv { position: absolute; top: 11px; left: 12px; font-size: 9.5px; font-weight: 700; letter-spacing: .6px;
@@ -938,7 +942,7 @@ body.locked #passBox { background: var(--bg); }
 /* wide: both queues written out, and the table takes all the room the row has */
 @container (min-width: 1650px) {
   /* the table keeps its natural width; the game itself (champion, KDA, stats, items) spreads over the rest */
-  .mh-row { grid-template-columns: 96px minmax(0, 1fr) auto; }
+  .mh-row { grid-template-columns: 96px minmax(0, 1fr) auto 30px; }
   /* fixed places: the game's figures take the room left, then items, augments and badges in columns
      of their own width – the same spot in every row, with or without augments */
   .mh-main { display: grid; grid-template-columns: minmax(max-content, 1fr) 198px 150px 130px; align-items: center; column-gap: 20px; }
@@ -1336,6 +1340,18 @@ h3 .help-btn { width: 17px; height: 17px; font-size: 10px; vertical-align: 1px; 
 .mh-chev { position: absolute; right: 10px; top: 38px; width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2; transition: transform .15s, stroke .15s; }
 .mh-row:hover .mh-chev { stroke: var(--text); }
 .mh-row.open .mh-chev { transform: rotate(180deg); }
+/* the replay: a column of its own at the right of every row (empty when there is nothing to do) */
+.mh-rp { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 30px; align-self: stretch; }
+.mh-rpb { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--line);
+  background: rgba(0,0,0,.25); color: var(--muted); cursor: pointer; transition: color .15s, border-color .15s, background .15s; }
+.mh-rpb svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mh-rpb[data-rpact="watch"] svg { fill: currentColor; stroke: none; }
+.mh-rpb:hover:not(:disabled) { color: var(--text); border-color: var(--gold); }
+.mh-rpb.gold { color: var(--gold); border-color: rgba(200,170,110,.5); }
+.mh-rpb:disabled { opacity: .45; cursor: default; }
+.mh-rpb.busy { opacity: 1; color: var(--gold); border-color: var(--gold); animation: pulse .9s ease-in-out infinite alternate; }
+.mh-rpb.prog { cursor: default; background: conic-gradient(var(--gold) calc(var(--p) * 1%), rgba(255,255,255,.08) 0); border: none;
+  -webkit-mask: radial-gradient(circle, transparent 9px, #000 10px); mask: radial-gradient(circle, transparent 9px, #000 10px); }
 
 .h-pick .h-guess { position: absolute; right: -4px; top: -4px; width: 15px; height: 15px; border-radius: 50%; background: var(--gold); color: #1a1408;
   font: 700 10px/15px inherit; font-style: normal; text-align: center; }

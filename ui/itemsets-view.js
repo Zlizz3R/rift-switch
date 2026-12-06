@@ -4,14 +4,10 @@
 // The background part: src-tauri/src/itemsets.rs (call 'is').
 let iss = { data: null, busy: false, live: null, ask: 0 };
 
-// the tab of "For every account" shown: game settings or item sets (kept)
-const acctTab = () => (localStorage.getItem('rs.acctTab') === 'is' ? 'is' : 'gs');
-function showAcctTab(k = acctTab()) {
-  try { localStorage.setItem('rs.acctTab', k); } catch { /* full */ }
-  document.querySelectorAll('[data-acctab]').forEach(b => b.classList.toggle('on', b.dataset.acctab === k));
-  $('gsBox').hidden = k !== 'gs';
-  $('isBox').hidden = k !== 'is';
-  if (k === 'is') loadIs(); else if (typeof loadGs === 'function') loadGs();
+// Tools shows both cards side by side (one under the other in a narrow window): game settings, item sets
+function loadAcctCards() {
+  if (typeof loadGs === 'function') loadGs();
+  loadIs();
 }
 
 async function loadIs() {
@@ -58,7 +54,7 @@ function renderIs() {
   const dis = d.me ? '' : ' disabled';
   box.innerHTML = head + status + `<div class="gs-cols">
     <div class="gs-col">
-      <div class="gs-h"><h3>${esc(t('is.shared'))}</h3><button class="btn small gold" data-is="takeAll"${dis} title="${esc(t('is.takeAllT'))}">${esc(t('is.takeAll'))}</button></div>
+      <div class="gs-h"><h3>${esc(t('is.shared'))}</h3><button class="btn small gold" data-is="takeAll"${dis} title="${esc(t('is.takeAllT'))}">${esc(d.me ? t('is.takeAllFrom', { acc: gsAccShort(d.me) }) : t('is.takeAll'))}</button></div>
       <div class="is-list">${shared}</div>
       ${own}
     </div>
@@ -83,8 +79,6 @@ async function isDo(fn) {
 const isFail = r => toast(t(r && r.why ? 'is.why.' + r.why : 'is.failed'), true);
 
 document.addEventListener('click', async e => {
-  const tab = e.target.closest('[data-acctab]');
-  if (tab) return showAcctTab(tab.dataset.acctab);
   const b = e.target.closest('#isBox [data-is]');
   if (!b || b.disabled || !iss.data) return;
   const act = b.dataset.is;
@@ -124,8 +118,8 @@ document.addEventListener('change', e => {
 });
 // a sign-in, a game starting or ending: what can be done changes
 api.onState(s => {
-  if (view !== 'tools' || acctTab() !== 'is' || iss.busy) return;
+  if (view !== 'tools' || iss.busy) return;
   const now = (s.live && s.live.puuid) + '|' + (s.live && s.live.phase);
   if (now !== iss.live) loadIs();
 });
-api.onIsChanged(() => { if (view === 'tools' && acctTab() === 'is') loadIs(); });
+api.onIsChanged(() => { if (view === 'tools') loadIs(); });
