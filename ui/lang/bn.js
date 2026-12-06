@@ -1294,6 +1294,16 @@
     'split.days': "আর {n} দিন",
     'split.lastDay': "শেষ দিন",
     'split.title': "র‍্যাঙ্কড স্প্লিট শেষ হবে {date} – League ক্লায়েন্ট অনুযায়ী। পুরস্কার তখনকার র‍্যাঙ্ক অনুযায়ী।",
+    'pn.add': "নোট",
+    'pn.title': "{name}-কে নিয়ে আপনার নোট",
+    'pn.private': "শুধু আপনিই দেখবেন – এটি এই PC-তেই থাকে এবং এই খেলোয়াড়ের সাথে আবার দেখা হলে দেখায় (Live, লবি, চ্যাম্পিয়ন সিলেক্ট, প্লেয়ার পেজ)।",
+    'pn.ph': "যা মনে রাখতে চান – “চ্যাটে ফ্লেম করে”, “ভালো জাঙ্গলার”, “Sam-এর সাথে ডুও” …",
+    'pn.tone.good': "ভালো",
+    'pn.tone.bad': "খারাপ",
+    'pn.tone.none': "চিহ্ন ছাড়া",
+    'pn.lineT': "আপনার নোট ({date}) – বদলাতে ক্লিক করুন",
+    'pn.editT': "নোট বদলাতে বা মুছতে ক্লিক করুন",
+    'pn.yours': "আপনার নোট · {date}",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).bn = L;

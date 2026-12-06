@@ -542,9 +542,9 @@ function byLivePos(list) {
 function playerRow(p) {
   return `<div class="p-row${p.puuid && liveData && p.puuid === liveData.me ? ' me' : ''}">
     ${p.championId ? `<img class="ch" src="${champIcon(p.championId)}" alt="">` : p.iconId != null ? `<img class="ch round" src="${iconUrl(p.iconId)}" alt="">` : '<span class="ch"></span>'}
-    <div class="p-name"${p.puuid ? ` data-player="${esc(JSON.stringify({ puuid: p.puuid, gameName: p.gameName, tagLine: p.tagLine }))}" title="${esc(t('pl.open'))}"` : ''}><b>${esc(p.gameName || '?')}</b><small>${p.tagLine ? '#' + esc(p.tagLine) : ''}${livePosName(p) ? ' · ' + esc(livePosName(p)) : ''}</small></div>
+    <div class="p-name"${p.puuid ? ` data-player="${esc(JSON.stringify({ puuid: p.puuid, gameName: p.gameName, tagLine: p.tagLine }))}" title="${esc(t('pl.open'))}"` : ''}><b>${esc(p.gameName || '?')}</b><small>${p.tagLine ? '#' + esc(p.tagLine) : ''}${livePosName(p) ? ' · ' + esc(livePosName(p)) : ''}</small>${pnoteLine(p, 'inline')}</div>
     <div class="p-ranks">${queueRank('Solo/Duo', p.solo)}${queueRank('Flex', p.flex)}</div>
-    ${p.gameName ? `<button class="chip" data-opgg="${esc(p.gameName + '#' + p.tagLine)}">op.gg</button>` : ''}
+    ${pnoteAddBtn(p, true)}${p.gameName ? `<button class="chip" data-opgg="${esc(p.gameName + '#' + p.tagLine)}">op.gg</button>` : ''}
   </div>`;
 }
 // the own accounts that matter on the Live page: the signed-in one and any in the lobby, champion

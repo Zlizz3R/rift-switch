@@ -1295,6 +1295,16 @@
     'split.days': "{n} दिन बाकी",
     'split.lastDay': "आखिरी दिन",
     'split.title': "रैंक्ड स्प्लिट {date} को खत्म होता है – League क्लाइंट के अनुसार। इनाम तब की आपकी रैंक पर मिलते हैं।",
+    'pn.add': "नोट",
+    'pn.title': "{name} पर आपका नोट",
+    'pn.private': "सिर्फ़ आप इसे देखते हैं – यह इसी PC पर रहता है और जब भी आप इस खिलाड़ी से फिर मिलें, दिखता है (Live, लॉबी, चैंपियन सेलेक्ट, प्लेयर पेज)।",
+    'pn.ph': "जो भी याद रखना हो – “चैट में फ़्लेम करता है”, “अच्छा जंगलर”, “Sam के साथ डुओ” …",
+    'pn.tone.good': "अच्छा",
+    'pn.tone.bad': "खराब",
+    'pn.tone.none': "बिना निशान",
+    'pn.lineT': "आपका नोट ({date}) – बदलने के लिए क्लिक करें",
+    'pn.editT': "अपना नोट बदलने या हटाने के लिए क्लिक करें",
+    'pn.yours': "आपका नोट · {date}",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).hi = L;

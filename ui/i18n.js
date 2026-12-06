@@ -1343,6 +1343,16 @@
     'split.days': "{n} days left",
     'split.lastDay': "last day",
     'split.title': "The ranked split ends on {date} – League's client says so. Rewards go by your rank then.",
+    'pn.add': "Note",
+    'pn.title': "Your note on {name}",
+    'pn.private': "Only you see it – it stays on this PC and shows up whenever you meet this player again (Live, lobby, champion select, player page).",
+    'pn.ph': "Anything you want to remember – “flames in chat”, “strong jungler”, “duo with Sam” …",
+    'pn.tone.good': "Good",
+    'pn.tone.bad': "Bad",
+    'pn.tone.none': "No mark",
+    'pn.lineT': "Your note ({date}) – click to change it",
+    'pn.editT': "Click to change or delete your note",
+    'pn.yours': "Your note · {date}",
   };
 
   const de = {
@@ -2669,6 +2679,16 @@
     'split.days': "noch {n} Tage",
     'split.lastDay': "letzter Tag",
     'split.title': "Der Ranked-Split endet am {date} – so sagt es der League-Client. Die Belohnungen richten sich nach deinem Rang zu diesem Zeitpunkt.",
+    'pn.add': "Notiz",
+    'pn.title': "Deine Notiz zu {name}",
+    'pn.private': "Nur du siehst sie – sie bleibt auf diesem PC und erscheint, sobald du diesen Spieler wieder triffst (Live, Lobby, Championauswahl, Spielerseite).",
+    'pn.ph': "Alles, was du dir merken willst – „flamet im Chat“, „starker Jungler“, „Duo mit Sam“ …",
+    'pn.tone.good': "Gut",
+    'pn.tone.bad': "Schlecht",
+    'pn.tone.none': "Ohne Markierung",
+    'pn.lineT': "Deine Notiz ({date}) – klick, um sie zu ändern",
+    'pn.editT': "Klick, um deine Notiz zu ändern oder zu löschen",
+    'pn.yours': "Deine Notiz · {date}",
   };
 
   // further languages: one file each in src/lang/ (missing keys fall back to English)

@@ -884,6 +884,9 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
             }
             Value::Null
         }
+        // your own notes on other players (only on this PC)
+        "pnotes" => pnotes::all(),
+        "pnote-set" => pnotes::set(&s(0), &a(1)),
         // the game settings of every account (Tools): profiles, backups, the profile at sign-in
         "gs" => gamecfg::command(&s(0), args.get(1..).unwrap_or(&[])).await,
         "data-export" => do_export(a(0), a(1)).await,

@@ -210,6 +210,8 @@ const shim = `<script>
     switch (ch) {
       case 'get-state': return D.state;
       case 'gs': return args[0] === 'get' ? D.gs : { ok: true };
+      case 'pnotes': return { e3: { t: 'Roams bot after level 6 – ward the river', tone: 'bad', at: Date.now() - 86400000 * 3, n: 'Shadow Step#EUW' },
+        a2: { t: 'Great jungler, plays for mid', tone: 'good', at: Date.now() - 86400000 * 12, n: 'Jungle Diff#EUW' } };
       case 'dashboard': return D.dashboard;
       case 'collections': return D.collections;
       case 'masteries': return D.masteries;

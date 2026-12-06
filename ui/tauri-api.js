@@ -75,6 +75,8 @@
     revealPass: (puuid, pass) => call('reveal-pass', puuid, pass == null ? null : pass),
     lock: (what, pass, oldPass) => call('lock', what, pass, oldPass),
     gs: (action, ...args) => call('gs', action, ...args),
+    pnotes: () => call('pnotes'),
+    setPnote: (puuid, note) => call('pnote-set', puuid, note),
     onState: on('state'),
     onMatchesChanged: fn => T.event.listen('matches-changed', e => fn(e && e.payload)),
     onScoutChanged: fn => T.event.listen('scout-changed', e => fn(e && e.payload)),

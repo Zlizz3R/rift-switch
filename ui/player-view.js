@@ -149,7 +149,7 @@ function renderPlayer() {
   const sub = [info.level ? t('scout.level', { n: info.level }) : '', regionLabel(site.region), own ? t('pl.own') : ''].filter(Boolean).map(esc).join(' · ');
   $('plHead').innerHTML = sumWho({ icons: info.iconId != null ? [info.iconId] : [], name: site.gameName || '?', tag: site.tagLine, sub,
     ranks: sumRank('Solo/Duo', info.solo) + sumRank('Flex', info.flex) })
-    + `<div class="pl-open"><span class="p-open">${t('p.openWith')}</span>${site.gameName ? SITES.map(([k, n]) => `<button class="chip" data-plsite="${k}">${n}</button>`).join('') : ''}</div>${load}`;
+    + `<div class="pl-open"><span class="p-open">${t('p.openWith')}</span>${site.gameName ? SITES.map(([k, n]) => `<button class="chip" data-plsite="${k}">${n}</button>`).join('') : ''}</div>${own ? '' : pnoteBlock({ puuid: p.puuid, gameName: site.gameName, tagLine: site.tagLine })}${load}`;
   sumArt($('plArt'), sumTopChamp(scoped.length ? scoped : rowsAll));
   $('plTabs').innerHTML = PL_TABS.map(([k, l]) => `<button data-pltab="${k}"${plv.tab === k ? ' class="on"' : ''}>${t(l)}</button>`).join('');
 

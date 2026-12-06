@@ -1295,6 +1295,16 @@
     'split.days': "{n} دن باقی",
     'split.lastDay': "آخری دن",
     'split.title': "رینکڈ اسپلٹ {date} کو ختم ہوتا ہے – League کلائنٹ کے مطابق۔ انعامات اس وقت کے رینک پر ملتے ہیں۔",
+    'pn.add': "نوٹ",
+    'pn.title': "{name} پر آپ کا نوٹ",
+    'pn.private': "صرف آپ اسے دیکھتے ہیں – یہ اسی PC پر رہتا ہے اور جب بھی آپ اس کھلاڑی سے دوبارہ ملیں، دکھتا ہے (Live، لابی، چیمپیئن سلیکٹ، پلیئر پیج)۔",
+    'pn.ph': "جو بھی یاد رکھنا ہو – “چیٹ میں فلیم کرتا ہے”، “اچھا جنگلر”، “Sam کے ساتھ ڈو” …",
+    'pn.tone.good': "اچھا",
+    'pn.tone.bad': "برا",
+    'pn.tone.none': "بغیر نشان",
+    'pn.lineT': "آپ کا نوٹ ({date}) – بدلنے کے لیے کلک کریں",
+    'pn.editT': "اپنا نوٹ بدلنے یا حذف کرنے کے لیے کلک کریں",
+    'pn.yours': "آپ کا نوٹ · {date}",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ur = L;

@@ -15,6 +15,7 @@ mod login;
 mod matches;
 mod menu;
 mod ops;
+mod pnotes;
 mod regions;
 mod riot;
 mod scout;

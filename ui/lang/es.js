@@ -1297,6 +1297,16 @@
     'split.days': "quedan {n} días",
     'split.lastDay': "último día",
     'split.title': "El split clasificatorio termina el {date}, según el cliente de League. Las recompensas dependen de tu rango en ese momento.",
+    'pn.add': "Nota",
+    'pn.title': "Tu nota sobre {name}",
+    'pn.private': "Solo tú la ves: se queda en este PC y aparece cada vez que vuelvas a encontrar a este jugador (Live, sala, selección de campeón, página del jugador).",
+    'pn.ph': "Lo que quieras recordar: «flamea en el chat», «buen jungla», «dúo con Sam» …",
+    'pn.tone.good': "Bien",
+    'pn.tone.bad': "Mal",
+    'pn.tone.none': "Sin marca",
+    'pn.lineT': "Tu nota ({date}): haz clic para cambiarla",
+    'pn.editT': "Haz clic para cambiar o borrar tu nota",
+    'pn.yours': "Tu nota · {date}",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).es = L;

@@ -1294,6 +1294,16 @@
     'split.days': "متبقٍ {n} يوم",
     'split.lastDay': "اليوم الأخير",
     'split.title': "تنتهي مرحلة التصنيف في {date} – بحسب عميل League. وتُمنح المكافآت حسب رتبتك حينها.",
+    'pn.add': "ملاحظة",
+    'pn.title': "ملاحظتك عن {name}",
+    'pn.private': "لا يراها غيرك – تبقى على هذا الحاسوب وتظهر كلما قابلت هذا اللاعب مجددًا (Live، الردهة، اختيار الأبطال، صفحة اللاعب).",
+    'pn.ph': "أي شيء تريد تذكّره – «يشتم في الدردشة»، «غابة قوي»، «ثنائي مع سام» …",
+    'pn.tone.good': "جيد",
+    'pn.tone.bad': "سيئ",
+    'pn.tone.none': "بلا علامة",
+    'pn.lineT': "ملاحظتك ({date}) – انقر لتغييرها",
+    'pn.editT': "انقر لتغيير ملاحظتك أو حذفها",
+    'pn.yours': "ملاحظتك · {date}",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ar = L;

@@ -1293,6 +1293,16 @@
     'split.days': "还剩 {n} 天",
     'split.lastDay': "最后一天",
     'split.title': "排位赛段将于 {date} 结束——来自英雄联盟客户端。奖励按届时的段位发放。",
+    'pn.add': "备注",
+    'pn.title': "你对 {name} 的备注",
+    'pn.private': "只有你能看到——它只保存在这台电脑上，再次遇到这名玩家时就会显示（Live、房间、英雄选择、玩家页面）。",
+    'pn.ph': "任何想记住的事——“聊天喷人”“打野很强”“和 Sam 双排”……",
+    'pn.tone.good': "好",
+    'pn.tone.bad': "差",
+    'pn.tone.none': "无标记",
+    'pn.lineT': "你的备注（{date}）——点击修改",
+    'pn.editT': "点击修改或删除你的备注",
+    'pn.yours': "你的备注 · {date}",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;
