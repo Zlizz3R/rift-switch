@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Rift Switch overlay</title>
+<style>
+  /* see-through: only the box shows, and only while Tab is held (overlay.js) */
+  html, body { margin: 0; background: transparent; overflow: hidden; font-family: "Segoe UI", system-ui, sans-serif; user-select: none; }
+  #box { display: none; margin: 0 auto; width: 280px; padding: 8px 10px; border-radius: 12px; background: rgba(10, 14, 22, .78); border: 1px solid rgba(200, 170, 110, .35); }
+  #box.on { display: block; }
+  .tot { display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 18px; font-weight: 700; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,.08); }
+  .row { display: grid; grid-template-columns: 30px 1fr 30px; align-items: center; gap: 8px; padding: 3px 0; }
+  .row img, .row i { width: 30px; height: 30px; border-radius: 50%; display: block; background: #1b2230; }
+  .gd { display: flex; justify-content: center; align-items: center; gap: 5px; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .up { color: #4aa3ff; } .down { color: #ff5d5d; } .even { color: #9aa3b2; }
+  .arr { font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="box"></div>
+<script src="overlay.js"></script>
+</body>
+</html>

@@ -1513,7 +1513,7 @@
     'bd.none': "Aún no hay partidas guardadas de {name} en {lane}.",
     'bd.sub': "{n} partidas guardadas en {lane}, parche {patches}, últimos {days} días. Valores del campeón, no del enfrentamiento.",
     'bd.runes': "Páginas de runas",
-    'bd.runesT': "La página más jugada de cada una de las dos runas clave más jugadas.",
+    'bd.runesT': "La página más jugada de cada una de las tres runas clave más jugadas. Haz clic en una runa para cambiarla.",
     'bd.pageN': "{pct} % en {n} partidas",
     'bd.import': "Importar al juego",
     'bd.importT': "Pone esta página en League como «RS: …» (se reutiliza la página de Rift Switch). Los fragmentos son los de tu página actual.",
@@ -1538,6 +1538,9 @@
     'is.statsPut': "Set de objetos de las partidas guardadas puesto en la cuenta.",
     'is.why.noData': "No hay suficientes partidas guardadas de este campeón en esta línea.",
     'help.builds': "## Qué muestra\nLo que dicen las partidas guardadas sobre tu campeón en tu línea: cada partida de los últimos 90 días en tu PC. Son valores del campeón, no del enfrentamiento.\n## Páginas de runas\nLas dos runas clave más jugadas, cada una con su página completa más jugada. «Importar al juego» pone la página en League como «RS: …», solo con tu clic. Se mantienen los fragmentos de tu página actual.\n## Botas y objetos\nDel inventario al final de la partida, mejor tasa de victoria primero. League no da el orden de compra.\n## Set de objetos\n«Crear como set de objetos» pone estos objetos en la cuenta conectada. Con la casilla marcada se hace solo al fijar un campeón.",
+    'bd.incompleteT': "Elige primero una runa en cada fila (dos en el segundo árbol).",
+    'set.tabOverlay': "Overlay de oro al mantener Tab",
+    'set.tabOverlayT': "En partida, mantener Tab muestra una caja arriba: la diferencia de oro de cada pareja de línea y de los equipos, calculada por el valor de los objetos. Azul: tu lado tiene más, rojo: el rival. Requiere League en modo sin bordes o ventana.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).es = L;

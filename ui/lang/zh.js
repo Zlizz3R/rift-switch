@@ -1509,7 +1509,7 @@
     'bd.none': "还没有 {name} 在 {lane} 的已保存对局。",
     'bd.sub': "{lane} 共 {n} 场已保存对局，版本 {patches}，最近 {days} 天。英雄整体数据，非对位数据。",
     'bd.runes': "符文页",
-    'bd.runesT': "两个最常用基石符文各自最常用的符文页。",
+    'bd.runesT': "三个最常用基石符文各自最常用的符文页。点击符文即可更改。",
     'bd.pageN': "{n} 场 {pct} %",
     'bd.import': "导入游戏",
     'bd.importT': "将此页以“RS: …”放入 League（复用 Rift Switch 自己的页）。属性碎片保留你当前页的。",
@@ -1534,6 +1534,9 @@
     'is.statsPut': "已将根据已保存对局生成的装备方案放到账号。",
     'is.why.noData': "该英雄在此分路的已保存对局不足。",
     'help.builds': "## 显示内容\n已保存对局中你的英雄在你分路的数据：你电脑上最近 90 天的每一场对局。这是英雄整体数据，不是对位数据。\n## 符文页\n两个最常用的基石符文，各附最常用的完整符文页。“导入游戏”仅在你点击时将该页以“RS: …”放入 League。属性碎片保留你当前页的。\n## 鞋子和装备\n取自对局结束时的物品栏，胜率高的在前。League 不提供购买顺序。\n## 装备方案\n“创建为装备方案”把这些装备放到已登录账号。勾选后，锁定英雄时会自动完成。",
+    'bd.incompleteT': "请先在每一行选择一个符文（副系选两个）。",
+    'set.tabOverlay': "按住 Tab 时显示金币差浮层",
+    'set.tabOverlayT': "游戏中按住 Tab，屏幕顶部会显示小框：按装备价值计算的每条线对位与双方队伍的金币差。蓝色：你方更多，红色：对方更多。需要无边框或窗口模式。",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;

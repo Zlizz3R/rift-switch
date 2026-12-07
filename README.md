@@ -300,9 +300,9 @@ against him, the last 30 days, the enemy on your lane) and *counterstats.net ↗
 want a second opinion. On a wide window the helper sits right of the players.
 
 **Builds** (the card under the helper): your champion on your lane in every stored game of the last 90 days –
-champion values, not the matchup; ARAM has its own numbers, Arena none (Riot allows no win rates of Arena items). The two most played keystones, each with its most played whole rune page, win rate
-and games; *Import ingame* puts the page into League as "RS: …" (only on your click; the shards of your selected page
-stay, League's games don't keep them). Boots and items come from the inventory at the end of each game, best win rate
+champion values, not the matchup; ARAM has its own numbers, Arena none (Riot allows no win rates of Arena items). The three most played keystones, each with its most played whole rune page, in an editor like League's
+own page (click a rune or shard to change it); *Import ingame* puts the page into League as "RS: …" (only on your
+click). Boots and items come from the inventory at the end of each game, best win rate
 first – League's client hands out no purchase order, so there is no starter or first item. *Create as item set* puts
 them onto the signed-in account; with the box ticked that happens by itself when you lock in a champion.
 </details>
@@ -325,6 +325,11 @@ them onto the signed-in account; with the box ticked that happens by itself when
   An account's own sets stay; single accounts can be left out; each account's own list before the first change is
   kept and comes back with one click. A set taken out of the list goes off the accounts that got it from here
   (`item-sets.json`).
+- **Gold overlay** (Settings, on) – in a game, hold Tab: a small see-through box at the top of the screen shows the
+  gold difference of every lane pair and of the teams (blue: your side has more, red: theirs), from the value of the
+  items – League gives out no enemy gold. Read from the game's own Live Client Data API on your PC; clicks go
+  through the box and it never takes the focus. League must be in borderless or windowed mode (`overlay.rs`,
+  `overlay.html`).
 - **Highlights** (Settings) – the replays of your best games are downloaded by themselves: after each game of your
   accounts your rules are checked – ready-made ones (Penta Kill, Quadra Kill or more, score 9 or more, MVP) and your
   own from conditions (kills, deaths, assists, KDA, damage, score, multikill, MVP, won, ranked only). The League client

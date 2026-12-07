@@ -1721,6 +1721,22 @@ pub async fn live_game_time() -> Option<f64> {
     let t = r.text().await.ok()?;
     serde_json::from_str::<Value>(&t).ok()?["gameTime"].as_f64()
 }
+/// One answer of the game's Live Client Data API (port 2999), None while no game answers.
+pub async fn live_client(path: &str) -> Option<Value> {
+    if offline_test() {
+        return None;
+    }
+    let r = local_client()
+        .get(format!("https://127.0.0.1:2999{path}"))
+        .timeout(Duration::from_millis(800))
+        .send()
+        .await
+        .ok()?;
+    if !r.status().is_success() {
+        return None;
+    }
+    serde_json::from_str(&r.text().await.ok()?).ok()
+}
 /// The game has really started – past the loading screen: the game's own "GameStart" event (the
 /// loading screen already answers with a game time). Without the events: a game time past a minute.
 pub async fn live_game_started() -> bool {

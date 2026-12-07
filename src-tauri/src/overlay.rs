@@ -1,0 +1,281 @@
+//! The Tab overlay (setting "tabOverlay"): while Tab is held in the game, a small see-through window
+//! at the top of the screen shows the gold difference of every lane pair and of the teams. League
+//! hands out no gold of the enemies, so it is the value of the items each player has – the items the
+//! scoreboard shows anyway (Blitz counts the same way). Only the game's own Live Client Data API
+//! (port 2999) is read; nothing is sent to the game. The window lets clicks through, never takes the
+//! focus and is there only while a game runs (the window may only cover a game in borderless or
+//! windowed mode – League's full screen hides it).
+use super::*;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+
+static RUNNING: AtomicBool = AtomicBool::new(false);
+const LABEL: &str = "overlay";
+const W: f64 = 300.0;
+const H: f64 = 250.0;
+const POSITIONS: [&str; 5] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
+
+fn wanted() -> bool {
+    with(|c| c.st.set_bool("tabOverlay"))
+}
+
+/// A new game phase: the overlay comes with the game (and goes after it).
+pub(crate) fn on_phase(p: &str) {
+    if crate::watcher::IN_GAME.contains(&p) && wanted() && !RUNNING.swap(true, SeqCst) {
+        tauri::async_runtime::spawn(run());
+    }
+}
+
+async fn run() {
+    let prices = item_prices().await;
+    let names = champ_ids().await;
+    let mut win = open();
+    let (mut shown, mut fetched, mut data) = (false, 0i64, Value::Null);
+    while game_on() && wanted() {
+        if win.is_none() {
+            win = open();
+        }
+        if tab_held_in_game() {
+            if now_ms() - fetched > 1000 {
+                fetched = now_ms();
+                if let Some(d) = read_game(&prices, &names).await {
+                    data = d;
+                }
+            }
+            if !data.is_null() {
+                let _ = app().emit_to(LABEL, "overlay", json!({ "show": true, "d": data }));
+                shown = true;
+            }
+        } else if shown {
+            let _ = app().emit_to(LABEL, "overlay", json!({ "show": false }));
+            shown = false;
+        }
+        sleep(80).await;
+    }
+    if let Some(w) = app().get_webview_window(LABEL) {
+        let _ = w.close();
+    }
+    RUNNING.store(false, SeqCst);
+}
+
+/// The window: top middle of the main screen, see-through, clicks go through, no focus.
+fn open() -> Option<WebviewWindow> {
+    if let Some(w) = app().get_webview_window(LABEL) {
+        return Some(w);
+    }
+    let (x, y) = app()
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map(|m| {
+            let s = m.scale_factor();
+            let size = m.size();
+            let p = m.position();
+            (
+                f64::from(p.x) / s + (f64::from(size.width) / s - W) / 2.0,
+                f64::from(p.y) / s + 6.0,
+            )
+        })
+        .unwrap_or((800.0, 6.0));
+    let w = WebviewWindowBuilder::new(app(), LABEL, WebviewUrl::App("overlay.html".into()))
+        .title("Rift Switch overlay")
+        .inner_size(W, H)
+        .position(x, y)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .focused(false)
+        .visible(true)
+        .build()
+        .map_err(|e| log_error("overlay", &e.to_string()))
+        .ok()?;
+    let _ = w.set_ignore_cursor_events(true);
+    Some(w)
+}
+
+/// Tab held down while the game is the window in front (Tab in another window is not meant).
+fn tab_held_in_game() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_TAB};
+    // SAFETY: plain Win32 calls without pointers kept
+    let down = unsafe { GetAsyncKeyState(i32::from(VK_TAB.0)) } as u16 & 0x8000 != 0;
+    down && front_is_game()
+}
+
+fn front_is_game() -> bool {
+    use windows::core::PWSTR;
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
+        PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    // SAFETY: the buffer outlives the call, the handle is closed
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        if pid == 0 {
+            return false;
+        }
+        let Ok(h) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
+            return false;
+        };
+        let mut buf = [0u16; 512];
+        let mut len = buf.len() as u32;
+        let ok =
+            QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len)
+                .is_ok();
+        let _ = CloseHandle(h);
+        ok && String::from_utf16_lossy(&buf[..len as usize])
+            .to_lowercase()
+            .ends_with("league of legends.exe")
+    }
+}
+
+/// Item id -> its whole price (League's item list, cached in assets.json).
+async fn item_prices() -> HashMap<i64, i64> {
+    live::game_assets(data()).await["items"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(id, x)| Some((id.parse().ok()?, x.get(3)?.as_i64()?)))
+        .collect()
+}
+
+/// Champion alias ("MonkeyKing") -> id.
+async fn champ_ids() -> HashMap<String, i64> {
+    live::champions(data())
+        .await
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|c| Some((c["alias"].as_str()?.to_lowercase(), c["id"].as_i64()?)))
+        .collect()
+}
+
+async fn read_game(prices: &HashMap<i64, i64>, names: &HashMap<String, i64>) -> Option<Value> {
+    let players = riot::live_client("/liveclientdata/playerlist").await?;
+    let me = riot::live_client("/liveclientdata/activeplayername").await?;
+    lane_gold(&players, me.as_str()?, prices, names)
+}
+
+/// The lane pairs of the own team against the other: by position (draft and ranked), else in the
+/// game's order. {total, rows: [{me, foe, diff}]} – diff > 0: the own side has more.
+pub fn lane_gold(
+    players: &Value,
+    me: &str,
+    prices: &HashMap<i64, i64>,
+    names: &HashMap<String, i64>,
+) -> Option<Value> {
+    let list = players.as_array()?;
+    fn id_of(p: &Value) -> &str {
+        p["riotId"]
+            .as_str()
+            .or(p["summonerName"].as_str())
+            .unwrap_or("")
+    }
+    let mine = list.iter().find(|p| id_of(p) == me)?["team"].as_str()?;
+    let gold = |p: &Value| -> i64 {
+        p["items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|i| {
+                prices
+                    .get(&i["itemID"].as_i64().unwrap_or(0))
+                    .copied()
+                    .unwrap_or(0)
+                    * i["count"].as_i64().unwrap_or(1).max(1)
+            })
+            .sum()
+    };
+    let champ = |p: &Value| -> i64 {
+        let raw = p["rawChampionName"].as_str().unwrap_or("");
+        let alias = raw.rsplit('_').next().unwrap_or("").to_lowercase();
+        names.get(&alias).copied().unwrap_or(0)
+    };
+    let side = |own: bool| -> Vec<&Value> {
+        let mut v: Vec<&Value> = list
+            .iter()
+            .filter(|p| (p["team"].as_str() == Some(mine)) == own)
+            .collect();
+        if v.iter()
+            .all(|p| POSITIONS.contains(&p["position"].as_str().unwrap_or("")))
+        {
+            v.sort_by_key(|p| {
+                POSITIONS
+                    .iter()
+                    .position(|x| Some(*x) == p["position"].as_str())
+            });
+        }
+        v
+    };
+    let (a, b) = (side(true), side(false));
+    let total: i64 =
+        a.iter().map(|p| gold(p)).sum::<i64>() - b.iter().map(|p| gold(p)).sum::<i64>();
+    let rows: Vec<Value> = a
+        .iter()
+        .zip(&b)
+        .map(|(x, y)| json!({ "me": champ(x), "foe": champ(y), "diff": gold(x) - gold(y) }))
+        .collect();
+    Some(json!({ "total": total, "rows": rows }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lane_pairs_by_position_with_the_item_values() {
+        let prices: HashMap<i64, i64> = [(3078, 3300), (1055, 450), (3340, 0), (2003, 50)].into();
+        let names: HashMap<String, i64> = [
+            ("garen".into(), 86),
+            ("darius".into(), 122),
+            ("ahri".into(), 103),
+            ("zed".into(), 238),
+        ]
+        .into();
+        let p = |id: &str, team: &str, pos: &str, champ: &str, items: Value| json!({ "riotId": id, "team": team, "position": pos, "rawChampionName": format!("game_character_displayname_{champ}"), "items": items });
+        let list = json!([
+            p(
+                "Zed#1",
+                "CHAOS",
+                "MIDDLE",
+                "Zed",
+                json!([{ "itemID": 1055, "count": 1 }])
+            ),
+            p(
+                "Me#EUW",
+                "ORDER",
+                "MIDDLE",
+                "Ahri",
+                json!([{ "itemID": 3078, "count": 1 }, { "itemID": 2003, "count": 2 }])
+            ),
+            p(
+                "G#1",
+                "ORDER",
+                "TOP",
+                "Garen",
+                json!([{ "itemID": 1055, "count": 1 }])
+            ),
+            p(
+                "D#1",
+                "CHAOS",
+                "TOP",
+                "Darius",
+                json!([{ "itemID": 3078, "count": 1 }, { "itemID": 3340, "count": 1 }])
+            ),
+        ]);
+        let v = lane_gold(&list, "Me#EUW", &prices, &names).unwrap();
+        // top first: Garen 450 against Darius 3300; mid: Ahri 3400 against Zed 450
+        assert_eq!(
+            v["rows"],
+            json!([{ "me": 86, "foe": 122, "diff": -2850 }, { "me": 103, "foe": 238, "diff": 2950 }])
+        );
+        assert_eq!(v["total"], 100);
+        // not in the game: nothing
+        assert!(lane_gold(&list, "Other#1", &prices, &names).is_none());
+    }
+}

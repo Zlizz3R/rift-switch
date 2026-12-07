@@ -200,9 +200,11 @@ pub fn of(data: &Path, champ: i64, role: &str) -> Value {
     } else {
         cell.clone()
     };
-    for k in ["at", "days", "items"] {
+    for k in ["at", "days"] {
         out[k] = v[k].clone();
     }
+    // (the table's "items" says whether items were counted; the cell's "items" is the list)
+    out["hasItems"] = v["items"].clone();
     out["min"] = json!(MIN_GAMES);
     out
 }
@@ -242,12 +244,16 @@ pub fn page_body(name: &str, ps: i64, rp: &[i64], sub: i64, current: &Value) -> 
         .flatten()
         .filter_map(Value::as_i64)
         .collect();
-    let shards: Vec<i64> = if cur.len() == 9 && cur[6..].iter().all(|x| (5000..6000).contains(x)) {
+    // shards picked in the window (nine ids) win, else the ones of the page selected now
+    let picked = rp.len() == 9 && rp[6..].iter().all(|x| (5000..6000).contains(x));
+    let shards: Vec<i64> = if picked {
+        rp[6..].to_vec()
+    } else if cur.len() == 9 && cur[6..].iter().all(|x| (5000..6000).contains(x)) {
         cur[6..].to_vec()
     } else {
         SHARDS.to_vec()
     };
-    let mut ids: Vec<i64> = rp.to_vec();
+    let mut ids: Vec<i64> = rp[..6.min(rp.len())].to_vec();
     ids.extend(shards);
     let name: String = format!("{PAGE_PREFIX}{name}").chars().take(25).collect();
     json!({ "name": name, "primaryStyleId": ps, "subStyleId": sub, "selectedPerkIds": ids, "current": true })
@@ -258,7 +264,7 @@ pub fn page_body(name: &str, ps: i64, rp: &[i64], sub: i64, current: &Value) -> 
 /// Not during a game. {ok, why?, replaced?}
 pub async fn import_page(name: &str, ps: i64, rp: &[i64], sub: i64) -> Value {
     let fail = |why: &str| json!({ "ok": false, "why": why });
-    if rp.len() != 6 || rp.iter().any(|x| *x <= 0) || ps <= 0 || sub <= 0 {
+    if !(rp.len() == 6 || rp.len() == 9) || rp.iter().any(|x| *x <= 0) || ps <= 0 || sub <= 0 {
         return fail("incomplete");
     }
     if crate::game_on() {
@@ -334,6 +340,13 @@ mod tests {
         assert_eq!(
             b["selectedPerkIds"].as_array().unwrap()[6..],
             [json!(5008), json!(5008), json!(5011)]
+        );
+        // shards picked in the window win over the page's
+        let nine = [8010, 9111, 9104, 8299, 8473, 8242, 5007, 5001, 5001];
+        let b = page_body("x", 8000, &nine, 8400, &cur);
+        assert_eq!(
+            b["selectedPerkIds"].as_array().unwrap()[6..],
+            [json!(5007), json!(5001), json!(5001)]
         );
         assert!(rate(0, 0) == 0.5 && rate(10, 10) > rate(2, 2));
     }
@@ -444,6 +457,16 @@ mod tests {
         b.add(now, 1, 0, "", true, &page(8000, 8010), &[3047]);
         let v = b.finish(now);
         assert_eq!(v["items"], false);
+        // read back for one champion: the item list stays the list, the table's flag is "hasItems"
+        let dir = std::env::temp_dir().join(format!("rs-builds-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut c = Acc::new(now, [(3078, 'l')].into());
+        c.add(now, 122, 0, "16.23", true, &page(8000, 8010), &[3078]);
+        std::fs::write(dir.join("builds.json"), c.finish(now).to_string()).unwrap();
+        let o = of(&dir, 122, "top");
+        assert_eq!(o["items"], json!([[3078, 1, 1]]));
+        assert_eq!(o["hasItems"], true);
+        let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(v["champs"]["1"]["top"]["boots"], json!([]));
         assert_eq!(v["champs"]["1"]["top"]["patches"], json!({}));
     }

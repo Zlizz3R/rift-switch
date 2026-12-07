@@ -708,14 +708,31 @@ button.gs-x:hover { color: var(--red); }
 .cs-left, .cs-right { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 @media (max-width: 1250px) { .cs-split { grid-template-columns: minmax(0, 1fr); } }
 /* the builds of the own champion (builds-view.js) */
-.bd-pages { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
-.bd-page { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: rgba(0,0,0,.2); font-size: 12.5px; }
-.bd-page.small, .bd-item.small { opacity: .55; }
-.bd-ks { position: relative; display: inline-flex; align-items: flex-end; }
-.bd-key { width: 34px; height: 34px; }
-.bd-sub { width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #0d1119; }
-.bd-perks { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
-.bd-p { width: 22px; height: 22px; border-radius: 50%; background: rgba(0,0,0,.35); }
+.bd-opt.small, .bd-item.small { opacity: .55; }
+.bd-key { width: 30px; height: 30px; }
+.bd-sub { width: 15px; height: 15px; margin-left: -12px; align-self: flex-end; border-radius: 50%; background: #0d1119; }
+/* the rune editor: like League's own page – picked runes in colour, the rest grey */
+.bd-runes { margin-top: 10px; }
+.bd-rhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: 14px; }
+.bd-opts { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.bd-opt { display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 6px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0,0,0,.2); color: var(--text); cursor: pointer; font: inherit; font-size: 12px; }
+.bd-opt.on { border-color: var(--gold); background: rgba(200,170,110,.12); }
+.bd-ed { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; padding: 12px; border-radius: 10px; background: rgba(0,0,0,.18); }
+.bd-col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.bd-trees { display: flex; gap: 8px; margin-bottom: 4px; }
+.bd-tree { width: 26px; height: 26px; padding: 0; border: 0; background: none; cursor: pointer; opacity: .35; filter: grayscale(1); }
+.bd-tree.on, .bd-tree:hover { opacity: 1; filter: none; }
+.bd-tree img { width: 100%; height: 100%; }
+.bd-row { display: flex; gap: 12px; justify-content: center; }
+.bd-r { width: 38px; height: 38px; padding: 0; border-radius: 50%; border: 2px solid #2a3242; background: #0d1119; cursor: pointer; overflow: hidden; }
+.bd-r img { display: block; width: 100%; height: 100%; filter: grayscale(1); opacity: .35; }
+.bd-r:hover img { opacity: .75; }
+.bd-r.on { border-color: var(--gold); }
+.bd-r.on img { filter: none; opacity: 1; }
+.bd-r.big { width: 54px; height: 54px; border: 0; background: none; }
+.bd-row.shards { gap: 16px; }
+.bd-r.shard { width: 26px; height: 26px; }
+.bd-opt .bd-wr { font-size: 11.5px; }
 .bd-wr { color: var(--muted); white-space: nowrap; }
 .bd-items { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .bd-item { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--muted); }

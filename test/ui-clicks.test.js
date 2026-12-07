@@ -1513,20 +1513,26 @@ test("match history: more about when you play, and the account's records – a c
   });
 });
 
-test('champ select: the builds of the own champion right of the players – two rune pages with an import, boots and items, the item set', () => {
+test('champ select: the builds of the own champion right of the players – three rune pages in an editor, the import, boots and items, the item set', () => {
   const champs = [{ id: 1, name: 'Garen' }, { id: 2, name: 'Darius' }];
   const st = sampleState();
   st.settings.lane = 'top';
   const live = { clientUp: true, phase: 'ChampSelect', region: 'EUW', me: 'x',
     champSelect: { myPosition: 'top', myChampion: 1, hiddenNames: true, allies: [], team: [{ championId: 1, position: 'top', me: true }], enemies: [{ championId: 2, position: '' }] } };
   const page = (k, n, w) => [8000, [k, 9111, 9104, 8299, 8444, 8451], 8400, n, w];
-  const builds = { n: 40, w: 22, patches: { '16.22': 10, '16.23': 30 }, at: Date.now(), days: 90, items: true, min: 5, statsAuto: false,
+  const builds = { n: 40, w: 22, patches: { '16.22': 10, '16.23': 30 }, at: Date.now(), days: 90, hasItems: true, min: 5, statsAuto: false,
     // two Conqueror pages and one Grasp page: the second offered is Grasp
     pages: [page(8010, 20, 12), page(8010, 8, 3), [8400, [8437, 8446, 8429, 8451, 9111, 9104], 8000, 6, 4]],
-    ks: [[8010, 8400, 28, 15], [8437, 8000, 12, 7]],
+    // a third keystone only from older games (no whole page)
+    ks: [[8010, 8400, 28, 15], [8437, 8000, 12, 7], [8008, 8400, 5, 3]],
     boots: [[3047, 20, 10], [3111, 3, 3]], items: [[3078, 25, 15], [6333, 2, 0]] };
   const ic = (id) => [`https://x/${id}.png`, `N${id}`];
-  const as = { items: { 3047: ic(3047), 3111: ic(3111), 3078: ic(3078), 6333: ic(6333) }, perks: { 8010: ic(8010), 8437: ic(8437) }, styles: { 8400: ic(8400), 8000: ic(8000) }, spells: {}, augments: {} };
+  const perks = {};
+  for (const id of [8010, 8008, 9111, 9104, 8299, 8444, 8451, 8437, 8446, 8429, 8473, 8242, 8009, 9101, 8014, 9105, 8017, 8401, 8463, 8453, 5008, 5005, 5007, 5010, 5001, 5011, 5013]) perks[id] = ic(id);
+  const shards = [[5008, 5005, 5007], [5008, 5010, 5001], [5011, 5013, 5001]];
+  const styles = { 8000: [...ic(8000), [[8008, 8010], [9101, 9111, 8009], [9104, 9105], [8014, 8017, 8299]], shards],
+    8400: [...ic(8400), [[8437], [8446, 8463, 8401], [8429, 8444, 8473], [8451, 8453, 8242]], shards] };
+  const as = { items: { 3047: ic(3047), 3111: ic(3111), 3078: ic(3078), 6333: ic(6333) }, perks, styles, spells: {}, augments: {} };
   return withApp({ state: st, replies: { champions: champs, live, builds, 'mh-assets': as, 'runes-import': { ok: true, replaced: 'Old page' }, is: { ok: true } } }, async (app) => {
     await app.click('#navLive');
     await new Promise((r) => setTimeout(r, 150));
@@ -1537,14 +1543,25 @@ test('champ select: the builds of the own champion right of the players – two 
     assert.ok(app.$('.cs-split .cs-right .helper') && app.$('.cs-split .cs-right .builds'), 'helper and builds on the right');
     assert.deepEqual(app.called('builds')[0].args, [1, 'top']);
     assert.match(app.$('.builds').textContent, /40 stored games on Top, patch 16\.22–16\.23/);
-    const pages = app.$$('.bd-page');
-    assert.equal(pages.length, 2, 'two pages with different keystones');
-    assert.equal(pages[1].querySelector('.bd-key').title, 'N8437');
-    await app.click(pages[1].querySelector('[data-bdimport]'));
+    const opts = app.$$('.bd-opt');
+    assert.equal(opts.length, 3, 'three pages with different keystones');
+    assert.deepEqual(opts.map(o => o.querySelector('.bd-key').title), ['N8010', 'N8437', 'N8008']);
+    // the first page in the editor: its runes picked, the others grey
+    assert.deepEqual(app.$$('.bd-r.on img').map(i => i.title).slice(0, 4), ['N8010', 'N9111', 'N9104', 'N8299']);
+    // the keystone alone (older games): nothing to import until every row has a rune
+    await app.click('[data-bdr="opt|2"]');
+    assert.ok(app.$('[data-bdimport]').disabled);
+    // the Grasp page, one rune of the second tree and one shard changed
+    await app.click('[data-bdr="opt|1"]');
+    await app.click('[data-bdr="s|3|8299"]');
+    await app.click('[data-bdr="h|0|5007"]');
+    assert.ok(app.$('[data-bdr="s|3|8299"]').classList.contains('on'));
+    assert.ok(!app.$('[data-bdr="s|1|9111"]').classList.contains('on'), 'the older rune of the second tree goes');
+    await app.click('[data-bdimport]');
     await app.settle();
     const imp = lastCall(app, 'runes-import').args;
     assert.equal(imp[0], 'RS: Garen Top');
-    assert.deepEqual(imp.slice(1), [8400, [8437, 8446, 8429, 8451, 9111, 9104], 8000]);
+    assert.deepEqual(imp.slice(1), [8400, [8437, 8446, 8429, 8451, 9104, 8299, 5007, 5008, 5011], 8000]);
     assert.match(app.$('#toast').textContent, /in place of "Old page"/);
     // items best win rate first, small samples faded
     const items = app.$$('.bd-items')[1].querySelectorAll('.bd-item');

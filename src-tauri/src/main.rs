@@ -18,6 +18,7 @@ mod login;
 mod matches;
 mod menu;
 mod ops;
+mod overlay;
 mod pnotes;
 mod regions;
 mod riot;

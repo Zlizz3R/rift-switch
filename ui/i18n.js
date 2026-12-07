@@ -1559,7 +1559,7 @@
     'bd.none': "No stored games of {name} on {lane} yet.",
     'bd.sub': "{n} stored games on {lane}, patch {patches}, last {days} days. Champion values, not the matchup.",
     'bd.runes': "Rune pages",
-    'bd.runesT': "The most played page of each of the two most played keystones.",
+    'bd.runesT': "The most played page of each of the three most played keystones. Click a rune to change it.",
     'bd.pageN': "{pct} % in {n} games",
     'bd.import': "Import ingame",
     'bd.importT': "Puts this page into League as \"RS: …\" (Rift Switch's own page is reused). The shards stay those of your selected page.",
@@ -1584,6 +1584,9 @@
     'is.statsPut': "Item set from the stored games put onto the account.",
     'is.why.noData': "Not enough stored games of this champion on this lane.",
     'help.builds': "## What it shows\nWhat the stored games say about your champion on your lane: every game of the last 90 days on your PC (yours, and every player Live and the player pages read). These are the champion's values, not the matchup.\n## Rune pages\nThe two most played keystones, each with its most played whole page, win rate and games. \"Import ingame\" puts the page into League as \"RS: …\" – only on your click. Rift Switch's own page is reused; with no free page the selected one is changed. League's client keeps no stat shards in its games, so the shards of your selected page stay. Whole pages are only stored from now on; older games show the keystones alone.\n## Boots and items\nFrom the inventory at the end of each game, best win rate first; faded ones have fewer than 5 games. League's client hands out no purchase order, so there is no starter, first or second item.\n## Item set\n\"Create as item set\" puts these boots and items onto the signed-in account as \"Rift Switch: champion\". With the box ticked this happens by itself when you lock in a champion – nothing else is done in champ select.",
+    'bd.incompleteT': "Pick a rune in every row first (two in the second tree).",
+    'set.tabOverlay': "Gold overlay while Tab is held",
+    'set.tabOverlayT': "In a game, holding Tab shows a small box at the top of the screen: the gold difference of every lane pair and of the teams, worked out from the value of the items (League gives out no enemy gold). Blue: your side has more, red: theirs. Needs League in borderless or windowed mode.",
   };
 
   const de = {
@@ -3126,7 +3129,7 @@
     'bd.none': "Noch keine gespeicherten Spiele von {name} auf {lane}.",
     'bd.sub': "{n} gespeicherte Spiele auf {lane}, Patch {patches}, letzte {days} Tage. Werte des Champions, nicht des Matchups.",
     'bd.runes': "Runenseiten",
-    'bd.runesT': "Die meistgespielte Seite der zwei meistgespielten Schlüsselrunen.",
+    'bd.runesT': "Die meistgespielte Seite der drei meistgespielten Schlüsselrunen. Klick auf eine Rune, um sie zu ändern.",
     'bd.pageN': "{pct} % in {n} Spielen",
     'bd.import': "Ingame importieren",
     'bd.importT': "Legt diese Seite in League als „RS: …“ an (die eigene Seite von Rift Switch wird wiederverwendet). Die Splitter bleiben die deiner gewählten Seite.",
@@ -3151,6 +3154,9 @@
     'is.statsPut': "Item-Set aus den gespeicherten Spielen auf den Account gelegt.",
     'is.why.noData': "Zu wenige gespeicherte Spiele dieses Champions auf dieser Lane.",
     'help.builds': "## Was es zeigt\nWas die gespeicherten Spiele über deinen Champion auf deiner Lane sagen: jedes Spiel der letzten 90 Tage auf deinem PC (deine und die jedes Spielers, den Live und die Spieler-Seiten lesen). Es sind Werte des Champions, nicht des Matchups.\n## Runenseiten\nDie zwei meistgespielten Schlüsselrunen, jede mit ihrer meistgespielten ganzen Seite, Winrate und Spielen. „Ingame importieren“ legt die Seite in League als „RS: …“ an – nur auf deinen Klick. Die eigene Seite von Rift Switch wird wiederverwendet; ist keine Seite frei, wird die gewählte geändert. Der League-Client speichert in seinen Spielen keine Splitter, deshalb bleiben die Splitter deiner gewählten Seite. Ganze Seiten werden erst ab jetzt gespeichert; ältere Spiele zeigen nur die Schlüsselrune.\n## Stiefel und Items\nAus dem Inventar am Ende jedes Spiels, beste Winrate zuerst; blasse haben weniger als 5 Spiele. Der League-Client gibt keine Kaufreihenfolge heraus, daher gibt es kein Starter-, erstes oder zweites Item.\n## Item-Set\n„Als Item-Set anlegen“ legt diese Stiefel und Items als „Rift Switch: Champion“ auf den angemeldeten Account. Mit dem Häkchen passiert das von selbst, sobald du einen Champion festlegst – sonst wird in der Champ-Auswahl nichts getan.",
+    'bd.incompleteT': "Wähle zuerst in jeder Reihe eine Rune (im zweiten Baum zwei).",
+    'set.tabOverlay': "Gold-Overlay bei gedrückter Tab-Taste",
+    'set.tabOverlayT': "Im Spiel zeigt die gedrückte Tab-Taste oben am Bildschirm eine kleine Box: die Gold-Differenz jedes Lane-Paars und der Teams, berechnet aus dem Wert der Items (League gibt das Gold der Gegner nicht heraus). Blau: deine Seite hat mehr, Rot: die andere. Braucht League im randlosen oder Fenster-Modus.",
   };
 
   // further languages: one file each in src/lang/ (missing keys fall back to English)

@@ -414,6 +414,8 @@ pub(crate) fn on_lcu_event(ev: events::Event) {
                     if p == "ChampSelect" {
                         tauri::async_runtime::spawn(itemsets::champ_select_watch());
                     }
+                    // in the game: the Tab overlay (an option)
+                    overlay::on_phase(p);
                     if p == "ReadyCheck" {
                         match_found();
                         tauri::async_runtime::spawn(try_accept());

@@ -1513,7 +1513,7 @@
     'bd.none': "Aucune partie enregistrée de {name} en {lane} pour l'instant.",
     'bd.sub': "{n} parties enregistrées en {lane}, patch {patches}, {days} derniers jours. Valeurs du champion, pas du matchup.",
     'bd.runes': "Pages de runes",
-    'bd.runesT': "La page la plus jouée pour chacune des deux runes clés les plus jouées.",
+    'bd.runesT': "La page la plus jouée pour chacune des trois runes clés les plus jouées. Clique sur une rune pour la changer.",
     'bd.pageN': "{pct} % sur {n} parties",
     'bd.import': "Importer en jeu",
     'bd.importT': "Ajoute cette page dans League sous « RS: … » (la page de Rift Switch est réutilisée). Les fragments restent ceux de ta page actuelle.",
@@ -1538,6 +1538,9 @@
     'is.statsPut': "Set d'objets tiré des parties enregistrées ajouté au compte.",
     'is.why.noData': "Pas assez de parties enregistrées de ce champion sur cette voie.",
     'help.builds': "## Ce que ça montre\nCe que disent les parties enregistrées sur ton champion à ton poste : chaque partie des 90 derniers jours sur ton PC. Ce sont les valeurs du champion, pas du matchup.\n## Pages de runes\nLes deux runes clés les plus jouées, chacune avec sa page complète la plus jouée. « Importer en jeu » ajoute la page dans League sous « RS: … », uniquement sur ton clic. Les fragments de ta page actuelle restent.\n## Bottes et objets\nD'après l'inventaire en fin de partie, meilleur taux de victoire d'abord. League ne fournit pas l'ordre d'achat.\n## Set d'objets\n« Créer comme set d'objets » ajoute ces objets au compte connecté. Case cochée : cela se fait tout seul quand tu verrouilles un champion.",
+    'bd.incompleteT': "Choisis d'abord une rune par ligne (deux dans le second arbre).",
+    'set.tabOverlay': "Overlay d'or quand Tab est enfoncé",
+    'set.tabOverlayT': "En partie, maintenir Tab affiche une petite boîte en haut de l'écran : l'écart d'or de chaque duo de voie et des équipes, calculé d'après la valeur des objets. Bleu : ton camp a plus, rouge : l'adverse. Nécessite League en mode sans bordure ou fenêtré.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).fr = L;

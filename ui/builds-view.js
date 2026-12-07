@@ -1,10 +1,15 @@
 // Live, champ select: what the stored games say about the own champion on this lane (builds.rs:
 // every stored game of the last 90 days – your own, and every player's Live and the player pages
-// read). Champion values, not the matchup. Two rune pages with different keystones (the most played
-// page of each) go into League with a click – never by themselves. Boots and items come from the
+// read). Champion values, not the matchup. Three rune pages with different keystones (the most played
+// page of each) open in an editor like League's own (click a rune to change it) and go into League
+// with a click – never by themselves. Boots and items come from the
 // inventory at the end of the game: League's client hands out no purchase order (its timelines hold
 // kills, buildings and gold, no item events), so there is no starter or first item here.
-const bld = { key: '', data: null, asked: 0, assets: null, busy: false };
+const bld = { key: '', data: null, asked: 0, assets: null, busy: false, opt: 0, ed: null, edKey: '' };
+// the trees in League's order, the stat shards of a new page (adaptive, adaptive, health)
+const BLD_TREES = [8000, 8100, 8200, 8400, 8300];
+const BLD_SHARDS = [5008, 5008, 5011];
+const bldHasTrees = a => !!(a && a.styles && Object.values(a.styles).some(s => Array.isArray(s[2])));
 
 // asked again after two minutes at most (the table is built in the background)
 function bldLoad(champ, role) {
@@ -12,9 +17,9 @@ function bldLoad(champ, role) {
   if (bld.key === key && Date.now() - bld.asked < 120000) return;
   if (bld.key !== key) bld.data = null;
   bld.key = key; bld.asked = Date.now();
-  const as = bld.assets || (typeof assets !== 'undefined' && assets && Object.keys(assets.perks || {}).length ? assets : null);
+  const as = bld.assets || (typeof assets !== 'undefined' && bldHasTrees(assets) ? assets : null);
   Promise.all([api.builds(champ, role), as ? as : api.matchesAssets()]).then(([d, a]) => {
-    if (a && Object.keys(a.perks || {}).length) bld.assets = a;
+    if (bldHasTrees(a)) bld.assets = a;
     if (bld.key !== key) return;
     bld.data = d || { n: 0 };
     if (view === 'live') renderLive();
@@ -28,11 +33,49 @@ function bldPatches(p) {
   return list.length === 1 ? list[0] : `${list[0]}–${list[list.length - 1]}`;
 }
 
-// the two pages to offer: the most played one, and the most played one with another keystone
-function bldTwo(list, ks) {
+// the pages to offer: the most played one of each of the three most played keystones – whole pages
+// first, keystones alone (older games) after them. {k, ps, sub, rp|null, n, w}
+function bldOptions(d, as) {
   const out = [];
-  for (const x of list || []) if (!out.some(o => ks(o) === ks(x))) { out.push(x); if (out.length === 2) break; }
+  for (const [ps, rp, sub, n, w] of d.pages || []) if (out.length < 3 && !out.some(o => o.k === rp[0])) out.push({ k: rp[0], ps, sub, rp, n, w });
+  for (const [k, sub, n, w] of d.ks || []) {
+    if (out.length >= 3 || out.some(o => o.k === k)) continue;
+    const ps = +Object.keys((as && as.styles) || {}).find(id => ((as.styles[id][2] || [])[0] || []).includes(k)) || 0;
+    out.push({ k, ps, sub, rp: null, n, w });
+  }
   return out;
+}
+// the editor's page from an offered one: {ps, sub, prim[4], sec[{row, id}], shards[3]}
+function bldEdit(o) {
+  const as = bld.assets || {};
+  const rows = id => ((as.styles || {})[id] || [])[2] || [];
+  const sec = [];
+  if (o.rp) for (const id of o.rp.slice(4, 6)) { const r = rows(o.sub).findIndex(x => x.includes(id)); if (r > 0) sec.push({ row: r, id }); }
+  return { ps: o.ps, sub: o.sub, prim: o.rp ? o.rp.slice(0, 4) : [o.k, 0, 0, 0], sec, shards: BLD_SHARDS.slice() };
+}
+const bldDone = e => e && e.ps && e.sub && e.prim.every(x => x > 0) && e.sec.length === 2 && e.shards.every(x => x > 0);
+// the editor: the tree on the left, the second tree and the shards on the right; a rune not picked is grey
+function bldRunesHtml(opts, small, stat) {
+  const as = bld.assets || {};
+  const st = as.styles || {};
+  const e = bld.ed;
+  const trees = BLD_TREES.filter(id => st[id] && Array.isArray(st[id][2]));
+  const rune = (id, on, act, cls) => `<button class="bd-r ${cls}${on ? ' on' : ''}" data-bdr="${act}" title="${esc(((as.perks || {})[id] || [])[1] || '')}">${bldIcon(as.perks, id, '') || '<i></i>'}</button>`;
+  const treeRow = (pick, act, skip) => `<div class="bd-trees">${trees.filter(id => id !== skip).map(id => `<button class="bd-tree${id === pick ? ' on' : ''}" data-bdr="${act}|${id}" title="${esc(st[id][1] || '')}">${bldIcon(st, id, '')}</button>`).join('')}</div>`;
+  const prows = (st[e.ps] || [])[2] || [];
+  const srows = ((st[e.sub] || [])[2] || []).slice(1);
+  const shardRows = ((st[e.ps] || [])[3] || []);
+  const tabs = opts.map((o, i) => `<button class="bd-opt${i === bld.opt ? ' on' : ''}${small(o.n)}" data-bdr="opt|${i}">${bldIcon(as.perks, o.k, 'bd-key')}${bldIcon(st, o.sub, 'bd-sub')}${stat(o.n, o.w)}</button>`).join('');
+  return `<div class="bd-rhead"><b>${t('bd.runes')}</b><button class="btn small gold" data-bdimport ${bldDone(e) ? '' : 'disabled'} title="${esc(t(bldDone(e) ? 'bd.importT' : 'bd.incompleteT'))}">⤓ ${t('bd.import')}</button></div>
+    <div class="bd-opts" title="${esc(t('bd.runesT'))}">${tabs}</div>
+    <div class="bd-ed">
+      <div class="bd-col">${treeRow(e.ps, 'ps')}
+        ${prows.map((row, r) => `<div class="bd-row${r === 0 ? ' ks' : ''}">${row.map(id => rune(id, e.prim[r] === id, `p|${r}|${id}`, r === 0 ? 'big' : '')).join('')}</div>`).join('')}</div>
+      <div class="bd-col">${treeRow(e.sub, 'sub', e.ps)}
+        ${srows.map((row, i) => `<div class="bd-row">${row.map(id => rune(id, e.sec.some(s => s.id === id), `s|${i + 1}|${id}`, '')).join('')}</div>`).join('')}
+        ${shardRows.map((row, r) => `<div class="bd-row shards">${row.map(id => rune(id, e.shards[r] === id, `h|${r}|${id}`, 'shard')).join('')}</div>`).join('')}</div>
+    </div>
+    ${opts.some(o => !o.rp) ? `<p class="fine">${t('bd.ksOnly')}</p>` : ''}`;
 }
 
 const bldPct = (n, w) => Math.round((100 * w) / Math.max(1, n));
@@ -49,7 +92,11 @@ function bldWhere() {
   return mode === 'ARAM' ? { role: 'aram', label: 'ARAM' } : { role: laneRole(), label: t('lane.' + lane()) };
 }
 
+// a mistake in here never stops the rest of Live from showing
 function buildsHtml() {
+  try { return bldCardHtml(); } catch (e) { console.warn('builds', e); return ''; }
+}
+function bldCardHtml() {
   const champ = csMine();
   const where = bldWhere();
   if (!champ || !where) return '';
@@ -65,30 +112,19 @@ function buildsHtml() {
   const min = d.min || 5;
   const small = n => (n < min ? ' small' : '');
   const stat = (n, w) => `<span class="bd-wr">${t('bd.pageN', { pct: bldPct(n, w), n })}</span>`;
-  // the rune pages: full pages (new games), else the keystones alone
-  const pages = bldTwo(d.pages, p => p[1][0]);
-  let runes;
-  if (pages.length) {
-    runes = pages.map((p, i) => {
-      const [ps, rp, sub, n, w] = p;
-      return `<div class="bd-page${small(n)}">
-        <span class="bd-ks">${bldIcon(as.perks, rp[0], 'bd-key')}${bldIcon(as.styles, sub, 'bd-sub')}</span>
-        <span class="bd-perks">${rp.slice(1).map(id => bldIcon(as.perks, id, 'bd-p')).join('')}</span>
-        ${stat(n, w)}
-        <button class="btn small gold" data-bdimport="${i}" title="${esc(t('bd.importT'))}">${t('bd.import')}</button></div>`;
-    }).join('');
-  } else {
-    const ks = bldTwo(d.ks, k => k[0]);
-    runes = ks.length ? ks.map(([k, s, n, w]) => `<div class="bd-page${small(n)}"><span class="bd-ks">${bldIcon(as.perks, k, 'bd-key')}${bldIcon(as.styles, s, 'bd-sub')}</span><span class="bd-perks"><b>${esc((as.perks && as.perks[k] && as.perks[k][1]) || '')}</b></span>${stat(n, w)}</div>`).join('') + `<p class="fine">${t('bd.ksOnly')}</p>` : '';
-  }
+  // the rune pages: the editor opens with the first offered page (again when the champion or lane changes)
+  const opts = bldOptions(d, as);
+  if (bld.opt >= opts.length) bld.opt = 0;
+  if (opts.length && bld.edKey !== bld.key) { bld.edKey = bld.key; bld.opt = 0; bld.ed = bldEdit(opts[0]); }
+  const runes = opts.length && bld.ed && bldHasTrees(as) ? bldRunesHtml(opts, small, stat) : '';
   // boots and items: best win rate first (pulled towards 50 % while there are few games)
   const rate = ([, n, w]) => (w + 2.5) / (n + 5);
   const row = list => [...(list || [])].sort((a, b) => rate(b) - rate(a)).slice(0, 8).map(([id, n, w]) =>
     `<span class="bd-item${small(n)}" title="${esc(((as.items && as.items[id] && as.items[id][1]) || id) + ' – ' + t('bd.pageN', { pct: bldPct(n, w), n }))}">${bldIcon(as.items, id, 'bd-ic') || `<i class="bd-ic"></i>`}<small>${bldPct(n, w)}%</small></span>`).join('');
-  const items = d.items && ((d.boots || []).length || (d.items || []).length);
+  const items = d.hasItems && ((d.boots || []).length || (d.items || []).length);
   return `<div class="live-card builds">${head}
     <p class="fine">${t('bd.sub', { n: d.n, lane: lanes, patches: bldPatches(d.patches), days: d.days || 90 })}</p>
-    ${runes ? `<div class="h-sub" title="${esc(t('bd.runesT'))}">${t('bd.runes')}</div><div class="bd-pages">${runes}</div>` : ''}
+    ${runes ? `<div class="bd-runes">${runes}</div>` : ''}
     ${items ? `<div class="h-sub" title="${esc(t('bd.itemsNote', { min }))}">${t('bd.boots')}</div><div class="bd-items">${row(d.boots)}</div>
       <div class="h-sub" title="${esc(t('bd.itemsNote', { min }))}">${t('bd.items')}</div><div class="bd-items">${row(d.items)}</div>
       <p class="fine">${t('bd.itemsNote', { min })}</p>
@@ -98,16 +134,33 @@ function buildsHtml() {
 }
 
 $('liveBody').addEventListener('click', async e => {
+  // the editor: another offered page, another tree, another rune
+  const rb = e.target.closest('[data-bdr]');
+  if (rb && bld.ed && bld.data) {
+    const [kind, a, b] = rb.dataset.bdr.split('|');
+    const ed = bld.ed, st = (bld.assets || {}).styles || {};
+    if (kind === 'opt') { bld.opt = +a; bld.ed = bldEdit(bldOptions(bld.data, bld.assets)[+a]); }
+    if (kind === 'ps' && +a !== ed.ps) {
+      ed.ps = +a; ed.prim = [0, 0, 0, 0];
+      if (ed.sub === ed.ps) { ed.sub = BLD_TREES.find(x => x !== ed.ps && st[x]) || 0; ed.sec = []; }
+    }
+    if (kind === 'sub' && +a !== ed.sub) { ed.sub = +a; ed.sec = []; }
+    if (kind === 'p') ed.prim[+a] = +b;
+    // the second tree: two runes from two different rows, the older one goes
+    if (kind === 's') { ed.sec = ed.sec.filter(s => s.row !== +a); ed.sec.push({ row: +a, id: +b }); if (ed.sec.length > 2) ed.sec.shift(); }
+    if (kind === 'h') ed.shards[+a] = +b;
+    return renderLive(true);
+  }
   const imp = e.target.closest('[data-bdimport]');
-  if (imp && bld.data && !bld.busy) {
-    const p = bldTwo(bld.data.pages, x => x[1][0])[+imp.dataset.bdimport];
-    if (!p) return;
+  if (imp && bld.ed && bldDone(bld.ed) && !bld.busy) {
+    const ed = bld.ed;
     const champ = csMine();
     const where = bldWhere() || { label: '' };
     const page = `RS: ${(champById(champ) || {}).name || champ} ${where.label}`.trim();
+    const sec = [...ed.sec].sort((x, y) => x.row - y.row).map(s => s.id);
     bld.busy = true;
     try {
-      const r = await api.runesImport(page, p[0], p[1], p[2]);
+      const r = await api.runesImport(page, ed.ps, [...ed.prim, ...sec, ...ed.shards], ed.sub);
       if (r && r.ok) toast(r.replaced ? t('bd.replaced', { name: r.replaced }) : t('bd.imported'));
       else toast(t(r && r.why ? 'bd.why.' + r.why : 'bd.failed'), true);
     } finally { bld.busy = false; }

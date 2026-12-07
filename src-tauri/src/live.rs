@@ -873,6 +873,35 @@ pub fn item_kind(x: &Value) -> &'static str {
         ""
     }
 }
+/// The rune trees: id -> [icon, name, the four rows (keystones first), the three rows of stat shards].
+fn styles_of(v: Option<&Value>) -> Value {
+    let rows = |s: &Value, stat: bool| -> Vec<Value> {
+        s["slots"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|x| (x["type"] == "kStatMod") == stat)
+            .map(|x| x["perks"].clone())
+            .collect()
+    };
+    Value::Object(
+        v.and_then(|v| v["styles"].as_array())
+            .into_iter()
+            .flatten()
+            .filter_map(|s| {
+                Some((
+                    s["id"].as_i64()?.to_string(),
+                    json!([
+                        asset_url(s["iconPath"].as_str()?),
+                        s["name"],
+                        rows(s, false),
+                        rows(s, true)
+                    ]),
+                ))
+            })
+            .collect(),
+    )
+}
 static ASSETS: Mutex<Option<Value>> = Mutex::new(None);
 static ASSETS_FAILED: Mutex<i64> = Mutex::new(0);
 pub async fn game_assets(data_dir: &Path) -> Value {
@@ -880,12 +909,12 @@ pub async fn game_assets(data_dir: &Path) -> Value {
         return a;
     }
     let file = data_dir.join("assets.json");
-    // (a cache without the augments is from before they were shown, one before "v": 2 has no item
-    // kinds: read again)
+    // (a cache without the augments is from before they were shown, one before "v": 3 has no item
+    // kinds, prices or rune trees: read again)
     if let Some(c) = cached(&file, |c| {
         c["items"].as_object().is_some_and(|o| !o.is_empty())
             && c.get("augments").is_some()
-            && c["v"] == 2
+            && c["v"] == 3
     }) {
         *ASSETS.lock().unwrap() = Some(c.clone());
         return c;
@@ -935,13 +964,18 @@ pub async fn game_assets(data_dir: &Path) -> Value {
             .filter_map(|x| {
                 Some((
                     x["id"].as_i64()?.to_string(),
-                    json!([asset_url(x["iconPath"].as_str()?), x["name"], item_kind(x)]),
+                    json!([
+                        asset_url(x["iconPath"].as_str()?),
+                        x["name"],
+                        item_kind(x),
+                        x["priceTotal"].as_i64().unwrap_or(0)
+                    ]),
                 ))
             })
             .collect(),
     );
-    let out = json!({ "v": 2, "at": now_ms(), "items": items_map, "spells": map(spells.as_ref()), "perks": map(perks.as_ref()),
-        "styles": map(styles.as_ref().map(|s| &s["styles"])), "augments": augments_of(augs.as_ref()) });
+    let out = json!({ "v": 3, "at": now_ms(), "items": items_map, "spells": map(spells.as_ref()), "perks": map(perks.as_ref()),
+        "styles": styles_of(styles.as_ref()), "augments": augments_of(augs.as_ref()) });
     if out["items"].as_object().is_none_or(|o| o.is_empty()) {
         *ASSETS_FAILED.lock().unwrap() = now_ms();
         return empty; // offline: try again later
@@ -953,6 +987,18 @@ pub async fn game_assets(data_dir: &Path) -> Value {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn rune_trees_with_their_rows_and_shards() {
+        use serde_json::json;
+        let v = json!({ "styles": [{ "id": 8400, "name": "Resolve", "iconPath": "/lol-game-data/assets/v1/perk-images/styles/7204_resolve.png",
+            "slots": [{ "type": "kKeyStone", "perks": [8437, 8439] }, { "type": "kMixedRegularSplashable", "perks": [8446] },
+                { "type": "kStatMod", "perks": [5008, 5005] }] }] });
+        let s = super::styles_of(Some(&v));
+        assert_eq!(s["8400"][1], "Resolve");
+        assert_eq!(s["8400"][2], json!([[8437, 8439], [8446]]));
+        assert_eq!(s["8400"][3], json!([[5008, 5005]]));
+    }
+
     #[test]
     fn a_player_left_out_of_the_teams_gets_a_hidden_card() {
         use serde_json::json;

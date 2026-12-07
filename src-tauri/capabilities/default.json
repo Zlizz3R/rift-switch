@@ -3,7 +3,8 @@
   "identifier": "default",
   "description": "The window: its one command (allowed by default), events from the app, moving the frameless window",
   "windows": [
-    "main"
+    "main",
+    "overlay"
   ],
   "permissions": [
     "core:event:allow-listen",
