@@ -1558,6 +1558,9 @@
     'is.more': "Mais: contas individuais, conjuntos próprios de volta",
     'is.leftOut': "{n} de fora",
     'is.perAccT': "Desmarque uma conta para deixá-la de fora (compartilhadas, por exemplo). Vale enquanto “Em cada conta automaticamente” estiver ligado.",
+    'set.skillHint': "Dica de habilidade na partida",
+    'set.skillHintT': "Com um ponto de habilidade livre, uma seta e uma moldura dourada marcam a habilidade a evoluir (a ordem 1–18 das partidas oficiais). O League precisa estar em modo sem bordas ou janela.",
+    'bd.seq': "Ordem de habilidades 1–18",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).pt = L;

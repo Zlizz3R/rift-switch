@@ -1555,6 +1555,9 @@
     'is.more': "更多：单个账号、恢复自己的方案",
     'is.leftOut': "已排除 {n} 个",
     'is.perAccT': "取消勾选即可排除某个账号（例如共用账号）。仅在“自动放到每个账号”开启时生效。",
+    'set.skillHint': "游戏内技能提示",
+    'set.skillHintT': "有可用技能点时，箭头和金色边框标出下一个该加的技能（官方对局的 1–18 级加点顺序）。需要 League 处于无边框或窗口模式。",
+    'bd.seq': "1–18 级加点顺序",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;

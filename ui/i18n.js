@@ -1586,7 +1586,7 @@
     'help.builds': "## What it shows\nWhat the stored games say about your champion on your lane: every game of the last 90 days on your PC (yours, and every player Live and the player pages read). These are the champion's values, not the matchup.\n## Rune pages\nThe two most played keystones, each with its most played whole page, win rate and games. \"Import ingame\" puts the page into League as \"RS: …\" – only on your click. Rift Switch's own page is reused; with no free page the selected one is changed. League's client keeps no stat shards in its games, so the shards of your selected page stay. Whole pages are only stored from now on; older games show the keystones alone.\n## Boots and items\nFrom the inventory at the end of each game, best win rate first; faded ones have fewer than 5 games. League's client hands out no purchase order, so there is no starter, first or second item.\n## Item set\n\"Create as item set\" puts these boots and items onto the signed-in account as \"Rift Switch: champion\". With the box ticked this happens by itself when you lock in a champion – nothing else is done in champ select.",
     'bd.incompleteT': "Pick a rune in every row first (two in the second tree).",
     'set.tabOverlay': "Gold overlay while Tab is held",
-    'set.tabOverlayT': "In a game, holding Tab shows the gold difference in the middle of the scoreboard: one number per row (lane pair), between the two champions, and one for the teams below it, worked out from the value of the items (League gives out no enemy gold). Blue: your side has more, red: theirs. Needs League in borderless or windowed mode.",
+    'set.tabOverlayT': "In a game, holding Tab shows the gold difference in the middle of the scoreboard: one number per row (lane pair), between the two champions, and one for the teams above it, worked out from the value of the items (League gives out no enemy gold). Blue: your side has more, red: theirs. Needs League in borderless or windowed mode.",
     'bd.subRiot': "{n} ranked games from Riot's servers (Emerald and up) on {lane}, patch {patches}. Champion values, not the matchup.",
     'bd.start': "Start",
     'bd.order': "Item order",
@@ -1605,6 +1605,9 @@
     'is.more': "More: single accounts, own sets back",
     'is.leftOut': "{n} left out",
     'is.perAccT': "Untick an account to leave it out (shared accounts, for example). Counts while “Put on every account automatically” is on.",
+    'set.skillHint': "Skill hint in the game",
+    'set.skillHintT': "When a skill point is free, an arrow and a gold frame mark the skill to take next (the order 1–18 of the official games). Needs League in borderless or windowed mode.",
+    'bd.seq': "Skill order 1–18",
   };
 
   const de = {
@@ -3174,7 +3177,7 @@
     'help.builds': "## Was es zeigt\nWas die gespeicherten Spiele über deinen Champion auf deiner Lane sagen: jedes Spiel der letzten 90 Tage auf deinem PC (deine und die jedes Spielers, den Live und die Spieler-Seiten lesen). Es sind Werte des Champions, nicht des Matchups.\n## Runenseiten\nDie zwei meistgespielten Schlüsselrunen, jede mit ihrer meistgespielten ganzen Seite, Winrate und Spielen. „Ingame importieren“ legt die Seite in League als „RS: …“ an – nur auf deinen Klick. Die eigene Seite von Rift Switch wird wiederverwendet; ist keine Seite frei, wird die gewählte geändert. Der League-Client speichert in seinen Spielen keine Splitter, deshalb bleiben die Splitter deiner gewählten Seite. Ganze Seiten werden erst ab jetzt gespeichert; ältere Spiele zeigen nur die Schlüsselrune.\n## Stiefel und Items\nAus dem Inventar am Ende jedes Spiels, beste Winrate zuerst; blasse haben weniger als 5 Spiele. Der League-Client gibt keine Kaufreihenfolge heraus, daher gibt es kein Starter-, erstes oder zweites Item.\n## Item-Set\n„Als Item-Set anlegen“ legt diese Stiefel und Items als „Rift Switch: Champion“ auf den angemeldeten Account. Mit dem Häkchen passiert das von selbst, sobald du einen Champion festlegst – sonst wird in der Champ-Auswahl nichts getan.",
     'bd.incompleteT': "Wähle zuerst in jeder Reihe eine Rune (im zweiten Baum zwei).",
     'set.tabOverlay': "Gold-Overlay bei gedrückter Tab-Taste",
-    'set.tabOverlayT': "Im Spiel zeigt die gedrückte Tab-Taste die Gold-Differenz in der Mitte der Anzeigetafel: eine Zahl je Zeile (Lane-Paar) zwischen den beiden Champions und darunter eine für die Teams, berechnet aus dem Wert der Items (League gibt das Gold der Gegner nicht heraus). Blau: deine Seite hat mehr, Rot: die andere. Braucht League im randlosen oder Fenster-Modus.",
+    'set.tabOverlayT': "Im Spiel zeigt die gedrückte Tab-Taste die Gold-Differenz in der Mitte der Anzeigetafel: eine Zahl je Zeile (Lane-Paar) zwischen den beiden Champions und darüber eine für die Teams, berechnet aus dem Wert der Items (League gibt das Gold der Gegner nicht heraus). Blau: deine Seite hat mehr, Rot: die andere. Braucht League im randlosen oder Fenster-Modus.",
     'bd.subRiot': "{n} Ranked-Spiele von Riots Servern (ab Smaragd) auf {lane}, Patch {patches}. Werte des Champions, nicht des Matchups.",
     'bd.start': "Start",
     'bd.order': "Item-Reihenfolge",
@@ -3193,6 +3196,9 @@
     'is.more': "Mehr: einzelne Accounts, eigene Sets zurück",
     'is.leftOut': "{n} ausgelassen",
     'is.perAccT': "Nimm den Haken weg, um einen Account auszulassen (etwa geteilte). Gilt, solange „Automatisch auf jeden Account“ an ist.",
+    'set.skillHint': "Skill-Hinweis im Spiel",
+    'set.skillHintT': "Ist ein Skillpunkt frei, markieren ein Pfeil und ein goldener Rahmen die Fähigkeit, die als Nächstes dran ist (Reihenfolge 1–18 aus den offiziellen Spielen). Braucht League im randlosen oder Fenster-Modus.",
+    'bd.seq': "Skill-Reihenfolge 1–18",
   };
 
   // further languages: one file each in src/lang/ (missing keys fall back to English)

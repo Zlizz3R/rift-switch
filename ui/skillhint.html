@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Rift Switch skill hint</title>
+<style>
+  /* see-through: only the arrow and the frame show, over the level-up button of the skill to take
+     next (skillhint.rs places the window over the four buttons; skillhint.js the two inside it) */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  #box { display: none; position: relative; width: 100%; height: 100%; }
+  #box.on { display: block; }
+  #frame { position: absolute; box-sizing: border-box; transform: translate(-50%, -50%); border-radius: 12%;
+    border: 2px solid #f0c75e; box-shadow: 0 0 6px 1px rgba(240, 199, 94, .85), inset 0 0 6px rgba(240, 199, 94, .6);
+    animation: pulse 1.2s ease-in-out infinite; }
+  #arrow { position: absolute; transform: translate(-50%, -50%); animation: bob 1.2s ease-in-out infinite; }
+  #arrow svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .9)); }
+  @keyframes pulse { 50% { box-shadow: 0 0 10px 3px rgba(240, 199, 94, 1), inset 0 0 8px rgba(240, 199, 94, .8); } }
+  @keyframes bob { 50% { transform: translate(-50%, -38%); } }
+</style>
+</head>
+<body>
+<div id="box">
+  <div id="frame"></div>
+  <div id="arrow"><svg viewBox="0 0 20 12"><path d="M2 2 10 10 18 2" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+</div>
+<script src="skillhint.js"></script>
+</body>
+</html>

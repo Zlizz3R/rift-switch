@@ -332,6 +332,8 @@ them onto the signed-in account; with the box ticked that happens by itself when
   items – League gives out no enemy gold. Read from the game's own Live Client Data API on your PC; clicks go
   through the box and it never takes the focus. League must be in borderless or windowed mode (`overlay.rs`,
   `overlay.html`).
+- **Skill hint** (Settings, on) – in a game, when a skill point is free, an arrow and a gold frame mark the
+  skill to take next (the order 1–18 of the official games; League in borderless or windowed mode).
 - **Highlights** (Settings) – the replays of your best games are downloaded by themselves: after each game of your
   accounts your rules are checked – ready-made ones (Penta Kill, Quadra Kill or more, score 9 or more, MVP) and your
   own from conditions (kills, deaths, assists, KDA, damage, score, multikill, MVP, won, ranked only). The League client

@@ -26,6 +26,7 @@ mod scout;
 mod secrets;
 mod sessions;
 mod settings;
+mod skillhint;
 mod store;
 mod tray;
 mod updater;

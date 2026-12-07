@@ -44,20 +44,47 @@ function purchases(timeline, pid) {
   return out;
 }
 
-// the order the abilities are maxed: "QEW" (R left out)
-function skillOrder(timeline, pid) {
-  const lv = { 1: 0, 2: 0, 3: 0 };
-  const done = [];
+// every skill point in order: slots 1-4 (Q W E R), at most 18 (evolutions left out)
+function levelUps(timeline, pid) {
+  const out = [];
   for (const f of (timeline.info && timeline.info.frames) || []) {
     for (const e of f.events || []) {
       if (e.participantId !== pid || e.type !== 'SKILL_LEVEL_UP' || e.levelUpType === 'EVOLVE') continue;
-      if (!lv[e.skillSlot] && lv[e.skillSlot] !== 0) continue;
-      lv[e.skillSlot]++;
-      if (lv[e.skillSlot] === 5) done.push(e.skillSlot);
+      if (e.skillSlot >= 1 && e.skillSlot <= 4 && out.length < 18) out.push(e.skillSlot);
     }
+  }
+  return out;
+}
+
+// the order the abilities are maxed: "QEW" (R left out)
+function skillOrder(timeline, pid, ups = levelUps(timeline, pid)) {
+  const lv = { 1: 0, 2: 0, 3: 0 };
+  const done = [];
+  for (const s of ups) {
+    if (s > 3) continue;
+    lv[s]++;
+    if (lv[s] === 5) done.push(s);
   }
   for (const s of [1, 2, 3]) if (!done.includes(s)) done.push(s);
   return done.map(s => 'QWE'[s - 1]).join('');
+}
+
+// the skill points 1-18 from the counts per level ([Q, W, E, R] each): the most taken skill of each
+// level that still has a rank free (Q W E 5, R 3); levels few games reach are left out.
+// "QWEQQRQEQ…" or ''
+function skillSeq(lv, n) {
+  const rank = [0, 0, 0, 0], cap = [5, 5, 5, 3];
+  let out = '';
+  for (let i = 0; i < 18; i++) {
+    const row = (lv || [])[i];
+    const games = row ? row.reduce((a, v) => a + v, 0) : 0;
+    if (games < Math.max(2, n * 0.05)) break;
+    const pick = [0, 1, 2, 3].filter(s => row[s] > 0 && rank[s] < cap[s]).sort((a, b) => row[b] - row[a] || a - b)[0];
+    if (pick === undefined) break;
+    rank[pick]++;
+    out += 'QWER'[pick];
+  }
+  return out;
 }
 
 // one game into the tallies: tallies[patch]["champ|pos"] = cell
@@ -91,7 +118,11 @@ function addGame(tallies, match, timeline, kinds) {
     const core = [];
     for (const b of buys) if (kinds[b.id] === 'l' && !core.includes(b.id)) core.push(b.id);
     core.slice(0, SLOTS).forEach((id, i) => bump(c.order[i] || (c.order[i] = {}), id, win));
-    bump(c.skills, skillOrder(timeline, p.participantId), win);
+    const ups = levelUps(timeline, p.participantId);
+    bump(c.skills, skillOrder(timeline, p.participantId, ups), win);
+    // which skill each level took, for the order 1-18
+    c.lv = c.lv || [];
+    ups.forEach((s, i) => { (c.lv[i] || (c.lv[i] = [0, 0, 0, 0]))[s - 1]++; });
     // the two summoner spells, the smaller id first (Flash on D or F is the same pair)
     if (p.summoner1Id > 0 && p.summoner2Id > 0) bump(c.spells, [p.summoner1Id, p.summoner2Id].sort((a, b) => a - b).join(','), win);
   }
@@ -115,6 +146,8 @@ function finish(tallies, { keep = 2, at = Date.now() } = {}) {
       for (const f of Object.keys(TOP)) into(s[f] || (s[f] = {}), c[f]);
       s.order = s.order || [];
       (c.order || []).forEach((m, i) => into(s.order[i] || (s.order[i] = {}), m));
+      s.lv = s.lv || [];
+      (c.lv || []).forEach((row, i) => { const r = s.lv[i] || (s.lv[i] = [0, 0, 0, 0]); row.forEach((v, k) => { r[k] += v; }); });
     }
   }
   const list = (m, n, mk) => Object.entries(m || {}).filter(([, v]) => v[0] >= 2)
@@ -145,6 +178,7 @@ function finish(tallies, { keep = 2, at = Date.now() } = {}) {
       start: list(s.start, TOP.start, k => [ids(k)]),
       order,
       skills: list(s.skills, TOP.skills, k => [k]),
+      seq: skillSeq(s.lv, s.n),
       spells: list(s.spells, TOP.spells, k => [ids(k)]),
     };
   }
@@ -158,4 +192,4 @@ function prune(tallies, keep = 3) {
   return tallies;
 }
 
-module.exports = { itemKinds, patchOf, purchases, skillOrder, addGame, finish, prune, POS };
+module.exports = { itemKinds, patchOf, purchases, levelUps, skillOrder, skillSeq, addGame, finish, prune, POS };

@@ -21,8 +21,9 @@ const H: f64 = 250.0;
 /// the line between the teams, spans the header (the teams' total) and the five rows;
 /// overlay.html places the numbers on the rows inside it.
 const STRIP_W: f64 = 0.24;
-/// The line between the teams is a little left of the window's centre (measured: 0.0026 heights).
-const LINE_DX: f64 = -0.0026;
+/// The line between the teams is a little left of the window's centre (measured on a screenshot,
+/// moved a little right after a real game: 0.0012 heights).
+const LINE_DX: f64 = -0.0012;
 const STRIP_TOP: f64 = 0.18;
 const STRIP_H: f64 = 0.48;
 const POSITIONS: [&str; 5] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
@@ -33,6 +34,8 @@ fn wanted() -> bool {
 
 /// A new game phase: the overlay comes with the game (and goes after it).
 pub(crate) fn on_phase(p: &str) {
+    // the skill hint comes with the game the same way
+    crate::skillhint::on_phase(p);
     if crate::watcher::IN_GAME.contains(&p) && wanted() && !RUNNING.swap(true, SeqCst) {
         tauri::async_runtime::spawn(run());
     }
@@ -154,7 +157,7 @@ fn open() -> Option<WebviewWindow> {
 
 /// The client area of the window in front on the screen in physical pixels: (left, top, width,
 /// height) – only used while that is the game (`front_is_game`).
-fn game_rect() -> Option<(i32, i32, i32, i32)> {
+pub(crate) fn game_rect() -> Option<(i32, i32, i32, i32)> {
     use windows::Win32::Foundation::{POINT, RECT};
     use windows::Win32::Graphics::Gdi::ClientToScreen;
     use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, GetForegroundWindow};
@@ -173,7 +176,7 @@ fn game_rect() -> Option<(i32, i32, i32, i32)> {
 }
 
 /// League's interface unit: the height, or less on screens narrower than 16:9.
-fn board_unit(w: i32, h: i32) -> f64 {
+pub(crate) fn board_unit(w: i32, h: i32) -> f64 {
     f64::from(h).min(f64::from(w) * 9.0 / 16.0)
 }
 
@@ -198,7 +201,7 @@ fn tab_held_in_game() -> bool {
     down && front_is_game()
 }
 
-fn front_is_game() -> bool {
+pub(crate) fn front_is_game() -> bool {
     use windows::core::PWSTR;
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{
@@ -304,9 +307,9 @@ mod tests {
     #[test]
     fn the_strip_sits_on_the_middle_of_the_scoreboard() {
         // 5120×1440 (the screenshots): centred on the line between the teams
-        assert_eq!(board_spot((0, 0, 5120, 1440)), (2383, 259, 346, 691));
+        assert_eq!(board_spot((0, 0, 5120, 1440)), (2385, 259, 346, 691));
         // 1920×1080 on a second screen to the right
-        assert_eq!(board_spot((1920, 0, 1920, 1080)), (2748, 194, 259, 518));
+        assert_eq!(board_spot((1920, 0, 1920, 1080)), (2749, 194, 259, 518));
         // narrower than 16:9 (1920×1200): the width decides
         assert_eq!(board_spot((0, 0, 1920, 1200)).3, 518);
     }

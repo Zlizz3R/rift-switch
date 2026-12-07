@@ -297,21 +297,20 @@ pub fn of(data: &Path, champ: i64, role: &str) -> Value {
     let r = remote(data).filter(|r| remote_ok(r));
     let local = local_of(data, champ, role);
     let own = local["n"].as_u64().unwrap_or(0);
+    let mut out = local;
     if let Some(r) = &r {
         let cell = &r["champs"][champ.to_string()][role];
         let n = cell["n"].as_u64().unwrap_or(0);
         if n >= REMOTE_MIN || n > own {
-            let mut out = cell.clone();
+            out = cell.clone();
             out["source"] = json!("riot");
             out["at"] = r["at"].clone();
             out["hasItems"] = json!(true);
             out["min"] = json!(MIN_GAMES);
-            return out;
         }
     }
-    let mut out = local;
-    // the skill order (only the official games have it) and the summoner spells always show: from the
-    // official counts even with few games – this position, else the champion's most played one on
+    // the skill orders (only the official games have them) and the summoner spells always show: from
+    // the official counts even with few games – this position, else the champion's most played one on
     // Summoner's Rift (ARAM takes no spells from there: Smite or Teleport don't fit it)
     if let (Some(r), true) = (&r, out.is_object()) {
         let champ_cells = &r["champs"][champ.to_string()];
@@ -322,8 +321,11 @@ pub fn of(data: &Path, champ: i64, role: &str) -> Value {
             .filter(|(k, _)| k.as_str() != "aram")
             .max_by_key(|(_, c)| c["n"].as_u64().unwrap_or(0))
             .map(|(_, c)| c);
-        for k in ["skills", "spells"] {
-            let has = |c: &Value| c[k].as_array().is_some_and(|a| !a.is_empty());
+        for k in ["skills", "seq", "spells"] {
+            let has = |c: &Value| {
+                c[k].as_array().is_some_and(|a| !a.is_empty())
+                    || c[k].as_str().is_some_and(|x| !x.is_empty())
+            };
             if has(&out[k]) {
                 continue;
             }
@@ -654,7 +656,7 @@ mod tests {
         // the official API's file: used where it has enough games, the own games elsewhere
         let remote = json!({ "v": 1, "source": "riot-api", "at": 5, "patches": ["16.23"], "champs": {
             "122": { "top": { "n": 400, "w": 210, "start": [[[1055, 2003], 300, 160]] } },
-            "86": { "top": { "n": 3, "w": 2 }, "mid": { "n": 9, "w": 5, "skills": [["QWEQ", 9, 5]], "spells": [[[4, 12], 9, 5]] } } } });
+            "86": { "top": { "n": 3, "w": 2 }, "mid": { "n": 9, "w": 5, "skills": [["QWEQ", 9, 5]], "seq": "QWEQQRQ", "spells": [[[4, 12], 9, 5]] } } } });
         std::fs::write(dir.join(REMOTE_FILE), remote.to_string()).unwrap();
         let o = of(&dir, 122, "top");
         assert_eq!(
@@ -677,6 +679,8 @@ mod tests {
         // ARAM: the skill order from there too, but no Rift spells (Teleport, Smite)
         let o = of(&dir, 86, "aram");
         assert_eq!(o["skills"], json!([["QWEQ", 9, 5]]));
+        // the order 1-18 the same way
+        assert_eq!(o["seq"], "QWEQQRQ");
         assert!(o["spells"].is_null());
         assert!(!remote_ok(&json!({ "v": 1, "champs": {} })));
         let _ = std::fs::remove_dir_all(&dir);

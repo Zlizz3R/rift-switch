@@ -84,6 +84,14 @@ function bldRunesHtml(opts, small, stat) {
 }
 
 const bldPct = (n, w) => Math.round((100 * w) / Math.max(1, n));
+// the skill order 1-18 ("QWEQQR…") as a grid: a row per skill, the level number where it is taken
+function bldSeqHtml(seq) {
+  const s = typeof seq === 'string' ? seq.replace(/[^QWER]/g, '').slice(0, 18) : '';
+  if (!s) return '';
+  const rows = ['Q', 'W', 'E', 'R'].map(k => `<div class="bd-seq-row"><b>${k}</b>${[...s].map((c, i) => `<i${c === k ? ' class="on"' : ''}>${c === k ? i + 1 : ''}</i>`).join('')}</div>`).join('');
+  return `<div class="h-sub">${t('bd.seq')}</div><div class="bd-seq">${rows}</div>`;
+}
+
 // the summoner spell pairs to show: played in at least 5 % of the games, the four best win rates at
 // most (pulled towards 50 % while there are few games), best first. [[ids], n, w]
 function bldSpells(d) {
@@ -163,6 +171,7 @@ function bldCardHtml() {
     ${spells.length ? `<div class="h-sub" title="${esc(t('bd.spellsT'))}">${t('bd.spells')}</div><div class="bd-starts bd-spells">${spells.map(([ids, n, w]) => `<span class="bd-start">${ids.map(id => bldIcon(as.spells, id, 'bd-ic') || '<i class="bd-ic"></i>').join('')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(n, w), n })}</span></span>`).join('')}</div>` : ''}
     ${purchase}
     ${skillHtml}
+    ${bldSeqHtml(d.seq)}
     ${items ? `${ordered ? '' : `<div class="h-sub" title="${esc(t('bd.itemsNote', { min }))}">${t('bd.boots')}</div><div class="bd-items">${row(d.boots)}</div>
       <div class="h-sub" title="${esc(t('bd.itemsNote', { min }))}">${t('bd.items')}</div><div class="bd-items">${row(d.items)}</div>`}
 

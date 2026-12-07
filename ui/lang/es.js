@@ -1559,6 +1559,9 @@
     'is.more': "Más: cuentas sueltas, sets propios de vuelta",
     'is.leftOut': "{n} excluidas",
     'is.perAccT': "Desmarca una cuenta para excluirla (compartidas, por ejemplo). Cuenta mientras «En cada cuenta automáticamente» esté activo.",
+    'set.skillHint': "Aviso de habilidad en partida",
+    'set.skillHintT': "Con un punto de habilidad libre, una flecha y un marco dorado marcan la habilidad a subir (el orden 1–18 de las partidas oficiales). League debe estar en modo sin bordes o ventana.",
+    'bd.seq': "Orden de habilidades 1–18",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).es = L;

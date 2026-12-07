@@ -55,6 +55,8 @@ test('stats job: start, item order, boots, skill order and whole rune pages per 
   // the first boots bought, also when sold before the end (3748 isn't in the end inventory either)
   assert.deepEqual(c.boots, [[3047, 2, 1]]);
   assert.deepEqual(c.skills, [['QEW', 2, 1]]);
+  // every skill point in order (the games end at level 11 here)
+  assert.equal(c.seq, 'QEWQQEQQEEE');
   assert.deepEqual(c.spells, [[[4, 14], 2, 1]]);
   assert.deepEqual(c.pages, [[8000, [8010, 9111, 9104, 8299, 8473, 8242, 5008, 5008, 5011], 8400, 2, 1]]);
   assert.deepEqual(c.ks, [[8010, 8400, 2, 1]]);
@@ -67,6 +69,15 @@ test('stats job: start, item order, boots, skill order and whole rune pages per 
   A.prune(t, 3);
   assert.deepEqual(Object.keys(t).sort(), ['16.21', '16.22', '16.23']);
   assert.deepEqual(A.finish(t).patches, ['16.22', '16.23']);
+});
+
+test('stats job: the skill order 1-18 takes the most taken skill a level that still has a rank', () => {
+  // level 2: W twice, E once; level 6: R; Q is maxed after five, the sixth Q vote goes to the next skill
+  const lv = [[3, 0, 0, 0], [0, 2, 1, 0], [0, 0, 3, 0], [3, 0, 0, 0], [3, 0, 0, 0], [0, 0, 0, 3], [3, 0, 0, 0], [3, 0, 0, 0], [3, 1, 0, 0], [0, 1, 2, 0]];
+  assert.equal(A.skillSeq(lv, 3), 'QWEQQRQQWE');
+  // a level only one game reached: left out, and all after it
+  assert.equal(A.skillSeq([[3, 0, 0, 0], [1, 0, 0, 0], [3, 0, 0, 0]], 3), 'Q');
+  assert.equal(A.skillSeq(undefined, 0), '');
 });
 
 test('stats job: five items after the boots, six for marksmen; up to 8 choices a step', () => {

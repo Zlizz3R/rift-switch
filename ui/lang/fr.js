@@ -1559,6 +1559,9 @@
     'is.more': "Plus : comptes à part, sets d'origine",
     'is.leftOut': "{n} exclus",
     'is.perAccT': "Décoche un compte pour l'exclure (comptes partagés, par exemple). Compte tant que « Sur chaque compte automatiquement » est activé.",
+    'set.skillHint': "Conseil de compétence en partie",
+    'set.skillHintT': "Quand un point de compétence est libre, une flèche et un cadre doré marquent la compétence à monter (l'ordre 1–18 des parties officielles). League doit être en mode sans bordure ou fenêtré.",
+    'bd.seq': "Ordre des compétences 1–18",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).fr = L;
