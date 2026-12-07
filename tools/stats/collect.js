@@ -7,7 +7,10 @@
 //   RIOT_API_KEY=… node tools/stats/collect.js [--state state.json.gz] [--out out/]
 //
 // Env: PLATFORMS (euw1,kr,na1), PLAYERS per platform (300), MAX_MATCHES per run (2500),
-// RATE requests per second (15), TIERS (CHALLENGER,GRANDMASTER,MASTER,DIAMOND,EMERALD).
+// RATE requests per second at most (15), TIERS (CHALLENGER,GRANDMASTER,MASTER,DIAMOND,EMERALD),
+// BUDGET_MIN minutes of collecting (45; the job is stopped after 60, the file must be out by then).
+// The pace follows the key's own limits (X-App-Rate-Limit): a development or personal key allows
+// 100 requests in 2 minutes, so one run counts some hundred games; a production key many more.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -25,18 +28,24 @@ const RATE = +(process.env.RATE || 15);
 const TIERS = (process.env.TIERS || 'CHALLENGER,GRANDMASTER,MASTER,DIAMOND,EMERALD').split(',');
 const REGION = { euw1: 'europe', eun1: 'europe', tr1: 'europe', ru: 'europe', me1: 'europe', na1: 'americas', br1: 'americas', la1: 'americas', la2: 'americas', kr: 'asia', jp1: 'asia', oc1: 'sea', sg2: 'sea', tw2: 'sea', vn2: 'sea' };
 const DAYS = 3;
+const BUDGET_MS = +(process.env.BUDGET_MIN || 45) * 60000;
+const T0 = Date.now();
+const timeLeft = () => BUDGET_MS - (Date.now() - T0);
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let last = 0;
 let calls = 0;
-// at most RATE requests a second; a 429 waits as long as Riot says
+let gap = 1000 / RATE;
+// "20:1,100:120" -> the gap between two requests that keeps every window
+const gapOf = h => Math.max(0, ...String(h || '').split(',').map(x => { const [n, s] = x.split(':').map(Number); return n > 0 && s > 0 ? s * 1000 / n : 0; }));
+// at most RATE requests a second and never faster than the key allows; a 429 waits as long as Riot says
 async function riot(host, p, tries = 4) {
-  const gap = 1000 / RATE;
   const wait = last + gap - Date.now();
   if (wait > 0) await sleep(wait);
   last = Date.now();
   calls++;
   const r = await fetch(`https://${host}.api.riotgames.com${p}`, { headers: { 'X-Riot-Token': KEY } }).catch(() => null);
+  if (r) gap = Math.max(1000 / RATE, gapOf(r.headers.get('x-app-rate-limit')) * 1.05);
   if (r && r.ok) return r.json();
   if (tries > 0 && (!r || r.status === 429 || r.status >= 500)) {
     const ra = r && +r.headers.get('retry-after');
@@ -80,24 +89,24 @@ async function main() {
   const since = Math.floor((now - DAYS * 86400000) / 1000);
   let added = 0;
   const perPf = Math.ceil(MAX_MATCHES / PLATFORMS.length);
-  for (const pf of PLATFORMS) {
+  const pfs = PLATFORMS.filter(pf => REGION[pf] || console.warn('unknown platform', pf));
+  // every platform gets its share of the time; games are read right after each player's list
+  for (const [i, pf] of pfs.entries()) {
     const region = REGION[pf];
-    if (!region) { console.warn('unknown platform', pf); continue; }
-    const ids = new Set();
-    for (const puuid of await players(pf)) {
-      const list = await riot(region, `/lol/match/v5/matches/by-puuid/${puuid}/ids?queue=420&type=ranked&startTime=${since}&count=10`);
-      for (const id of list || []) if (!state.seen[id]) ids.add(id);
-      if (ids.size >= perPf * 1.5) break;
-    }
+    const until = Date.now() + timeLeft() / (pfs.length - i);
     let n = 0;
-    for (const id of shuffle([...ids])) {
-      if (n >= perPf) break;
-      const m = await riot(region, `/lol/match/v5/matches/${id}`);
-      if (!m || m.info.queueId !== 420) { state.seen[id] = now; continue; }
-      const tl = await riot(region, `/lol/match/v5/matches/${id}/timeline`);
-      state.seen[id] = now;
-      if (!tl) continue;
-      if (addGame(state.tallies, m, tl, kinds)) { n++; added++; }
+    for (const puuid of await players(pf)) {
+      if (n >= perPf || Date.now() > until) break;
+      const list = await riot(region, `/lol/match/v5/matches/by-puuid/${puuid}/ids?queue=420&type=ranked&startTime=${since}&count=20`);
+      for (const id of list || []) {
+        if (state.seen[id] || n >= perPf || Date.now() > until) continue;
+        const m = await riot(region, `/lol/match/v5/matches/${id}`);
+        if (!m || m.info.queueId !== 420) { state.seen[id] = now; continue; }
+        const tl = await riot(region, `/lol/match/v5/matches/${id}/timeline`);
+        state.seen[id] = now;
+        if (!tl) continue;
+        if (addGame(state.tallies, m, tl, kinds)) { n++; added++; }
+      }
     }
     console.log(`${pf}: ${n} games`);
   }

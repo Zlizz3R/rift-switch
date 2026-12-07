@@ -1543,7 +1543,7 @@
     'bd.start': "शुरुआत",
     'bd.order': "आइटम क्रम",
     'bd.skills': "स्किल क्रम",
-    'bd.itemsNoteRiot': "शुरुआत और आइटम क्रम हर गेम की खरीद से, सबसे ज़्यादा खेले गए पहले; बूट्स और आइटम गेम के अंत से, सबसे अच्छी जीत दर पहले। फीके: {min} से कम गेम।",
+    'bd.itemsNoteRiot': "शुरुआती आइटम, आइटम क्रम और जूते हर गेम की खरीद से, सबसे ज़्यादा खेले गए पहले, हर चरण में 8 विकल्प तक। फीका: {min} से कम गेम।",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).hi = L;

@@ -1545,7 +1545,7 @@
     'bd.start': "Inicio",
     'bd.order': "Orden de objetos",
     'bd.skills': "Orden de habilidades",
-    'bd.itemsNoteRiot': "Inicio y orden de objetos según las compras de cada partida, los más jugados primero; botas y objetos del final, mejor tasa de victoria primero. Atenuado: menos de {min} partidas.",
+    'bd.itemsNoteRiot': "Inicios, orden de objetos y botas según las compras de cada partida, los más jugados primero, hasta 8 opciones por paso. Atenuado: menos de {min} partidas.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).es = L;

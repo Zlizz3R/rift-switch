@@ -265,6 +265,10 @@ fn stats_uid(champ: i64, aram: bool) -> String {
 /// (up to 8) of at least MIN_GAMES games, the best win rate first (pulled towards 50 % while there
 /// are few games). None when there is nothing to put in.
 pub(crate) fn stats_set(champ: i64, title: &str, b: &Value, de: bool, aram: bool) -> Option<Value> {
+    // with Riot's official counts (builds.rs: the stats job) the set follows the buying order
+    if let Some(blocks) = order_blocks(b, de) {
+        return Some(stats_json(champ, title, aram, blocks));
+    }
     let min = b["min"].as_u64().unwrap_or(u64::from(builds::MIN_GAMES)) as u32;
     let best = |k: &str, n: usize| -> Vec<Value> {
         let mut l: Vec<(i64, u32, u32)> = b[k]
@@ -300,45 +304,86 @@ pub(crate) fn stats_set(champ: i64, title: &str, b: &Value, de: bool, aram: bool
         )
     };
     let mut blocks = vec![];
-    // with Riot's official counts (builds.rs: the stats job): the most played start and the most
-    // played first three items in the order they were bought
-    let ids_of = |k: &str| -> Vec<i64> {
-        b[k][0][0]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_i64)
-            .collect()
-    };
-    let (start, core) = (ids_of("start"), ids_of("core"));
-    if !start.is_empty() {
-        let mut items: Vec<Value> = vec![];
-        for id in &start {
-            let id = id.to_string();
-            match items.iter_mut().find(|x| x["id"] == id.as_str()) {
-                Some(x) => x["count"] = json!(x["count"].as_i64().unwrap_or(1) + 1),
-                None => items.push(json!({ "id": id, "count": 1 })),
-            }
-        }
-        blocks.push(json!({ "type": if de { "Start" } else { "Starting items" }, "items": items }));
-    }
-    if !core.is_empty() {
-        let items: Vec<Value> = core
-            .iter()
-            .map(|id| json!({ "id": id.to_string(), "count": 1 }))
-            .collect();
-        blocks.push(json!({ "type": if de { "Kern-Items (Kaufreihenfolge)" } else { "Core items (in buying order)" }, "items": items }));
-    }
     if !boots.is_empty() {
         blocks.push(json!({ "type": tb, "items": boots }));
     }
     if !items.is_empty() {
         blocks.push(json!({ "type": ti, "items": items }));
     }
-    Some(
-        json!({ "uid": stats_uid(champ, aram), "title": title, "associatedChampions": [champ], "associatedMaps": [if aram { 12 } else { 11 }],
-        "blocks": blocks, "map": "any", "mode": "any", "preferredItemSlots": [], "sortrank": 0, "startedFrom": "blank", "type": "custom" }),
-    )
+    Some(stats_json(champ, title, aram, blocks))
+}
+
+/// Up to eight choices a block
+const CHOICES: usize = 8;
+
+/// The blocks in buying order from the official counts: the starting items (every item of the
+/// starts played, two potions = count 2), the first item, the first boots, the second item and on to
+/// the fifth (sixth for marksmen) – each block most played first. None without an item order.
+fn order_blocks(b: &Value, de: bool) -> Option<Vec<Value>> {
+    let order = b["order"].as_array().filter(|o| !o.is_empty())?;
+    let one = |id: i64| json!({ "id": id.to_string(), "count": 1 });
+    let pick = |l: &Value| -> Vec<Value> {
+        l.as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|x| x[0].as_i64())
+            .take(CHOICES)
+            .map(one)
+            .collect()
+    };
+    let mut blocks = vec![];
+    let mut start: Vec<Value> = vec![];
+    for s in b["start"].as_array().into_iter().flatten() {
+        let mut here: Vec<(String, i64)> = vec![];
+        for id in s[0]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_i64)
+        {
+            let id = id.to_string();
+            match here.iter_mut().find(|x| x.0 == id) {
+                Some(x) => x.1 += 1,
+                None => here.push((id, 1)),
+            }
+        }
+        for (id, n) in here {
+            if let Some(x) = start.iter_mut().find(|x| x["id"] == id.as_str()) {
+                x["count"] = json!(x["count"].as_i64().unwrap_or(1).max(n));
+            } else if start.len() < CHOICES {
+                start.push(json!({ "id": id, "count": n }));
+            }
+        }
+    }
+    if !start.is_empty() {
+        blocks.push(
+            json!({ "type": if de { "Startitems" } else { "Starting items" }, "items": start }),
+        );
+    }
+    let boots = pick(&b["boots"]);
+    for (i, l) in order.iter().enumerate() {
+        let items = pick(l);
+        if !items.is_empty() {
+            let n = i + 1;
+            let name = if de {
+                format!("{n}. Item")
+            } else {
+                format!("Item {n}")
+            };
+            blocks.push(json!({ "type": name, "items": items }));
+        }
+        if i == 0 && !boots.is_empty() {
+            blocks.push(
+                json!({ "type": if de { "Stiefel" } else { "Boots" }, "items": boots.clone() }),
+            );
+        }
+    }
+    Some(blocks)
+}
+
+fn stats_json(champ: i64, title: &str, aram: bool, blocks: Vec<Value>) -> Value {
+    json!({ "uid": stats_uid(champ, aram), "title": title, "associatedChampions": [champ], "associatedMaps": [if aram { 12 } else { 11 }],
+        "blocks": blocks, "map": "any", "mode": "any", "preferredItemSlots": [], "sortrank": 0, "startedFrom": "blank", "type": "custom" })
 }
 
 /// The set of a champion on a position onto the signed-in account (the same champion's set is
@@ -649,17 +694,30 @@ mod tests {
             false
         )
         .is_none());
-        // Riot's official counts: the start (two potions = count 2) and the core in buying order first
-        let r = json!({ "min": 5, "boots": [[3047, 30, 16]], "items": [[3078, 40, 22]],
-            "start": [[[1055, 2003, 2003], 300, 160]], "core": [[[6631, 3053, 3748], 90, 50]] });
-        let s = stats_set(122, "x", &r, false, false).unwrap();
+        // Riot's official counts: starting items (every start played, two potions = count 2), item 1,
+        // boots, item 2, … – most played first, up to eight a block
+        let many: Vec<Value> = (0..10).map(|i| json!([4000 + i, 50 - i, 25])).collect();
+        let r = json!({ "min": 5, "boots": [[3047, 30, 16], [3111, 20, 9]], "items": [[3078, 40, 22]],
+            "start": [[[1055, 2003, 2003], 300, 160], [[1054, 2003], 90, 40], [[1055, 2003], 20, 9]],
+            "order": [[[6631, 90, 50], [3078, 40, 20]], many, [[3748, 30, 15]]] });
+        let s = stats_set(122, "x", &r, true, false).unwrap();
+        let types: Vec<&str> = s["blocks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|b| b["type"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            types,
+            ["Startitems", "1. Item", "Stiefel", "2. Item", "3. Item"]
+        );
         assert_eq!(
             s["blocks"][0]["items"],
-            json!([{ "id": "1055", "count": 1 }, { "id": "2003", "count": 2 }])
+            json!([{ "id": "1055", "count": 1 }, { "id": "2003", "count": 2 }, { "id": "1054", "count": 1 }])
         );
-        assert_eq!(s["blocks"][1]["type"], "Core items (in buying order)");
-        assert_eq!(s["blocks"][1]["items"][0]["id"], "6631");
-        assert_eq!(s["blocks"].as_array().unwrap().len(), 4);
+        assert_eq!(s["blocks"][1]["items"][1]["id"], "3078");
+        assert_eq!(s["blocks"][2]["items"][1]["id"], "3111");
+        assert_eq!(s["blocks"][3]["items"].as_array().unwrap().len(), 8);
         assert_eq!(cs_role("utility"), "support");
         assert_eq!(cs_role(""), "");
     }

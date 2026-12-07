@@ -50,10 +50,9 @@ test('stats job: start, item order, boots, skill order and whole rune pages per 
   assert.deepEqual(c.patches, { '16.23': 2 });
   // the undone Eclipse is not part of the start
   assert.deepEqual(c.start, [[[1055, 2003, 2003], 2, 1]]);
-  assert.deepEqual(c.first, [[3071, 2, 1]]);
-  assert.deepEqual(c.second, [[3053, 2, 1]]);
-  assert.deepEqual(c.third, [[3748, 2, 1]]);
-  assert.deepEqual(c.core, [[[3071, 3053, 3748], 2, 1]]);
+  // every finished item in buying order, one step each; steps no game reached are left out
+  assert.deepEqual(c.order, [[[3071, 2, 1]], [[3053, 2, 1]], [[3748, 2, 1]]]);
+  // the first boots bought, also when sold before the end (3748 isn't in the end inventory either)
   assert.deepEqual(c.boots, [[3047, 2, 1]]);
   assert.deepEqual(c.skills, [['QEW', 2, 1]]);
   assert.deepEqual(c.pages, [[8000, [8010, 9111, 9104, 8299, 8473, 8242, 5008, 5008, 5011], 8400, 2, 1]]);
@@ -67,4 +66,35 @@ test('stats job: start, item order, boots, skill order and whole rune pages per 
   A.prune(t, 3);
   assert.deepEqual(Object.keys(t).sort(), ['16.21', '16.22', '16.23']);
   assert.deepEqual(A.finish(t).patches, ['16.22', '16.23']);
+});
+
+test('stats job: five items after the boots, six for marksmen; up to 8 choices a step', () => {
+  const data = { 3047: { gold: { total: 1200 }, tags: ['Boots'] } };
+  for (let id = 4000; id < 4020; id++) data[id] = { gold: { total: 3000 }, tags: [] };
+  const kinds = A.itemKinds({ data });
+  const t = {};
+  // ten games each: top (participant 1) and bot (participant 4) buy boots and six finished items;
+  // game g starts with item 4000+g, so the first step has ten different choices
+  for (let g = 0; g < 10; g++) {
+    const parts = [1, 4].map(i => ({ participantId: i, championId: 100 + i, teamPosition: i === 1 ? 'TOP' : 'BOTTOM', win: true }));
+    const ev = [];
+    for (const i of [1, 4]) {
+      ev.push({ participantId: i, timestamp: 300000, type: 'ITEM_PURCHASED', itemId: 3047 });
+      for (let s = 0; s < 6; s++) ev.push({ participantId: i, timestamp: 400000 + s, type: 'ITEM_PURCHASED', itemId: s === 0 ? 4000 + g : 4010 + s });
+    }
+    A.addGame(t, { info: { gameDuration: 1800, gameVersion: '16.23.1', participants: parts } }, { info: { frames: [{ events: ev }] } }, kinds);
+  }
+  const f = A.finish(t, { at: 1 });
+  // the first step: each opener once – seen once is left out, so only steps 2.. carry choices
+  const top = f.champs['101'].top, bot = f.champs['104'].bot;
+  assert.equal(top.order.length, 5);
+  assert.equal(bot.order.length, 6);
+  assert.deepEqual(bot.order[5], [[4015, 10, 10]]);
+  // repeat the openers so every one is seen twice: at most 8 of the 10 stay
+  for (let g = 0; g < 10; g++) {
+    const parts = [{ participantId: 4, championId: 104, teamPosition: 'BOTTOM', win: false }];
+    const ev = [{ participantId: 4, timestamp: 400000, type: 'ITEM_PURCHASED', itemId: 4000 + g }];
+    A.addGame(t, { info: { gameDuration: 1800, gameVersion: '16.23.1', participants: parts } }, { info: { frames: [{ events: ev }] } }, kinds);
+  }
+  assert.equal(A.finish(t).champs['104'].bot.order[0].length, 8);
 });

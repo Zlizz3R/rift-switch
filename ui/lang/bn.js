@@ -1542,7 +1542,7 @@
     'bd.start': "শুরু",
     'bd.order': "আইটেম ক্রম",
     'bd.skills': "স্কিল ক্রম",
-    'bd.itemsNoteRiot': "শুরু ও আইটেম ক্রম প্রতিটি গেমের কেনা থেকে, সবচেয়ে বেশি খেলা আগে; বুট ও আইটেম গেমের শেষ থেকে, সেরা জয়ের হার আগে। ফিকে: {min}টির কম গেম।",
+    'bd.itemsNoteRiot': "প্রতিটি গেমের কেনাকাটা থেকে শুরু, আইটেমের ক্রম ও বুট, সবচেয়ে বেশি খেলা আগে, প্রতি ধাপে ৮টি পর্যন্ত বিকল্প। ফিকে: {min}টির কম গেম।",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).bn = L;

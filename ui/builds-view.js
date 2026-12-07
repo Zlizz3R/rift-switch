@@ -2,9 +2,10 @@
 // every stored game of the last 90 days – your own, and every player's Live and the player pages
 // read). Champion values, not the matchup. Three rune pages with different keystones (the most played
 // page of each) open in an editor like League's own (click a rune to change it) and go into League
-// with a click – never by themselves. Boots and items come from the
-// inventory at the end of the game: League's client hands out no purchase order (its timelines hold
-// kills, buildings and gold, no item events), so there is no starter or first item here.
+// with a click – never by themselves. With Riot's official counts (the stats job) the items follow
+// the buying order: starts, item 1, boots, item 2 … item 5 (6 for marksmen), up to 8 choices each.
+// The own games only know the inventory at the end of the game: League's client hands out no
+// purchase order (its timelines hold kills, buildings and gold, no item events).
 const bld = { key: '', data: null, asked: 0, assets: null, busy: false, opt: 0, ed: null, edKey: '' };
 // the trees in League's order, the stat shards of a new page (adaptive, adaptive, health)
 const BLD_TREES = [8000, 8100, 8200, 8400, 8300];
@@ -129,22 +130,27 @@ function bldCardHtml() {
     `<span class="bd-item${small(n)}" title="${esc(((as.items && as.items[id] && as.items[id][1]) || id) + ' – ' + t('bd.pageN', { pct: bldPct(n, w), n }))}">${bldIcon(as.items, id, 'bd-ic') || `<i class="bd-ic"></i>`}<small>${bldPct(n, w)}%</small></span>`).join('');
   const items = d.hasItems && ((d.boots || []).length || (d.items || []).length);
   const riot = d.source === 'riot';
-  // with the official counts: the start, the first three items in buying order, the skill order –
-  // most played first, each with its win rate
+  // with the official counts: the starts, every item step in buying order (boots after the first
+  // item), the skill order – most played first, each with its win rate
   const pic = (id, n, w) => `<span class="bd-item${small(n)}" title="${esc(((as.items && as.items[id] && as.items[id][1]) || id) + ' – ' + t('bd.pageN', { pct: bldPct(n, w), n }))}">${bldIcon(as.items, id, 'bd-ic') || `<i class="bd-ic"></i>`}<small>${bldPct(n, w)}%</small></span>`;
-  const start = riot && (d.start || [])[0];
-  const order = riot ? ['first', 'second', 'third'].map(k => (d[k] || []).slice(0, 3)) : [];
+  const starts = riot ? (d.start || []).slice(0, 3) : [];
+  const steps = [];
+  if (riot) (d.order || []).forEach((l, i) => {
+    if (l.length) steps.push([`${i + 1}.`, l]);
+    if (i === 0 && (d.boots || []).length) steps.push([t('bd.boots'), d.boots]);
+  });
+  const ordered = steps.length > 0;
   const skills = riot && (d.skills || [])[0];
   const purchase = riot ? `
-    ${start ? `<div class="h-sub">${t('bd.start')}</div><div class="bd-items">${start[0].map(id => pic(id, start[1], start[2])).join('')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(start[1], start[2]), n: start[1] })}</span></div>` : ''}
-    ${order.some(l => l.length) ? `<div class="h-sub">${t('bd.order')}</div><div class="bd-order">${order.map((l, i) => `<div class="bd-step"><b>${i + 1}.</b>${l.map(([id, n, w]) => pic(id, n, w)).join('')}</div>`).join('')}</div>` : ''}
+    ${starts.length ? `<div class="h-sub">${t('bd.start')}</div><div class="bd-starts">${starts.map(([ids, n, w]) => `<span class="bd-start">${ids.map(id => pic(id, n, w)).join('')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(n, w), n })}</span></span>`).join('')}</div>` : ''}
+    ${ordered ? `<div class="h-sub">${t('bd.order')}</div><div class="bd-order">${steps.map(([label, l]) => `<div class="bd-step"><b>${esc(label)}</b><div class="bd-items">${l.slice(0, 8).map(([id, n, w]) => pic(id, n, w)).join('')}</div></div>`).join('')}</div>` : ''}
     ${skills ? `<div class="h-sub">${t('bd.skills')}</div><div class="bd-skills">${skills[0].split('').map(k => `<kbd>${k}</kbd>`).join('<i>›</i>')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(skills[1], skills[2]), n: skills[1] })}</span></div>` : ''}` : '';
   return `<div class="live-card builds">${head}
     <p class="fine">${riot ? t('bd.subRiot', { n: d.n, lane: lanes, patches: bldPatches(d.patches) }) : t('bd.sub', { n: d.n, lane: lanes, patches: bldPatches(d.patches), days: d.days || 90 })}</p>
     ${runes ? `<div class="bd-runes">${runes}</div>` : ''}
     ${purchase}
-    ${items ? `<div class="h-sub" title="${esc(t('bd.itemsNote', { min }))}">${t('bd.boots')}</div><div class="bd-items">${row(d.boots)}</div>
-      <div class="h-sub" title="${esc(t('bd.itemsNote', { min }))}">${t('bd.items')}</div><div class="bd-items">${row(d.items)}</div>
+    ${items ? `${ordered ? '' : `<div class="h-sub" title="${esc(t('bd.itemsNote', { min }))}">${t('bd.boots')}</div><div class="bd-items">${row(d.boots)}</div>
+      <div class="h-sub" title="${esc(t('bd.itemsNote', { min }))}">${t('bd.items')}</div><div class="bd-items">${row(d.items)}</div>`}
       <p class="fine">${t(riot ? 'bd.itemsNoteRiot' : 'bd.itemsNote', { min })}</p>
       <div class="bd-set"><button class="btn small" data-bdset title="${esc(t('bd.makeSetT', { name }))}">${t('bd.makeSet')}</button>
         <label title="${esc(t('bd.autoT'))}"><input type="checkbox" data-bdauto ${d.statsAuto ? 'checked' : ''}> ${t('bd.auto')}</label></div>` : `<p class="fine">${t('bd.noItems')}</p>`}

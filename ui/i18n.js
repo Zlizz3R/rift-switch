@@ -1591,7 +1591,7 @@
     'bd.start': "Start",
     'bd.order': "Item order",
     'bd.skills': "Skill order",
-    'bd.itemsNoteRiot': "Start and item order from the purchases in each game, most played first; boots and items from the end of the game, best win rate first. Faded: fewer than {min} games.",
+    'bd.itemsNoteRiot': "Starts, item order and boots from the purchases in each game, most played first, up to 8 choices a step. Faded: fewer than {min} games.",
   };
 
   const de = {
@@ -3166,7 +3166,7 @@
     'bd.start': "Start",
     'bd.order': "Item-Reihenfolge",
     'bd.skills': "Skill-Reihenfolge",
-    'bd.itemsNoteRiot': "Start und Item-Reihenfolge aus den Käufen jedes Spiels, die meistgespielten zuerst; Stiefel und Items vom Spielende, beste Winrate zuerst. Blass: weniger als {min} Spiele.",
+    'bd.itemsNoteRiot': "Start, Item-Reihenfolge und Stiefel aus den Käufen jedes Spiels, die meistgespielten zuerst, bis zu 8 Optionen je Schritt. Blass: weniger als {min} Spiele.",
   };
 
   // further languages: one file each in src/lang/ (missing keys fall back to English)

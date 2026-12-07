@@ -300,7 +300,7 @@ against him, the last 30 days, the enemy on your lane) and *counterstats.net ↗
 want a second opinion. On a wide window the helper sits right of the players.
 
 **Builds** (the card under the helper): first from Riot's official API – ranked games (Emerald and up) counted every
-6 hours on GitHub, with the start, the first three items in buying order, the skill order and whole rune pages with
+6 hours on GitHub, with the starts, every item in buying order (item 1, boots, item 2 … up to 8 choices each), the skill order and whole rune pages with
 shards; where a champion has fewer than 20 games there, from your champion on your lane in every stored game of the last 90 days –
 champion values, not the matchup; ARAM has its own numbers, Arena none (Riot allows no win rates of Arena items). The three most played keystones, each with its most played whole rune page, in an editor like League's
 own page (click a rune or shard to change it); *Import ingame* puts the page into League as "RS: …" (only on your

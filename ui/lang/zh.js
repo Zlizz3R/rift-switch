@@ -1541,7 +1541,7 @@
     'bd.start': "出门装",
     'bd.order': "出装顺序",
     'bd.skills': "技能加点",
-    'bd.itemsNoteRiot': "出门装和出装顺序取自每场的购买记录，常用的在前；鞋子和装备取自对局结束时，胜率高的在前。淡色：少于 {min} 场。",
+    'bd.itemsNoteRiot': "出门装、出装顺序和鞋子来自每局的购买记录，最常用的在前，每步最多 8 个选择。淡色：少于 {min} 场。",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;

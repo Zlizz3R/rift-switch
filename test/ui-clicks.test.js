@@ -1588,11 +1588,14 @@ test('champ select: the builds of the own champion right of the players – thre
     app.w.eval(`liveData.champSelect.mode = "sr"; bld.key = "1|top"; bld.asked = Date.now(); bld.edKey = "";
       bld.data = { source: 'riot', n: 900, w: 470, patches: { '16.23': 900 }, hasItems: true, min: 5,
         pages: [[8000, [8010, 9111, 9104, 8299, 8473, 8242, 5007, 5010, 5013], 8400, 500, 260]], ks: [[8010, 8400, 600, 310]],
-        start: [[[1055, 2003], 400, 210]], first: [[3078, 300, 160], [6333, 100, 50]], second: [[3053, 200, 100]], third: [],
+        start: [[[1055, 2003], 400, 210], [[1054, 2003], 100, 40]], order: [[[3078, 300, 160], [6333, 100, 50]], [[3053, 200, 100]], [[3071, 90, 50]]],
         skills: [['QEW', 700, 365]], boots: [[3047, 300, 150]], items: [[3078, 500, 260]] }; renderLive(true)`);
     assert.match(app.$('.builds').textContent, /900 ranked games from Riot's servers/);
-    assert.equal(app.$$('.bd-order .bd-step').length, 3);
+    // item 1, boots, item 2, item 3 – the end-of-game lists are left out then
+    assert.deepEqual(app.$$('.bd-order .bd-step > b').map(b => b.textContent), ['1.', 'Boots', '2.', '3.']);
     assert.equal(app.$$('.bd-order .bd-step')[0].querySelectorAll('.bd-item').length, 2);
+    assert.equal(app.$$('.bd-starts .bd-start').length, 2);
+    assert.equal(app.$$('.builds > .bd-items').length, 0);
     assert.deepEqual(app.$$('.bd-skills kbd').map(k => k.textContent), ['Q', 'E', 'W']);
     assert.ok(app.$('[data-bdr="h|0|5007"]').classList.contains('on'), 'the shards of the page');
     assert.deepEqual(app.errors.map(String), []);

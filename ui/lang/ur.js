@@ -1543,7 +1543,7 @@
     'bd.start': "آغاز",
     'bd.order': "آئٹم ترتیب",
     'bd.skills': "اسکل ترتیب",
-    'bd.itemsNoteRiot': "آغاز اور آئٹم ترتیب ہر گیم کی خریداری سے، سب سے زیادہ کھیلے گئے پہلے؛ بوٹس اور آئٹمز گیم کے آخر سے، بہترین جیت کی شرح پہلے۔ ہلکے: {min} سے کم گیمز۔",
+    'bd.itemsNoteRiot': "ہر گیم کی خریداری سے آغاز، آئٹمز کی ترتیب اور جوتے، سب سے زیادہ کھیلے گئے پہلے، ہر مرحلے میں 8 انتخاب تک۔ مدھم: {min} سے کم گیمز۔",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ur = L;

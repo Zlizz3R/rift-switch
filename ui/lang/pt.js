@@ -1544,7 +1544,7 @@
     'bd.start': "Início",
     'bd.order': "Ordem dos itens",
     'bd.skills': "Ordem de habilidades",
-    'bd.itemsNoteRiot': "Início e ordem dos itens pelas compras de cada partida, os mais jogados primeiro; botas e itens do fim, melhor taxa de vitória primeiro. Esmaecido: menos de {min} partidas.",
+    'bd.itemsNoteRiot': "Inícios, ordem de itens e botas a partir das compras de cada partida, os mais jogados primeiro, até 8 opções por etapa. Esmaecido: menos de {min} partidas.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).pt = L;

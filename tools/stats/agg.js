@@ -6,7 +6,11 @@
 const POS = { TOP: 'top', JUNGLE: 'jungle', MIDDLE: 'mid', BOTTOM: 'bot', UTILITY: 'support' };
 // a purchase in the first 90 s counts as the start
 const START_MS = 90000;
-const TOP = { pages: 12, ks: 12, boots: 8, items: 24, start: 6, core: 8, first: 8, second: 8, third: 8, skills: 4 };
+// up to 8 choices for every step of the build (start, each item, boots)
+const TOP = { pages: 12, ks: 12, boots: 8, items: 24, start: 8, skills: 4 };
+const CHOICES = 8;
+// finished items counted in buying order: six (a marksman sells the boots for a sixth item)
+const SLOTS = 6;
 
 // Data Dragon's item.json -> id -> 'b' boots (from tier 2 on), 'l' finished item, '' anything else
 function itemKinds(itemJson) {
@@ -65,7 +69,7 @@ function addGame(tallies, match, timeline, kinds) {
   for (const p of info.participants || []) {
     const pos = POS[p.teamPosition];
     if (!pos || !p.championId) continue;
-    const c = byPatch[`${p.championId}|${pos}`] || (byPatch[`${p.championId}|${pos}`] = { n: 0, w: 0, pages: {}, ks: {}, boots: {}, items: {}, start: {}, core: {}, first: {}, second: {}, third: {}, skills: {} });
+    const c = byPatch[`${p.championId}|${pos}`] || (byPatch[`${p.championId}|${pos}`] = { n: 0, w: 0, pages: {}, ks: {}, boots: {}, items: {}, start: {}, order: [], skills: {} });
     const win = !!p.win;
     c.n++; if (win) c.w++;
     const [prim, sub] = (p.perks && p.perks.styles) || [];
@@ -75,19 +79,18 @@ function addGame(tallies, match, timeline, kinds) {
       bump(c.ks, `${rp[0]}|${sub.style}`, win);
       if (rp.length === 9 && rp.every(x => x > 0)) bump(c.pages, `${prim.style}|${sub.style}|${rp.join(',')}`, win);
     }
-    // the inventory at the end: boots and finished items, each once
+    // the inventory at the end: finished items, each once
     const end = new Set([p.item0, p.item1, p.item2, p.item3, p.item4, p.item5].filter(Boolean));
-    for (const id of end) { const k = kinds[id]; if (k === 'b') bump(c.boots, id, win); else if (k === 'l') bump(c.items, id, win); }
-    // the purchase order
+    for (const id of end) if (kinds[id] === 'l') bump(c.items, id, win);
+    // the purchase order: the start, the first boots (also when sold later), the finished items
     const buys = purchases(timeline, p.participantId);
     const start = buys.filter(b => b.t <= START_MS).map(b => b.id).sort((a, b) => a - b);
     if (start.length) bump(c.start, start.join(','), win);
+    const boots = buys.find(b => kinds[b.id] === 'b');
+    if (boots) bump(c.boots, boots.id, win);
     const core = [];
     for (const b of buys) if (kinds[b.id] === 'l' && !core.includes(b.id)) core.push(b.id);
-    if (core[0]) bump(c.first, core[0], win);
-    if (core[1]) bump(c.second, core[1], win);
-    if (core[2]) bump(c.third, core[2], win);
-    if (core.length >= 3) bump(c.core, core.slice(0, 3).join(','), win);
+    core.slice(0, SLOTS).forEach((id, i) => bump(c.order[i] || (c.order[i] = {}), id, win));
     bump(c.skills, skillOrder(timeline, p.participantId), win);
   }
   return true;
@@ -106,10 +109,10 @@ function finish(tallies, { keep = 2, at = Date.now() } = {}) {
       const s = sum[key] || (sum[key] = { n: 0, w: 0 });
       s.n += c.n; s.w += c.w;
       (pat[key] || (pat[key] = {}))[patch] = c.n;
-      for (const f of Object.keys(TOP)) {
-        const m = s[f] || (s[f] = {});
-        for (const [k, v] of Object.entries(c[f] || {})) { const e = m[k] || (m[k] = [0, 0]); e[0] += v[0]; e[1] += v[1]; }
-      }
+      const into = (m, from) => { for (const [k, v] of Object.entries(from || {})) { const e = m[k] || (m[k] = [0, 0]); e[0] += v[0]; e[1] += v[1]; } };
+      for (const f of Object.keys(TOP)) into(s[f] || (s[f] = {}), c[f]);
+      s.order = s.order || [];
+      (c.order || []).forEach((m, i) => into(s.order[i] || (s.order[i] = {}), m));
     }
   }
   const list = (m, n, mk) => Object.entries(m || {}).filter(([, v]) => v[0] >= 2)
@@ -120,6 +123,17 @@ function finish(tallies, { keep = 2, at = Date.now() } = {}) {
   for (const [key, s] of Object.entries(sum)) {
     const [champ, pos] = key.split('|');
     n += s.n;
+    // five items after the boots; six where the boots usually go (marksmen, champions without boots)
+    const withBoots = Object.values(s.boots).reduce((a, v) => a + v[0], 0);
+    const slots = pos === 'bot' || withBoots < s.n / 2 ? SLOTS : SLOTS - 1;
+    const order = [];
+    for (let i = 0; i < slots; i++) {
+      const m = s.order[i] || {};
+      const games = Object.values(m).reduce((a, v) => a + v[0], 0);
+      // a step few games reach (short games) is left out, and every step after it
+      if (games < Math.max(2, s.n * 0.05)) break;
+      order.push(list(m, CHOICES, k => [+k]));
+    }
     (champs[champ] || (champs[champ] = {}))[pos] = {
       n: s.n, w: s.w, patches: pat[key],
       ks: list(s.ks, TOP.ks, k => k.split('|').map(Number)),
@@ -127,10 +141,7 @@ function finish(tallies, { keep = 2, at = Date.now() } = {}) {
       boots: list(s.boots, TOP.boots, k => [+k]),
       items: list(s.items, TOP.items, k => [+k]),
       start: list(s.start, TOP.start, k => [ids(k)]),
-      core: list(s.core, TOP.core, k => [ids(k)]),
-      first: list(s.first, TOP.first, k => [+k]),
-      second: list(s.second, TOP.second, k => [+k]),
-      third: list(s.third, TOP.third, k => [+k]),
+      order,
       skills: list(s.skills, TOP.skills, k => [k]),
     };
   }
