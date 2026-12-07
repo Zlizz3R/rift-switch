@@ -214,7 +214,7 @@ pub fn kinds(data: &Path) -> HashMap<i64, char> {
 const REMOTE_URL: &str =
     "https://github.com/Zlizz3R/rift-switch/releases/download/stats-data/builds.json.gz";
 pub const REMOTE_FILE: &str = "riot-builds.json";
-/// Fewer games of a champion on a position there: the own stored games instead.
+/// Fewer games of a champion on a position there: the own stored games instead – when they are more.
 const REMOTE_MIN: u64 = 20;
 /// Downloaded again after 6 hours (the job runs every 6 hours), tried at most every 30 minutes.
 const REMOTE_AGE_MS: i64 = 6 * 3600 * 1000;
@@ -290,12 +290,17 @@ pub async fn refresh_remote(data: std::path::PathBuf) {
     }
 }
 
-/// One champion on one position: the official API's counts when there are enough, else the stored
-/// games' table (with its "at", "days" and whether items were counted). "source": "riot" | "local".
+/// One champion on one position: the official API's counts when there are enough (or more than the
+/// own games), else the stored games' table (with its "at", "days" and whether items were counted).
+/// "source": "riot" | "local". Whatever there is shows, also from a few games.
 pub fn of(data: &Path, champ: i64, role: &str) -> Value {
-    if let Some(r) = remote(data).filter(|r| remote_ok(r)) {
+    let r = remote(data).filter(|r| remote_ok(r));
+    let local = local_of(data, champ, role);
+    let own = local["n"].as_u64().unwrap_or(0);
+    if let Some(r) = &r {
         let cell = &r["champs"][champ.to_string()][role];
-        if cell["n"].as_u64().unwrap_or(0) >= REMOTE_MIN {
+        let n = cell["n"].as_u64().unwrap_or(0);
+        if n >= REMOTE_MIN || n > own {
             let mut out = cell.clone();
             out["source"] = json!("riot");
             out["at"] = r["at"].clone();
@@ -304,7 +309,32 @@ pub fn of(data: &Path, champ: i64, role: &str) -> Value {
             return out;
         }
     }
-    local_of(data, champ, role)
+    let mut out = local;
+    // the skill order (only the official games have it) and the summoner spells always show: from the
+    // official counts even with few games – this position, else the champion's most played one
+    if let (Some(r), true) = (&r, out.is_object()) {
+        let champ_cells = &r["champs"][champ.to_string()];
+        let busiest = champ_cells
+            .as_object()
+            .into_iter()
+            .flatten()
+            .max_by_key(|(_, c)| c["n"].as_u64().unwrap_or(0))
+            .map(|(_, c)| c);
+        for k in ["skills", "spells"] {
+            let has = |c: &Value| c[k].as_array().is_some_and(|a| !a.is_empty());
+            if has(&out[k]) {
+                continue;
+            }
+            if let Some(c) = [Some(&champ_cells[role]), busiest]
+                .into_iter()
+                .flatten()
+                .find(|c| has(c))
+            {
+                out[k] = c[k].clone();
+            }
+        }
+    }
+    out
 }
 
 fn local_of(data: &Path, champ: i64, role: &str) -> Value {
@@ -378,7 +408,9 @@ pub fn page_body(name: &str, ps: i64, rp: &[i64], sub: i64, current: &Value) -> 
     };
     let mut ids: Vec<i64> = rp[..6.min(rp.len())].to_vec();
     ids.extend(shards);
-    let name: String = format!("{PAGE_PREFIX}{name}").chars().take(25).collect();
+    // (a name that already has the prefix doesn't get it twice)
+    let bare = name.strip_prefix(PAGE_PREFIX).unwrap_or(name);
+    let name: String = format!("{PAGE_PREFIX}{bare}").chars().take(25).collect();
     json!({ "name": name, "primaryStyleId": ps, "subStyleId": sub, "selectedPerkIds": ids, "current": true })
 }
 
@@ -454,6 +486,11 @@ mod tests {
             json!([8010, 9111, 9104, 8299, 8473, 8242, 5005, 5010, 5013])
         );
         assert_eq!(b["name"], "RS: Darius Conqueror long");
+        // a name with the prefix already: not "RS: RS: …"
+        assert_eq!(
+            page_body("RS: Darius Top", 8000, &rp, 8400, &cur)["name"],
+            "RS: Darius Top"
+        );
         assert_eq!(
             (b["primaryStyleId"].clone(), b["subStyleId"].clone()),
             (json!(8000), json!(8400))
@@ -610,7 +647,7 @@ mod tests {
         // the official API's file: used where it has enough games, the own games elsewhere
         let remote = json!({ "v": 1, "source": "riot-api", "at": 5, "patches": ["16.23"], "champs": {
             "122": { "top": { "n": 400, "w": 210, "start": [[[1055, 2003], 300, 160]] } },
-            "86": { "top": { "n": 3, "w": 2 } } } });
+            "86": { "top": { "n": 3, "w": 2 }, "mid": { "n": 9, "w": 5, "skills": [["QWEQ", 9, 5]] } } } });
         std::fs::write(dir.join(REMOTE_FILE), remote.to_string()).unwrap();
         let o = of(&dir, 122, "top");
         assert_eq!(
@@ -618,7 +655,17 @@ mod tests {
             (json!("riot"), json!(400))
         );
         assert_eq!(o["start"][0][0], json!([1055, 2003]));
-        assert_eq!(of(&dir, 86, "top")["source"], "local");
+        // few official games but more than the own (none): those
+        assert_eq!(of(&dir, 86, "top")["source"], "riot");
+        // the own games where they are more – the skill order from the champion's busiest position
+        let mut c = Acc::new(now, [(3078, 'l')].into());
+        for _ in 0..5 {
+            c.add(now, 86, 0, "16.23", true, &page(8000, 8010), &[3078]);
+        }
+        std::fs::write(dir.join("builds.json"), c.finish(now).to_string()).unwrap();
+        let o = of(&dir, 86, "top");
+        assert_eq!(o["source"], "local");
+        assert_eq!(o["skills"], json!([["QWEQ", 9, 5]]));
         assert!(!remote_ok(&json!({ "v": 1, "champs": {} })));
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(v["champs"]["1"]["top"]["boots"], json!([]));

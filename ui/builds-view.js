@@ -84,11 +84,12 @@ function bldRunesHtml(opts, small, stat) {
 }
 
 const bldPct = (n, w) => Math.round((100 * w) / Math.max(1, n));
-// the summoner spell pairs to show: played in at least 5 % of the games (and `min` games), the four
-// best win rates at most, best first. [[ids], n, w]
-function bldSpells(d, min) {
-  const floor = Math.max(min, (d.n || 0) * 0.05);
-  return (d.spells || []).filter(s => s[1] >= floor).sort((a, b) => b[2] / b[1] - a[2] / a[1] || b[1] - a[1]).slice(0, 4);
+// the summoner spell pairs to show: played in at least 5 % of the games, the four best win rates at
+// most (pulled towards 50 % while there are few games), best first. [[ids], n, w]
+function bldSpells(d) {
+  const floor = Math.max(1, (d.n || 0) * 0.05);
+  const rate = ([, n, w]) => (w + 2.5) / (n + 5);
+  return (d.spells || []).filter(s => s[1] >= floor).sort((a, b) => rate(b) - rate(a) || b[1] - a[1]).slice(0, 4);
 }
 function bldIcon(map, id, cls) {
   const x = map && map[id];
@@ -148,18 +149,20 @@ function bldCardHtml() {
     if (i === 0 && (d.boots || []).length) steps.push([t('bd.boots'), d.boots]);
   });
   const ordered = steps.length > 0;
-  const skills = riot && (d.skills || [])[0];
+  // the skill order: always (from the official games, also next to the own ones – builds.rs `of`)
+  const skills = (d.skills || [])[0];
   // summoner spells: the four best win rates among the pairs played in at least 5 % of the games
-  const spells = bldSpells(d, min);
+  const spells = bldSpells(d);
   const purchase = riot ? `
     ${starts.length ? `<div class="h-sub">${t('bd.start')}</div><div class="bd-starts">${starts.map(([ids, n, w]) => `<span class="bd-start">${ids.map(id => pic(id, n, w)).join('')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(n, w), n })}</span></span>`).join('')}</div>` : ''}
-    ${ordered ? `<div class="h-sub" title="${esc(t('bd.itemsNoteRiot', { min }))}">${t('bd.order')}</div><div class="bd-order">${steps.map(([label, l]) => `<div class="bd-step"><b>${esc(label)}</b><div class="bd-items">${l.slice(0, 8).map(([id, n, w]) => pic(id, n, w)).join('')}</div></div>`).join('')}</div>` : ''}
-    ${skills ? `<div class="h-sub">${t('bd.skills')}</div><div class="bd-skills">${skills[0].split('').map(k => `<kbd>${k}</kbd>`).join('<i>›</i>')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(skills[1], skills[2]), n: skills[1] })}</span></div>` : ''}` : '';
+    ${ordered ? `<div class="h-sub" title="${esc(t('bd.itemsNoteRiot', { min }))}">${t('bd.order')}</div><div class="bd-order">${steps.map(([label, l]) => `<div class="bd-step"><b>${esc(label)}</b><div class="bd-items">${l.slice(0, 8).map(([id, n, w]) => pic(id, n, w)).join('')}</div></div>`).join('')}</div>` : ''}` : '';
+  const skillHtml = skills ? `<div class="h-sub">${t('bd.skills')}</div><div class="bd-skills">${skills[0].split('').map(k => `<kbd>${k}</kbd>`).join('<i>›</i>')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(skills[1], skills[2]), n: skills[1] })}</span></div>` : '';
   return `<div class="live-card builds">${head}
     <p class="fine">${riot ? t('bd.subRiot', { n: d.n, lane: lanes, patches: bldPatches(d.patches) }) : t('bd.sub', { n: d.n, lane: lanes, patches: bldPatches(d.patches), days: d.days || 90 })}</p>
     ${runes ? `<div class="bd-runes">${runes}</div>` : ''}
     ${spells.length ? `<div class="h-sub" title="${esc(t('bd.spellsT'))}">${t('bd.spells')}</div><div class="bd-starts bd-spells">${spells.map(([ids, n, w]) => `<span class="bd-start">${ids.map(id => bldIcon(as.spells, id, 'bd-ic') || '<i class="bd-ic"></i>').join('')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(n, w), n })}</span></span>`).join('')}</div>` : ''}
     ${purchase}
+    ${skillHtml}
     ${items ? `${ordered ? '' : `<div class="h-sub" title="${esc(t('bd.itemsNote', { min }))}">${t('bd.boots')}</div><div class="bd-items">${row(d.boots)}</div>
       <div class="h-sub" title="${esc(t('bd.itemsNote', { min }))}">${t('bd.items')}</div><div class="bd-items">${row(d.items)}</div>`}
 
@@ -191,7 +194,8 @@ $('liveBody').addEventListener('click', async e => {
     const ed = bld.ed;
     const champ = csMine();
     const where = bldWhere() || { label: '' };
-    const page = `RS: ${(champById(champ) || {}).name || champ} ${where.label}`.trim();
+    // League gets it as "RS: …" (builds.rs adds the prefix)
+    const page = `${(champById(champ) || {}).name || champ} ${where.label}`.trim();
     const sec = [...ed.sec].sort((x, y) => x.row - y.row).map(s => s.id);
     bld.busy = true;
     try {

@@ -1560,7 +1560,7 @@ test('champ select: the builds of the own champion in the right column – three
     await app.click('[data-bdimport]');
     await app.settle();
     const imp = lastCall(app, 'runes-import').args;
-    assert.equal(imp[0], 'RS: Garen Top');
+    assert.equal(imp[0], 'Garen Top');
     assert.deepEqual(imp.slice(1), [8400, [8437, 8446, 8429, 8451, 9104, 8299, 5007, 5008, 5011], 8000]);
     assert.match(app.$('#toast').textContent, /in place of "Old page"/);
     // items best win rate first, small samples faded
