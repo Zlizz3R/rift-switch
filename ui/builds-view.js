@@ -129,7 +129,9 @@ function bldCardHtml() {
   const opts = bldOptions(d, as);
   if (bld.opt >= opts.length) bld.opt = 0;
   if (opts.length && bld.edKey !== bld.key) { bld.edKey = bld.key; bld.opt = 0; bld.ed = bldEdit(opts[0]); }
-  const runes = opts.length && bld.ed && bldHasTrees(as) ? bldRunesHtml(opts, small, stat) : '';
+  // ARAM: Mayhem has no rune pages (augments instead): none offered there
+  const noRunes = !!((liveData || {}).champSelect || {}).noRunes;
+  const runes = !noRunes && opts.length && bld.ed && bldHasTrees(as) ? bldRunesHtml(opts, small, stat) : '';
   // boots and items: best win rate first (pulled towards 50 % while there are few games)
   const rate = ([, n, w]) => (w + 2.5) / (n + 5);
   const row = list => [...(list || [])].sort((a, b) => rate(b) - rate(a)).slice(0, 8).map(([id, n, w]) =>

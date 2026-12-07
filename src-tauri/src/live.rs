@@ -358,8 +358,9 @@ async fn champ_select() -> Option<Value> {
     // every cell of the own team, also the ones whose names are hidden: champion and position
     let team: Vec<Value> = my.iter()
         .map(|c| json!({ "championId": or_zero(&c["championId"], &c["championPickIntent"]), "position": sv(c, "assignedPosition"), "me": c["cellId"] == cs["localPlayerCellId"] })).collect();
+    let (mode, no_runes) = game_kind().await;
     Some(
-        json!({ "myPosition": sv(&me, "assignedPosition"), "myChampion": my_champ(&cs, &me), "mode": game_mode().await,
+        json!({ "myPosition": sv(&me, "assignedPosition"), "myChampion": my_champ(&cs, &me), "mode": mode, "noRunes": no_runes,
         "allies": allies, "team": team, "enemies": enemies, "hiddenNames": hidden }),
     )
 }
@@ -368,8 +369,22 @@ async fn champ_select() -> Option<Value> {
 /// Swiftplay, Practice Tool, custom), "aram" (Howling Abyss), "other" (Arena and the rest); None when
 /// League doesn't say.
 pub async fn game_mode() -> Option<String> {
-    let s = lcu("/lol-gameflow/v1/session", 3000, "GET").await?;
-    Some(map_kind(&s)?.to_string())
+    game_kind().await.0
+}
+/// The map kind (see `game_mode`) and whether the mode has no rune pages (ARAM: Mayhem).
+pub async fn game_kind() -> (Option<String>, bool) {
+    let Some(s) = lcu("/lol-gameflow/v1/session", 3000, "GET").await else {
+        return (None, false);
+    };
+    (map_kind(&s).map(str::to_string), no_runes(&s))
+}
+/// Modes without rune pages: ARAM: Mayhem ("KIWI") – augments instead.
+pub fn no_runes(s: &Value) -> bool {
+    let mode = s["map"]["gameMode"]
+        .as_str()
+        .or(s["gameData"]["queue"]["gameMode"].as_str())
+        .unwrap_or("");
+    mode.eq_ignore_ascii_case("KIWI")
 }
 pub fn map_kind(s: &Value) -> Option<&'static str> {
     let id = s["map"]["id"]
@@ -1005,6 +1020,10 @@ mod tests {
         assert_eq!(super::map_kind(&s(12, "ARAM")), Some("aram"));
         assert_eq!(super::map_kind(&s(30, "CHERRY")), Some("other"));
         assert_eq!(super::map_kind(&json!({})), None);
+        // ARAM: Mayhem is ARAM for the builds, without rune pages
+        assert_eq!(super::map_kind(&s(12, "KIWI")), Some("aram"));
+        assert!(super::no_runes(&s(12, "KIWI")));
+        assert!(!super::no_runes(&s(12, "ARAM")) && !super::no_runes(&s(11, "CLASSIC")));
     }
 
     #[test]

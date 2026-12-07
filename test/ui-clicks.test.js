@@ -1602,6 +1602,10 @@ test('champ select: the builds of the own champion in the right column – three
     assert.equal(app.$$('.builds > .bd-items').length, 0);
     assert.deepEqual(app.$$('.bd-skills kbd').map(k => k.textContent), ['Q', 'E', 'W']);
     assert.ok(app.$('[data-bdr="h|0|5007"]').classList.contains('on'), 'the shards of the page');
+    // ARAM: Mayhem: no rune pages there
+    app.w.eval('liveData.champSelect.noRunes = true; renderLive(true)');
+    assert.ok(!app.$('.bd-runes') && app.$('.bd-order'), 'items yes, runes no');
+    app.w.eval('liveData.champSelect.noRunes = false; renderLive(true)');
     assert.deepEqual(app.errors.map(String), []);
   });
 });
