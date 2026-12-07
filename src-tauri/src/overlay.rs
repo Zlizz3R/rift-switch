@@ -43,22 +43,20 @@ async fn run() {
     let (mut tries, mut tried_at) = (1u32, now_ms());
     let mut win = open();
     let (mut shown, mut fetched, mut data) = (false, 0i64, Value::Null);
-    let mut placed: Option<(i32, i32, u32, u32)> = None;
+    let (mut placed, mut placed_at): (Option<(i32, i32, u32, u32)>, i64) = (None, 0);
+    // instant on Tab: the numbers are fetched ahead (every 2 s, every second while shown) and the
+    // strip is placed ahead while the game is in front; the key is looked at every 15 ms
     while game_on() && wanted() {
         if win.is_none() && tries < 4 && now_ms() - tried_at > 5000 {
             tries += 1;
             tried_at = now_ms();
             win = open();
         }
-        if tab_held_in_game() {
-            if now_ms() - fetched > 1000 {
-                fetched = now_ms();
-                if let Some(d) = read_game(&prices, &names).await {
-                    data = d;
-                }
-            }
-            // the strip goes where the scoreboard is (again when the game window moved or changed size)
-            if let (Some(w), Some(r)) = (&win, game_rect()) {
+        let held = tab_held_in_game();
+        // the strip goes where the scoreboard is (again when the game window moved or changed size)
+        if held || now_ms() - placed_at > 1000 {
+            placed_at = now_ms();
+            if let (Some(w), Some(r), true) = (&win, game_rect(), held || front_is_game()) {
                 let spot = board_spot(r);
                 if placed != Some(spot) {
                     let _ = w.set_position(tauri::PhysicalPosition::new(spot.0, spot.1));
@@ -66,15 +64,27 @@ async fn run() {
                     placed = Some(spot);
                 }
             }
-            if !data.is_null() {
-                let _ = app().emit_to(LABEL, "overlay", json!({ "show": true, "d": data }));
-                shown = true;
-            }
-        } else if shown {
+        }
+        if held && !shown && !data.is_null() {
+            let _ = app().emit_to(LABEL, "overlay", json!({ "show": true, "d": data }));
+            shown = true;
+        } else if !held && shown {
             let _ = app().emit_to(LABEL, "overlay", json!({ "show": false }));
             shown = false;
         }
-        sleep(80).await;
+        if now_ms() - fetched > if held { 1000 } else { 2000 } {
+            fetched = now_ms();
+            if let Some(d) = read_game(&prices, &names).await {
+                let new = d != data;
+                data = d;
+                // shown: the new numbers at once (held with no numbers yet: they show now)
+                if held && (new || !shown) {
+                    let _ = app().emit_to(LABEL, "overlay", json!({ "show": true, "d": data }));
+                    shown = true;
+                }
+            }
+        }
+        sleep(15).await;
     }
     if let Some(w) = app().get_webview_window(LABEL) {
         let _ = w.close();
