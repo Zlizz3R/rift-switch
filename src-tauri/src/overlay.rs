@@ -20,7 +20,7 @@ const H: f64 = 250.0;
 /// The scoreboard in units of the game's height (`board_unit`), from the top: the strip is centred on
 /// the line between the teams, spans the frame's upper edge (the teams' total) and the five rows;
 /// overlay.html places the numbers on the rows inside it.
-const STRIP_W: f64 = 0.16;
+const STRIP_W: f64 = 0.24;
 const STRIP_TOP: f64 = 0.18;
 const STRIP_H: f64 = 0.48;
 const POSITIONS: [&str; 5] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
@@ -301,9 +301,9 @@ mod tests {
     #[test]
     fn the_strip_sits_on_the_middle_of_the_scoreboard() {
         // 5120×1440 (the screenshots): centred on the line between the teams
-        assert_eq!(board_spot((0, 0, 5120, 1440)), (2445, 259, 230, 691));
+        assert_eq!(board_spot((0, 0, 5120, 1440)), (2387, 259, 346, 691));
         // 1920×1080 on a second screen to the right
-        assert_eq!(board_spot((1920, 0, 1920, 1080)), (2794, 194, 173, 518));
+        assert_eq!(board_spot((1920, 0, 1920, 1080)), (2750, 194, 259, 518));
         // narrower than 16:9 (1920×1200): the width decides
         assert_eq!(board_spot((0, 0, 1920, 1200)).3, 518);
     }
