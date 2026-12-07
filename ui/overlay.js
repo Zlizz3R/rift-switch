@@ -18,7 +18,10 @@ function el(cls, top, html) {
 }
 function gd(diff, mid, tot) {
   const cls = (diff > 0 ? 'up' : diff < 0 ? 'down' : 'even') + (tot ? ' tot' : '');
-  const arr = diff > 0 ? '◀' : diff < 0 ? '▶' : '•';
+  // drawn, not a text arrow (those sit off centre): the triangle's middle between its box and its
+  // centroid lies on the diamond's centre
+  const shape = diff > 0 ? '<path d="M2.5 5 7 1.7 7 8.3Z"/>' : diff < 0 ? '<path d="M7.5 5 3 1.7 3 8.3Z"/>' : '<circle cx="5" cy="5" r="1.6"/>';
+  const arr = `<svg viewBox="0 0 10 10">${shape}</svg>`;
   // the teams' total: diamond and number above the kill score
   return [el('dm ' + cls, at(tot ? mid : mid - 0.008), `<b>${arr}</b>`),
     el('nb ' + cls, at(mid + (tot ? 0.025 : 0.021)), String(Math.abs(Math.round(diff))))];
