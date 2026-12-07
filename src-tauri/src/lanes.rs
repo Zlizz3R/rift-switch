@@ -43,6 +43,9 @@ struct Player {
     team: i64,
     #[serde(default)]
     win: bool,
+    /// the runes for builds.rs
+    #[serde(flatten)]
+    runes: crate::builds::Runes,
 }
 #[derive(Deserialize)]
 struct Game {
@@ -56,6 +59,8 @@ struct Game {
     remake: bool,
     #[serde(default)]
     q: i64,
+    #[serde(default)]
+    patch: String,
     #[serde(default)]
     players: Vec<Player>,
 }
@@ -111,7 +116,15 @@ pub fn month(ms: i64) -> String {
 
 /// Counts every Summoner's Rift game of the last MONTHS months in the stores (each `games.jsonl`):
 /// { "v": 1, "at": now, "n": samples, "months": { "2026-11": { "103": [top, jungle, mid, bot, support] } } }
+#[cfg(test)]
 pub fn build(dirs: &[PathBuf], now: i64) -> Value {
+    build_all(dirs, now, HashMap::new()).0
+}
+
+/// The lane table and, in the same read of the stores, the builds (builds.rs; `kinds`: the items'
+/// kinds, empty = no items counted).
+pub fn build_all(dirs: &[PathBuf], now: i64, kinds: HashMap<i64, char>) -> (Value, Value) {
+    let mut acc = crate::builds::Acc::new(now, kinds);
     let from = now - MONTHS * 31 * DAY_MS;
     let mut seen: HashSet<u64> = HashSet::new();
     let mut months: BTreeMap<String, HashMap<i64, [u32; 5]>> = BTreeMap::new();
@@ -131,13 +144,37 @@ pub fn build(dirs: &[PathBuf], now: i64) -> Value {
             let Ok(g) = serde_json::from_str::<Game>(&line) else {
                 continue;
             };
-            if g.mode != "CLASSIC" || g.remake || g.t < from || g.t > now + DAY_MS {
+            // ARAM: only the builds (their own column, no lanes); Arena and the rest: left out (Riot's
+            // policy allows no win rates of Arena items)
+            let aram = g.mode == "ARAM";
+            if (g.mode != "CLASSIC" && !aram) || g.remake || g.t < from || g.t > now + DAY_MS {
                 continue;
             }
             let id = match &g.id {
                 Value::String(s) => s.clone(),
                 other => other.to_string(),
             };
+            if aram {
+                for p in &g.players {
+                    if p.champ <= 0 || p.puuid.is_empty() {
+                        continue;
+                    }
+                    let mut h = DefaultHasher::new();
+                    (&id, &p.puuid).hash(&mut h);
+                    if seen.insert(h.finish()) {
+                        acc.add(
+                            g.t,
+                            p.champ,
+                            crate::builds::ARAM,
+                            &g.patch,
+                            p.win,
+                            &p.runes,
+                            &p.items,
+                        );
+                    }
+                }
+                continue;
+            }
             let key = month(g.t);
             let slot = slots(&g);
             if g.players.len() == 10 && !mu_seen.contains(&id) {
@@ -196,6 +233,7 @@ pub fn build(dirs: &[PathBuf], now: i64) -> Value {
                     .entry(p.champ)
                     .or_insert([0; 5])[r] += 1;
                 n += 1;
+                acc.add(g.t, p.champ, r, &g.patch, p.win, &p.runes, &p.items);
             }
         }
     }
@@ -219,7 +257,10 @@ pub fn build(dirs: &[PathBuf], now: i64) -> Value {
             )
         })
         .collect();
-    json!({ "v": 1, "at": now, "n": n, "months": months, "muN": mu_n, "mu": mu })
+    (
+        json!({ "v": 1, "at": now, "n": n, "months": months, "muN": mu_n, "mu": mu }),
+        acc.finish(now),
+    )
 }
 
 /// The stored table, or null.
@@ -324,7 +365,10 @@ mod tests {
             lines(&[&lite, &full, &aram, &old, &ten]) + "\nnot json\n",
         )
         .unwrap();
-        let t = build(&[own, others], now);
+        let (t, b) = build_all(&[own.clone(), others.clone()], now, HashMap::new());
+        // the ARAM game: not in the lane table, in the builds' own ARAM column
+        assert_eq!(b["champs"]["103"]["aram"]["n"], 1);
+        assert_eq!(t, build(&[own, others], now));
         assert_eq!(t["n"], 4 + 10);
         // matchups: mid, jungle, bot once each (the game is stored twice); the double top and the
         // support without an opponent left out

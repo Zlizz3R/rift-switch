@@ -2,6 +2,11 @@
 //! hotkeys per account (on Riot's side) – a fresh account starts with the defaults. Rift Switch
 //! saves them as **profiles** and writes a profile onto an account: by a click, or by itself when
 //! the account signs in (one profile for all, and per account "like all" / "off" / another one).
+//! Instead of a profile an account can be the source: its settings as they were last seen.
+//!
+//! Kept by themselves: after every game (and whenever the page is open) the account's settings are
+//! noted as its latest; a profile the account gets at sign-in takes what was changed in the game –
+//! so the next sign-in doesn't undo it.
 //!
 //! Nothing is lost on the way: before Rift Switch writes anything onto an account, that account's
 //! settings are kept as a **backup**. The first one of every account ("Original", also taken the
@@ -67,6 +72,19 @@ pub(crate) struct Backup {
     pub(crate) snap: Snap,
 }
 
+/// An account's settings as they were last seen (after a game, at sign-in, with the page open).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Latest {
+    pub(crate) at: i64,
+    #[serde(flatten)]
+    pub(crate) snap: Snap,
+}
+
+/// A source given as an account ("acc:<puuid>") instead of a profile id.
+pub(crate) fn acc_of(id: &str) -> Option<&str> {
+    id.strip_prefix("acc:").filter(|p| !p.is_empty())
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Store {
     #[serde(default)]
@@ -79,6 +97,9 @@ pub(crate) struct Store {
     /// per account: "none" (keeps its own – shared accounts) or a profile id; missing: like all
     #[serde(default)]
     pub(crate) auto: HashMap<String, String>,
+    /// every account's settings as they were last seen – an account as a source
+    #[serde(default)]
+    pub(crate) latest: HashMap<String, Latest>,
 }
 
 // ---------- pure logic ----------
@@ -145,19 +166,76 @@ impl Store {
     pub(crate) fn profile(&self, id: &str) -> Option<&Profile> {
         self.profiles.iter().find(|p| p.id == id)
     }
-    /// The profile this account gets at sign-in, if any.
-    pub(crate) fn auto_for(&self, puuid: &str) -> Option<&Profile> {
+    /// What this account gets at sign-in: a profile id, "acc:<puuid>", or None (off).
+    pub(crate) fn auto_id(&self, puuid: &str) -> Option<&str> {
         match self.auto.get(puuid).map(String::as_str) {
             Some("none") => None,
-            Some(id) => self.profile(id),
-            None => self.auto_all.as_deref().and_then(|id| self.profile(id)),
+            Some(id) => Some(id),
+            None => self.auto_all.as_deref(),
         }
+    }
+    /// The profile this account gets at sign-in, if it is a profile.
+    #[cfg(test)]
+    pub(crate) fn auto_for(&self, puuid: &str) -> Option<&Profile> {
+        self.auto_id(puuid).and_then(|id| self.profile(id))
+    }
+    /// A source as a profile: a saved profile, or an account's latest settings (every part; the
+    /// name is the puuid – the window and the toasts show the account's name).
+    pub(crate) fn source(&self, id: &str) -> Option<Profile> {
+        if let Some(p) = self.profile(id) {
+            return Some(p.clone());
+        }
+        let acc = acc_of(id)?;
+        let l = self.latest.get(acc)?;
+        Some(Profile {
+            id: id.to_string(),
+            name: acc.to_string(),
+            at: l.at,
+            from: acc.to_string(),
+            parts: PARTS.iter().map(|p| p.to_string()).collect(),
+            snap: l.snap.clone(),
+        })
+    }
+    /// What this account gets at sign-in, as a profile.
+    pub(crate) fn auto_source(&self, puuid: &str) -> Option<Profile> {
+        self.auto_id(puuid).and_then(|id| self.source(id))
+    }
+    /// The account's settings as they are now: kept as its latest. With `into_profile` (after a
+    /// game) the profile it gets at sign-in takes them too, when they differ in that profile's
+    /// parts – so the next sign-in doesn't undo what was changed in the game. Some(name): that
+    /// profile was updated.
+    pub(crate) fn note_latest(
+        &mut self,
+        puuid: &str,
+        snap: &Snap,
+        now: i64,
+        into_profile: bool,
+    ) -> Option<String> {
+        self.latest.insert(
+            puuid.to_string(),
+            Latest {
+                at: now,
+                snap: snap.clone(),
+            },
+        );
+        if !into_profile {
+            return None;
+        }
+        let pid = self.auto_id(puuid)?.to_string();
+        let p = self.profiles.iter_mut().find(|p| p.id == pid)?;
+        if differences(&p.snap, snap, &p.parts) == 0 {
+            return None;
+        }
+        p.snap = snap.clone();
+        p.at = now;
+        p.from = puuid.to_string();
+        Some(p.name.clone())
     }
     /// The profile at sign-in. "all": every account gets it (each one's own choice is reset), ""
     /// or an unknown id = nothing. One account: "none" or a profile id; the same as every account
     /// gets is not kept apart (it changes with it).
     pub(crate) fn set_auto(&mut self, who: &str, v: &str) {
-        let known = self.profile(v).is_some();
+        let known = self.source(v).is_some();
         if who == "all" {
             self.auto_all = known.then(|| v.to_string());
             self.auto.clear();
@@ -320,16 +398,14 @@ pub(crate) async fn on_sign_in(id: String) {
     let Some(now) = read_now().await else {
         return;
     };
-    let (first, profile) = with_store(|s| {
-        let first = !s.backups.get(&id).is_some_and(|l| !l.is_empty());
-        if first {
+    let profile = with_store(|s| {
+        if !s.backups.get(&id).is_some_and(|l| !l.is_empty()) {
             s.add_backup(&id, &now, "original", None, now_ms());
         }
-        (first, s.auto_for(&id).cloned())
+        s.note_latest(&id, &now, now_ms(), false);
+        s.auto_source(&id).map(named)
     });
-    if first {
-        persist();
-    }
+    persist();
     let Some(p) = profile else {
         return;
     };
@@ -337,6 +413,7 @@ pub(crate) async fn on_sign_in(id: String) {
         return;
     }
     if put(&id, &p.snap, &p.parts, "before", &p.name).await {
+        note_now(&id).await;
         emit(
             "toast",
             json!({ "key": "gs.appliedLogin", "vars": { "name": p.name } }),
@@ -349,6 +426,56 @@ pub(crate) async fn on_sign_in(id: String) {
 
 fn push_gs() {
     emit("gs-changed", Value::Null);
+}
+
+/// A source with the account's name instead of its puuid (profiles stay as they are).
+fn named(mut p: Profile) -> Profile {
+    if let Some(acc) = acc_of(&p.id) {
+        let n = with(|c| {
+            c.st.account(acc)
+                .and_then(|a| a.get("gameName"))
+                .and_then(Value::as_str)
+                .map(String::from)
+        });
+        p.name = n.unwrap_or_else(|| "?".into());
+    }
+    p
+}
+
+/// The signed-in account's settings as League has them now: noted as its latest.
+async fn note_now(id: &str) {
+    if let Some(now) = read_now().await {
+        with_store(|s| s.note_latest(id, &now, now_ms(), false));
+        persist();
+    }
+}
+
+/// A game just ended: League writes the settings changed in the game back once it is closed. They
+/// are noted as the account's latest, and the profile it gets at sign-in takes them (else the next
+/// sign-in would undo the change). Waits for League's settings up to two minutes.
+pub(crate) async fn after_game() {
+    sleep(15_000).await;
+    for _ in 0..24 {
+        match ready_account().await {
+            Ok(id) => {
+                let Some(now) = read_now().await else {
+                    return;
+                };
+                let saved = with_store(|s| s.note_latest(&id, &now, now_ms(), true));
+                persist();
+                if let Some(name) = saved {
+                    emit(
+                        "toast",
+                        json!({ "key": "gs.autoSaved", "vars": { "name": name } }),
+                    );
+                }
+                push_gs();
+                return;
+            }
+            Err("noClient") => return,
+            Err(_) => sleep(5000).await,
+        }
+    }
 }
 
 // ---------- what the window asks ----------
@@ -377,6 +504,14 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
                 Ok(_) => read_now().await,
                 Err(_) => None,
             };
+            // the page open: the signed-in account's settings as they are now are its latest
+            if let (Ok(id), Some(n)) = (&me, &now) {
+                let changed = with_store(|st| st.latest.get(id).map(|l| &l.snap) != Some(n));
+                if changed {
+                    with_store(|st| st.note_latest(id, n, now_ms(), false));
+                    persist();
+                }
+            }
             with_store(|st| {
                 let backups: serde_json::Map<String, Value> = st
                     .backups
@@ -394,6 +529,7 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
                     "me": me.as_ref().ok(), "why": me.err(),
                     "profiles": st.profiles.iter().map(|p| profile_json(p, now.as_ref())).collect::<Vec<_>>(),
                     "autoAll": st.auto_all, "auto": st.auto, "backups": backups,
+                    "latest": st.latest.iter().map(|(k, l)| (k.clone(), json!(l.at))).collect::<serde_json::Map<_, _>>(),
                 })
             })
         }
@@ -495,11 +631,14 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
                 Ok(id) => id,
                 Err(w) => return fail(w),
             };
-            let Some(p) = with_store(|st| st.profile(&s(0)).cloned()) else {
+            let Some(p) = with_store(|st| st.source(&s(0))).map(named) else {
                 return fail("gone");
             };
             let ok = put(&id, &p.snap, &p.parts, "before", &p.name).await;
-            json!({ "ok": ok })
+            if ok {
+                note_now(&id).await;
+            }
+            json!({ "ok": ok, "name": p.name })
         }
         // a backup of the signed-in account back onto it (what it is now is kept first – undo)
         "restore" => {
@@ -553,7 +692,8 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
         // the profile at sign-in: "all" sets every account, or one account ("none" or a profile id)
         "auto" => {
             let (who, v) = (s(0), s(1));
-            if who == "all" || is_id(&who) {
+            let v_ok = acc_of(&v).is_none_or(is_id);
+            if (who == "all" || is_id(&who)) && v_ok {
                 with_store(|st| st.set_auto(&who, &v));
             }
             persist();
@@ -565,7 +705,19 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
 
 /// An account that is removed takes its backups and its choice with it.
 pub(crate) fn forget(id: &str) {
-    let had = with_store(|st| st.backups.remove(id).is_some() | st.auto.remove(id).is_some());
+    let src = format!("acc:{id}");
+    let had = with_store(|st| {
+        let mut had = st.backups.remove(id).is_some() | st.auto.remove(id).is_some();
+        had |= st.latest.remove(id).is_some();
+        // the account as a source is gone too
+        if st.auto_all.as_deref() == Some(src.as_str()) {
+            st.auto_all = None;
+            had = true;
+        }
+        let n = st.auto.len();
+        st.auto.retain(|_, v| *v != src);
+        had | (st.auto.len() != n)
+    });
     if had {
         persist();
     }
@@ -701,6 +853,51 @@ mod tests {
         st.set_auto("fun", "gone");
         assert_eq!(st.auto_for("shared"), None);
         assert_eq!(st.auto_for("fun").map(|p| p.id.as_str()), Some("aram"));
+    }
+
+    #[test]
+    fn an_account_as_the_source_and_changes_kept_after_a_game() {
+        let p = |id: &str, s: Snap| Profile {
+            id: id.into(),
+            name: id.into(),
+            at: 0,
+            from: String::new(),
+            parts: vec!["gameplay".into()],
+            snap: s,
+        };
+        let mut st = Store {
+            profiles: vec![p("main", snap(10, 1.0, "q"))],
+            ..Default::default()
+        };
+        // an account only becomes a source once its settings were seen
+        assert!(st.source("acc:a").is_none());
+        st.set_auto("all", "acc:a");
+        assert_eq!(st.auto_all, None);
+        st.note_latest("a", &snap(16, 2.0, "w"), 5, false);
+        let s = st.source("acc:a").unwrap();
+        assert_eq!(
+            (s.at, s.snap.clone(), s.parts.len()),
+            (5, snap(16, 2.0, "w"), PARTS.len())
+        );
+        st.set_auto("b", "acc:a");
+        assert_eq!(st.auto_source("b").map(|p| p.id), Some("acc:a".into()));
+        // after a game: the profile the account gets takes the change in its parts
+        st.set_auto("all", "main");
+        assert_eq!(
+            st.note_latest("c", &snap(12, 3.0, "e"), 9, true),
+            Some("main".into())
+        );
+        assert_eq!(st.profiles[0].snap, snap(12, 3.0, "e"));
+        assert_eq!((st.profiles[0].at, st.profiles[0].from.as_str()), (9, "c"));
+        // nothing new in its parts (only the minimap changed): the profile stays
+        assert_eq!(st.note_latest("c", &snap(12, 4.0, "e"), 10, true), None);
+        assert_eq!(st.profiles[0].at, 9);
+        // an account that keeps its own, or one on an account source: only its latest
+        st.set_auto("own", "none");
+        st.set_auto("b", "acc:a");
+        assert_eq!(st.note_latest("own", &snap(1, 1.0, "r"), 11, true), None);
+        assert_eq!(st.note_latest("b", &snap(2, 1.0, "r"), 12, true), None);
+        assert_eq!(st.latest["b"].at, 12);
     }
 
     #[test]

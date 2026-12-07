@@ -19,8 +19,10 @@ const DATA = () => ({
   own: [{ uid: 'LOL_c', title: 'Garen top', champs: [86] }],
 });
 
-test('item sets: a card of their own next to the game settings; the shared list, own sets to take, the accounts at sign-in', () =>
-  withApp({ replies: { is: (a) => (a === 'get' ? DATA() : a === 'take' ? { ok: true, n: 1 } : { ok: true }) } }, async (app) => {
+test('item sets: a card of their own next to the game settings; the shared list, own sets to take, the accounts at sign-in', () => {
+  const st = DATA();
+  const reply = (a, v) => { if (a === 'get') return JSON.parse(JSON.stringify(st)); if (a === 'all') st.all = v; return a === 'take' ? { ok: true, n: 1 } : { ok: true }; };
+  return withApp({ replies: { is: reply } }, async (app) => {
     await app.click('#navTools');
     await app.settle();
     assert.ok(app.visible('#gsBox') && app.visible('#isBox'), 'both cards at once');
@@ -41,14 +43,17 @@ test('item sets: a card of their own next to the game settings; the shared list,
     box.dispatchEvent(new app.w.Event('change', { bubbles: true }));
     await app.settle();
     assert.deepEqual(lastCall(app, 'is').args, ['off', P(2), true]);
+    // every account gets them, this one too: they go on by themselves – no button
+    assert.ok(!app.$('#isBox [data-is="apply"]'));
     app.$('#isAll').checked = false;
     app.$('#isAll').dispatchEvent(new app.w.Event('change', { bubbles: true }));
     await app.settle();
     assert.deepEqual(lastCall(app, 'is').args, ['all', false]);
-    // on now
+    // off: on now by a click
     await app.click('#isBox [data-is="apply"]');
     assert.deepEqual(lastCall(app, 'is').args, ['apply']);
-  }));
+  });
+});
 
 test('item sets: League closed – nothing to take or put on, the list stays', () =>
   withApp({ replies: { is: (a) => (a === 'get' ? { ...DATA(), me: null, why: 'noClient', own: null, original: false } : { ok: true }) } }, async (app) => {

@@ -359,9 +359,19 @@ async fn champ_select() -> Option<Value> {
     let team: Vec<Value> = my.iter()
         .map(|c| json!({ "championId": or_zero(&c["championId"], &c["championPickIntent"]), "position": sv(c, "assignedPosition"), "me": c["cellId"] == cs["localPlayerCellId"] })).collect();
     Some(
-        json!({ "myPosition": sv(&me, "assignedPosition"), "myChampion": my_champ(&cs, &me),
+        json!({ "myPosition": sv(&me, "assignedPosition"), "myChampion": my_champ(&cs, &me), "mode": game_mode().await,
         "allies": allies, "team": team, "enemies": enemies, "hiddenNames": hidden }),
     )
+}
+
+/// The mode of the game being set up or played ("CLASSIC", "ARAM", "CHERRY" = Arena …), None when
+/// League doesn't say.
+pub async fn game_mode() -> Option<String> {
+    let s = lcu("/lol-gameflow/v1/session", 3000, "GET").await?;
+    s["gameData"]["queue"]["gameMode"]
+        .as_str()
+        .filter(|m| !m.is_empty())
+        .map(String::from)
 }
 
 /// Both teams of the running game (names are visible once the game has started).
@@ -838,6 +848,31 @@ pub fn augments_of(list: Option<&Value>) -> Value {
             .collect(),
     )
 }
+/// What an item is for the builds (builds.rs): "b" boots from tier 2 on, "l" a finished item (it
+/// builds into nothing, costs 2000 gold or more, can be bought, no consumable), "" the rest.
+pub fn item_kind(x: &Value) -> &'static str {
+    let cats: Vec<&str> = x["categories"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let price = x["priceTotal"].as_i64().unwrap_or(0);
+    if cats.contains(&"Boots") && price >= 600 {
+        return "b";
+    }
+    let into = x["to"].as_array().is_some_and(|t| !t.is_empty());
+    let special = x["requiredChampion"]
+        .as_str()
+        .is_some_and(|s| !s.is_empty())
+        || x["inStore"] == false
+        || cats.contains(&"Consumable");
+    if !into && !special && price >= 2000 {
+        "l"
+    } else {
+        ""
+    }
+}
 static ASSETS: Mutex<Option<Value>> = Mutex::new(None);
 static ASSETS_FAILED: Mutex<i64> = Mutex::new(0);
 pub async fn game_assets(data_dir: &Path) -> Value {
@@ -845,9 +880,12 @@ pub async fn game_assets(data_dir: &Path) -> Value {
         return a;
     }
     let file = data_dir.join("assets.json");
-    // (a cache without the augments is from before they were shown: read again)
+    // (a cache without the augments is from before they were shown, one before "v": 2 has no item
+    // kinds: read again)
     if let Some(c) = cached(&file, |c| {
-        c["items"].as_object().is_some_and(|o| !o.is_empty()) && c.get("augments").is_some()
+        c["items"].as_object().is_some_and(|o| !o.is_empty())
+            && c.get("augments").is_some()
+            && c["v"] == 2
     }) {
         *ASSETS.lock().unwrap() = Some(c.clone());
         return c;
@@ -886,7 +924,23 @@ pub async fn game_assets(data_dir: &Path) -> Value {
                 .collect(),
         )
     };
-    let out = json!({ "at": now_ms(), "items": map(items.as_ref()), "spells": map(spells.as_ref()), "perks": map(perks.as_ref()),
+    // items: [icon, name, kind] – "b" boots (from tier 2 on), "l" a finished item (builds into nothing,
+    // 2000 gold or more), "" anything else (builds.rs sorts the stored inventories with it)
+    let items_map = Value::Object(
+        items
+            .as_ref()
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|x| {
+                Some((
+                    x["id"].as_i64()?.to_string(),
+                    json!([asset_url(x["iconPath"].as_str()?), x["name"], item_kind(x)]),
+                ))
+            })
+            .collect(),
+    );
+    let out = json!({ "v": 2, "at": now_ms(), "items": items_map, "spells": map(spells.as_ref()), "perks": map(perks.as_ref()),
         "styles": map(styles.as_ref().map(|s| &s["styles"])), "augments": augments_of(augs.as_ref()) });
     if out["items"].as_object().is_none_or(|o| o.is_empty()) {
         *ASSETS_FAILED.lock().unwrap() = now_ms();

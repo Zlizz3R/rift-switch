@@ -562,7 +562,7 @@ test('champ select helper: the pool ranked against the enemy from the stored gam
     await app.settle();
     assert.equal(app.called('counters').length, 0, 'no website is asked');
     assert.deepEqual(app.$$('.h-res b').map((x) => x.textContent), ['Illaoi', 'Garen'], 'best matchup first');
-    assert.deepEqual(app.$$('.h-res .wr').map((x) => x.textContent), ['70%10 games', '40%10 games']);
+    assert.deepEqual(app.$$('.h-res .wr').map((x) => x.textContent), ['70 %10 games', '40 %10 games']);
     // the own record against him and on the champion
     assert.match(app.$$('.h-res')[1].textContent, /you 2–0 against him · you on it: 67 % \(3\)/);
     assert.match(app.$('.helper').textContent, /Best picks against Darius/);
@@ -1509,6 +1509,55 @@ test("match history: more about when you play, and the account's records – a c
     assert.ok(chip('lossStreak').classList.contains('on'));
     await app.click(chip('lossStreak'));
     assert.equal(app.$('.mh-sec.pin'), null, 'again: unpinned');
+    assert.deepEqual(app.errors.map(String), []);
+  });
+});
+
+test('champ select: the builds of the own champion right of the players – two rune pages with an import, boots and items, the item set', () => {
+  const champs = [{ id: 1, name: 'Garen' }, { id: 2, name: 'Darius' }];
+  const st = sampleState();
+  st.settings.lane = 'top';
+  const live = { clientUp: true, phase: 'ChampSelect', region: 'EUW', me: 'x',
+    champSelect: { myPosition: 'top', myChampion: 1, hiddenNames: true, allies: [], team: [{ championId: 1, position: 'top', me: true }], enemies: [{ championId: 2, position: '' }] } };
+  const page = (k, n, w) => [8000, [k, 9111, 9104, 8299, 8444, 8451], 8400, n, w];
+  const builds = { n: 40, w: 22, patches: { '16.22': 10, '16.23': 30 }, at: Date.now(), days: 90, items: true, min: 5, statsAuto: false,
+    // two Conqueror pages and one Grasp page: the second offered is Grasp
+    pages: [page(8010, 20, 12), page(8010, 8, 3), [8400, [8437, 8446, 8429, 8451, 9111, 9104], 8000, 6, 4]],
+    ks: [[8010, 8400, 28, 15], [8437, 8000, 12, 7]],
+    boots: [[3047, 20, 10], [3111, 3, 3]], items: [[3078, 25, 15], [6333, 2, 0]] };
+  const ic = (id) => [`https://x/${id}.png`, `N${id}`];
+  const as = { items: { 3047: ic(3047), 3111: ic(3111), 3078: ic(3078), 6333: ic(6333) }, perks: { 8010: ic(8010), 8437: ic(8437) }, styles: { 8400: ic(8400), 8000: ic(8000) }, spells: {}, augments: {} };
+  return withApp({ state: st, replies: { champions: champs, live, builds, 'mh-assets': as, 'runes-import': { ok: true, replaced: 'Old page' }, is: { ok: true } } }, async (app) => {
+    await app.click('#navLive');
+    await new Promise((r) => setTimeout(r, 150));
+    await app.settle();
+    app.w.eval('renderLive(true)');
+    await app.settle();
+    assert.ok(app.$('.cs-split .cs-left .live-card'), 'the players on the left');
+    assert.ok(app.$('.cs-split .cs-right .helper') && app.$('.cs-split .cs-right .builds'), 'helper and builds on the right');
+    assert.deepEqual(app.called('builds')[0].args, [1, 'top']);
+    assert.match(app.$('.builds').textContent, /40 stored games on Top, patch 16\.22–16\.23/);
+    const pages = app.$$('.bd-page');
+    assert.equal(pages.length, 2, 'two pages with different keystones');
+    assert.equal(pages[1].querySelector('.bd-key').title, 'N8437');
+    await app.click(pages[1].querySelector('[data-bdimport]'));
+    await app.settle();
+    const imp = lastCall(app, 'runes-import').args;
+    assert.equal(imp[0], 'RS: Garen Top');
+    assert.deepEqual(imp.slice(1), [8400, [8437, 8446, 8429, 8451, 9111, 9104], 8000]);
+    assert.match(app.$('#toast').textContent, /in place of "Old page"/);
+    // items best win rate first, small samples faded
+    const items = app.$$('.bd-items')[1].querySelectorAll('.bd-item');
+    assert.equal(items[0].querySelector('img').title, 'N3078');
+    assert.ok(items[1].classList.contains('small'));
+    await app.click('[data-bdset]');
+    await app.settle();
+    assert.deepEqual(lastCall(app, 'is').args, ['statsSet', 1, 'top']);
+    const box = app.$('[data-bdauto]');
+    box.checked = true;
+    box.dispatchEvent(new app.w.Event('change', { bubbles: true }));
+    await app.settle();
+    assert.deepEqual(lastCall(app, 'is').args, ['statsAuto', true]);
     assert.deepEqual(app.errors.map(String), []);
   });
 });

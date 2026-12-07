@@ -61,6 +61,8 @@
     playerGames: (puuid, have) => call('player-games', puuid, have || []),
     playerRetry: (puuid) => call('player-retry', puuid),
     laneStats: () => call('lane-stats'),
+    builds: (champ, role) => call('builds', champ, role),
+    runesImport: (name, ps, rp, sub) => call('runes-import', name, ps, rp, sub),
     findPlayer: q => call('find-player', q),
     champDamage: ids => call('champ-damage', ids),
     replay: (gameId, action) => call('replay', String(gameId), action || 'state'),

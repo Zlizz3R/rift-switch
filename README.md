@@ -215,7 +215,7 @@ A tab of the Overview – its accounts are the Overview's chips.
   games of every account – the most the League client hands out. Rift Switch keeps them all, so the history grows
   with every Load – and it **loads by itself** when an account signs in (Settings → Logging in; once per account in
   30 minutes, never while queueing, in champion select or a game). Your own games also keep the client's raw data (gzip, up to 2 × 100 MB); other players'
-  games (from Live) stay 30 days – a year in their short form from the match list – and at most 1 GB (Settings → Data: 500 MB to 5 GB).
+  games (from Live) stay 90 days – a year in their short form from the match list – and at most 5 GB (Settings → Data: 500 MB to 5 GB).
 - **LP per ranked game**, left of the champion: what League's end screen said (Rift Switch notes it the moment the
   client reports it); for older games worked out from the ranks it recorded before and after – and left empty where
   that isn't certain (Rift Switch wasn't running between two games, say).
@@ -297,7 +297,14 @@ likely laner (all five placed together). Your pool is ranked against him by the 
 game with all ten players: who met whom on this lane, and who won), with the number of games – plus your own record
 against him and your win rate on each champion. Nothing is fetched from websites; *Lolalytics ↗* (your champion – or any pick of your pool –
 against him, the last 30 days, the enemy on your lane) and *counterstats.net ↗* open those sites in your browser if you
-want a second opinion.
+want a second opinion. On a wide window the helper sits right of the players.
+
+**Builds** (the card under the helper): your champion on your lane in every stored game of the last 90 days –
+champion values, not the matchup; ARAM has its own numbers, Arena none (Riot allows no win rates of Arena items). The two most played keystones, each with its most played whole rune page, win rate
+and games; *Import ingame* puts the page into League as "RS: …" (only on your click; the shards of your selected page
+stay, League's games don't keep them). Boots and items come from the inventory at the end of each game, best win rate
+first – League's client hands out no purchase order, so there is no starter or first item. *Create as item set* puts
+them onto the signed-in account; with the box ticked that happens by itself when you lock in a champion.
 </details>
 
 ### 🔧 Tools & settings
@@ -308,12 +315,13 @@ want a second opinion.
   League's window from the client's state – for a lobby out of step, a missing accept button or "Something went
   wrong" in champ select; lobby, queue and champ select go on.
 - **Game settings for every account** (Tools) – mouse speed, minimap, interface, sound and hotkeys of one
-  account saved as a profile and put on any other: by a click, or by itself whenever an account signs in (one
-  profile for every account – set there, it goes onto all of them – then per account *off* for shared accounts, or another one). A profile carries the
-  parts you pick. Before anything is written the account's own settings are kept – its first backup, the
+  account saved as a profile and put on any other. Three lines: always apply at sign-in (a profile or another
+  account's latest settings; per account *off* for shared accounts, or another one), apply by hand, save the current
+  ones as a profile (the bin in the list deletes a profile; accounts always stay). Changes you make in League are kept
+  by themselves after every game. A profile carries the parts you pick. Before anything is written the account's own settings are kept – its first backup, the
   original, always stays – and every backup comes back with one click (`game-settings.json`).
 - **Item sets for every account** (Tools, the card next to the game settings) – the item sets of the account League
-  is open on go into a shared list (all or one by one), and every account gets them when it signs in, or by a click.
+  is open on go into a shared list (all or one by one), and every account gets them at once and when it signs in.
   An account's own sets stay; single accounts can be left out; each account's own list before the first change is
   kept and comes back with one click. A set taken out of the list goes off the accounts that got it from here
   (`item-sets.json`).
@@ -352,8 +360,8 @@ want a second opinion.
   types when it recognised the login form, only while the Riot Client is the front window, and it checks that every
   click lands on the Riot Client.
 - Everything is stored in `%APPDATA%\rift-switch`, with a daily backup of your accounts for the last 5 days (`backups\`). Sessions and passwords are **encrypted with Windows DPAPI** – only
-  your Windows user on your PC can read them. The lane table of the champ select helper (`lanes.json`, a few KB) is
-  counted from the stored games on your PC.
+  your Windows user on your PC can read them. The lane table of the champ select helper (`lanes.json`, a few KB) and
+  the builds (`builds.json`) are counted from the stored games on your PC.
 - **Outside connections** (the same list is in the app: Settings → About → *Data sources*) – no account data is sent
   anywhere:
   - **CommunityDragon** – icons, rank emblems, champion, skin and item pictures.
@@ -423,7 +431,7 @@ npm run dist     # installer in src-tauri/target/release/bundle/nsis/
     game from the LP history; the end screen's LP is `accounts.rs` `note_lp`); placement and score:
     `mvp.js` + `mvp-rules.js` (`node tools/mvp-calibrate.js`), the score window's sentences: `story.js` (how often each one
     comes: `node tools/story-shares.js`)
-  - Live: `scout-view.js` (the ten cards), `live-more.js` (premades, damage mix, helper by phase), `pnotes.js` (notes on
+  - Live: `scout-view.js` (the ten cards), `live-more.js` (premades, damage mix, helper by phase), `builds-view.js` (builds and rune import), `pnotes.js` (notes on
     players)
   - Tools and settings: `gamecfg-view.js` (game settings), `itemsets-view.js` (item sets), `highlights.js` (automatic replay downloads)
   - shared figures: `stats.js` (every key figure), `rankmath.js`

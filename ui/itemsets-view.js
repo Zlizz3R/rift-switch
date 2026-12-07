@@ -1,5 +1,6 @@
 // Tools → For every account → Item sets: League keeps item sets per account; a shared list is taken
-// from the account League is open on and put onto every account when it signs in (or by a click).
+// from the account League is open on and put onto every account when it signs in – and right away
+// onto the open account ("every account gets them" on; by a click otherwise).
 // The account's own sets stay; its original list is kept and comes back with one click.
 // The background part: src-tauri/src/itemsets.rs (call 'is').
 let iss = { data: null, busy: false, live: null, ask: 0 };
@@ -64,7 +65,7 @@ function renderIs() {
       <p class="fine">${esc(t('is.allT'))}</p>
       <div class="gs-accs">${rows}</div>
       ${d.me ? `<div class="gs-acts">
-        <button class="btn small gold" data-is="apply"${d.sets.length ? '' : ' disabled'}>${esc(t('is.applyNow', { acc: gsAccName(d.me) }))}</button>
+        ${d.all && !d.off.includes(d.me) ? '' : `<button class="btn small gold" data-is="apply"${d.sets.length ? '' : ' disabled'}>${esc(t('is.applyNow', { acc: gsAccName(d.me) }))}</button>`}
         ${d.original ? `<button class="btn small" data-is="restore" title="${esc(t('is.restoreT'))}">${esc(t('is.restore'))}</button>` : ''}</div>` : ''}
     </div>
   </div>`;

@@ -46,13 +46,15 @@ pub(crate) fn scout_phase_on() -> bool {
     })
 }
 /// The lane table (lanes.rs): built again in a thread of its own from both stores – one at a time.
-/// Once per data folder (marker matches/raw-filled-2): the own stored games get from the raw archive
+/// Once per data folder (marker matches/raw-filled-3): the own stored games get from the raw archive
 /// what they were stored without – the role quest's item ("rq": the window then knows those games'
-/// positions for certain) and the Key Numbers' later figures (time alive and dead, shields, steals).
+/// positions for certain), the Key Numbers' later figures (time alive and dead, shields, steals),
+/// the whole rune page and the patch (builds.rs).
 pub(crate) fn rq_backfill() {
     let dir = data().join("matches");
-    // "-2": since 30.11.2026 also the towers and inhibitors (a second run fills only what is missing)
-    let mark = dir.join("raw-filled-2");
+    // "-2": since 30.11.2026 also the towers and inhibitors, "-3": since 07.12.2026 the rune pages and
+    // the patch (a further run fills only what is missing)
+    let mark = dir.join("raw-filled-3");
     if mark.exists() || with(|c| c.read_only) {
         return;
     }
@@ -80,9 +82,17 @@ pub(crate) fn lanes_rebuild() {
     }
     let dir = data().to_path_buf();
     std::thread::spawn(move || {
-        let t = lanes::build(&[dir.join("matches"), dir.join("matches-others")], now_ms());
+        let kinds = builds::kinds(&dir);
+        let (t, b) = lanes::build_all(
+            &[dir.join("matches"), dir.join("matches-others")],
+            now_ms(),
+            kinds,
+        );
         if let Err(e) = store::write_atomic(&dir.join("lanes.json"), t.to_string().as_bytes()) {
             log_error("lanes", &e.to_string());
+        }
+        if let Err(e) = store::write_atomic(&dir.join("builds.json"), b.to_string().as_bytes()) {
+            log_error("builds", &e.to_string());
         }
         LANES_BUSY.store(false, Ordering::SeqCst);
     });
@@ -107,7 +117,7 @@ pub(crate) fn live_memory_free() {
     scout(|s| *s = Scout::default());
     *LOOK.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
-/// The storage limit of other players' games in bytes (Settings → Data; 1 GB unless set lower or
+/// The storage limit of other players' games in bytes (Settings → Data; 5 GB unless set lower or
 /// higher – there is no "unlimited")
 pub(crate) fn others_limit() -> u64 {
     let mb = with(|c| {
@@ -117,7 +127,7 @@ pub(crate) fn others_limit() -> u64 {
             .and_then(|s| s.parse::<u64>().ok())
             .unwrap_or(0)
     });
-    (if mb == 0 { 1000 } else { mb }) * 1_000_000
+    (if mb == 0 { 5000 } else { mb }) * 1_000_000
 }
 #[derive(Default)]
 pub(crate) struct Scout {
@@ -213,7 +223,7 @@ pub(crate) async fn scout_loop() {
             }
             continue;
         }
-        // other players' games are kept 30 days: the older ones go, once an hour
+        // other players' games are kept 90 days: the older ones go, once an hour
         let now = now_ms();
         if scout(|s| now - s.pruned_at > 3_600_000) {
             scout(|s| s.pruned_at = now);

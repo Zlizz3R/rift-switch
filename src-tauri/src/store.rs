@@ -137,6 +137,14 @@ pub fn normalize(raw: Value) -> State {
         }
         settings.insert("themeDarkDefault".into(), json!(true));
     }
+    // one-time: 5 GB became the limit for other players' games (saves on the old default 1 GB
+    // move up; a lower or higher choice stays)
+    if !truthy(settings.get("othersLimit5gb")) {
+        if settings.get("othersLimit").and_then(Value::as_str) == Some("1000") {
+            settings.insert("othersLimit".into(), json!("5000"));
+        }
+        settings.insert("othersLimit5gb".into(), json!(true));
+    }
     let lock = o.remove("lock").filter(|l| l.is_object());
     State {
         accounts,
@@ -519,6 +527,22 @@ mod tests {
             "system"
         );
         assert_eq!(s.settings["autoPlay"], true);
+        // 5 GB for other players' games: new, and once for the old default; 500 MB stays, and
+        // 1 GB chosen again afterwards too
+        assert_eq!(s.settings["othersLimit"], "5000");
+        assert_eq!(
+            normalize(json!({ "settings": { "othersLimit": "1000" } })).settings["othersLimit"],
+            "5000"
+        );
+        assert_eq!(
+            normalize(json!({ "settings": { "othersLimit": "500" } })).settings["othersLimit"],
+            "500"
+        );
+        assert_eq!(
+            normalize(json!({ "settings": { "othersLimit": "1000", "othersLimit5gb": true } }))
+                .settings["othersLimit"],
+            "1000"
+        );
         assert!(s.accounts.is_empty());
         assert_eq!(
             normalize(json!({ "settings": { "sort": "name", "sortLevelDefault": true } })).settings

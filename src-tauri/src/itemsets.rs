@@ -1,7 +1,9 @@
 //! Item sets for every account: League keeps the item sets per account (on Riot's side) – a set
 //! made on one account is missing on all others. Rift Switch keeps a shared list of sets, taken
-//! from the account League is signed in with, and puts it onto every account when it signs in
-//! (or by a click): a set with the same id is replaced, the account's own sets stay.
+//! from the account League is signed in with, and puts it onto every account when it signs in –
+//! and right away onto the account League is open on whenever the list changes or the page is
+//! opened ("every account gets them" on; a click otherwise): a set with the same id is replaced,
+//! the account's own sets stay.
 //!
 //! Nothing is lost on the way: an account's own sets before the first write are kept (its
 //! "original") and come back with one click. A set taken out of the shared list goes off the
@@ -9,6 +11,12 @@
 //!
 //! Only the signed-in account can be read or written (`/lol-item-sets/v1/item-sets/{summonerId}/sets`,
 //! GET and PUT of the whole list), never during a game. Everything lives in `item-sets.json`.
+//!
+//! Item sets from the stored games (builds.rs): one per champion ("RS_STATS_<id>") with the boots and
+//! the finished items that won most – the inventories at the end of games, no order of buying (the
+//! client's games have none). By a click, or by itself in champion select once the own champion is
+//! picked (an option, off at first). It only goes onto the signed-in account, never into the shared
+//! list.
 
 use super::*;
 use serde::{Deserialize, Serialize};
@@ -34,6 +42,9 @@ pub(crate) struct Store {
     gone: Vec<String>,
     /// each account's own sets before Rift Switch wrote the first time
     original: HashMap<String, Value>,
+    /// in champion select: the item set from the stored games for the own champion, by itself
+    #[serde(rename = "statsAuto")]
+    stats_auto: bool,
 }
 
 fn uid(v: &Value) -> &str {
@@ -197,14 +208,24 @@ async fn put_on(id: &str, sid: &str) -> Option<bool> {
     Some(ok)
 }
 
+/// The shared sets onto the account League is open on, when it gets them ("every account gets
+/// them" on, this one not left out) – no click on "Put on now". None: not now or nothing to change.
+async fn auto_put() -> Option<bool> {
+    let (id, sid) = ready_account().await.ok()?;
+    if !with_store(|st| st.gets(&id)) {
+        return None;
+    }
+    put_on(&id, &sid).await
+}
+
 /// An account just signed in: the shared sets go on when every account gets them (and this one
-/// isn't left out). Waits up to a minute for League.
+/// isn't left out). Waits up to three minutes for League.
 pub(crate) async fn on_sign_in(id: String) {
     if !with_store(|st| st.gets(&id) && (!st.sets.is_empty() || !st.gone.is_empty())) {
         return;
     }
     let mut sid = None;
-    for _ in 0..30 {
+    for _ in 0..90 {
         if with(|c| c.live.puuid.as_deref() != Some(id.as_str())) {
             return;
         }
@@ -226,6 +247,165 @@ pub(crate) async fn on_sign_in(id: String) {
         None => return,
     }
     emit("is-changed", Value::Null);
+}
+
+// ---------- item sets from the stored games ----------
+
+/// The uid of a champion's set from the stored games.
+/// One set per champion and map: Summoner's Rift, ARAM (Howling Abyss)
+fn stats_uid(champ: i64, aram: bool) -> String {
+    if aram {
+        format!("RS_STATS_ARAM_{champ}")
+    } else {
+        format!("RS_STATS_{champ}")
+    }
+}
+
+/// A champion's item set from its builds (builds.rs `of`): the boots (up to 4) and the finished items
+/// (up to 8) of at least MIN_GAMES games, the best win rate first (pulled towards 50 % while there
+/// are few games). None when there is nothing to put in.
+pub(crate) fn stats_set(champ: i64, title: &str, b: &Value, de: bool, aram: bool) -> Option<Value> {
+    let min = b["min"].as_u64().unwrap_or(u64::from(builds::MIN_GAMES)) as u32;
+    let best = |k: &str, n: usize| -> Vec<Value> {
+        let mut l: Vec<(i64, u32, u32)> = b[k]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|x| Some((x[0].as_i64()?, x[1].as_u64()? as u32, x[2].as_u64()? as u32)))
+            .filter(|x| x.1 >= min)
+            .collect();
+        l.sort_by(|a, b| {
+            builds::rate(b.1, b.2)
+                .total_cmp(&builds::rate(a.1, a.2))
+                .then(b.1.cmp(&a.1))
+        });
+        l.into_iter()
+            .take(n)
+            .map(|(id, _, _)| json!({ "id": id.to_string(), "count": 1 }))
+            .collect()
+    };
+    let (boots, items) = (best("boots", 4), best("items", 8));
+    if boots.is_empty() && items.is_empty() {
+        return None;
+    }
+    let (tb, ti) = if de {
+        (
+            "Stiefel (Endinventar, nach Winrate)",
+            "Fertige Items (Endinventar, nach Winrate)",
+        )
+    } else {
+        (
+            "Boots (end of game, by win rate)",
+            "Finished items (end of game, by win rate)",
+        )
+    };
+    let mut blocks = vec![];
+    if !boots.is_empty() {
+        blocks.push(json!({ "type": tb, "items": boots }));
+    }
+    if !items.is_empty() {
+        blocks.push(json!({ "type": ti, "items": items }));
+    }
+    Some(
+        json!({ "uid": stats_uid(champ, aram), "title": title, "associatedChampions": [champ], "associatedMaps": [if aram { 12 } else { 11 }],
+        "blocks": blocks, "map": "any", "mode": "any", "preferredItemSlots": [], "sortrank": 0, "startedFrom": "blank", "type": "custom" }),
+    )
+}
+
+/// The set of a champion on a position onto the signed-in account (the same champion's set is
+/// replaced, everything else stays). Err: why not.
+async fn put_stats(champ: i64, role: &str) -> Result<(), &'static str> {
+    let (_, sid) = ready_account().await?;
+    let name = live::champions(data())
+        .await
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|c| c["id"].as_i64() == Some(champ))
+        .and_then(|c| c["name"].as_str().map(String::from))
+        .unwrap_or_else(|| champ.to_string());
+    let de = with(|c| c.st.lang() == "de");
+    let aram = role == "aram";
+    let title: String = format!("Rift Switch{}: {name}", if aram { " ARAM" } else { "" })
+        .chars()
+        .take(30)
+        .collect();
+    let Some(set) = stats_set(champ, &title, &builds::of(data(), champ, role), de, aram) else {
+        return Err("noData");
+    };
+    let whole = read_now(&sid).await.ok_or("readFailed")?;
+    let mut list = list_of(&whole);
+    match list.iter_mut().find(|s| uid(s) == uid(&set)) {
+        Some(s) => *s = set,
+        None => list.push(set),
+    }
+    if write_now(&sid, whole, list).await {
+        Ok(())
+    } else {
+        Err("writeFailed")
+    }
+}
+
+/// Stats sets made by themselves in champ select (the option in Live)?
+pub(crate) fn stats_auto() -> bool {
+    with_store(|st| st.stats_auto)
+}
+
+/// Riot's position in champion select -> the position of the builds ("" in blind pick).
+fn cs_role(p: &str) -> &'static str {
+    match p {
+        "top" => "top",
+        "jungle" => "jungle",
+        "middle" => "mid",
+        "bottom" => "bot",
+        "utility" => "support",
+        _ => "",
+    }
+}
+
+/// Champion select began: with the option on, the own champion's set goes on as soon as it is picked
+/// (and again for another pick) – asked every 3 seconds while champion select lasts, 10 minutes at most.
+pub(crate) async fn champ_select_watch() {
+    if !with_store(|st| st.stats_auto) {
+        return;
+    }
+    let mut done = 0i64;
+    for _ in 0..200 {
+        if with(|c| c.live.phase.as_deref() != Some("ChampSelect")) {
+            return;
+        }
+        if let Some(s) = riot::get("/lol-champ-select/v1/session").await {
+            let cell = s["localPlayerCellId"].as_i64();
+            let me = s["myTeam"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|p| p["cellId"].as_i64() == cell);
+            if let Some(me) = me {
+                let champ = me["championId"].as_i64().unwrap_or(0);
+                if champ > 0 && champ != done {
+                    // Summoner's Rift by position, ARAM its own; Arena and other modes: none
+                    let role = match crate::live::game_mode().await.as_deref() {
+                        Some("ARAM") => "aram".to_string(),
+                        Some("CLASSIC") | None => {
+                            match cs_role(me["assignedPosition"].as_str().unwrap_or("")) {
+                                "" => {
+                                    builds::main_role(data(), champ).unwrap_or_else(|| "top".into())
+                                }
+                                r => r.to_string(),
+                            }
+                        }
+                        Some(_) => return,
+                    };
+                    done = champ;
+                    if put_stats(champ, &role).await.is_ok() {
+                        emit("toast", json!({ "key": "is.statsPut" }));
+                    }
+                }
+            }
+        }
+        sleep(3000).await;
+    }
 }
 
 // ---------- what the window asks ----------
@@ -251,6 +431,10 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
     match action {
         // the shared sets, which of them the signed-in account has, its own sets not shared yet
         "get" => {
+            // "every account gets them": what's missing goes on right away, no click needed
+            if auto_put().await == Some(true) {
+                emit("toast", json!({ "key": "is.appliedLogin" }));
+            }
             let me = ready_account().await;
             let own = match &me {
                 Ok((_, sid)) => read_now(sid).await.map(|w| list_of(&w)),
@@ -272,6 +456,7 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
                     "own": own.as_ref().map(|_| extra),
                     "all": st.all, "off": st.off.iter().collect::<Vec<_>>(),
                     "original": id.as_ref().is_some_and(|i| st.original.contains_key(i)),
+                    "statsAuto": st.stats_auto,
                     "originals": st.original.keys().collect::<Vec<_>>(),
                 })
             })
@@ -299,6 +484,8 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
         "drop" => {
             if with_store(|st| st.drop_set(&s(0))) {
                 persist();
+                // off the open account right away (where Rift Switch put it)
+                auto_put().await;
             }
             json!({ "ok": true })
         }
@@ -338,11 +525,28 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
             persist();
             json!({ "ok": true })
         }
+        // the item set from the stored games of a champion on a position, onto the signed-in account
+        "statsSet" => {
+            match put_stats(args.first().and_then(Value::as_i64).unwrap_or(0), &s(1)).await {
+                Ok(()) => json!({ "ok": true }),
+                Err(w) => fail(w),
+            }
+        }
+        // that set by itself in champion select (on / off)
+        "statsAuto" => {
+            let on = args.first().and_then(Value::as_bool).unwrap_or(false);
+            with_store(|st| st.stats_auto = on);
+            persist();
+            json!({ "ok": true })
+        }
         // every account gets them at sign-in (on / off)
         "all" => {
             let on = args.first().and_then(Value::as_bool).unwrap_or(false);
             with_store(|st| st.all = on);
             persist();
+            if on {
+                auto_put().await;
+            }
             json!({ "ok": true })
         }
         // one account left out (true) or not (false)
@@ -358,6 +562,9 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
                     }
                 });
                 persist();
+                if !on {
+                    auto_put().await;
+                }
             }
             json!({ "ok": true })
         }
@@ -381,6 +588,40 @@ mod tests {
 
     fn set(u: &str, title: &str) -> Value {
         json!({ "uid": u, "title": title, "associatedChampions": [1], "blocks": [] })
+    }
+
+    #[test]
+    fn a_set_from_the_stored_games_best_win_rate_first_small_samples_left_out() {
+        let b = json!({ "min": 5, "boots": [[3047, 40, 22], [3111, 10, 7], [3006, 3, 3]],
+            "items": [[3078, 30, 15], [3053, 20, 14], [6333, 4, 4]] });
+        let s = stats_set(122, "Rift Switch: Darius", &b, false, false).unwrap();
+        assert_eq!(s["uid"], "RS_STATS_122");
+        assert_eq!(s["associatedChampions"], json!([122]));
+        let ids = |i: usize| {
+            s["blocks"][i]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x["id"].as_str().unwrap().to_string())
+                .collect::<Vec<_>>()
+        };
+        // 7/10 beats 22/40; 3 games: out
+        assert_eq!(ids(0), ["3111", "3047"]);
+        assert_eq!(ids(1), ["3053", "3078"]);
+        assert!(s["blocks"][0]["type"]
+            .as_str()
+            .unwrap()
+            .starts_with("Boots"));
+        assert!(stats_set(
+            1,
+            "x",
+            &json!({ "min": 5, "boots": [[3047, 2, 2]], "items": [] }),
+            true,
+            false
+        )
+        .is_none());
+        assert_eq!(cs_role("utility"), "support");
+        assert_eq!(cs_role(""), "");
     }
 
     #[test]

@@ -3,7 +3,7 @@
 //! itself, without a limit:
 //!   matches/games.jsonl  one game per line, appended (about 15 KB per game since format 6); written
 //!                        again – byte for byte – only to drop games (removed account, upgraded
-//!                        lines, other players' 30 days / 1 GB)
+//!                        lines, other players' 90 days / 5 GB)
 //!   matches/by.json      game ids per account (newest first)
 //!   matches/ranks.json   current Solo/Duo + Flex of players seen in games (12 h cache)
 //! Only a small index (id, time, queue, place in the file) stays in memory; the games themselves
@@ -75,8 +75,8 @@ fn needs_update(e: &Entry) -> bool {
 }
 /// The raw archive of the own games: about 20 KB a game, a new file from this size on (two kept).
 const RAW_MAX: u64 = 100_000_000;
-/// Other players' games are kept 30 days (Live); own games stay until deleted.
-pub const OTHERS_MAX_AGE: i64 = 30 * 24 * 3600 * 1000;
+/// Other players' games are kept 90 days (Live); own games stay until deleted.
+pub const OTHERS_MAX_AGE: i64 = 90 * 24 * 3600 * 1000;
 /// Other players' games from their match list alone ("lite": that player's own numbers, about
 /// 1 KB a game) are kept a year – the season's tags (pool, win rates, KDA …) come from them.
 pub const OTHERS_LITE_AGE: i64 = 365 * 24 * 3600 * 1000;
@@ -835,6 +835,14 @@ impl Matches {
                 g["bld"] = raw["bld"].clone();
                 changed = true;
             }
+            if g.get("patch")
+                .and_then(Value::as_str)
+                .is_none_or(str::is_empty)
+                && raw["patch"].is_string()
+            {
+                g["patch"] = raw["patch"].clone();
+                changed = true;
+            }
             let by = &raw["p"];
             for p in g["players"].as_array_mut().into_iter().flatten() {
                 let Some(add) = p["puuid"].as_str().and_then(|u| by.get(u)) else {
@@ -842,6 +850,11 @@ impl Matches {
                 };
                 if p.get("rq").is_none() && add.get("rq").is_some() {
                     p["rq"] = add["rq"].clone();
+                    changed = true;
+                }
+                if p.get("rp").is_none() && add.get("rp").is_some() {
+                    p["rp"] = add["rp"].clone();
+                    p["ps"] = add["ps"].clone();
                     changed = true;
                 }
                 for (k, v) in add["x"].as_object().into_iter().flatten() {
@@ -1030,6 +1043,10 @@ pub fn from_raw(dir: &Path) -> HashMap<String, Value> {
                     if rq > 0 {
                         o["rq"] = json!(rq);
                     }
+                    if let Some((ps, rp)) = rune_page(s) {
+                        o["ps"] = json!(ps);
+                        o["rp"] = json!(rp);
+                    }
                     let mut x = crate::accounts::Obj::new();
                     for (from, to) in LATE_X {
                         let n = num_of(s.get(from)) as i64;
@@ -1048,10 +1065,14 @@ pub fn from_raw(dir: &Path) -> HashMap<String, Value> {
             } else {
                 vec![]
             };
-            if !by.is_empty() || !bld.is_empty() {
+            let patch = patch_of(&g["gameVersion"]);
+            if !by.is_empty() || !bld.is_empty() || !patch.is_empty() {
                 let mut o = json!({ "p": by });
                 if !bld.is_empty() {
                     o["bld"] = Value::Array(bld);
+                }
+                if !patch.is_empty() {
+                    o["patch"] = json!(patch);
                 }
                 out.insert(id_str(&v["id"]), o);
             }
@@ -1343,6 +1364,32 @@ fn num(v: &Value) -> Value {
     json!(v.as_f64().map_or(0, |f| f as i64))
 }
 
+/// The patch of a game ("16.23.734.2210" -> "16.23"); "" when the client gave none.
+pub fn patch_of(v: &Value) -> String {
+    let s = v.as_str().unwrap_or("");
+    let mut it = s.split('.');
+    match (it.next(), it.next()) {
+        (Some(a), Some(b))
+            if !a.is_empty() && a.chars().chain(b.chars()).all(|c| c.is_ascii_digit()) =>
+        {
+            format!("{a}.{b}")
+        }
+        _ => String::new(),
+    }
+}
+
+/// A player's whole rune page from the client's stats: (primary style, the six runes – the keystone
+/// first, then the primary row's three, then the secondary two). The client's details carry no stat
+/// shards (checked 07.12.2026). None when a rune is missing.
+pub fn rune_page(s: &Value) -> Option<(i64, [i64; 6])> {
+    let ps = num_of(s.get("perkPrimaryStyle")) as i64;
+    let mut rp = [0i64; 6];
+    for (i, r) in rp.iter_mut().enumerate() {
+        *r = num_of(s.get(format!("perk{i}").as_str())) as i64;
+    }
+    (ps > 0 && rp.iter().all(|r| *r > 0)).then_some((ps, rp))
+}
+
 /// The client's game detail -> what the page needs (about 2 KB per game).
 /// A game from a match list: the list carries only that player (participants[0]) – kept as a
 /// "lite" game (format 0) with that one player, until (if ever) its details replace it.
@@ -1354,7 +1401,7 @@ pub fn lite(g: &Value) -> Option<Value> {
     let dur = num_of(g.get("gameDuration")) as i64;
     Some(
         json!({ "id": id_str(&g["gameId"]), "t": num(&g["gameCreation"]), "dur": dur, "q": num(&g["queueId"]),
-        "mode": g["gameMode"].as_str().unwrap_or(""), "remake": dur < 300, "players": players, "v": 0, "lite": true }),
+        "mode": g["gameMode"].as_str().unwrap_or(""), "remake": dur < 300, "players": players, "v": 0, "lite": true, "patch": patch_of(&g["gameVersion"]) }),
     )
     .map(|o| mark_custom(o, g))
 }
@@ -1377,7 +1424,7 @@ pub fn compact(g: &Value) -> Option<Value> {
     let dur = num_of(g.get("gameDuration")) as i64;
     Some(
         json!({ "id": id_str(&g["gameId"]), "t": num(&g["gameCreation"]), "dur": dur, "q": num(&g["queueId"]),
-        "mode": g["gameMode"].as_str().unwrap_or(""), "remake": dur < 300, "players": players, "v": GAME_VERSION,
+        "mode": g["gameMode"].as_str().unwrap_or(""), "remake": dur < 300, "players": players, "v": GAME_VERSION, "patch": patch_of(&g["gameVersion"]),
         "teams": g["teams"].as_array().map(|t| t.iter().map(team).collect::<Vec<_>>()).unwrap_or_default() }),
     )
     .map(|o| mark_custom(o, g))
@@ -1422,6 +1469,10 @@ fn players_of(g: &Value) -> Option<Vec<Value>> {
             let rq = num_of(s.get("roleBoundItem")) as i64;
             if rq > 0 {
                 o["rq"] = json!(rq);
+            }
+            if let Some((ps, rp)) = rune_page(s) {
+                o["ps"] = json!(ps);
+                o["rp"] = json!(rp);
             }
             o
         })
@@ -1992,14 +2043,14 @@ mod tests {
     }
 
     #[test]
-    fn others_keep_30_days_own_raw_archive() {
+    fn others_keep_90_days_own_raw_archive() {
         let dir = std::env::temp_dir().join(format!("rs-age-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let now = crate::riot::now_ms();
         let mut o = Matches::load_others(dir.join("matches-others"));
         let old = now - OTHERS_MAX_AGE - 1000;
         let ancient = now - OTHERS_LITE_AGE - 1000;
-        // a game older than a year in a match list isn't even noted; one older than 30 days is
+        // a game older than a year in a match list isn't even noted; one older than 90 days is
         // (its lite form stays a year)
         o.note(
             "p",
@@ -2022,7 +2073,7 @@ mod tests {
         let mut l2 = lite(&list_game(5, 0)).unwrap();
         l2["t"] = json!(ancient);
         o.insert_lite(&l2);
-        // full details go after 30 days, lite games after a year
+        // full details go after 90 days, lite games after a year
         assert_eq!(o.prune_old(now), 2);
         assert!(!o.has("3") && o.has("2") && o.has("4") && !o.has("5"));
         // own games: the raw answers, gzip, one member per game – readable as one stream

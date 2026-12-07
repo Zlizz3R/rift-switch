@@ -380,6 +380,13 @@ pub(crate) fn on_lcu_event(ev: events::Event) {
     match ev.uri.as_str() {
         "/lol-gameflow/v1/gameflow-phase" => {
             if let Some(p) = ev.data.as_str() {
+                // a game just ended: the settings changed in it are kept (gamecfg.rs)
+                let ended = with(|c| {
+                    c.live.phase.as_deref() != Some(p) && after_game(c.live.phase.as_deref(), p)
+                });
+                if ended {
+                    tauri::async_runtime::spawn(gamecfg::after_game());
+                }
                 let changed = with(|c| {
                     if c.live.phase.as_deref() == Some(p) {
                         return false;
@@ -403,6 +410,10 @@ pub(crate) fn on_lcu_event(ev: events::Event) {
                         });
                     }
                     push();
+                    // champion select: the own champion's item set from the stored games (an option)
+                    if p == "ChampSelect" {
+                        tauri::async_runtime::spawn(itemsets::champ_select_watch());
+                    }
                     if p == "ReadyCheck" {
                         match_found();
                         tauri::async_runtime::spawn(try_accept());

@@ -6,6 +6,7 @@
 
 mod accounts;
 mod backup;
+mod builds;
 mod clip;
 mod commands;
 mod events;

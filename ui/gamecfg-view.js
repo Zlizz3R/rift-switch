@@ -1,18 +1,22 @@
 // Tools → Game settings: mouse speed, minimap, interface, sound and hotkeys once – on every account.
-// Profiles are saved from the account League is signed in with and put onto it (by a click, or by
-// themselves at sign-in: one profile for all accounts – set there, it goes onto every account – and
-// then per account "off" or another one).
+// Three lines: always apply by itself (at sign-in), apply by hand now, save the current settings as
+// a profile. Both lists hold the profiles (with a bin) and the accounts (their settings as last seen –
+// accounts are never deleted here). Single accounts can still get another source or "off" (shared
+// accounts), below.
+// After every game Rift Switch keeps the account's settings by itself: they are its latest, and the
+// profile it gets at sign-in takes what was changed in the game.
 // Before anything is written the account's settings are kept as a backup; its first one (the
 // original) always stays – a shared account gets its own settings back with one click.
 // The background part: src-tauri/src/gamecfg.rs (call 'gs').
 const GS_PARTS = ['interface', 'gameplay', 'sound', 'hotkeys'];
-let gs = { data: null, busy: false, live: null, ask: 0, held: false };
+let gs = { data: null, busy: false, live: null, ask: 0, held: false, open: null, manual: '' };
 
 const gsAcc = id => S.accounts.find(a => a.puuid === id);
 const gsAccName = id => { const a = gsAcc(id); return a ? fullName(a) : t('gs.unknownAcc'); };
 // on a button: the name alone (the streamer alias while that is on)
 const gsAccShort = id => { const a = gsAcc(id); return a ? dispName(a) : t('gs.unknownAcc'); };
 const gsWhen = ts => new Date(ts).toLocaleString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const GS_BIN = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
 
 // only the newest answer is drawn: 'get' reads League's settings and can take a moment, an older
 // one coming back late would show a choice that was changed since
@@ -21,7 +25,7 @@ async function loadGs() {
   if (!gs.data) renderGs();
   const r = await api.gs('get');
   if (n !== gs.ask || !r || !Array.isArray(r.profiles)) return;
-  gs.data = { ...r, auto: r.auto || {}, backups: r.backups || {} };
+  gs.data = { ...r, auto: r.auto || {}, backups: r.backups || {}, latest: r.latest || {} };
   gs.live = (S.live && S.live.puuid) + '|' + (S.live && S.live.phase);
   renderGs();
 }
@@ -29,6 +33,44 @@ async function loadGs() {
 function gsStatus(d) {
   if (d.me) return `<div class="gs-status ok"><i></i>${esc(t('gs.on', { acc: gsAccName(d.me) }))}</div>`;
   return `<div class="gs-status"><i></i>${esc(t('gs.why.' + (d.why || 'noClient')))}</div>`;
+}
+
+// ---------- the sources: profiles and accounts ----------
+const gsAccs = () => S.accounts.filter(a => !a.placeholder && a.region !== 'PBE');
+// a source the background part knows: a profile, or an account whose settings were seen
+function gsKnown(d, id) {
+  if (!id) return false;
+  if (id.startsWith('acc:')) return !!d.latest[id.slice(4)];
+  return d.profiles.some(p => p.id === id);
+}
+function gsSrcName(d, id) {
+  if (!id || id === 'none') return t('gs.off');
+  const p = d.profiles.find(x => x.id === id);
+  if (p) return p.name;
+  if (id.startsWith('acc:')) return t('gs.srcAcc', { acc: gsAccShort(id.slice(4)) });
+  return t('gs.off');
+}
+// the list itself: "off" (when it has one), the profiles with a bin, the accounts (one whose
+// settings weren't seen yet can't be picked)
+function gsDd(kind, d, sel, withOff) {
+  const open = gs.open === kind;
+  const item = (id, label, extra, dis, title) => `<div class="gs-dd-it${id === sel ? ' on' : ''}${dis ? ' dis' : ''}" data-gspick="${esc(id)}"${title ? ` title="${esc(title)}"` : ''}>
+      <span class="gs-dd-n">${label}</span>${extra || ''}</div>`;
+  const menu = !open ? '' : `<div class="gs-dd-menu" role="listbox">
+      ${withOff ? item('', esc(t('gs.off'))) : ''}
+      <div class="menu-label">${esc(t('gs.profiles'))}</div>
+      ${d.profiles.length ? d.profiles.map(p => item(p.id, esc(p.name),
+        `<button class="gs-dd-bin" data-gsbin="${esc(p.id)}" title="${esc(t('gs.binT'))}">${GS_BIN}</button>`)).join('')
+        : `<div class="gs-dd-none">${esc(t('gs.noProfilesShort'))}</div>`}
+      <div class="menu-label">${esc(t('gs.accounts'))}</div>
+      ${gsAccs().map(a => {
+        const at = d.latest[a.puuid];
+        return item('acc:' + a.puuid, esc(dispName(a)) + `<small>${esc(at ? t('gs.seen', { date: gsWhen(at) }) : t('gs.notSeen'))}</small>`,
+          '', !at, at ? fullName(a) : t('gs.notSeenT'));
+      }).join('')}
+    </div>`;
+  return `<div class="gs-dd${open ? ' open' : ''}" data-gsdd="${kind}">
+    <button class="gs-dd-btn" data-gsddbtn="${kind}" aria-haspopup="listbox" aria-expanded="${open}"><span>${esc(gsSrcName(d, sel))}</span><i>▾</i></button>${menu}</div>`;
 }
 
 function gsProfileHtml(p, me) {
@@ -42,7 +84,6 @@ function gsProfileHtml(p, me) {
     <div class="fine">${esc(t('gs.from', { acc: gsAccName(p.from), date: gsWhen(p.at) }))}</div>
     <div class="gs-parts">${parts}</div>
     <div class="gs-acts">
-      <button class="btn small gold" data-gs="apply"${dis} title="${esc(t('gs.applyT'))}">${esc(me ? t('gs.applyTo', { acc: gsAccShort(me) }) : t('gs.apply'))}</button>
       <button class="btn small" data-gs="update"${dis} title="${esc(t('gs.updateT'))}">${esc(me ? t('gs.updateFrom', { acc: gsAccShort(me) }) : t('gs.update'))}</button>
       <button class="btn small" data-gs="delete">${esc(t('common.delete'))}</button>
     </div></div>`;
@@ -69,10 +110,12 @@ function renderGs() {
       <div class="gs-status loading"><i></i>${esc(t('live.loading'))}</div>`;
     return;
   }
-  const opts = (sel, first) => first + d.profiles.map(p => `<option value="${esc(p.id)}"${sel === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
-  const accs = S.accounts.filter(a => !a.placeholder && a.region !== 'PBE');
+  // the manual pick: kept while it exists, else the first profile
+  if (!gsKnown(d, gs.manual)) gs.manual = (d.profiles[0] && d.profiles[0].id) || '';
+  const opts = (sel, first) => first + d.profiles.map(p => `<option value="${esc(p.id)}"${sel === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')
+    + gsAccs().filter(a => d.latest[a.puuid]).map(a => `<option value="acc:${esc(a.puuid)}"${sel === 'acc:' + a.puuid ? ' selected' : ''}>${esc(t('gs.srcAcc', { acc: dispName(a) }))}</option>`).join('');
   // what each account gets: its own choice, else the one for every account
-  const rows = accs.map(a => {
+  const rows = gsAccs().map(a => {
     const v = d.auto[a.puuid] || d.autoAll || 'none';
     const n = (d.backups[a.puuid] || []).length;
     const off = `<option value="none"${v === 'none' ? ' selected' : ''}>${esc(t('gs.off'))}</option>`;
@@ -80,6 +123,7 @@ function renderGs() {
       <select data-gsauto="${esc(a.puuid)}">${opts(v, off)}</select>
       <span class="gs-bn" title="${esc(t('gs.backupsT'))}">${n ? esc(t('gs.nBackups', { n })) : ''}</span></div>`;
   }).join('');
+  const own = Object.keys(d.auto).length;
   const mine = d.me ? (d.backups[d.me] || []) : [];
   const backups = !d.me ? `<p class="fine">${esc(t('gs.backupsSignIn'))}</p>`
     : (mine.length ? mine.map(b => `<div class="gs-bk${b.why === 'original' ? ' orig' : ''}" data-gsat="${b.at}">
@@ -87,19 +131,28 @@ function renderGs() {
         <button class="btn small" data-gs="restore">${esc(t('gs.restore'))}</button>
         ${b.why === 'original' ? '<i class="gs-x"></i>' : `<button class="gs-x" data-gs="drop" title="${esc(t('common.delete'))}">×</button>`}</div>`).join('')
       : `<p class="fine">${esc(t('gs.noBackups'))}</p>`);
+  const manualOk = d.me && gsKnown(d, gs.manual) && gs.manual !== 'acc:' + d.me;
   box.innerHTML = `<div class="gs-head"><h2>${esc(t('gs.title'))}</h2><p class="fine">${esc(t('gs.intro'))}</p></div>
     ${gsStatus(d)}
+    <div class="gs-lines">
+      <div class="gs-line"><span class="gs-ln">1</span><div class="gs-lt"><b>${esc(t('gs.l.auto'))}</b><small>${esc(t('gs.l.autoT'))}</small></div>
+        ${gsDd('auto', d, d.autoAll || '', true)}</div>
+      <div class="gs-line"><span class="gs-ln">2</span><div class="gs-lt"><b>${esc(t('gs.l.manual'))}</b><small>${esc(t('gs.l.manualT'))}</small></div>
+        ${gsDd('manual', d, gs.manual, false)}
+        <button class="btn small gold" data-gs="apply"${manualOk ? '' : ' disabled'} title="${esc(t('gs.applyT'))}">${esc(d.me ? t('gs.applyTo', { acc: gsAccShort(d.me) }) : t('gs.apply'))}</button></div>
+      <div class="gs-line"><span class="gs-ln">3</span><div class="gs-lt"><b>${esc(t('gs.l.save'))}</b><small>${esc(t('gs.l.saveT'))}</small></div>
+        <button class="btn small gold" data-gs="save"${d.me ? '' : ' disabled'}>${esc(d.me ? t('gs.saveFrom', { acc: gsAccShort(d.me) }) : t('gs.save'))}</button></div>
+    </div>
+    <p class="fine gs-autosave">${esc(t('gs.autoSaveT'))}</p>
     <div class="gs-cols">
       <div class="gs-col">
-        <div class="gs-h"><h3>${esc(t('gs.profiles'))}</h3><button class="btn small gold" data-gs="save"${d.me ? '' : ' disabled'}>${esc(d.me ? t('gs.saveFrom', { acc: gsAccShort(d.me) }) : t('gs.save'))}</button></div>
-        ${d.profiles.length ? d.profiles.map(p => gsProfileHtml(p, d.me)).join('') : `<p class="fine">${esc(t('gs.noProfiles'))}</p>`}
+        <details class="gs-more"${own ? ' open' : ''}><summary>${esc(t('gs.perAcc'))}${own ? ` <small>${esc(t('gs.perAccN', { n: own }))}</small>` : ''}</summary>
+          <p class="fine">${esc(t('gs.perAccT'))}</p>
+          <div class="gs-accs">${rows}</div></details>
+        <details class="gs-more"><summary>${esc(t('gs.editProfiles'))}${d.profiles.length ? ` <small>${d.profiles.length}</small>` : ''}</summary>
+          ${d.profiles.length ? d.profiles.map(p => gsProfileHtml(p, d.me)).join('') : `<p class="fine">${esc(t('gs.noProfiles'))}</p>`}</details>
       </div>
       <div class="gs-col">
-        <div class="gs-h"><h3>${esc(t('gs.atLogin'))}</h3></div>
-        <label class="gs-all"><span>${esc(t('gs.allGet'))}</span>
-          <select data-gsauto="all">${opts(d.autoAll || '', `<option value="">${esc(t('gs.off'))}</option>`)}</select></label>
-        <p class="fine">${esc(t('gs.atLoginT'))}</p>
-        <div class="gs-accs">${rows}</div>
         <div class="gs-h"><h3>${esc(d.me ? t('gs.backupsOf', { acc: gsAccName(d.me) }) : t('gs.backups'))}</h3>
           ${d.me ? `<button class="btn small" data-gs="backup">${esc(t('gs.backupNow'))}</button>` : ''}</div>
         <div class="gs-bks">${backups}</div>
@@ -115,9 +168,45 @@ async function gsDo(fn) {
 }
 const gsFail = r => toast(t(r && r.why ? 'gs.why.' + r.why : 'gs.failed'), true);
 
+// the choice for every account (or one account): shown at once, whatever the background part takes
+function gsSetAuto(who, v) {
+  const d = gs.data;
+  // the choice for every account goes onto every account; one account keeps only what differs
+  if (who === 'all') { d.autoAll = v || null; d.auto = {}; }
+  else if (v === (d.autoAll || 'none')) delete d.auto[who];
+  else d.auto[who] = v;
+  renderGs();
+  // another action still running: this one waits its turn instead of being dropped
+  (async () => {
+    while (gs.busy) await new Promise(r => setTimeout(r, 50));
+    gsDo(() => api.gs('auto', who, v));
+  })();
+}
+
+async function gsDeleteProfile(id) {
+  const prof = gs.data.profiles.find(x => x.id === id);
+  if (!prof) return;
+  if (!await confirmBox(t('gs.deleteQ', { name: prof.name }), t('gs.deleteText'), t('common.delete'))) return;
+  return gsDo(() => api.gs('delete', id));
+}
+
 document.addEventListener('click', async e => {
+  // a list open and the click outside it: it closes
+  if (gs.open && !e.target.closest('.gs-dd')) { gs.open = null; if (gs.data) renderGs(); }
   const box = e.target.closest('#gsBox');
   if (!box || !gs.data) return;
+  const ddBtn = e.target.closest('[data-gsddbtn]');
+  if (ddBtn) { gs.open = gs.open === ddBtn.dataset.gsddbtn ? null : ddBtn.dataset.gsddbtn; return renderGs(); }
+  const bin = e.target.closest('[data-gsbin]');
+  if (bin) { e.stopPropagation(); gs.open = null; renderGs(); return gsDeleteProfile(bin.dataset.gsbin); }
+  const pick = e.target.closest('[data-gspick]');
+  if (pick) {
+    if (pick.classList.contains('dis')) return;
+    const kind = pick.closest('[data-gsdd]').dataset.gsdd, v = pick.dataset.gspick;
+    gs.open = null;
+    if (kind === 'manual') { gs.manual = v; return renderGs(); }
+    return gsSetAuto('all', v);
+  }
   const part = e.target.closest('[data-gspart]');
   const card = e.target.closest('[data-gsid]');
   if (part && card) {
@@ -135,7 +224,7 @@ document.addEventListener('click', async e => {
   if (act === 'save') {
     const name = await askText(t('gs.saveQ'), t('gs.namePh'), 40);
     if (name == null) return;
-    return gsDo(async () => { const r = await api.gs('save', name, GS_PARTS); if (r && r.ok) toast(t('gs.saved')); else gsFail(r); });
+    return gsDo(async () => { const r = await api.gs('save', name, GS_PARTS); if (r && r.ok) { toast(t('gs.saved')); gs.manual = r.id; } else gsFail(r); });
   }
   if (act === 'rename') {
     const name = await askText(t('gs.rename'), prof.name, 40);
@@ -143,16 +232,15 @@ document.addEventListener('click', async e => {
     return gsDo(() => api.gs('rename', id, name));
   }
   if (act === 'apply') {
-    return gsDo(async () => { const r = await api.gs('apply', id); if (r && r.ok) toast(t('gs.applied', { name: prof.name })); else gsFail(r); });
+    // by hand: the source picked in line 2
+    const src = gs.manual;
+    return gsDo(async () => { const r = await api.gs('apply', src); if (r && r.ok) toast(t('gs.applied', { name: gsSrcName(gs.data, src) })); else gsFail(r); });
   }
   if (act === 'update') {
     if (!await confirmBox(t('gs.updateQ', { name: prof.name }), t('gs.updateText', { acc: gsAccName(gs.data.me) }), t('gs.update'))) return;
     return gsDo(async () => { const r = await api.gs('update', id); if (!(r && r.ok)) gsFail(r); });
   }
-  if (act === 'delete') {
-    if (!await confirmBox(t('gs.deleteQ', { name: prof.name }), t('gs.deleteText'), t('common.delete'))) return;
-    return gsDo(() => api.gs('delete', id));
-  }
+  if (act === 'delete') return gsDeleteProfile(id);
   if (act === 'backup') {
     return gsDo(async () => { const r = await api.gs('backup'); if (r && r.ok) toast(t(r.same ? 'gs.backupSame' : 'gs.backedUp')); else gsFail(r); });
   }
@@ -163,22 +251,14 @@ document.addEventListener('click', async e => {
   }
   if (act === 'drop') return gsDo(() => api.gs('drop-backup', gs.data.me, at));
 });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && gs.open) { gs.open = null; renderGs(); }
+});
 document.addEventListener('change', e => {
   const sel = e.target.closest('[data-gsauto]');
   if (!sel || !gs.data) return;
-  // shown at once, whatever the background part takes
-  const who = sel.dataset.gsauto, v = sel.value;
-  // the choice for every account goes onto every account; one account keeps only what differs
-  if (who === 'all') { gs.data.autoAll = v || null; gs.data.auto = {}; }
-  else if (v === (gs.data.autoAll || 'none')) delete gs.data.auto[who];
-  else gs.data.auto[who] = v;
   sel.blur();
-  renderGs();
-  // another action still running: this one waits its turn instead of being dropped
-  (async () => {
-    while (gs.busy) await new Promise(r => setTimeout(r, 50));
-    gsDo(() => api.gs('auto', who, v));
-  })();
+  gsSetAuto(sel.dataset.gsauto, sel.value);
 });
 document.addEventListener('focusout', e => {
   if (gs.held && e.target.tagName === 'SELECT' && e.target.closest('#gsBox')) setTimeout(renderGs, 0);

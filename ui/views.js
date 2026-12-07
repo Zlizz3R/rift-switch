@@ -651,11 +651,12 @@ function renderLive(force) {
   if (d.lobby && d.lobby.members.length) {
     parts.push(lobbyHtml(d.lobby.members));
   }
+  let csCard = '';
   if (d.champSelect) {
     const cs = d.champSelect;
     // a new champ select: the enemy chosen by hand in the last one (or before) is gone
     if (!helper.inCs) { helper.inCs = true; helper.place = {}; if (!helper.autoEnemy) helper.enemy = 0; }
-    parts.push(`<div class="live-card"><div class="lc-head"><h3>${t('live.champSelect')}</h3>${uxFixHtml()}</div>
+    csCard = (`<div class="live-card"><div class="lc-head"><h3>${t('live.champSelect')}</h3>${uxFixHtml()}</div>
       ${byLivePos(cs.allies).map(playerRow).join('')}
       ${cs.hiddenNames ? `<p class="fine">${t('live.hidden')}</p>` : ''}
       ${cs.enemies.some(e => e.championId) ? `<div class="enemy-row">${t('live.enemies')}: ${cs.enemies.filter(e => e.championId).map(e => `<img class="ch" title="${esc((champById(e.championId) || {}).name || '')}" src="${champIcon(e.championId)}" alt="">`).join('')}</div>` : ''}
@@ -677,8 +678,10 @@ function renderLive(force) {
   const last = !post && liveData && !d.champSelect && !d.inGame && typeof lastGameHtml === 'function' ? lastGameHtml() : '';
   if (last) parts.push(last);
   if (!liveData) parts.push(`<div class="live-card"><p class="fine">${t('live.loading')}</p></div>`);
-  else if (!post && !last && (!parts.length || (parts.length === 1 && pens))) parts.push(`<div class="live-card"><p class="fine">${t('live.nothing')}</p></div>`);
-  parts.push(helperByPhase(d));
+  else if (!post && !last && !csCard && (!parts.length || (parts.length === 1 && pens))) parts.push(`<div class="live-card"><p class="fine">${t('live.nothing')}</p></div>`);
+  // champ select: the helper and the builds to the right of the ten players (below on a narrow window)
+  if (csCard) parts.push(`<div class="cs-split"><div class="cs-left">${csCard}</div><div class="cs-right">${helperByPhase(d)}${typeof buildsHtml === 'function' ? buildsHtml() : ''}</div></div>`);
+  else parts.push(helperByPhase(d));
   // keep focus/scroll of the helper's inputs: only replace when something changed
   const html = parts.join('');
   if ($('liveBody').dataset.html !== html) { $('liveBody').innerHTML = html; $('liveBody').dataset.html = html; }
@@ -941,9 +944,8 @@ function helperHtml() {
       const mine = [r.vs ? t('live.youVs', { w: r.vs.w, l: r.vs.n - r.vs.w }) : '', r.on ? t('live.youOn', { pct: pct(r.on), n: r.on.n }) : ''].filter(Boolean).join(' · ');
       return `<div class="h-res mu ${i === 0 && r.score != null ? 'best' : ''}" title="${esc(r.mu ? t('live.muT', { pct: wr, n: r.mu.n }) : t('live.muNone'))}">
       <img src="${champIcon(r.id)}" alt=""><b>${esc((champById(r.id) || {}).name || '')}</b>
-      <span class="wr ${r.mu && r.mu.n >= 5 ? (wr >= 52 ? 'good' : wr <= 48 ? 'bad' : '') : ''}">${wr == null ? '–' : wr + '%'}<small>${r.mu ? esc(t('live.muN', { n: r.mu.n })) : ''}</small></span>
-      <span class="rt">${esc(mine)}</span><button class="h-lola" data-url="${esc(lolaUrl(r.id, helper.enemy))}" title="${esc(t('live.lolaT') + '\n' + lolaUrl(r.id, helper.enemy))}">↗</button>
-      <span class="bar"><i style="width:${wr == null ? 0 : Math.max(0, Math.min(100, (wr - 30) * 2.5))}%"></i></span></div>`;
+      <span class="wr ${r.mu && r.mu.n >= 5 ? (wr >= 52 ? 'good' : wr <= 48 ? 'bad' : 'even') : 'even'}">${wr == null ? '–' : wr + ' %'}<small>${r.mu ? esc(t('live.muN', { n: r.mu.n })) : ''}</small></span>
+      <span class="rt">${esc(mine)}</span><button class="h-lola" data-url="${esc(lolaUrl(r.id, helper.enemy))}" title="${esc(t('live.lolaT') + '\n' + lolaUrl(r.id, helper.enemy))}">↗</button></div>`;
     }).join('')}
       <p class="fine">${t('live.sourceOwn')}</p></div>` : ''}
   </div>`;

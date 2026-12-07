@@ -4,7 +4,7 @@
 // Solo/Duo rank's colour (the card's edge stays free for premades); win rate on this champion and
 // the main role as two circles; the tags (live tags first). The games come from the backend's
 // scouting (main.rs: matches-others) plus the own stored games; the tags from tags.js.
-// Also: the storage of other players' games in Settings, and the one-time note at 1 GB.
+// Also: the storage of other players' games in Settings, and the one-time note at 5 GB.
 
 // prog: Live's progress from the backend ("scout-changed" / "scout-games"), not part of the state
 // games: every game the window holds (id → game; also across games, so premades' games aren't sent again)
@@ -291,9 +291,9 @@ async function loadStoreBox() {
   if (own) $('storeOwn').textContent = t('set.storeLine', { size: fmtBytes(own.bytes), n: num(own.games) });
   if (oth) $('storeOthers').textContent = t('set.storeLine', { size: fmtBytes(oth.bytes), n: num(oth.games) });
   $('othersClear').disabled = !(oth && (oth.games || oth.bytes));
-  // 1 GB unless chosen (an old "unlimited" is 1 GB now too)
+  // 5 GB unless chosen (an old "unlimited" is 5 GB now too)
   const lim = S.settings && S.settings.othersLimit;
-  $('othersLimit').value = ['500', '1000', '2000', '5000'].includes(lim) ? lim : '1000';
+  $('othersLimit').value = ['500', '1000', '2000', '5000'].includes(lim) ? lim : '5000';
 }
 $('othersLimit').onchange = () => { const v = $('othersLimit').value; S.settings = { ...S.settings, othersLimit: v }; api.setSetting('othersLimit', v); };
 $('othersClear').onclick = async () => {

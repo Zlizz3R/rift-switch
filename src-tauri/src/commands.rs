@@ -692,6 +692,33 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
         // the search for the player page: "Name#Tag" (without a tag: the server's own, like EUW) →
         // { puuid, gameName, tagLine, region, … } or null – through the client, like adding an account
         // the lane table for the champ select helper (lanes.rs); null before the first build
+        // a rune page of the builds into League (a click in the Live page)
+        "runes-import" => {
+            let rp: Vec<i64> = a(2)
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_i64)
+                .collect();
+            builds::import_page(
+                &s(0),
+                a(1).as_i64().unwrap_or(0),
+                &rp,
+                a(3).as_i64().unwrap_or(0),
+            )
+            .await
+        }
+        // the builds of one champion on one position (builds.rs; built with the lane table)
+        "builds" => {
+            if now_ms() - lanes::built_at(data()) > lanes::STALE_MS {
+                lanes_rebuild();
+            }
+            let mut out = builds::of(data(), a(0).as_i64().unwrap_or(0), &s(1));
+            if out.is_object() {
+                out["statsAuto"] = json!(crate::itemsets::stats_auto());
+            }
+            out
+        }
         "lane-stats" => {
             let t = lanes::read(data());
             if now_ms() - t["at"].as_i64().unwrap_or(0) > lanes::STALE_MS {

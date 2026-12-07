@@ -287,6 +287,13 @@ const shim = `<script>
       // the newest games: downloaded, ready to download, on its way; the rest from an older patch
       case 'replay': { const i = D.games.findIndex(g => String(g.id) === String(args[0])); return { state: ['watch', 'download', 'downloading'][i] || 'incompatible', progress: 40 }; }
       case 'mh-assets': return D.assets;
+      // Ahri mid in the stored games: two keystones, boots and items from the end inventory
+      case 'builds': return { n: 412, w: 219, patches: { '16.21': 120, '16.22': 150, '16.23': 142 }, at: Date.now(), days: 90, items: true, min: 5, statsAuto: false,
+        pages: [[8100, [8112, 8139, 8138, 8135, 8226, 8210], 8200, 180, 99], [8100, [8112, 8139, 8138, 8105, 8226, 8210], 8200, 60, 31], [8300, [8369, 8304, 8345, 8347, 8139, 8135], 8100, 95, 50]],
+        ks: [[8112, 8200, 240, 130], [8369, 8100, 95, 50]],
+        boots: [[3020, 260, 141], [3158, 90, 47], [3111, 30, 15], [3047, 4, 3]],
+        items: [[6655, 300, 160], [3089, 210, 121], [3157, 190, 104], [4645, 150, 80], [3135, 140, 77], [3165, 120, 60], [3116, 40, 21], [3102, 3, 2]] };
+      case 'runes-import': return { ok: true };
       case 'mh-storage': return { bytes: 2400000, games: 1312 };
       case 'player-ranks': return { ranks: {}, pending: 0 };
       case 'get-history': { const d = D.dashboard.find(x => x.puuid === args[0]); return d ? d.history : []; }
