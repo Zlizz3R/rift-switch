@@ -84,11 +84,11 @@ function bldRunesHtml(opts, small, stat) {
 }
 
 const bldPct = (n, w) => Math.round((100 * w) / Math.max(1, n));
-// the summoner spell pairs to show: played in at least 5 % of the games (and `min` games), the three
-// best win rates, best first. [[ids], n, w]
+// the summoner spell pairs to show: played in at least 5 % of the games (and `min` games), the four
+// best win rates at most, best first. [[ids], n, w]
 function bldSpells(d, min) {
   const floor = Math.max(min, (d.n || 0) * 0.05);
-  return (d.spells || []).filter(s => s[1] >= floor).sort((a, b) => b[2] / b[1] - a[2] / a[1] || b[1] - a[1]).slice(0, 3);
+  return (d.spells || []).filter(s => s[1] >= floor).sort((a, b) => b[2] / b[1] - a[2] / a[1] || b[1] - a[1]).slice(0, 4);
 }
 function bldIcon(map, id, cls) {
   const x = map && map[id];
@@ -147,7 +147,7 @@ function bldCardHtml() {
   });
   const ordered = steps.length > 0;
   const skills = riot && (d.skills || [])[0];
-  // summoner spells: the three best win rates among the pairs played in at least 5 % of the games
+  // summoner spells: the four best win rates among the pairs played in at least 5 % of the games
   const spells = bldSpells(d, min);
   const purchase = riot ? `
     ${starts.length ? `<div class="h-sub">${t('bd.start')}</div><div class="bd-starts">${starts.map(([ids, n, w]) => `<span class="bd-start">${ids.map(id => pic(id, n, w)).join('')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(n, w), n })}</span></span>`).join('')}</div>` : ''}

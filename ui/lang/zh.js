@@ -1543,7 +1543,7 @@
     'bd.skills': "技能加点",
     'bd.itemsNoteRiot': "出门装、出装顺序和鞋子来自每局的购买记录，最常用的在前，每步最多 8 个选择。淡色：少于 {min} 场。",
     'bd.spells': "召唤师技能",
-    'bd.spellsT': "在至少 5% 的对局中使用过的组合里胜率最高的三对，最好的在前。",
+    'bd.spellsT': "在至少 5% 的对局中使用过的组合里胜率最高的最多四对，最好的在前。",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;

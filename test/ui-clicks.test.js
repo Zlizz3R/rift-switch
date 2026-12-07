@@ -1590,10 +1590,10 @@ test('champ select: the builds of the own champion in the right column – three
         pages: [[8000, [8010, 9111, 9104, 8299, 8473, 8242, 5007, 5010, 5013], 8400, 500, 260]], ks: [[8010, 8400, 600, 310]],
         start: [[[1055, 2003], 400, 210], [[1054, 2003], 100, 40]], order: [[[3078, 300, 160], [6333, 100, 50]], [[3053, 200, 100]], [[3071, 90, 50]]],
         skills: [['QEW', 700, 365]], boots: [[3047, 300, 150]], items: [[3078, 500, 260]],
-        spells: [[[4, 12], 500, 250], [[4, 14], 300, 165], [[4, 6], 60, 33], [[4, 21], 20, 19], [[3, 4], 30, 15]] }; renderLive(true)`);
-    // spells: the best win rates first among pairs in at least 5 % of the games (20 of 900 is too few)
-    assert.deepEqual(app.$$('.bd-spells .bd-start .bd-wr').map(x => x.textContent.match(/\d+/)[0]), ['55', '55', '50']);
-    assert.equal(app.$$('.bd-spells .bd-start').length, 3);
+        spells: [[[4, 12], 500, 250], [[4, 14], 300, 165], [[4, 6], 60, 33], [[4, 21], 20, 19], [[3, 4], 50, 20], [[4, 7], 46, 22]] }; renderLive(true)`);
+    // spells: at most four, the best win rates first among pairs in at least 5 % of the games (20 of 900 is too few)
+    assert.deepEqual(app.$$('.bd-spells .bd-start .bd-wr').map(x => x.textContent.match(/\d+/)[0]), ['55', '55', '50', '48']);
+    assert.equal(app.$$('.bd-spells .bd-start').length, 4);
     assert.match(app.$('.builds').textContent, /900 ranked games from Riot's servers/);
     // item 1, boots, item 2, item 3 – the end-of-game lists are left out then
     assert.deepEqual(app.$$('.bd-order .bd-step > b').map(b => b.textContent), ['1.', 'Boots', '2.', '3.']);

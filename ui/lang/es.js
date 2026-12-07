@@ -1547,7 +1547,7 @@
     'bd.skills': "Orden de habilidades",
     'bd.itemsNoteRiot': "Inicios, orden de objetos y botas según las compras de cada partida, los más jugados primero, hasta 8 opciones por paso. Atenuado: menos de {min} partidas.",
     'bd.spells': "Hechizos de invocador",
-    'bd.spellsT': "Los tres pares con mejor tasa de victorias entre los usados en al menos el 5 % de las partidas, el mejor primero.",
+    'bd.spellsT': "Hasta cuatro pares con mejor tasa de victorias entre los usados en al menos el 5 % de las partidas, el mejor primero.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).es = L;

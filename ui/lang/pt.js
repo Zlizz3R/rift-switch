@@ -1546,7 +1546,7 @@
     'bd.skills': "Ordem de habilidades",
     'bd.itemsNoteRiot': "Inícios, ordem de itens e botas a partir das compras de cada partida, os mais jogados primeiro, até 8 opções por etapa. Esmaecido: menos de {min} partidas.",
     'bd.spells': "Feitiços de invocador",
-    'bd.spellsT': "Os três pares com a melhor taxa de vitórias entre os usados em pelo menos 5 % das partidas, o melhor primeiro.",
+    'bd.spellsT': "Até quatro pares com a melhor taxa de vitórias entre os usados em pelo menos 5 % das partidas, o melhor primeiro.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).pt = L;

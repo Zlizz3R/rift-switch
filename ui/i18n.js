@@ -1593,7 +1593,7 @@
     'bd.skills': "Skill order",
     'bd.itemsNoteRiot': "Starts, item order and boots from the purchases in each game, most played first, up to 8 choices a step. Faded: fewer than {min} games.",
     'bd.spells': "Summoner spells",
-    'bd.spellsT': "The three pairs with the best win rate among those played in at least 5 % of the games, best first.",
+    'bd.spellsT': "Up to four pairs with the best win rate among those played in at least 5 % of the games, best first.",
   };
 
   const de = {
@@ -3170,7 +3170,7 @@
     'bd.skills': "Skill-Reihenfolge",
     'bd.itemsNoteRiot': "Start, Item-Reihenfolge und Stiefel aus den Käufen jedes Spiels, die meistgespielten zuerst, bis zu 8 Optionen je Schritt. Blass: weniger als {min} Spiele.",
     'bd.spells': "Beschwörerzauber",
-    'bd.spellsT': "Die drei Paare mit der besten Winrate unter denen, die in mindestens 5 % der Spiele genommen wurden, die beste zuerst.",
+    'bd.spellsT': "Bis zu vier Paare mit der besten Winrate unter denen, die in mindestens 5 % der Spiele genommen wurden, die beste zuerst.",
   };
 
   // further languages: one file each in src/lang/ (missing keys fall back to English)

@@ -1547,7 +1547,7 @@
     'bd.skills': "Ordre des compétences",
     'bd.itemsNoteRiot': "Départs, ordre des objets et bottes d'après les achats de chaque partie, les plus joués d'abord, jusqu'à 8 choix par étape. Pâle : moins de {min} parties.",
     'bd.spells': "Sorts d'invocateur",
-    'bd.spellsT': "Les trois paires au meilleur taux de victoire parmi celles jouées dans au moins 5 % des parties, la meilleure d'abord.",
+    'bd.spellsT': "Jusqu'à quatre paires au meilleur taux de victoire parmi celles jouées dans au moins 5 % des parties, la meilleure d'abord.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).fr = L;
