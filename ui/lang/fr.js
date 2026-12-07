@@ -1541,6 +1541,11 @@
     'bd.incompleteT': "Choisis d'abord une rune par ligne (deux dans le second arbre).",
     'set.tabOverlay': "Overlay d'or quand Tab est enfoncé",
     'set.tabOverlayT': "En partie, maintenir Tab affiche une petite boîte en haut de l'écran : l'écart d'or de chaque duo de voie et des équipes, calculé d'après la valeur des objets. Bleu : ton camp a plus, rouge : l'adverse. Nécessite League en mode sans bordure ou fenêtré.",
+    'bd.subRiot': "{n} parties classées des serveurs de Riot (Émeraude et plus) en {lane}, patch {patches}. Valeurs du champion, pas du matchup.",
+    'bd.start': "Départ",
+    'bd.order': "Ordre des objets",
+    'bd.skills': "Ordre des compétences",
+    'bd.itemsNoteRiot': "Départ et ordre des objets d'après les achats de chaque partie, les plus joués d'abord ; bottes et objets en fin de partie, meilleur taux de victoire d'abord. Estompé : moins de {min} parties.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).fr = L;

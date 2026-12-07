@@ -364,14 +364,23 @@ async fn champ_select() -> Option<Value> {
     )
 }
 
-/// The mode of the game being set up or played ("CLASSIC", "ARAM", "CHERRY" = Arena …), None when
+/// Where the game being set up or played is, for the builds: "sr" (Summoner's Rift – normal, ranked,
+/// Swiftplay, Practice Tool, custom), "aram" (Howling Abyss), "other" (Arena and the rest); None when
 /// League doesn't say.
 pub async fn game_mode() -> Option<String> {
     let s = lcu("/lol-gameflow/v1/session", 3000, "GET").await?;
-    s["gameData"]["queue"]["gameMode"]
-        .as_str()
-        .filter(|m| !m.is_empty())
-        .map(String::from)
+    Some(map_kind(&s)?.to_string())
+}
+pub fn map_kind(s: &Value) -> Option<&'static str> {
+    let id = s["map"]["id"]
+        .as_i64()
+        .or(s["gameData"]["queue"]["mapId"].as_i64())
+        .filter(|m| *m > 0)?;
+    Some(match id {
+        11 => "sr",
+        12 => "aram",
+        _ => "other",
+    })
 }
 
 /// Both teams of the running game (names are visible once the game has started).
@@ -987,6 +996,17 @@ pub async fn game_assets(data_dir: &Path) -> Value {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_map_decides_the_builds_practice_tool_is_summoners_rift() {
+        use serde_json::json;
+        let s = |map: i64, mode: &str| json!({ "map": { "id": map }, "gameData": { "queue": { "mapId": map, "gameMode": mode } } });
+        assert_eq!(super::map_kind(&s(11, "PRACTICETOOL")), Some("sr"));
+        assert_eq!(super::map_kind(&s(11, "CLASSIC")), Some("sr"));
+        assert_eq!(super::map_kind(&s(12, "ARAM")), Some("aram"));
+        assert_eq!(super::map_kind(&s(30, "CHERRY")), Some("other"));
+        assert_eq!(super::map_kind(&json!({})), None);
+    }
+
     #[test]
     fn rune_trees_with_their_rows_and_shards() {
         use serde_json::json;

@@ -1540,6 +1540,11 @@
     'bd.incompleteT': "Escolha primeiro uma runa em cada linha (duas na segunda árvore).",
     'set.tabOverlay': "Overlay de ouro ao segurar Tab",
     'set.tabOverlayT': "Na partida, segurar Tab mostra uma caixa no topo: a diferença de ouro de cada dupla de rota e dos times, calculada pelo valor dos itens. Azul: seu lado tem mais, vermelho: o outro. Precisa do League em modo sem bordas ou janela.",
+    'bd.subRiot': "{n} partidas ranqueadas dos servidores da Riot (Esmeralda ou mais) em {lane}, patch {patches}. Valores do campeão, não do confronto.",
+    'bd.start': "Início",
+    'bd.order': "Ordem dos itens",
+    'bd.skills': "Ordem de habilidades",
+    'bd.itemsNoteRiot': "Início e ordem dos itens pelas compras de cada partida, os mais jogados primeiro; botas e itens do fim, melhor taxa de vitória primeiro. Esmaecido: menos de {min} partidas.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).pt = L;

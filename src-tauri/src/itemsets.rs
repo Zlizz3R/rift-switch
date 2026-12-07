@@ -300,6 +300,35 @@ pub(crate) fn stats_set(champ: i64, title: &str, b: &Value, de: bool, aram: bool
         )
     };
     let mut blocks = vec![];
+    // with Riot's official counts (builds.rs: the stats job): the most played start and the most
+    // played first three items in the order they were bought
+    let ids_of = |k: &str| -> Vec<i64> {
+        b[k][0][0]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_i64)
+            .collect()
+    };
+    let (start, core) = (ids_of("start"), ids_of("core"));
+    if !start.is_empty() {
+        let mut items: Vec<Value> = vec![];
+        for id in &start {
+            let id = id.to_string();
+            match items.iter_mut().find(|x| x["id"] == id.as_str()) {
+                Some(x) => x["count"] = json!(x["count"].as_i64().unwrap_or(1) + 1),
+                None => items.push(json!({ "id": id, "count": 1 })),
+            }
+        }
+        blocks.push(json!({ "type": if de { "Start" } else { "Starting items" }, "items": items }));
+    }
+    if !core.is_empty() {
+        let items: Vec<Value> = core
+            .iter()
+            .map(|id| json!({ "id": id.to_string(), "count": 1 }))
+            .collect();
+        blocks.push(json!({ "type": if de { "Kern-Items (Kaufreihenfolge)" } else { "Core items (in buying order)" }, "items": items }));
+    }
     if !boots.is_empty() {
         blocks.push(json!({ "type": tb, "items": boots }));
     }
@@ -386,8 +415,8 @@ pub(crate) async fn champ_select_watch() {
                 if champ > 0 && champ != done {
                     // Summoner's Rift by position, ARAM its own; Arena and other modes: none
                     let role = match crate::live::game_mode().await.as_deref() {
-                        Some("ARAM") => "aram".to_string(),
-                        Some("CLASSIC") | None => {
+                        Some("aram") => "aram".to_string(),
+                        Some("sr") | None => {
                             match cs_role(me["assignedPosition"].as_str().unwrap_or("")) {
                                 "" => {
                                     builds::main_role(data(), champ).unwrap_or_else(|| "top".into())
@@ -620,6 +649,17 @@ mod tests {
             false
         )
         .is_none());
+        // Riot's official counts: the start (two potions = count 2) and the core in buying order first
+        let r = json!({ "min": 5, "boots": [[3047, 30, 16]], "items": [[3078, 40, 22]],
+            "start": [[[1055, 2003, 2003], 300, 160]], "core": [[[6631, 3053, 3748], 90, 50]] });
+        let s = stats_set(122, "x", &r, false, false).unwrap();
+        assert_eq!(
+            s["blocks"][0]["items"],
+            json!([{ "id": "1055", "count": 1 }, { "id": "2003", "count": 2 }])
+        );
+        assert_eq!(s["blocks"][1]["type"], "Core items (in buying order)");
+        assert_eq!(s["blocks"][1]["items"][0]["id"], "6631");
+        assert_eq!(s["blocks"].as_array().unwrap().len(), 4);
         assert_eq!(cs_role("utility"), "support");
         assert_eq!(cs_role(""), "");
     }

@@ -1,0 +1,147 @@
+// The counting of the stats job (collect.js), without any network: one ranked game (match-v5 match
+// and timeline) goes into per-patch tallies, the tallies become the file the app reads
+// (builds.json.gz, see builds.rs `of`). No names and no PUUIDs end up in either.
+'use strict';
+
+const POS = { TOP: 'top', JUNGLE: 'jungle', MIDDLE: 'mid', BOTTOM: 'bot', UTILITY: 'support' };
+// a purchase in the first 90 s counts as the start
+const START_MS = 90000;
+const TOP = { pages: 12, ks: 12, boots: 8, items: 24, start: 6, core: 8, first: 8, second: 8, third: 8, skills: 4 };
+
+// Data Dragon's item.json -> id -> 'b' boots (from tier 2 on), 'l' finished item, '' anything else
+function itemKinds(itemJson) {
+  const out = {};
+  for (const [id, x] of Object.entries((itemJson && itemJson.data) || {})) {
+    const g = x.gold || {};
+    const onRift = !x.maps || x.maps['11'] !== false;
+    const special = !!x.requiredChampion || g.purchasable === false || (x.tags || []).includes('Consumable');
+    if ((x.tags || []).includes('Boots') && (g.total || 0) >= 600) out[id] = 'b';
+    else if (onRift && !special && !(x.into && x.into.length) && (g.total || 0) >= 2000) out[id] = 'l';
+    else out[id] = '';
+  }
+  return out;
+}
+
+const patchOf = v => String(v || '').split('.').slice(0, 2).join('.');
+const bump = (m, k, win) => { const e = m[k] || (m[k] = [0, 0]); e[0]++; if (win) e[1]++; };
+
+// one participant's purchases in order, undone ones taken out: [{id, t}]
+function purchases(timeline, pid) {
+  const out = [];
+  for (const f of (timeline.info && timeline.info.frames) || []) {
+    for (const e of f.events || []) {
+      if (e.participantId !== pid) continue;
+      if (e.type === 'ITEM_PURCHASED') out.push({ id: e.itemId, t: e.timestamp });
+      if (e.type === 'ITEM_UNDO' && e.beforeId) {
+        for (let i = out.length - 1; i >= 0; i--) if (out[i].id === e.beforeId) { out.splice(i, 1); break; }
+      }
+    }
+  }
+  return out;
+}
+
+// the order the abilities are maxed: "QEW" (R left out)
+function skillOrder(timeline, pid) {
+  const lv = { 1: 0, 2: 0, 3: 0 };
+  const done = [];
+  for (const f of (timeline.info && timeline.info.frames) || []) {
+    for (const e of f.events || []) {
+      if (e.participantId !== pid || e.type !== 'SKILL_LEVEL_UP' || e.levelUpType === 'EVOLVE') continue;
+      if (!lv[e.skillSlot] && lv[e.skillSlot] !== 0) continue;
+      lv[e.skillSlot]++;
+      if (lv[e.skillSlot] === 5) done.push(e.skillSlot);
+    }
+  }
+  for (const s of [1, 2, 3]) if (!done.includes(s)) done.push(s);
+  return done.map(s => 'QWE'[s - 1]).join('');
+}
+
+// one game into the tallies: tallies[patch]["champ|pos"] = cell
+function addGame(tallies, match, timeline, kinds) {
+  const info = match.info || {};
+  if ((info.gameDuration || 0) < 300) return false; // a remake
+  const patch = patchOf(info.gameVersion);
+  const byPatch = tallies[patch] || (tallies[patch] = {});
+  for (const p of info.participants || []) {
+    const pos = POS[p.teamPosition];
+    if (!pos || !p.championId) continue;
+    const c = byPatch[`${p.championId}|${pos}`] || (byPatch[`${p.championId}|${pos}`] = { n: 0, w: 0, pages: {}, ks: {}, boots: {}, items: {}, start: {}, core: {}, first: {}, second: {}, third: {}, skills: {} });
+    const win = !!p.win;
+    c.n++; if (win) c.w++;
+    const [prim, sub] = (p.perks && p.perks.styles) || [];
+    const sp = (p.perks && p.perks.statPerks) || {};
+    if (prim && sub) {
+      const rp = [...prim.selections.map(s => s.perk), ...sub.selections.map(s => s.perk), sp.offense, sp.flex, sp.defense];
+      bump(c.ks, `${rp[0]}|${sub.style}`, win);
+      if (rp.length === 9 && rp.every(x => x > 0)) bump(c.pages, `${prim.style}|${sub.style}|${rp.join(',')}`, win);
+    }
+    // the inventory at the end: boots and finished items, each once
+    const end = new Set([p.item0, p.item1, p.item2, p.item3, p.item4, p.item5].filter(Boolean));
+    for (const id of end) { const k = kinds[id]; if (k === 'b') bump(c.boots, id, win); else if (k === 'l') bump(c.items, id, win); }
+    // the purchase order
+    const buys = purchases(timeline, p.participantId);
+    const start = buys.filter(b => b.t <= START_MS).map(b => b.id).sort((a, b) => a - b);
+    if (start.length) bump(c.start, start.join(','), win);
+    const core = [];
+    for (const b of buys) if (kinds[b.id] === 'l' && !core.includes(b.id)) core.push(b.id);
+    if (core[0]) bump(c.first, core[0], win);
+    if (core[1]) bump(c.second, core[1], win);
+    if (core[2]) bump(c.third, core[2], win);
+    if (core.length >= 3) bump(c.core, core.slice(0, 3).join(','), win);
+    bump(c.skills, skillOrder(timeline, p.participantId), win);
+  }
+  return true;
+}
+
+const cmpPatch = (a, b) => { const [x1, y1] = a.split('.').map(Number), [x2, y2] = b.split('.').map(Number); return x1 - x2 || y1 - y2; };
+
+// the newest patches (at most `keep`) into the app's file: champs[id][pos] = cell with lists
+// [key…, n, w], most played first; entries seen once are left out
+function finish(tallies, { keep = 2, at = Date.now() } = {}) {
+  const patches = Object.keys(tallies).sort(cmpPatch).slice(-keep);
+  const sum = {};
+  const pat = {};
+  for (const patch of patches) {
+    for (const [key, c] of Object.entries(tallies[patch])) {
+      const s = sum[key] || (sum[key] = { n: 0, w: 0 });
+      s.n += c.n; s.w += c.w;
+      (pat[key] || (pat[key] = {}))[patch] = c.n;
+      for (const f of Object.keys(TOP)) {
+        const m = s[f] || (s[f] = {});
+        for (const [k, v] of Object.entries(c[f] || {})) { const e = m[k] || (m[k] = [0, 0]); e[0] += v[0]; e[1] += v[1]; }
+      }
+    }
+  }
+  const list = (m, n, mk) => Object.entries(m || {}).filter(([, v]) => v[0] >= 2)
+    .sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1]).slice(0, n).map(([k, v]) => [...mk(k), v[0], v[1]]);
+  const ids = k => k.split(',').map(Number);
+  const champs = {};
+  let n = 0;
+  for (const [key, s] of Object.entries(sum)) {
+    const [champ, pos] = key.split('|');
+    n += s.n;
+    (champs[champ] || (champs[champ] = {}))[pos] = {
+      n: s.n, w: s.w, patches: pat[key],
+      ks: list(s.ks, TOP.ks, k => k.split('|').map(Number)),
+      pages: list(s.pages, TOP.pages, k => { const [ps, sub, rp] = k.split('|'); return [+ps, ids(rp), +sub]; }),
+      boots: list(s.boots, TOP.boots, k => [+k]),
+      items: list(s.items, TOP.items, k => [+k]),
+      start: list(s.start, TOP.start, k => [ids(k)]),
+      core: list(s.core, TOP.core, k => [ids(k)]),
+      first: list(s.first, TOP.first, k => [+k]),
+      second: list(s.second, TOP.second, k => [+k]),
+      third: list(s.third, TOP.third, k => [+k]),
+      skills: list(s.skills, TOP.skills, k => [k]),
+    };
+  }
+  return { v: 1, source: 'riot-api', at, patches, n: n / 10, champs };
+}
+
+// tallies older than the newest `keep` patches are dropped from the state
+function prune(tallies, keep = 3) {
+  const patches = Object.keys(tallies).sort(cmpPatch);
+  for (const p of patches.slice(0, Math.max(0, patches.length - keep))) delete tallies[p];
+  return tallies;
+}
+
+module.exports = { itemKinds, patchOf, purchases, skillOrder, addGame, finish, prune, POS };

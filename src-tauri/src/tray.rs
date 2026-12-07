@@ -412,6 +412,7 @@ pub(crate) fn on_lcu_event(ev: events::Event) {
                     push();
                     // champion select: the own champion's item set from the stored games (an option)
                     if p == "ChampSelect" {
+                        tauri::async_runtime::spawn(builds::refresh_remote(data().to_path_buf()));
                         tauri::async_runtime::spawn(itemsets::champ_select_watch());
                     }
                     // in the game: the Tab overlay (an option)

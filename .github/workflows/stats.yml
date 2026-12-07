@@ -1,0 +1,39 @@
+# The stats file every Rift Switch reads in champ select (Live → Builds): ranked games from Riot's
+# official API (match-v5 with timelines), counted per champion and position by tools/stats/collect.js
+# and put on the prerelease "stats-data" as builds.json.gz. The key is the repository secret
+# RIOT_API_KEY and never leaves this job; the file has counts only (no names, no PUUIDs).
+# "stats-data" is a prerelease and doesn't start with "v": it never becomes the latest release and
+# never starts the release workflow.
+name: Stats
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stats
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The release for the file (made once)
+        run: gh release view stats-data >/dev/null 2>&1 || gh release create stats-data --prerelease --latest=false --title "Stats data" --notes "Counts from Riot's official API for Rift Switch's builds (updated every 6 hours). Not an app release."
+      - name: The tallies so far
+        run: gh release download stats-data --pattern state.json.gz --clobber || true
+      - name: Collect
+        env:
+          RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
+        run: node tools/stats/collect.js --state state.json.gz --out out
+      - name: Publish
+        run: gh release upload stats-data out/builds.json.gz out/state.json.gz --clobber

@@ -1537,6 +1537,11 @@
     'bd.incompleteT': "请先在每一行选择一个符文（副系选两个）。",
     'set.tabOverlay': "按住 Tab 时显示金币差浮层",
     'set.tabOverlayT': "游戏中按住 Tab，屏幕顶部会显示小框：按装备价值计算的每条线对位与双方队伍的金币差。蓝色：你方更多，红色：对方更多。需要无边框或窗口模式。",
+    'bd.subRiot': "来自 Riot 服务器的 {n} 场排位（翡翠及以上），{lane}，版本 {patches}。英雄整体数据，非对位数据。",
+    'bd.start': "出门装",
+    'bd.order': "出装顺序",
+    'bd.skills': "技能加点",
+    'bd.itemsNoteRiot': "出门装和出装顺序取自每场的购买记录，常用的在前；鞋子和装备取自对局结束时，胜率高的在前。淡色：少于 {min} 场。",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;

@@ -108,6 +108,10 @@ pub(crate) async fn tick_inner(my_gen: u64) {
         if changed == Some(true) {
             push();
         }
+        // the app started while a game runs: the Tab overlay comes too (once; on_phase checks)
+        if changed.is_some() {
+            crate::overlay::on_phase(p);
+        }
         return;
     }
     let cur = if first.is_some() {

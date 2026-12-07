@@ -1575,6 +1575,26 @@ test('champ select: the builds of the own champion right of the players – thre
     box.dispatchEvent(new app.w.Event('change', { bubbles: true }));
     await app.settle();
     assert.deepEqual(lastCall(app, 'is').args, ['statsAuto', true]);
+    // the Practice Tool is on Summoner's Rift: builds by the lane; Arena: none
+    live.champSelect.mode = 'sr';
+    app.w.eval('liveData.champSelect.mode = "sr"; renderLive(true)');
+    assert.ok(app.$('.builds'));
+    app.w.eval('liveData.champSelect.mode = "other"; renderLive(true)');
+    assert.ok(!app.$('.builds'));
+    app.w.eval('liveData.champSelect.mode = "aram"; renderLive(true)');
+    await app.settle();
+    assert.equal(app.called('builds').slice(-1)[0].args[1], 'aram');
+    // Riot's official counts: start, item order, skill order; the page's own shards in the editor
+    app.w.eval(`liveData.champSelect.mode = "sr"; bld.key = "1|top"; bld.asked = Date.now(); bld.edKey = "";
+      bld.data = { source: 'riot', n: 900, w: 470, patches: { '16.23': 900 }, hasItems: true, min: 5,
+        pages: [[8000, [8010, 9111, 9104, 8299, 8473, 8242, 5007, 5010, 5013], 8400, 500, 260]], ks: [[8010, 8400, 600, 310]],
+        start: [[[1055, 2003], 400, 210]], first: [[3078, 300, 160], [6333, 100, 50]], second: [[3053, 200, 100]], third: [],
+        skills: [['QEW', 700, 365]], boots: [[3047, 300, 150]], items: [[3078, 500, 260]] }; renderLive(true)`);
+    assert.match(app.$('.builds').textContent, /900 ranked games from Riot's servers/);
+    assert.equal(app.$$('.bd-order .bd-step').length, 3);
+    assert.equal(app.$$('.bd-order .bd-step')[0].querySelectorAll('.bd-item').length, 2);
+    assert.deepEqual(app.$$('.bd-skills kbd').map(k => k.textContent), ['Q', 'E', 'W']);
+    assert.ok(app.$('[data-bdr="h|0|5007"]').classList.contains('on'), 'the shards of the page');
     assert.deepEqual(app.errors.map(String), []);
   });
 });

@@ -28,10 +28,14 @@ pub(crate) fn on_phase(p: &str) {
 async fn run() {
     let prices = item_prices().await;
     let names = champ_ids().await;
+    // a window that can't be made is tried again a few times, 5 s apart – never in a loop
+    let (mut tries, mut tried_at) = (1u32, now_ms());
     let mut win = open();
     let (mut shown, mut fetched, mut data) = (false, 0i64, Value::Null);
     while game_on() && wanted() {
-        if win.is_none() {
+        if win.is_none() && tries < 4 && now_ms() - tried_at > 5000 {
+            tries += 1;
+            tried_at = now_ms();
             win = open();
         }
         if tab_held_in_game() {
@@ -76,8 +80,11 @@ fn open() -> Option<WebviewWindow> {
             )
         })
         .unwrap_or((800.0, 6.0));
-    let w = WebviewWindowBuilder::new(app(), LABEL, WebviewUrl::App("overlay.html".into()))
+    // the same WebView2 start options as the main window: WebView2 refuses a second view with other
+    // ones ("the group or resource is not in the correct state")
+    let mut b = WebviewWindowBuilder::new(app(), LABEL, WebviewUrl::App("overlay.html".into()))
         .title("Rift Switch overlay")
+        .additional_browser_args(&crate::tray::browser_args())
         .inner_size(W, H)
         .position(x, y)
         .decorations(false)
@@ -87,7 +94,11 @@ fn open() -> Option<WebviewWindow> {
         .skip_taskbar(true)
         .resizable(false)
         .focused(false)
-        .visible(true)
+        .visible(true);
+    if test_mode() {
+        b = b.data_directory(data().join("webview"));
+    }
+    let w = b
         .build()
         .map_err(|e| log_error("overlay", &e.to_string()))
         .ok()?;

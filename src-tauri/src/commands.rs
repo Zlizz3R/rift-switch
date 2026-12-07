@@ -713,6 +713,7 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
             if now_ms() - lanes::built_at(data()) > lanes::STALE_MS {
                 lanes_rebuild();
             }
+            tauri::async_runtime::spawn(builds::refresh_remote(data().to_path_buf()));
             let mut out = builds::of(data(), a(0).as_i64().unwrap_or(0), &s(1));
             if out.is_object() {
                 out["statsAuto"] = json!(crate::itemsets::stats_auto());

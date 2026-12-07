@@ -14,7 +14,9 @@ const bldHasTrees = a => !!(a && a.styles && Object.values(a.styles).some(s => A
 // asked again after two minutes at most (the table is built in the background)
 function bldLoad(champ, role) {
   const key = champ + '|' + role;
-  if (bld.key === key && Date.now() - bld.asked < 120000) return;
+  // the own games' table: asked again after 20 s (the official counts may have arrived by then)
+  const age = bld.data && bld.data.source === 'riot' ? 120000 : 20000;
+  if (bld.key === key && Date.now() - bld.asked < age) return;
   if (bld.key !== key) bld.data = null;
   bld.key = key; bld.asked = Date.now();
   const as = bld.assets || (typeof assets !== 'undefined' && bldHasTrees(assets) ? assets : null);
@@ -51,7 +53,9 @@ function bldEdit(o) {
   const rows = id => ((as.styles || {})[id] || [])[2] || [];
   const sec = [];
   if (o.rp) for (const id of o.rp.slice(4, 6)) { const r = rows(o.sub).findIndex(x => x.includes(id)); if (r > 0) sec.push({ row: r, id }); }
-  return { ps: o.ps, sub: o.sub, prim: o.rp ? o.rp.slice(0, 4) : [o.k, 0, 0, 0], sec, shards: BLD_SHARDS.slice() };
+  // the official counts carry the shards (nine ids), the client's games don't
+  const shards = o.rp && o.rp.length === 9 ? o.rp.slice(6, 9) : BLD_SHARDS.slice();
+  return { ps: o.ps, sub: o.sub, prim: o.rp ? o.rp.slice(0, 4) : [o.k, 0, 0, 0], sec, shards };
 }
 const bldDone = e => e && e.ps && e.sub && e.prim.every(x => x > 0) && e.sec.length === 2 && e.shards.every(x => x > 0);
 // the editor: the tree on the left, the second tree and the shards on the right; a rune not picked is grey
@@ -87,9 +91,11 @@ function bldIcon(map, id, cls) {
 // Summoner's Rift by the lane, ARAM a column of its own; Arena and other modes: none (Riot's policy
 // allows no win rates of Arena items). {role, label} or null
 function bldWhere() {
+  // "sr", "aram", "other" by the map (live.rs map_kind): the Practice Tool and customs on Summoner's
+  // Rift count as Summoner's Rift
   const mode = ((liveData || {}).champSelect || {}).mode;
-  if (mode && mode !== 'CLASSIC' && mode !== 'ARAM') return null;
-  return mode === 'ARAM' ? { role: 'aram', label: 'ARAM' } : { role: laneRole(), label: t('lane.' + lane()) };
+  if (mode === 'other') return null;
+  return mode === 'aram' ? { role: 'aram', label: 'ARAM' } : { role: laneRole(), label: t('lane.' + lane()) };
 }
 
 // a mistake in here never stops the rest of Live from showing
@@ -122,12 +128,24 @@ function bldCardHtml() {
   const row = list => [...(list || [])].sort((a, b) => rate(b) - rate(a)).slice(0, 8).map(([id, n, w]) =>
     `<span class="bd-item${small(n)}" title="${esc(((as.items && as.items[id] && as.items[id][1]) || id) + ' – ' + t('bd.pageN', { pct: bldPct(n, w), n }))}">${bldIcon(as.items, id, 'bd-ic') || `<i class="bd-ic"></i>`}<small>${bldPct(n, w)}%</small></span>`).join('');
   const items = d.hasItems && ((d.boots || []).length || (d.items || []).length);
+  const riot = d.source === 'riot';
+  // with the official counts: the start, the first three items in buying order, the skill order –
+  // most played first, each with its win rate
+  const pic = (id, n, w) => `<span class="bd-item${small(n)}" title="${esc(((as.items && as.items[id] && as.items[id][1]) || id) + ' – ' + t('bd.pageN', { pct: bldPct(n, w), n }))}">${bldIcon(as.items, id, 'bd-ic') || `<i class="bd-ic"></i>`}<small>${bldPct(n, w)}%</small></span>`;
+  const start = riot && (d.start || [])[0];
+  const order = riot ? ['first', 'second', 'third'].map(k => (d[k] || []).slice(0, 3)) : [];
+  const skills = riot && (d.skills || [])[0];
+  const purchase = riot ? `
+    ${start ? `<div class="h-sub">${t('bd.start')}</div><div class="bd-items">${start[0].map(id => pic(id, start[1], start[2])).join('')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(start[1], start[2]), n: start[1] })}</span></div>` : ''}
+    ${order.some(l => l.length) ? `<div class="h-sub">${t('bd.order')}</div><div class="bd-order">${order.map((l, i) => `<div class="bd-step"><b>${i + 1}.</b>${l.map(([id, n, w]) => pic(id, n, w)).join('')}</div>`).join('')}</div>` : ''}
+    ${skills ? `<div class="h-sub">${t('bd.skills')}</div><div class="bd-skills">${skills[0].split('').map(k => `<kbd>${k}</kbd>`).join('<i>›</i>')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(skills[1], skills[2]), n: skills[1] })}</span></div>` : ''}` : '';
   return `<div class="live-card builds">${head}
-    <p class="fine">${t('bd.sub', { n: d.n, lane: lanes, patches: bldPatches(d.patches), days: d.days || 90 })}</p>
+    <p class="fine">${riot ? t('bd.subRiot', { n: d.n, lane: lanes, patches: bldPatches(d.patches) }) : t('bd.sub', { n: d.n, lane: lanes, patches: bldPatches(d.patches), days: d.days || 90 })}</p>
     ${runes ? `<div class="bd-runes">${runes}</div>` : ''}
+    ${purchase}
     ${items ? `<div class="h-sub" title="${esc(t('bd.itemsNote', { min }))}">${t('bd.boots')}</div><div class="bd-items">${row(d.boots)}</div>
       <div class="h-sub" title="${esc(t('bd.itemsNote', { min }))}">${t('bd.items')}</div><div class="bd-items">${row(d.items)}</div>
-      <p class="fine">${t('bd.itemsNote', { min })}</p>
+      <p class="fine">${t(riot ? 'bd.itemsNoteRiot' : 'bd.itemsNote', { min })}</p>
       <div class="bd-set"><button class="btn small" data-bdset title="${esc(t('bd.makeSetT', { name }))}">${t('bd.makeSet')}</button>
         <label title="${esc(t('bd.autoT'))}"><input type="checkbox" data-bdauto ${d.statsAuto ? 'checked' : ''}> ${t('bd.auto')}</label></div>` : `<p class="fine">${t('bd.noItems')}</p>`}
   </div>`;

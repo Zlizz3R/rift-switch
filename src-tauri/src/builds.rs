@@ -12,6 +12,12 @@
 //!   keystone and the secondary style in every game;
 //! - no item purchases in the timelines: the items are the inventory at the end of the game – boots
 //!   and finished items, never a starter, "first" or "second" item.
+//!
+//! First choice since 07.12.2026: the counts from Riot's official API (match-v5 with timelines –
+//! start, item order, skill order, whole pages with shards), made every 6 hours by the job
+//! `.github/workflows/stats.yml` (tools/stats/collect.js) and put on the release "stats-data".
+//! Downloaded as `riot-builds.json`; a champion with too few games there falls back to the own
+//! stored games.
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
@@ -185,9 +191,105 @@ pub fn kinds(data: &Path) -> HashMap<i64, char> {
         .collect()
 }
 
-/// One champion on one position from the stored table (with the table's "at", "days" and "items"),
-/// or null.
+// ---------- the counts from Riot's official API (the stats job) ----------
+
+const REMOTE_URL: &str =
+    "https://github.com/Zlizz3R/rift-switch/releases/download/stats-data/builds.json.gz";
+pub const REMOTE_FILE: &str = "riot-builds.json";
+/// Fewer games of a champion on a position there: the own stored games instead.
+const REMOTE_MIN: u64 = 20;
+/// Downloaded again after 6 hours (the job runs every 6 hours), tried at most every 30 minutes.
+const REMOTE_AGE_MS: i64 = 6 * 3600 * 1000;
+static REMOTE_TRIED: std::sync::Mutex<i64> = std::sync::Mutex::new(0);
+type Cached = Option<(std::time::SystemTime, std::sync::Arc<Value>)>;
+static REMOTE: std::sync::Mutex<Cached> = std::sync::Mutex::new(None);
+
+/// The downloaded file, read once per change of the file.
+fn remote(data: &Path) -> Option<std::sync::Arc<Value>> {
+    let f = data.join(REMOTE_FILE);
+    let t = std::fs::metadata(&f).and_then(|m| m.modified()).ok()?;
+    let mut c = REMOTE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, v)) = c.as_ref() {
+        if *at == t {
+            return Some(v.clone());
+        }
+    }
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(&f).ok()?).ok()?;
+    let v = std::sync::Arc::new(v);
+    *c = Some((t, v.clone()));
+    Some(v)
+}
+
+/// A file from the stats job? (counts only, the format the app knows)
+pub fn remote_ok(v: &Value) -> bool {
+    v["v"] == 1 && v["source"] == "riot-api" && v["champs"].is_object()
+}
+
+/// Fetches the stats job's file when the one here is older than 6 hours (in the background; until
+/// then the old one or the own games answer).
+pub async fn refresh_remote(data: std::path::PathBuf) {
+    let f = data.join(REMOTE_FILE);
+    let fresh = std::fs::metadata(&f)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_some_and(|e| (e.as_millis() as i64) < REMOTE_AGE_MS);
+    {
+        let mut tried = REMOTE_TRIED.lock().unwrap_or_else(|e| e.into_inner());
+        let now = crate::now_ms();
+        if fresh || now - *tried < 30 * 60 * 1000 {
+            return;
+        }
+        *tried = now;
+    }
+    let Ok(r) = crate::riot::web_client()
+        .get(REMOTE_URL)
+        .timeout(std::time::Duration::from_secs(60))
+        .send()
+        .await
+        .and_then(|r| r.error_for_status())
+    else {
+        return; // not there yet (the job hasn't run) or offline
+    };
+    let Ok(bytes) = r.bytes().await else { return };
+    let mut text = String::new();
+    use std::io::Read;
+    // at most 64 MB unpacked
+    if flate2::read::GzDecoder::new(&bytes[..])
+        .take(64 << 20)
+        .read_to_string(&mut text)
+        .is_err()
+    {
+        return;
+    }
+    match serde_json::from_str::<Value>(&text) {
+        Ok(v) if remote_ok(&v) => {
+            if let Err(e) = crate::store::write_atomic(&f, text.as_bytes()) {
+                crate::log_error("builds", &e.to_string());
+            }
+        }
+        _ => crate::log_error("builds", "the stats file was not understood"),
+    }
+}
+
+/// One champion on one position: the official API's counts when there are enough, else the stored
+/// games' table (with its "at", "days" and whether items were counted). "source": "riot" | "local".
 pub fn of(data: &Path, champ: i64, role: &str) -> Value {
+    if let Some(r) = remote(data).filter(|r| remote_ok(r)) {
+        let cell = &r["champs"][champ.to_string()][role];
+        if cell["n"].as_u64().unwrap_or(0) >= REMOTE_MIN {
+            let mut out = cell.clone();
+            out["source"] = json!("riot");
+            out["at"] = r["at"].clone();
+            out["hasItems"] = json!(true);
+            out["min"] = json!(MIN_GAMES);
+            return out;
+        }
+    }
+    local_of(data, champ, role)
+}
+
+fn local_of(data: &Path, champ: i64, role: &str) -> Value {
     let Ok(t) = std::fs::read_to_string(data.join("builds.json")) else {
         return Value::Null;
     };
@@ -206,6 +308,7 @@ pub fn of(data: &Path, champ: i64, role: &str) -> Value {
     // (the table's "items" says whether items were counted; the cell's "items" is the list)
     out["hasItems"] = v["items"].clone();
     out["min"] = json!(MIN_GAMES);
+    out["source"] = json!("local");
     out
 }
 
@@ -217,8 +320,10 @@ pub fn rate(n: u32, w: u32) -> f64 {
 
 /// The position a champion is played on most in the table (blind pick: Riot names none).
 pub fn main_role(data: &Path, champ: i64) -> Option<String> {
-    let t = std::fs::read_to_string(data.join("builds.json")).ok()?;
-    let v: Value = serde_json::from_str(&t).ok()?;
+    let v: Value = match remote(data).filter(|r| remote_ok(r)) {
+        Some(r) if r["champs"][champ.to_string()].is_object() => (*r).clone(),
+        _ => serde_json::from_str(&std::fs::read_to_string(data.join("builds.json")).ok()?).ok()?,
+    };
     v["champs"][champ.to_string()]
         .as_object()?
         .iter()
@@ -466,6 +571,20 @@ mod tests {
         let o = of(&dir, 122, "top");
         assert_eq!(o["items"], json!([[3078, 1, 1]]));
         assert_eq!(o["hasItems"], true);
+        assert_eq!(o["source"], "local");
+        // the official API's file: used where it has enough games, the own games elsewhere
+        let remote = json!({ "v": 1, "source": "riot-api", "at": 5, "patches": ["16.23"], "champs": {
+            "122": { "top": { "n": 400, "w": 210, "start": [[[1055, 2003], 300, 160]] } },
+            "86": { "top": { "n": 3, "w": 2 } } } });
+        std::fs::write(dir.join(REMOTE_FILE), remote.to_string()).unwrap();
+        let o = of(&dir, 122, "top");
+        assert_eq!(
+            (o["source"].clone(), o["n"].clone()),
+            (json!("riot"), json!(400))
+        );
+        assert_eq!(o["start"][0][0], json!([1055, 2003]));
+        assert_eq!(of(&dir, 86, "top")["source"], "local");
+        assert!(!remote_ok(&json!({ "v": 1, "champs": {} })));
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(v["champs"]["1"]["top"]["boots"], json!([]));
         assert_eq!(v["champs"]["1"]["top"]["patches"], json!({}));
