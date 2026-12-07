@@ -3,11 +3,12 @@
 (function (root) {
   const CHANGELOG = [
     {
-      v: '1.3.8',
+      v: '1.4.0',
       en: [
         "Builds from Riot's official API: ranked games (Emerald and up) are counted every 6 hours by Rift Switch's own job on GitHub, and every Rift Switch downloads the counts – so every champion shows at once in champ select, with the starts, every item in buying order (item 1, boots, item 2 … item 5, six for marksmen; up to 8 choices each), the skill order and whole rune pages with shards. The item set follows the same order. The API key stays in that job. Where a champion has too few games there, your stored games answer as before.",
         "Gold overlay (Settings, on by default): in a game, hold Tab and the numbers appear in the middle of the scoreboard, one per row between the champions – they show the gold difference of every lane pair and of the teams – blue when your side has more, red when theirs. Worked out from the value of the items (League gives out no enemy gold). Needs League in borderless or windowed mode.",
         "Skill hint (Settings, on by default): in a game, when a skill point is free, an arrow and a gold frame mark the skill to take next – the order 1–18 of the official games for your champion and position. The builds card shows that order as a grid.",
+        "Game settings: what single accounts get now only counts while “every account” is on. Choices made before were taken over once – every account keeps what it got before.",
         "Dark is the default look now – also for anyone still on “System”, once. Light or “System” can be chosen again under Settings → Appearance.",
         "Other players' games (from Live and the player pages) are kept 90 days instead of 30, and the default storage limit is 5 GB instead of 1 GB (Settings → Data). Saves still on the old 1 GB default move to 5 GB once.",
         "Live, champion select: the players and the helper on the left, the builds on the right (one column on a narrow window); the helper's list of picks is one clean line per champion: the win rate against the enemy in green, grey or red, with the number of games.",
@@ -20,6 +21,7 @@
         "Builds über Riots offizielle API: Ranked-Spiele (ab Smaragd) werden alle 6 Stunden von Rift Switchs eigenem Job auf GitHub gezählt, und jedes Rift Switch lädt die Zahlen – so steht jeder Champion in der Champ-Auswahl sofort da, mit Start, allen Items in Kaufreihenfolge (1. Item, Stiefel, 2. Item … 5. Item, bei Schützen 6; bis zu 8 Optionen je Schritt), der Skill-Reihenfolge und ganzen Runenseiten mit Splittern. Das Item-Set folgt derselben Reihenfolge. Der API-Schlüssel bleibt in diesem Job. Hat ein Champion dort zu wenige Spiele, antworten wie bisher deine gespeicherten Spiele.",
         "Gold-Overlay (Einstellungen, an): Im Spiel zeigt die gedrückte Tab-Taste in der Mitte der Anzeigetafel, eine Zahl je Zeile zwischen den Champions, mit der Gold-Differenz jedes Lane-Paars und der Teams – blau, wenn deine Seite mehr hat, rot, wenn die andere. Berechnet aus dem Wert der Items (League gibt das Gold der Gegner nicht heraus). Braucht League im randlosen oder Fenster-Modus.",
         "Skill-Hinweis (Einstellungen, an): Ist im Spiel ein Skillpunkt frei, markieren ein Pfeil und ein goldener Rahmen die Fähigkeit, die als Nächstes dran ist – die Reihenfolge 1–18 aus den offiziellen Spielen für deinen Champion und deine Position. Die Builds-Karte zeigt die Reihenfolge als Raster.",
+        "Spieleinstellungen: Was einzelne Accounts bekommen, zählt jetzt nur, solange „jeder Account“ an ist. Frühere Einstellungen wurden einmal übernommen – jeder Account bekommt, was er vorher bekam.",
         "Dunkel ist jetzt die Standard-Ansicht – einmalig auch für alle, die noch auf „System“ standen. Hell oder „System“ lässt sich unter Einstellungen → Darstellung wieder wählen.",
         "Spiele anderer Spieler (aus Live und den Spieler-Seiten) bleiben 90 statt 30 Tage, und das Standard-Limit ist 5 GB statt 1 GB (Einstellungen → Daten). Wer noch den alten Standard von 1 GB gespeichert hat, wechselt einmalig auf 5 GB.",
         "Live, Champ-Auswahl: links die Spieler und der Helfer, rechts die Builds (im schmalen Fenster eine Spalte); die Liste der Picks im Helfer ist eine saubere Zeile je Champion: die Winrate gegen den Gegner in Grün, Grau oder Rot, mit der Zahl der Spiele.",

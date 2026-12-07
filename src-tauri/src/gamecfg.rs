@@ -100,6 +100,9 @@ pub(crate) struct Store {
     /// every account's settings as they were last seen – an account as a source
     #[serde(default)]
     pub(crate) latest: HashMap<String, Latest>,
+    /// the file's version: 1 = single accounts' choices taken over into "every account" (`migrate`)
+    #[serde(default)]
+    pub(crate) v: u32,
 }
 
 // ---------- pure logic ----------
@@ -163,6 +166,41 @@ pub(crate) fn clean_parts(v: &Value) -> Vec<String> {
 }
 
 impl Store {
+    /// Up to 1.3.7 single accounts' choices applied by themselves; since 1.4 they only count while
+    /// "every account" is on. Once: when that is off but single accounts have a profile, it is turned
+    /// on with the profile most of them have, and every other account seen so far keeps its own
+    /// settings ("none") – so nobody gets something they didn't get before.
+    pub(crate) fn migrate(&mut self) {
+        if self.v >= 1 {
+            return;
+        }
+        self.v = 1;
+        if self.auto_all.is_some() {
+            return;
+        }
+        let mut count: HashMap<&str, usize> = HashMap::new();
+        for id in self.auto.values().filter(|x| x.as_str() != "none") {
+            *count.entry(id.as_str()).or_default() += 1;
+        }
+        let Some(top) = count
+            .into_iter()
+            .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(a.0)))
+            .map(|(id, _)| id.to_string())
+        else {
+            return;
+        };
+        let seen: Vec<String> = self
+            .latest
+            .keys()
+            .chain(self.backups.keys())
+            .cloned()
+            .collect();
+        for acc in seen {
+            self.auto.entry(acc).or_insert_with(|| "none".into());
+        }
+        self.auto.retain(|_, x| *x != top);
+        self.auto_all = Some(top);
+    }
     pub(crate) fn profile(&self, id: &str) -> Option<&Profile> {
         self.profiles.iter().find(|p| p.id == id)
     }
@@ -309,8 +347,15 @@ fn with_store<R>(f: impl FnOnce(&mut Store) -> R) -> R {
     let s = g.get_or_insert_with(|| {
         std::fs::read(file())
             .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default()
+            .and_then(|b| serde_json::from_slice::<Store>(&b).ok())
+            .map(|mut st| {
+                st.migrate();
+                st
+            })
+            .unwrap_or_else(|| Store {
+                v: 1,
+                ..Store::default()
+            })
     });
     f(s)
 }
@@ -915,5 +960,43 @@ mod tests {
         assert_eq!(back, st);
         let old: Store = serde_json::from_str("{}").unwrap();
         assert_eq!(old, Store::default());
+    }
+    #[test]
+    fn single_accounts_choices_are_taken_over_once() {
+        let mut st = Store::default();
+        let p = |id: &str| Profile {
+            id: id.into(),
+            name: id.into(),
+            at: 1,
+            from: String::new(),
+            parts: vec![],
+            snap: Snap::default(),
+        };
+        st.profiles.push(p("main"));
+        st.profiles.push(p("alt"));
+        st.auto.insert("a".into(), "main".into());
+        st.auto.insert("b".into(), "main".into());
+        st.auto.insert("c".into(), "alt".into());
+        st.latest.insert(
+            "d".into(),
+            Latest {
+                at: 1,
+                snap: Snap::default(),
+            },
+        );
+        st.migrate();
+        // the same as before: a and b Main, c Alt, d (seen, had nothing) keeps its own
+        assert_eq!(st.auto_all.as_deref(), Some("main"));
+        assert_eq!(st.auto_id("a"), Some("main"));
+        assert_eq!(st.auto_id("c"), Some("alt"));
+        assert_eq!(st.auto_id("d"), None);
+        // only once: turned off later, it stays off
+        st.set_auto("all", "");
+        st.migrate();
+        assert_eq!(st.auto_all, None);
+        // nothing chosen before: nothing changes
+        let mut empty = Store::default();
+        empty.migrate();
+        assert_eq!((empty.auto_all, empty.v), (None, 1));
     }
 }
