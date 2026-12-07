@@ -51,6 +51,8 @@ test('live board: ten cards on their positions, tags from the player\'s games, s
     assert.match(e1.textContent, /Jax/);
     assert.match(e1.textContent, /312,000 mastery/);
     assert.match(e1.querySelector('.sc-rings').textContent, /75%/);
+    // the main position: its share and the games it is worked out from
+    assert.match(e1.querySelector('.sc-rings').textContent, /\d+ % · \d+ games/);
     assert.match(e1.style.getPropertyValue('--rk'), /#/);
     assert.ok(e1.classList.contains('bot') && e1.classList.contains('ranked') && e1.querySelector('.sc-rkband'));
     assert.match(e1.querySelector('.sc-rkband').title, /Solo\/Duo: Diamond I/);
