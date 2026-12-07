@@ -1,15 +1,14 @@
 // Tools → Game settings: mouse speed, minimap, interface, sound and hotkeys once – on every account.
-// Three lines: always apply by itself (at sign-in), apply by hand now, save the current settings as
-// a profile. Both lists hold the profiles (with a bin) and the accounts (their settings as last seen –
-// accounts are never deleted here). Single accounts can still get another source or "off" (shared
-// accounts), below.
+// One card: which settings (a profile or an account's latest; "＋ Save current" makes a profile),
+// "Apply to <account>" now, and a box "apply at every sign-in". Everything else is folded under
+// "More": single accounts (another source or "off" – shared accounts), the profiles, the backups.
 // After every game Rift Switch keeps the account's settings by itself: they are its latest, and the
 // profile it gets at sign-in takes what was changed in the game.
 // Before anything is written the account's settings are kept as a backup; its first one (the
 // original) always stays – a shared account gets its own settings back with one click.
 // The background part: src-tauri/src/gamecfg.rs (call 'gs').
 const GS_PARTS = ['interface', 'gameplay', 'sound', 'hotkeys'];
-let gs = { data: null, busy: false, live: null, ask: 0, held: false, open: null, manual: '' };
+let gs = { data: null, busy: false, live: null, ask: 0, held: false, open: null, manual: '', more: false };
 
 const gsAcc = id => S.accounts.find(a => a.puuid === id);
 const gsAccName = id => { const a = gsAcc(id); return a ? fullName(a) : t('gs.unknownAcc'); };
@@ -104,23 +103,20 @@ function renderGs() {
   if (box.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') { gs.held = true; return; }
   gs.held = false;
   const d = gs.data;
+  const head = `<div class="gs-head"><h2>${esc(t('gs.title'))}</h2><p class="fine">${esc(t('gs.intro'))}</p></div>`;
   // the first answer takes a moment (League's settings are read): the box is there at once, loading
-  if (!d) {
-    box.innerHTML = `<div class="gs-head"><h2>${esc(t('gs.title'))}</h2><p class="fine">${esc(t('gs.intro'))}</p></div>
-      <div class="gs-status loading"><i></i>${esc(t('live.loading'))}</div>`;
-    return;
-  }
-  // the manual pick: kept while it exists, else the first profile
-  if (!gsKnown(d, gs.manual)) gs.manual = (d.profiles[0] && d.profiles[0].id) || '';
+  if (!d) { box.innerHTML = head + `<div class="gs-status loading"><i></i>${esc(t('live.loading'))}</div>`; return; }
+  const pick = gsPick(d);
+  const always = !!d.autoAll;
+  // what each account gets at sign-in: like all, or its own choice
   const opts = (sel, first) => first + d.profiles.map(p => `<option value="${esc(p.id)}"${sel === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')
     + gsAccs().filter(a => d.latest[a.puuid]).map(a => `<option value="acc:${esc(a.puuid)}"${sel === 'acc:' + a.puuid ? ' selected' : ''}>${esc(t('gs.srcAcc', { acc: dispName(a) }))}</option>`).join('');
-  // what each account gets: its own choice, else the one for every account
   const rows = gsAccs().map(a => {
     const v = d.auto[a.puuid] || d.autoAll || 'none';
     const n = (d.backups[a.puuid] || []).length;
     const off = `<option value="none"${v === 'none' ? ' selected' : ''}>${esc(t('gs.off'))}</option>`;
     return `<div class="gs-acc${a.puuid === d.me ? ' me' : ''}"><span class="gs-an" title="${esc(fullName(a))}">${esc(dispName(a))}</span>
-      <select data-gsauto="${esc(a.puuid)}">${opts(v, off)}</select>
+      <select data-gsauto="${esc(a.puuid)}"${always ? '' : ' disabled'}>${opts(v, off)}</select>
       <span class="gs-bn" title="${esc(t('gs.backupsT'))}">${n ? esc(t('gs.nBackups', { n })) : ''}</span></div>`;
   }).join('');
   const own = Object.keys(d.auto).length;
@@ -131,33 +127,38 @@ function renderGs() {
         <button class="btn small" data-gs="restore">${esc(t('gs.restore'))}</button>
         ${b.why === 'original' ? '<i class="gs-x"></i>' : `<button class="gs-x" data-gs="drop" title="${esc(t('common.delete'))}">×</button>`}</div>`).join('')
       : `<p class="fine">${esc(t('gs.noBackups'))}</p>`);
-  const manualOk = d.me && gsKnown(d, gs.manual) && gs.manual !== 'acc:' + d.me;
-  box.innerHTML = `<div class="gs-head"><h2>${esc(t('gs.title'))}</h2><p class="fine">${esc(t('gs.intro'))}</p></div>
-    ${gsStatus(d)}
-    <div class="gs-lines">
-      <div class="gs-line"><span class="gs-ln">1</span><div class="gs-lt"><b>${esc(t('gs.l.auto'))}</b><small>${esc(t('gs.l.autoT'))}</small></div>
-        ${gsDd('auto', d, d.autoAll || '', true)}</div>
-      <div class="gs-line"><span class="gs-ln">2</span><div class="gs-lt"><b>${esc(t('gs.l.manual'))}</b><small>${esc(t('gs.l.manualT'))}</small></div>
-        ${gsDd('manual', d, gs.manual, false)}
-        <button class="btn small gold" data-gs="apply"${manualOk ? '' : ' disabled'} title="${esc(t('gs.applyT'))}">${esc(d.me ? t('gs.applyTo', { acc: gsAccShort(d.me) }) : t('gs.apply'))}</button></div>
-      <div class="gs-line"><span class="gs-ln">3</span><div class="gs-lt"><b>${esc(t('gs.l.save'))}</b><small>${esc(t('gs.l.saveT'))}</small></div>
-        <button class="btn small gold" data-gs="save"${d.me ? '' : ' disabled'}>${esc(d.me ? t('gs.saveFrom', { acc: gsAccShort(d.me) }) : t('gs.save'))}</button></div>
+  const applyOk = d.me && gsKnown(d, pick) && pick !== 'acc:' + d.me;
+  // one card: which settings, apply them now, apply them at every sign-in – the rest under "More"
+  box.innerHTML = head + gsStatus(d) + `
+    <div class="gs-main">
+      <div class="gs-row"><span class="gs-lab">${esc(t('gs.m.use'))}</span>${gsDd('pick', d, pick, false)}
+        <button class="btn small" data-gs="save"${d.me ? '' : ' disabled'} title="${esc(d.me ? t('gs.saveFrom', { acc: gsAccShort(d.me) }) : t('gs.backupsSignIn'))}">＋ ${esc(t('gs.m.save'))}</button></div>
+      <div class="gs-row"><button class="btn gold" data-gs="apply"${applyOk ? '' : ' disabled'} title="${esc(t('gs.applyT'))}">${esc(d.me ? t('gs.applyTo', { acc: gsAccShort(d.me) }) : t('gs.apply'))}</button></div>
+      <label class="gs-check"><input type="checkbox" data-gsalways${always ? ' checked' : ''}${gsKnown(d, pick) || always ? '' : ' disabled'}>
+        <span><b>${esc(t('gs.m.always'))}</b><small>${esc(t('gs.m.alwaysT'))}</small></span></label>
+      <p class="gs-safe">${esc(t('gs.m.safe'))}</p>
     </div>
-    <p class="fine gs-autosave">${esc(t('gs.autoSaveT'))}</p>
-    <div class="gs-cols">
-      <div class="gs-col">
-        <details class="gs-more"${own ? ' open' : ''}><summary>${esc(t('gs.perAcc'))}${own ? ` <small>${esc(t('gs.perAccN', { n: own }))}</small>` : ''}</summary>
-          <p class="fine">${esc(t('gs.perAccT'))}</p>
-          <div class="gs-accs">${rows}</div></details>
-        <details class="gs-more"><summary>${esc(t('gs.editProfiles'))}${d.profiles.length ? ` <small>${d.profiles.length}</small>` : ''}</summary>
-          ${d.profiles.length ? d.profiles.map(p => gsProfileHtml(p, d.me)).join('') : `<p class="fine">${esc(t('gs.noProfiles'))}</p>`}</details>
-      </div>
-      <div class="gs-col">
-        <div class="gs-h"><h3>${esc(d.me ? t('gs.backupsOf', { acc: gsAccName(d.me) }) : t('gs.backups'))}</h3>
+    <details class="gs-more"${gs.more ? ' open' : ''} data-gsmore><summary>${esc(t('gs.m.more'))}</summary>
+      <div class="gs-sec"><h4>${esc(t('gs.perAcc'))}${own ? ` <small>${esc(t('gs.perAccN', { n: own }))}</small>` : ''}</h4>
+        <p class="fine">${esc(t('gs.perAccT'))}</p><div class="gs-accs">${rows}</div></div>
+      <div class="gs-sec"><h4>${esc(t('gs.editProfiles'))}${d.profiles.length ? ` <small>${d.profiles.length}</small>` : ''}</h4>
+        ${d.profiles.length ? d.profiles.map(p => gsProfileHtml(p, d.me)).join('') : `<p class="fine">${esc(t('gs.noProfiles'))}</p>`}</div>
+      <div class="gs-sec"><div class="gs-h"><h4>${esc(d.me ? t('gs.backupsOf', { acc: gsAccName(d.me) }) : t('gs.backups'))}</h4>
           ${d.me ? `<button class="btn small" data-gs="backup">${esc(t('gs.backupNow'))}</button>` : ''}</div>
-        <div class="gs-bks">${backups}</div>
-      </div>
-    </div>`;
+        <div class="gs-bks">${backups}</div></div>
+    </details>`;
+}
+
+// the settings picked in the card: the ones every account gets at sign-in while that is on, else
+// the last pick (kept in this window), else the first profile
+function gsPick(d) {
+  if (d.autoAll && gsKnown(d, d.autoAll)) return d.autoAll;
+  if (!gsKnown(d, gs.manual)) {
+    let kept = '';
+    try { kept = localStorage.getItem('rs.gsPick') || ''; } catch { /* no storage */ }
+    gs.manual = gsKnown(d, kept) ? kept : ((d.profiles[0] && d.profiles[0].id) || '');
+  }
+  return gs.manual;
 }
 
 async function gsDo(fn) {
@@ -171,8 +172,8 @@ const gsFail = r => toast(t(r && r.why ? 'gs.why.' + r.why : 'gs.failed'), true)
 // the choice for every account (or one account): shown at once, whatever the background part takes
 function gsSetAuto(who, v) {
   const d = gs.data;
-  // the choice for every account goes onto every account; one account keeps only what differs
-  if (who === 'all') { d.autoAll = v || null; d.auto = {}; }
+  // the choice for every account; single accounts keep their own (one equal to it goes)
+  if (who === 'all') { d.autoAll = v || null; for (const k of Object.keys(d.auto)) if (d.auto[k] === v) delete d.auto[k]; }
   else if (v === (d.autoAll || 'none')) delete d.auto[who];
   else d.auto[who] = v;
   renderGs();
@@ -204,8 +205,11 @@ document.addEventListener('click', async e => {
     if (pick.classList.contains('dis')) return;
     const kind = pick.closest('[data-gsdd]').dataset.gsdd, v = pick.dataset.gspick;
     gs.open = null;
-    if (kind === 'manual') { gs.manual = v; return renderGs(); }
-    return gsSetAuto('all', v);
+    gs.manual = v;
+    try { localStorage.setItem('rs.gsPick', v); } catch { /* no storage */ }
+    // while every account gets the settings at sign-in, the new pick is what they get
+    if (gs.data.autoAll) return gsSetAuto('all', v);
+    return renderGs();
   }
   const part = e.target.closest('[data-gspart]');
   const card = e.target.closest('[data-gsid]');
@@ -232,8 +236,8 @@ document.addEventListener('click', async e => {
     return gsDo(() => api.gs('rename', id, name));
   }
   if (act === 'apply') {
-    // by hand: the source picked in line 2
-    const src = gs.manual;
+    // the settings picked in the card
+    const src = gsPick(gs.data);
     return gsDo(async () => { const r = await api.gs('apply', src); if (r && r.ok) toast(t('gs.applied', { name: gsSrcName(gs.data, src) })); else gsFail(r); });
   }
   if (act === 'update') {
@@ -251,10 +255,14 @@ document.addEventListener('click', async e => {
   }
   if (act === 'drop') return gsDo(() => api.gs('drop-backup', gs.data.me, at));
 });
+// "More" stays open or shut across redraws
+document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('#gsBox [data-gsmore]')) gs.more = e.target.open; }, true);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && gs.open) { gs.open = null; renderGs(); }
 });
 document.addEventListener('change', e => {
+  const al = e.target.closest('#gsBox [data-gsalways]');
+  if (al && gs.data) return gsSetAuto('all', al.checked ? gsPick(gs.data) : '');
   const sel = e.target.closest('[data-gsauto]');
   if (!sel || !gs.data) return;
   sel.blur();

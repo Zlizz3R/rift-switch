@@ -168,6 +168,8 @@ impl Store {
     }
     /// What this account gets at sign-in: a profile id, "acc:<puuid>", or None (off).
     pub(crate) fn auto_id(&self, puuid: &str) -> Option<&str> {
+        // "apply at every sign-in" off: nothing by itself, single accounts' choices wait for it
+        self.auto_all.as_ref()?;
         match self.auto.get(puuid).map(String::as_str) {
             Some("none") => None,
             Some(id) => Some(id),
@@ -231,14 +233,14 @@ impl Store {
         p.from = puuid.to_string();
         Some(p.name.clone())
     }
-    /// The profile at sign-in. "all": every account gets it (each one's own choice is reset), ""
-    /// or an unknown id = nothing. One account: "none" or a profile id; the same as every account
-    /// gets is not kept apart (it changes with it).
+    /// The profile at sign-in. "all": every account gets it, "" or an unknown id = nothing by itself
+    /// (single accounts' own choices are kept for when it is on again). One account: "none" or a
+    /// profile id; the same as every account gets is not kept apart (it changes with it).
     pub(crate) fn set_auto(&mut self, who: &str, v: &str) {
         let known = self.source(v).is_some();
         if who == "all" {
             self.auto_all = known.then(|| v.to_string());
-            self.auto.clear();
+            self.auto.retain(|_, x| x != v);
             return;
         }
         if !(v == "none" || known) {
@@ -840,14 +842,17 @@ mod tests {
             "the same as all is not kept apart"
         );
         assert_eq!(st.auto_for("shared"), None);
-        // changing the choice for all changes every account, also those set on their own
+        // off for all: nothing by itself – single accounts' choices are kept for later
         st.set_auto("all", "");
-        assert!(st.auto.is_empty());
+        assert_eq!(st.auto.len(), 2);
         for a in ["shared", "fun", "same", "new"] {
             assert_eq!(st.auto_for(a), None, "{a}");
         }
+        // on again with another profile: the single accounts keep theirs; one equal to it goes
         st.set_auto("all", "aram");
-        assert_eq!(st.auto_for("shared").map(|p| p.id.as_str()), Some("aram"));
+        assert_eq!(st.auto_for("shared"), None);
+        assert_eq!(st.auto_for("new").map(|p| p.id.as_str()), Some("aram"));
+        assert!(!st.auto.contains_key("fun"));
         // off while all get one: kept apart; an unknown profile changes nothing
         st.set_auto("shared", "none");
         st.set_auto("fun", "gone");
@@ -879,6 +884,8 @@ mod tests {
             (s.at, s.snap.clone(), s.parts.len()),
             (5, snap(16, 2.0, "w"), PARTS.len())
         );
+        // (single accounts' choices count while every account gets settings at sign-in)
+        st.set_auto("all", "main");
         st.set_auto("b", "acc:a");
         assert_eq!(st.auto_source("b").map(|p| p.id), Some("acc:a".into()));
         // after a game: the profile the account gets takes the change in its parts

@@ -1,6 +1,6 @@
-// Tools → Game settings (gamecfg-view.js): the three lines (always by itself, by hand, save as a
-// profile), the lists of profiles and accounts with a bin for profiles, single accounts, profiles to
-// edit, backups and restoring.
+// Tools → Game settings (gamecfg-view.js): one card – which settings (profiles and accounts, a bin
+// for profiles), "Apply to <account>", the box "Apply at every sign-in" – and "More" with single
+// accounts, profiles to edit, backups and restoring.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { boot, P } = require('./harness');
@@ -25,22 +25,28 @@ const DATA = {
   // settings seen of Player1 and Player2 (Player3 never open in League)
   latest: { [P(1)]: 1700000600000, [P(2)]: 1700000100000 },
 };
-const ddBtn = (app, kind) => app.$(`#gsBox [data-gsddbtn="${kind}"]`);
-const pick = async (app, kind, id) => {
-  await app.click(ddBtn(app, kind));
-  await app.click(app.$(`#gsBox [data-gsdd="${kind}"] [data-gspick="${id}"]`));
+const ddBtn = (app) => app.$('#gsBox [data-gsddbtn="pick"]');
+const ddText = (app) => ddBtn(app).textContent.trim().replace(/\s*▾$/, '');
+const pick = async (app, id) => {
+  await app.click(ddBtn(app));
+  await app.click(app.$(`#gsBox [data-gsdd="pick"] [data-gspick="${id}"]`));
 };
+const always = (app) => app.$('#gsBox [data-gsalways]');
+const wait = async (app) => { await new Promise(r => setTimeout(r, 60)); await app.settle(); };
 
-test('game settings: the three lines, profiles with their parts and differences, single accounts, backups', () =>
+test('game settings: one card – the settings, apply now, at every sign-in; the rest under More', () =>
   withApp({ replies: { gs: gsReply(DATA) } }, async (app) => {
     await app.click('#navTools');
     assert.ok(app.visible('#gsBox .gs-status.ok'), 'League open on an account');
-    assert.equal(app.$$('#gsBox .gs-line').length, 3);
-    // line 1: every account gets Main; line 2: the first profile to put on by hand
-    assert.equal(ddBtn(app, 'auto').textContent.trim().replace(/\s*▾$/, ''), 'Main');
-    assert.equal(ddBtn(app, 'manual').textContent.trim().replace(/\s*▾$/, ''), 'Main');
+    assert.equal(app.$$('#gsBox .gs-main').length, 1);
+    // every account gets Main at sign-in: the card shows Main, the box is ticked
+    assert.equal(ddText(app), 'Main');
+    assert.ok(always(app).checked);
     assert.equal(app.$('#gsBox [data-gs="apply"]').textContent, 'Apply to Player1');
-    assert.equal(app.$('#gsBox [data-gs="save"]').textContent, "Save Player1's settings");
+    assert.match(app.$('#gsBox [data-gs="save"]').textContent, /Save current/);
+    assert.match(app.$('#gsBox .gs-safe').textContent, /backed up/);
+    // More: shut at first, holds the profiles, single accounts and backups
+    assert.ok(app.$('#gsBox details.gs-more') && !app.$('#gsBox details.gs-more[open]'));
     const cards = app.$$('#gsBox .gs-prof');
     assert.equal(cards.length, 2);
     assert.match(cards[0].textContent, /same as now/);
@@ -50,11 +56,8 @@ test('game settings: the three lines, profiles with their parts and differences,
     // single accounts: Player3 keeps its own, the others what every account gets
     assert.equal(app.$(`#gsBox select[data-gsauto="${P(3)}"]`).value, 'none');
     assert.equal(app.$(`#gsBox select[data-gsauto="${P(2)}"]`).value, 'p1', 'what every account gets');
-    assert.ok(!app.$(`#gsBox select[data-gsauto="${P(2)}"] option[value=""]`), 'no "like all"');
-    // an account whose settings were seen is a source there too; one never seen isn't
     assert.ok(app.$(`#gsBox select[data-gsauto="${P(3)}"] option[value="acc:${P(2)}"]`));
     assert.ok(!app.$(`#gsBox select[data-gsauto="${P(2)}"] option[value="acc:${P(3)}"]`));
-    assert.ok(app.$('#gsBox details.gs-more[open]'), 'opened: one account is set apart');
     // the signed-in account's backups: the original can't be thrown away
     const bks = app.$$('#gsBox .gs-bk');
     assert.equal(bks.length, 2);
@@ -65,57 +68,53 @@ test('game settings: the three lines, profiles with their parts and differences,
 test('game settings: the list holds profiles (with a bin) and accounts (never deleted); one never seen can\'t be picked', () =>
   withApp({ replies: { gs: gsReply(DATA) } }, async (app) => {
     await app.click('#navTools');
-    await app.click(ddBtn(app, 'auto'));
-    const menu = app.$('#gsBox [data-gsdd="auto"] .gs-dd-menu');
+    await app.click(ddBtn(app));
+    const menu = app.$('#gsBox [data-gsdd="pick"] .gs-dd-menu');
     assert.ok(menu, 'open');
     assert.deepEqual([...menu.querySelectorAll('[data-gsbin]')].map(b => b.dataset.gsbin), ['p1', 'p2'], 'a bin for each profile');
+    assert.ok(!menu.querySelector('[data-gspick=""]'), 'no "off" in the card – that is the box');
     const acc = id => menu.querySelector(`[data-gspick="acc:${id}"]`);
     assert.ok(acc(P(1)) && acc(P(2)) && acc(P(3)), 'every account');
     assert.ok(!acc(P(1)).querySelector('[data-gsbin]'), 'accounts have no bin');
     assert.ok(acc(P(3)).classList.contains('dis'));
-    assert.match(acc(P(3)).textContent, /not seen yet/);
-    // the one never seen: nothing happens
     await app.click(acc(P(3)));
     assert.ok(!app.called('gs').some(c => c.args[0] === 'auto'));
     // outside: it closes
     await app.click('#gsBox .gs-head');
     assert.ok(!app.$('#gsBox .gs-dd-menu'));
-    // an account as the source for every account
-    await pick(app, 'auto', 'acc:' + P(2));
+    // while every account gets settings at sign-in, a new pick is what they get
+    await pick(app, 'acc:' + P(2));
+    await wait(app);
     assert.deepEqual(lastCall(app, 'gs').args, ['auto', 'all', 'acc:' + P(2)]);
     // the bin asks first and deletes only the profile
-    await app.click(ddBtn(app, 'manual'));
-    await app.click('#gsBox [data-gsdd="manual"] [data-gsbin="p2"]');
+    await app.click(ddBtn(app));
+    await app.click('#gsBox [data-gsdd="pick"] [data-gsbin="p2"]');
     assert.ok(!app.$('#confirm').hidden);
     assert.match(app.$('#confirm').textContent, /Keys only/);
     await app.click('#confirmYes');
     assert.deepEqual(lastCall(app, 'gs').args, ['delete', 'p2']);
   }));
 
-test('game settings: put a source on by hand, change a profile\'s parts, one account apart, restore a backup', () =>
-  withApp({ replies: { gs: gsReply(DATA) } }, async (app) => {
+test('game settings: by hand without the box – pick and apply, a profile\'s parts, one account apart, restore a backup', () =>
+  withApp({ replies: { gs: gsReply({ ...DATA, autoAll: null }) } }, async (app) => {
     await app.click('#navTools');
-    await pick(app, 'manual', 'p2');
-    assert.equal(ddBtn(app, 'manual').textContent.trim().replace(/\s*▾$/, ''), 'Keys only');
+    assert.ok(!always(app).checked);
+    // single accounts only count while the box is on
+    assert.ok(app.$(`#gsBox select[data-gsauto="${P(2)}"]`).disabled);
+    await pick(app, 'p2');
+    assert.equal(ddText(app), 'Keys only');
+    assert.ok(!app.called('gs').some(c => c.args[0] === 'auto'), 'a pick alone writes nothing');
     await app.click('#gsBox [data-gs="apply"]');
     assert.deepEqual(lastCall(app, 'gs').args, ['apply', 'p2']);
-    // another account's settings by hand
-    await pick(app, 'manual', 'acc:' + P(2));
-    assert.match(ddBtn(app, 'manual').textContent, /Settings of Player2/);
+    await pick(app, 'acc:' + P(2));
+    assert.match(ddText(app), /Settings of Player2/);
     await app.click('#gsBox [data-gs="apply"]');
     assert.deepEqual(lastCall(app, 'gs').args, ['apply', 'acc:' + P(2)]);
     // its own settings onto itself make no sense
-    await pick(app, 'manual', 'acc:' + P(1));
+    await pick(app, 'acc:' + P(1));
     assert.ok(app.$('#gsBox [data-gs="apply"]').disabled);
     await app.click('#gsBox [data-gsid="p2"] [data-gspart="sound"]');
     assert.deepEqual(lastCall(app, 'gs').args, ['parts', 'p2', ['hotkeys', 'sound']]);
-    // the last part can't go
-    const before = app.called('gs').length;
-    await app.click('#gsBox [data-gsid="p2"] [data-gspart="hotkeys"]');
-    await app.click('#gsBox [data-gsid="p2"] [data-gspart="hotkeys"]');
-    assert.ok(app.called('gs').every((c, i) => i < before || c.args[0] !== 'parts' || c.args[2].length));
-    await app.type(`#gsBox select[data-gsauto="${P(2)}"]`, 'none');
-    assert.deepEqual(lastCall(app, 'gs').args, ['auto', P(2), 'none']);
     // restoring asks first
     await app.click('#gsBox .gs-bk.orig [data-gs="restore"]');
     assert.ok(!app.$('#confirm').hidden);
@@ -133,8 +132,9 @@ test('game settings: without League nothing can be written, and the page says wh
     assert.ok(!app.$('#gsBox .gs-diff'));
   }));
 
-test('game settings: "Nothing (off)" for every account sticks; a single account\'s list isn\'t swapped while open, also when a slow answer comes late', async () => {
-  const st = { me: P(1), why: null, profiles: [{ id: 'p1', name: 'Main', at: 1, from: P(1), parts: ['interface'], diff: 0 }], autoAll: 'p1', auto: {}, backups: {}, latest: {} };
+test('game settings: the box turns every sign-in on and off; single accounts keep their own; a list in use isn\'t swapped', async () => {
+  const st = { me: P(1), why: null, profiles: [{ id: 'p1', name: 'Main', at: 1, from: P(1), parts: ['interface'], diff: 0 },
+    { id: 'p2', name: 'ARAM', at: 1, from: P(1), parts: ['hotkeys'], diff: 0 }], autoAll: 'p1', auto: { [P(3)]: 'none' }, backups: {}, latest: {} };
   let slow = null;
   const reply = (a, who, v) => {
     if (a === 'get') {
@@ -142,66 +142,42 @@ test('game settings: "Nothing (off)" for every account sticks; a single account\
       if (slow) { const s = slow; slow = null; return new Promise(r => setTimeout(() => r(copy), s)); }
       return copy;
     }
-    if (a === 'auto' && who === 'all') { st.autoAll = st.profiles.some(p => p.id === v) ? v : null; st.auto = {}; }
-    else if (a === 'auto') { if (v === (st.autoAll || 'none')) delete st.auto[who]; else st.auto[who] = v; }
-    return { ok: true };
-  };
-  await withApp({ replies: { gs: reply } }, async (app) => {
-    await app.click('#navTools');
-    const sel = () => app.$(`#gsBox select[data-gsauto="${P(2)}"]`);
-    assert.equal(sel().value, 'p1');
-    // the list is open (focused) when the page is drawn again: it stays the same element
-    const open = sel();
-    open.focus();
-    slow = 80;
-    const late = app.w.loadGs();     // an answer that comes late, with Main still in it
-    app.w.renderGs();
-    assert.equal(sel(), open, 'not swapped while in use');
-    await app.type(open, 'none');
-    await late;
-    await new Promise(r => setTimeout(r, 150));
-    await app.settle();
-    assert.deepEqual(lastCall(app, 'gs').args, ['auto', P(2), 'none']);
-    assert.equal(sel().value, 'none');
-    // "Nothing (off)" for every account
-    await pick(app, 'auto', '');
-    await new Promise(r => setTimeout(r, 60));
-    await app.settle();
-    assert.deepEqual(lastCall(app, 'gs').args, ['auto', 'all', '']);
-    assert.equal(st.autoAll, null);
-    assert.equal(ddBtn(app, 'auto').textContent.trim().replace(/\s*▾$/, ''), 'Nothing (off)');
-  });
-});
-
-test('game settings: the choice for every account goes onto every account – also those set on their own', async () => {
-  const st = { me: P(1), why: null, profiles: [{ id: 'p1', name: 'Main', at: 1, from: P(1), parts: ['interface'], diff: 0 },
-    { id: 'p2', name: 'ARAM', at: 1, from: P(1), parts: ['hotkeys'], diff: 0 }], autoAll: 'p1', auto: { [P(3)]: 'none' }, backups: {}, latest: {} };
-  const reply = (a, who, v) => {
-    if (a === 'get') return JSON.parse(JSON.stringify(st));
-    if (a === 'auto' && who === 'all') { st.autoAll = st.profiles.some(p => p.id === v) ? v : null; st.auto = {}; }
+    if (a === 'auto' && who === 'all') { st.autoAll = st.profiles.some(p => p.id === v) ? v : null; for (const k of Object.keys(st.auto)) if (st.auto[k] === v) delete st.auto[k]; }
     else if (a === 'auto') { if (v === (st.autoAll || 'none')) delete st.auto[who]; else st.auto[who] = v; }
     return { ok: true };
   };
   await withApp({ replies: { gs: reply } }, async (app) => {
     await app.click('#navTools');
     const acc = id => app.$(`#gsBox select[data-gsauto="${id}"]`).value;
-    assert.equal(acc(P(3)), 'none');
-    await pick(app, 'auto', 'p2');
-    // at once, before any answer
-    assert.deepEqual([P(1), P(2), P(3)].map(acc), ['p2', 'p2', 'p2']);
-    await new Promise(r => setTimeout(r, 60));
+    // another pick for all: Player3 keeps "off"
+    await pick(app, 'p2');
+    assert.deepEqual([P(1), P(2), P(3)].map(acc), ['p2', 'p2', 'none'], 'at once, before any answer');
+    await wait(app);
+    assert.deepEqual([P(1), P(2), P(3)].map(acc), ['p2', 'p2', 'none']);
+    // a single account's list in use is not swapped by a late answer
+    const sel = () => app.$(`#gsBox select[data-gsauto="${P(2)}"]`);
+    const open = sel();
+    open.focus();
+    slow = 80;
+    const late = app.w.loadGs();
+    app.w.renderGs();
+    assert.equal(sel(), open, 'not swapped while in use');
+    await app.type(open, 'p1');
+    await late;
+    await new Promise(r => setTimeout(r, 150));
     await app.settle();
-    assert.deepEqual([P(1), P(2), P(3)].map(acc), ['p2', 'p2', 'p2']);
-    assert.deepEqual(st.auto, {});
-    // one account apart, then "Nothing" for all: that one too
-    await app.type(`#gsBox select[data-gsauto="${P(2)}"]`, 'p1');
-    await new Promise(r => setTimeout(r, 60));
-    await app.settle();
-    assert.deepEqual(st.auto, { [P(2)]: 'p1' });
-    await pick(app, 'auto', '');
-    await new Promise(r => setTimeout(r, 60));
-    await app.settle();
-    assert.deepEqual([P(1), P(2), P(3)].map(acc), ['none', 'none', 'none']);
+    assert.deepEqual(lastCall(app, 'gs').args, ['auto', P(2), 'p1']);
+    // the box off: nothing at sign-in, the single accounts wait
+    await app.click(always(app));
+    await wait(app);
+    assert.deepEqual(lastCall(app, 'gs').args, ['auto', 'all', '']);
     assert.equal(st.autoAll, null);
+    assert.ok(!always(app).checked);
+    assert.ok(app.$(`#gsBox select[data-gsauto="${P(2)}"]`).disabled);
+    // on again: the settings picked in the card
+    await app.click(always(app));
+    await wait(app);
+    assert.deepEqual(lastCall(app, 'gs').args, ['auto', 'all', 'p2']);
+    assert.ok(always(app).checked);
   });
 });

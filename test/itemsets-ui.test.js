@@ -26,7 +26,10 @@ test('item sets: a card of their own next to the game settings; the shared list,
     await app.click('#navTools');
     await app.settle();
     assert.ok(app.visible('#gsBox') && app.visible('#isBox'), 'both cards at once');
-    assert.match(app.$('#isBox [data-is="takeAll"]').textContent, /^Take all from /);
+    assert.match(app.$('#isBox [data-is="takeAll"]').textContent, /Take all from /);
+    // one card; single accounts and the own sets back folded under More
+    assert.equal(app.$$('#isBox .gs-main').length, 1);
+    assert.ok(app.$('#isBox details.gs-more [data-isoff]'));
     assert.ok(app.visible('#isBox .gs-status.ok'));
     assert.deepEqual(app.$$('#isBox .is-set:not(.own) .is-t b').map(b => b.textContent), ['Ahri mid', 'ARAM']);
     // which ones the signed-in account has

@@ -1,9 +1,10 @@
 // Tools → For every account → Item sets: League keeps item sets per account; a shared list is taken
 // from the account League is open on and put onto every account when it signs in – and right away
-// onto the open account ("every account gets them" on; by a click otherwise).
+// onto the open account ("every account gets them" on; by a click otherwise). One card: the shared
+// sets, the box, "apply now"; single accounts and "own sets back" are folded under "More".
 // The account's own sets stay; its original list is kept and comes back with one click.
 // The background part: src-tauri/src/itemsets.rs (call 'is').
-let iss = { data: null, busy: false, live: null, ask: 0 };
+let iss = { data: null, busy: false, live: null, ask: 0, more: false };
 
 // Tools shows both cards side by side (one under the other in a narrow window): game settings, item sets
 function loadAcctCards() {
@@ -39,36 +40,39 @@ function renderIs() {
   const shared = d.sets.length ? d.sets.map(s => `<div class="is-set" data-isuid="${esc(s.uid)}">
       <span class="is-ch">${isChamps(s.champs)}</span>
       <span class="is-t"><b>${esc(s.title || '–')}</b><small>${esc(t('is.from', { acc: gsAccName(s.from), date: s.at ? gsWhen(s.at) : '–' }))}</small></span>
-      ${d.me && s.here ? `<span class="gs-diff same">${esc(t('is.here'))}</span>` : ''}
+      ${d.me && s.here ? `<span class="gs-diff same" title="${esc(t('is.hereT', { acc: gsAccName(d.me) }))}">✓ ${esc(t('is.here'))}</span>` : ''}
       <button class="gs-x" data-is="drop" title="${esc(t('is.dropT'))}">×</button></div>`).join('')
     : `<p class="fine">${esc(t('is.none'))}</p>`;
-  // the signed-in account's sets that aren't in the list yet
-  const own = d.me && d.own && d.own.length ? `<div class="gs-h"><h3>${esc(t('is.ownTitle', { acc: gsAccName(d.me) }))}</h3></div>
+  // the signed-in account's sets that aren't shared yet: one click each
+  const own = d.me && d.own && d.own.length ? `<div class="gs-h"><h4>${esc(t('is.ownTitle', { acc: gsAccShort(d.me) }))}</h4></div>
     <div class="is-list">${d.own.map(s => `<div class="is-set own" data-isuid="${esc(s.uid)}">
       <span class="is-ch">${isChamps(s.champs)}</span><span class="is-t"><b>${esc(s.title || '–')}</b></span>
-      <button class="btn small" data-is="take">${esc(t('is.take'))}</button></div>`).join('')}</div>` : '';
+      <button class="btn small" data-is="take">＋ ${esc(t('is.take'))}</button></div>`).join('')}</div>` : '';
   const accs = S.accounts.filter(a => !a.placeholder && a.region !== 'PBE');
   const rows = accs.map(a => `<label class="is-acc${a.puuid === d.me ? ' me' : ''}">
       <input type="checkbox" data-isoff="${esc(a.puuid)}"${d.off.includes(a.puuid) ? '' : ' checked'}${d.all ? '' : ' disabled'}>
       <span class="gs-an" title="${esc(fullName(a))}">${esc(dispName(a))}</span>
       <span class="gs-bn">${d.originals.includes(a.puuid) ? esc(t('is.origKept')) : ''}</span></label>`).join('');
   const dis = d.me ? '' : ' disabled';
-  box.innerHTML = head + status + `<div class="gs-cols">
-    <div class="gs-col">
-      <div class="gs-h"><h3>${esc(t('is.shared'))}</h3><button class="btn small gold" data-is="takeAll"${dis} title="${esc(t('is.takeAllT'))}">${esc(d.me ? t('is.takeAllFrom', { acc: gsAccShort(d.me) }) : t('is.takeAll'))}</button></div>
+  const left = accs.filter(a => d.off.includes(a.puuid)).length;
+  // one card: the shared sets (take more from the open account), every account gets them – the
+  // single accounts and the own sets back under "More"
+  box.innerHTML = head + status + `
+    <div class="gs-main">
+      <div class="gs-h"><h3>${esc(t('is.shared'))}${d.sets.length ? ` <small>${d.sets.length}</small>` : ''}</h3>
+        <button class="btn small" data-is="takeAll"${dis} title="${esc(t('is.takeAllT'))}">＋ ${esc(d.me ? t('is.takeAllFrom', { acc: gsAccShort(d.me) }) : t('is.takeAll'))}</button></div>
       <div class="is-list">${shared}</div>
       ${own}
+      <label class="gs-check"><input type="checkbox" id="isAll"${d.all ? ' checked' : ''}>
+        <span><b>${esc(t('is.allGet'))}</b><small>${esc(t('is.allT'))}</small></span></label>
+      ${d.me && !(d.all && !d.off.includes(d.me)) ? `<div class="gs-row"><button class="btn gold" data-is="apply"${d.sets.length ? '' : ' disabled'}>${esc(t('is.applyNow', { acc: gsAccShort(d.me) }))}</button></div>` : ''}
+      <p class="gs-safe">${esc(t('is.safe'))}</p>
     </div>
-    <div class="gs-col">
-      <div class="gs-h"><h3>${esc(t('gs.atLogin'))}</h3></div>
-      <label class="is-all"><input type="checkbox" id="isAll"${d.all ? ' checked' : ''}><span>${esc(t('is.allGet'))}</span></label>
-      <p class="fine">${esc(t('is.allT'))}</p>
-      <div class="gs-accs">${rows}</div>
-      ${d.me ? `<div class="gs-acts">
-        ${d.all && !d.off.includes(d.me) ? '' : `<button class="btn small gold" data-is="apply"${d.sets.length ? '' : ' disabled'}>${esc(t('is.applyNow', { acc: gsAccName(d.me) }))}</button>`}
-        ${d.original ? `<button class="btn small" data-is="restore" title="${esc(t('is.restoreT'))}">${esc(t('is.restore'))}</button>` : ''}</div>` : ''}
-    </div>
-  </div>`;
+    <details class="gs-more"${iss.more ? ' open' : ''} data-ismore><summary>${esc(t('is.more'))}${left ? ` <small>${esc(t('is.leftOut', { n: left }))}</small>` : ''}</summary>
+      <div class="gs-sec"><h4>${esc(t('gs.perAcc'))}</h4><p class="fine">${esc(t('is.perAccT'))}</p><div class="gs-accs">${rows}</div></div>
+      ${d.me && d.original ? `<div class="gs-sec"><h4>${esc(t('is.restore'))}</h4><p class="fine">${esc(t('is.restoreT'))}</p>
+        <button class="btn small" data-is="restore">${esc(t('is.restore'))}</button></div>` : ''}
+    </details>`;
 }
 
 async function isDo(fn) {
@@ -117,6 +121,8 @@ document.addEventListener('change', e => {
     return isDo(() => api.is('off', id, out));
   }
 });
+// "More" stays open or shut across redraws
+document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('#isBox [data-ismore]')) iss.more = e.target.open; }, true);
 // a sign-in, a game starting or ending: what can be done changes
 api.onState(s => {
   if (view !== 'tools' || iss.busy) return;

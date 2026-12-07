@@ -941,13 +941,11 @@ function helperHtml() {
     ${res && res.length ? `<div class="h-sub">${t('live.bestVs', { name: enemyName })}</div><div class="h-results">${res.map((r, i) => {
       const pct = x => Math.round((100 * x.w) / x.n);
       const wr = r.mu ? pct(r.mu) : null;
-      const mine = [r.vs ? t('live.youVs', { w: r.vs.w, l: r.vs.n - r.vs.w }) : '', r.on ? t('live.youOn', { pct: pct(r.on), n: r.on.n }) : ''].filter(Boolean).join(' · ');
       return `<div class="h-res mu ${i === 0 && r.score != null ? 'best' : ''}" title="${esc(r.mu ? t('live.muT', { pct: wr, n: r.mu.n }) : t('live.muNone'))}">
       <img src="${champIcon(r.id)}" alt=""><b>${esc((champById(r.id) || {}).name || '')}</b>
       <span class="wr ${r.mu && r.mu.n >= 5 ? (wr >= 52 ? 'good' : wr <= 48 ? 'bad' : 'even') : 'even'}">${wr == null ? '–' : wr + ' %'}<small>${r.mu ? esc(t('live.muN', { n: r.mu.n })) : ''}</small></span>
-      <span class="rt">${esc(mine)}</span><button class="h-lola" data-url="${esc(lolaUrl(r.id, helper.enemy))}" title="${esc(t('live.lolaT') + '\n' + lolaUrl(r.id, helper.enemy))}">↗</button></div>`;
-    }).join('')}
-      <p class="fine">${t('live.sourceOwn')}</p></div>` : ''}
+      <button class="h-lola" data-url="${esc(lolaUrl(r.id, helper.enemy))}" title="${esc(t('live.lolaT') + '\n' + lolaUrl(r.id, helper.enemy))}">↗</button></div>`;
+    }).join('')}</div>` : ''}
   </div>`;
 }
 $('liveBody').addEventListener('click', async e => {

@@ -151,7 +151,7 @@ function bldCardHtml() {
   const spells = bldSpells(d, min);
   const purchase = riot ? `
     ${starts.length ? `<div class="h-sub">${t('bd.start')}</div><div class="bd-starts">${starts.map(([ids, n, w]) => `<span class="bd-start">${ids.map(id => pic(id, n, w)).join('')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(n, w), n })}</span></span>`).join('')}</div>` : ''}
-    ${ordered ? `<div class="h-sub">${t('bd.order')}</div><div class="bd-order">${steps.map(([label, l]) => `<div class="bd-step"><b>${esc(label)}</b><div class="bd-items">${l.slice(0, 8).map(([id, n, w]) => pic(id, n, w)).join('')}</div></div>`).join('')}</div>` : ''}
+    ${ordered ? `<div class="h-sub" title="${esc(t('bd.itemsNoteRiot', { min }))}">${t('bd.order')}</div><div class="bd-order">${steps.map(([label, l]) => `<div class="bd-step"><b>${esc(label)}</b><div class="bd-items">${l.slice(0, 8).map(([id, n, w]) => pic(id, n, w)).join('')}</div></div>`).join('')}</div>` : ''}
     ${skills ? `<div class="h-sub">${t('bd.skills')}</div><div class="bd-skills">${skills[0].split('').map(k => `<kbd>${k}</kbd>`).join('<i>›</i>')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(skills[1], skills[2]), n: skills[1] })}</span></div>` : ''}` : '';
   return `<div class="live-card builds">${head}
     <p class="fine">${riot ? t('bd.subRiot', { n: d.n, lane: lanes, patches: bldPatches(d.patches) }) : t('bd.sub', { n: d.n, lane: lanes, patches: bldPatches(d.patches), days: d.days || 90 })}</p>
@@ -160,7 +160,7 @@ function bldCardHtml() {
     ${purchase}
     ${items ? `${ordered ? '' : `<div class="h-sub" title="${esc(t('bd.itemsNote', { min }))}">${t('bd.boots')}</div><div class="bd-items">${row(d.boots)}</div>
       <div class="h-sub" title="${esc(t('bd.itemsNote', { min }))}">${t('bd.items')}</div><div class="bd-items">${row(d.items)}</div>`}
-      <p class="fine">${t(riot ? 'bd.itemsNoteRiot' : 'bd.itemsNote', { min })}</p>
+
       <div class="bd-set"><button class="btn small" data-bdset title="${esc(t('bd.makeSetT', { name }))}">${t('bd.makeSet')}</button>
         <label title="${esc(t('bd.autoT'))}"><input type="checkbox" data-bdauto ${d.statsAuto ? 'checked' : ''}> ${t('bd.auto')}</label></div>` : `<p class="fine">${t('bd.noItems')}</p>`}
   </div>`;

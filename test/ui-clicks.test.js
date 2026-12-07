@@ -563,8 +563,8 @@ test('champ select helper: the pool ranked against the enemy from the stored gam
     assert.equal(app.called('counters').length, 0, 'no website is asked');
     assert.deepEqual(app.$$('.h-res b').map((x) => x.textContent), ['Illaoi', 'Garen'], 'best matchup first');
     assert.deepEqual(app.$$('.h-res .wr').map((x) => x.textContent), ['70 %10 games', '40 %10 games']);
-    // the own record against him and on the champion
-    assert.match(app.$$('.h-res')[1].textContent, /you 2–0 against him · you on it: 67 % \(3\)/);
+    // only the matchup: no own record, no note under the list (that is in the ? help)
+    assert.doesNotMatch(app.$('.helper').textContent, /against him|stored on your PC/);
     assert.match(app.$('.helper').textContent, /Best picks against Darius/);
     // counterstats.net only as a link
     const pre = app.$$('.h-pre [data-url]');

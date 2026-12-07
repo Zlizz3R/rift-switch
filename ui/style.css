@@ -652,6 +652,20 @@ h1 { white-space: nowrap; }
 .gs-dd-bin svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .gs-dd-bin:hover { color: var(--red); background: rgba(239,107,112,.12); }
 .gs-dd-none { padding: 4px 8px 6px; font-size: 11.5px; color: var(--muted); }
+/* the one card of each tool (gamecfg-view.js, itemsets-view.js): pick, apply, the box, the safety line */
+.gs-main { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); margin-bottom: 10px; }
+.gs-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gs-lab { font-size: 12.5px; color: var(--muted); min-width: 86px; }
+.gs-row .gs-dd { flex: 1 1 180px; max-width: 320px; }
+.gs-check { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; padding-top: 2px; }
+.gs-check input { margin-top: 3px; accent-color: var(--gold); }
+.gs-check span { display: flex; flex-direction: column; gap: 2px; }
+.gs-check small { color: var(--muted); font-size: 11.5px; }
+.gs-safe { margin: 0; font-size: 11.5px; color: var(--muted); }
+.gs-sec + .gs-sec { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.gs-sec h4 { margin: 0 0 4px; font-size: 12.5px; }
+.gs-sec h4 small { color: var(--muted); font-weight: 400; }
+.gs-accs select[disabled] { opacity: .5; }
 .gs-more { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
 .gs-more > summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--gold2); }
 .gs-more > summary small { color: var(--muted); font-weight: 400; }
@@ -693,7 +707,7 @@ button.gs-x:hover { color: var(--red); }
 .h-chip button:hover { color: #ef6b70; background: rgba(229,72,77,.12); }
 .h-enemy { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
 .h-results { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; max-width: 620px; }
-.h-res { display: grid; grid-template-columns: 28px minmax(80px, 150px) 104px minmax(0, 1fr) 22px; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 8px; background: rgba(0,0,0,.2); font-size: 12.5px; }
+.h-res { display: grid; grid-template-columns: 28px minmax(80px, 1fr) auto 22px; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 8px; background: rgba(0,0,0,.2); font-size: 12.5px; }
 .h-res.best { box-shadow: inset 0 0 0 1px rgba(200,170,110,.5); }
 .h-res img { width: 28px; height: 28px; border-radius: 6px; }
 .h-res b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
