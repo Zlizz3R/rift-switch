@@ -1539,12 +1539,14 @@
     'help.builds': "## O que mostra\nO que as partidas salvas dizem sobre seu campeão na sua rota: cada partida dos últimos 90 dias no seu PC. São valores do campeão, não do confronto.\n## Páginas de runas\nAs duas runas-chave mais jogadas, cada uma com sua página completa mais jogada. \"Importar no jogo\" coloca a página no League como \"RS: …\", só com seu clique. Os fragmentos da sua página atual continuam.\n## Botas e itens\nDo inventário no fim da partida, melhor taxa de vitória primeiro. O League não fornece a ordem de compra.\n## Conjunto de itens\n\"Criar como conjunto de itens\" coloca esses itens na conta conectada. Com a caixa marcada, isso acontece sozinho ao travar um campeão.",
     'bd.incompleteT': "Escolha primeiro uma runa em cada linha (duas na segunda árvore).",
     'set.tabOverlay': "Overlay de ouro ao segurar Tab",
-    'set.tabOverlayT': "Na partida, segurar Tab mostra uma caixa no topo: a diferença de ouro de cada dupla de rota e dos times, calculada pelo valor dos itens. Azul: seu lado tem mais, vermelho: o outro. Precisa do League em modo sem bordas ou janela.",
+    'set.tabOverlayT': "Na partida, segurar Tab mostra uma pequena caixa na borda direita da tela, ao lado do placar: a diferença de ouro de cada par de rotas e das equipes, calculada pelo valor dos itens (o League não informa o ouro inimigo). Azul: seu lado tem mais, vermelho: o deles. O League precisa estar em modo sem bordas ou janela.",
     'bd.subRiot': "{n} partidas ranqueadas dos servidores da Riot (Esmeralda ou mais) em {lane}, patch {patches}. Valores do campeão, não do confronto.",
     'bd.start': "Início",
     'bd.order': "Ordem dos itens",
     'bd.skills': "Ordem de habilidades",
     'bd.itemsNoteRiot': "Inícios, ordem de itens e botas a partir das compras de cada partida, os mais jogados primeiro, até 8 opções por etapa. Esmaecido: menos de {min} partidas.",
+    'bd.spells': "Feitiços de invocador",
+    'bd.spellsT': "Os três pares com a melhor taxa de vitórias entre os usados em pelo menos 5 % das partidas, o melhor primeiro.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).pt = L;

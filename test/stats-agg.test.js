@@ -18,7 +18,7 @@ function game(win, extra = {}) {
   const parts = [];
   for (let i = 1; i <= 10; i++) {
     parts.push({ participantId: i, puuid: 'secret-' + i, championId: i === 1 ? 122 : 200 + i, teamPosition: ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'][(i - 1) % 5], win: i <= 5 ? win : !win,
-      item0: 3071, item1: 3047, item2: 3053, item3: 0, item4: 0, item5: 0,
+      summoner1Id: 14, summoner2Id: 4, item0: 3071, item1: 3047, item2: 3053, item3: 0, item4: 0, item5: 0,
       perks: { statPerks: { offense: 5008, flex: 5008, defense: 5011 }, styles: [
         { style: 8000, selections: [{ perk: 8010 }, { perk: 9111 }, { perk: 9104 }, { perk: 8299 }] },
         { style: 8400, selections: [{ perk: 8473 }, { perk: 8242 }] }] } });
@@ -55,6 +55,7 @@ test('stats job: start, item order, boots, skill order and whole rune pages per 
   // the first boots bought, also when sold before the end (3748 isn't in the end inventory either)
   assert.deepEqual(c.boots, [[3047, 2, 1]]);
   assert.deepEqual(c.skills, [['QEW', 2, 1]]);
+  assert.deepEqual(c.spells, [[[4, 14], 2, 1]]);
   assert.deepEqual(c.pages, [[8000, [8010, 9111, 9104, 8299, 8473, 8242, 5008, 5008, 5011], 8400, 2, 1]]);
   assert.deepEqual(c.ks, [[8010, 8400, 2, 1]]);
   assert.equal(f.n, 2);

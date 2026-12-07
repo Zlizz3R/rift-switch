@@ -1540,12 +1540,14 @@
     'help.builds': "## Ce que ça montre\nCe que disent les parties enregistrées sur ton champion à ton poste : chaque partie des 90 derniers jours sur ton PC. Ce sont les valeurs du champion, pas du matchup.\n## Pages de runes\nLes deux runes clés les plus jouées, chacune avec sa page complète la plus jouée. « Importer en jeu » ajoute la page dans League sous « RS: … », uniquement sur ton clic. Les fragments de ta page actuelle restent.\n## Bottes et objets\nD'après l'inventaire en fin de partie, meilleur taux de victoire d'abord. League ne fournit pas l'ordre d'achat.\n## Set d'objets\n« Créer comme set d'objets » ajoute ces objets au compte connecté. Case cochée : cela se fait tout seul quand tu verrouilles un champion.",
     'bd.incompleteT': "Choisis d'abord une rune par ligne (deux dans le second arbre).",
     'set.tabOverlay': "Overlay d'or quand Tab est enfoncé",
-    'set.tabOverlayT': "En partie, maintenir Tab affiche une petite boîte en haut de l'écran : l'écart d'or de chaque duo de voie et des équipes, calculé d'après la valeur des objets. Bleu : ton camp a plus, rouge : l'adverse. Nécessite League en mode sans bordure ou fenêtré.",
+    'set.tabOverlayT': "En partie, maintenir Tab affiche une petite boîte au bord droit de l'écran, à côté du tableau des scores : l'écart d'or de chaque paire de voies et des équipes, calculé d'après la valeur des objets (League ne donne pas l'or adverse). Bleu : ton camp en a plus, rouge : le leur. League doit être en mode sans bordure ou fenêtré.",
     'bd.subRiot': "{n} parties classées des serveurs de Riot (Émeraude et plus) en {lane}, patch {patches}. Valeurs du champion, pas du matchup.",
     'bd.start': "Départ",
     'bd.order': "Ordre des objets",
     'bd.skills': "Ordre des compétences",
     'bd.itemsNoteRiot': "Départs, ordre des objets et bottes d'après les achats de chaque partie, les plus joués d'abord, jusqu'à 8 choix par étape. Pâle : moins de {min} parties.",
+    'bd.spells': "Sorts d'invocateur",
+    'bd.spellsT': "Les trois paires au meilleur taux de victoire parmi celles jouées dans au moins 5 % des parties, la meilleure d'abord.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).fr = L;

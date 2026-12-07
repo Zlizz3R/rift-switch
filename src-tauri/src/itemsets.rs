@@ -12,11 +12,11 @@
 //! Only the signed-in account can be read or written (`/lol-item-sets/v1/item-sets/{summonerId}/sets`,
 //! GET and PUT of the whole list), never during a game. Everything lives in `item-sets.json`.
 //!
-//! Item sets from the stored games (builds.rs): one per champion ("RS_STATS_<id>") with the boots and
-//! the finished items that won most – the inventories at the end of games, no order of buying (the
-//! client's games have none). By a click, or by itself in champion select once the own champion is
-//! picked (an option, off at first). It only goes onto the signed-in account, never into the shared
-//! list.
+//! The stats item set (builds.rs: the official counts in buying order, else the boots and finished
+//! items of the stored games): ONE set ("RS_STATS"), overwritten with every champion, so the list
+//! never fills up – sets of older versions (one per champion, "RS_STATS_<id>") go when it is put. By
+//! a click, or by itself in champion select once the own champion is picked (an option, off at
+//! first). It only goes onto the signed-in account, never into the shared list.
 
 use super::*;
 use serde::{Deserialize, Serialize};
@@ -252,13 +252,11 @@ pub(crate) async fn on_sign_in(id: String) {
 // ---------- item sets from the stored games ----------
 
 /// The uid of a champion's set from the stored games.
-/// One set per champion and map: Summoner's Rift, ARAM (Howling Abyss)
-fn stats_uid(champ: i64, aram: bool) -> String {
-    if aram {
-        format!("RS_STATS_ARAM_{champ}")
-    } else {
-        format!("RS_STATS_{champ}")
-    }
+/// One set for every champion and map: the next champion overwrites it
+const STATS_UID: &str = "RS_STATS";
+/// Rift Switch's stats set, also the ones older versions made per champion ("RS_STATS_<id>")
+fn is_stats(u: &str) -> bool {
+    u == STATS_UID || u.starts_with("RS_STATS_")
 }
 
 /// A champion's item set from its builds (builds.rs `of`): the boots (up to 4) and the finished items
@@ -382,12 +380,12 @@ fn order_blocks(b: &Value, de: bool) -> Option<Vec<Value>> {
 }
 
 fn stats_json(champ: i64, title: &str, aram: bool, blocks: Vec<Value>) -> Value {
-    json!({ "uid": stats_uid(champ, aram), "title": title, "associatedChampions": [champ], "associatedMaps": [if aram { 12 } else { 11 }],
+    json!({ "uid": STATS_UID, "title": title, "associatedChampions": [champ], "associatedMaps": [if aram { 12 } else { 11 }],
         "blocks": blocks, "map": "any", "mode": "any", "preferredItemSlots": [], "sortrank": 0, "startedFrom": "blank", "type": "custom" })
 }
 
-/// The set of a champion on a position onto the signed-in account (the same champion's set is
-/// replaced, everything else stays). Err: why not.
+/// The set of a champion on a position onto the signed-in account: it replaces the stats set there
+/// (any champion's), everything else stays. Err: why not.
 async fn put_stats(champ: i64, role: &str) -> Result<(), &'static str> {
     let (_, sid) = ready_account().await?;
     let name = live::champions(data())
@@ -408,16 +406,20 @@ async fn put_stats(champ: i64, role: &str) -> Result<(), &'static str> {
         return Err("noData");
     };
     let whole = read_now(&sid).await.ok_or("readFailed")?;
-    let mut list = list_of(&whole);
-    match list.iter_mut().find(|s| uid(s) == uid(&set)) {
-        Some(s) => *s = set,
-        None => list.push(set),
-    }
+    let list = with_stats(list_of(&whole), set);
     if write_now(&sid, whole, list).await {
         Ok(())
     } else {
         Err("writeFailed")
     }
+}
+
+/// The list with `set` in place of the stats set(s) there: where the first one was, else at the end.
+fn with_stats(list: Vec<Value>, set: Value) -> Vec<Value> {
+    let at = list.iter().position(|s| is_stats(uid(s)));
+    let mut out: Vec<Value> = list.into_iter().filter(|s| !is_stats(uid(s))).collect();
+    out.insert(at.unwrap_or(out.len()).min(out.len()), set);
+    out
 }
 
 /// Stats sets made by themselves in champ select (the option in Live)?
@@ -669,7 +671,21 @@ mod tests {
         let b = json!({ "min": 5, "boots": [[3047, 40, 22], [3111, 10, 7], [3006, 3, 3]],
             "items": [[3078, 30, 15], [3053, 20, 14], [6333, 4, 4]] });
         let s = stats_set(122, "Rift Switch: Darius", &b, false, false).unwrap();
-        assert_eq!(s["uid"], "RS_STATS_122");
+        assert_eq!(s["uid"], "RS_STATS");
+        // the next champion overwrites it – also the per-champion sets of older versions; the rest stays
+        let list = vec![
+            set("mine", "Mine"),
+            set("RS_STATS_122", "Old 1"),
+            set("RS_STATS_ARAM_7", "Old 2"),
+            set("RS_STATS", "Garen"),
+        ];
+        let out = with_stats(list, set("RS_STATS", "Ahri"));
+        let titles: Vec<&str> = out.iter().map(|s| s["title"].as_str().unwrap()).collect();
+        assert_eq!(titles, ["Mine", "Ahri"]);
+        assert_eq!(
+            with_stats(vec![set("mine", "Mine")], set("RS_STATS", "Ahri")).len(),
+            2
+        );
         assert_eq!(s["associatedChampions"], json!([122]));
         let ids = |i: usize| {
             s["blocks"][i]["items"]

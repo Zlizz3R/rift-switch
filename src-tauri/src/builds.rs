@@ -36,6 +36,7 @@ const TOP_KS: usize = 12;
 const TOP_PAGES: usize = 12;
 const TOP_BOOTS: usize = 8;
 const TOP_ITEMS: usize = 24;
+const TOP_SPELLS: usize = 8;
 
 /// A player as builds.rs needs him (the rest of the stored game is not read).
 #[derive(Deserialize, Default)]
@@ -60,6 +61,8 @@ struct Cell {
     pages: HashMap<(i64, [i64; 6], i64), [u32; 2]>,
     boots: HashMap<i64, [u32; 2]>,
     items: HashMap<i64, [u32; 2]>,
+    /// the two summoner spells, the smaller id first
+    spells: HashMap<(i64, i64), [u32; 2]>,
 }
 
 fn bump<K: std::hash::Hash + Eq>(m: &mut HashMap<K, [u32; 2]>, k: K, win: bool) {
@@ -99,6 +102,7 @@ impl Acc {
         }
     }
     /// One player of one game (each counted once – lanes.rs makes sure), on position `r` (0..5).
+    /// False when the game is left out (too old, no champion).
     #[allow(clippy::too_many_arguments)]
     pub fn add(
         &mut self,
@@ -109,9 +113,9 @@ impl Acc {
         win: bool,
         runes: &Runes,
         items: &[i64],
-    ) {
+    ) -> bool {
         if t < self.from || champ <= 0 || r >= KEYS.len() {
-            return;
+            return false;
         }
         let c = self.cells.entry((champ, r)).or_default();
         c.n += 1;
@@ -140,10 +144,20 @@ impl Acc {
             }
         }
         self.n += 1;
+        true
+    }
+    /// The summoner spells of the player just added (`add` said true).
+    pub fn spells(&mut self, champ: i64, r: usize, spells: &[i64], win: bool) {
+        if let ([a, b], Some(c)) = (spells, self.cells.get_mut(&(champ, r))) {
+            if *a > 0 && *b > 0 {
+                bump(&mut c.spells, (*a.min(b), *a.max(b)), win);
+            }
+        }
     }
     /// { "v": 1, "at", "days", "n", "items": whether items were counted, "champs": { "103": { "mid": {
     ///   "n", "w", "patches": { "16.23": n }, "ks": [[keystone, sub, n, w]],
-    ///   "pages": [[primary style, [six runes], sub, n, w]], "boots": [[id, n, w]], "items": [[id, n, w]] } } } }
+    ///   "pages": [[primary style, [six runes], sub, n, w]], "boots": [[id, n, w]], "items": [[id, n, w]],
+    ///   "spells": [[[spell, spell], n, w]] } } } }
     pub fn finish(self, now: i64) -> Value {
         let mut champs: BTreeMap<String, Map<String, Value>> = BTreeMap::new();
         for ((champ, r), c) in self.cells {
@@ -161,8 +175,12 @@ impl Acc {
                     .map(|(i, v)| json!([i, v[0], v[1]]))
                     .collect()
             };
+            let spells: Vec<Value> = top(c.spells, TOP_SPELLS)
+                .into_iter()
+                .map(|((a, b), v)| json!([[a, b], v[0], v[1]]))
+                .collect();
             let cell = json!({ "n": c.n, "w": c.w, "patches": c.patches, "ks": ks, "pages": pages,
-                "boots": list(c.boots, TOP_BOOTS), "items": list(c.items, TOP_ITEMS) });
+                "boots": list(c.boots, TOP_BOOTS), "items": list(c.items, TOP_ITEMS), "spells": spells });
             champs
                 .entry(champ.to_string())
                 .or_default()
@@ -519,6 +537,18 @@ mod tests {
             &[3047],
         );
         a.add(now - 1000, 122, 2, "16.23", true, &page(8000, 8010), &[]);
+        // summoner spells: either order is the same pair; a game left out counts none
+        a.spells(122, 2, &[14, 4], true);
+        assert!(!a.add(
+            now - (DAYS + 1) * DAY_MS,
+            9,
+            2,
+            "",
+            true,
+            &page(8000, 8010),
+            &[]
+        ));
+        a.spells(9, 2, &[4, 14], true);
         // ARAM: a column of its own, never the main position
         a.add(
             now - 1000,
@@ -555,6 +585,11 @@ mod tests {
         assert_eq!(top["boots"], json!([[3047, 2, 2], [3111, 1, 0]]));
         assert_eq!(top["items"], json!([[3078, 1, 1], [3053, 1, 0]]));
         assert_eq!(v["champs"]["122"]["mid"]["n"], 1);
+        assert_eq!(
+            v["champs"]["122"]["mid"]["spells"],
+            json!([[[4, 14], 1, 1]])
+        );
+        assert!(v["champs"]["9"].is_null());
         assert_eq!(v["n"], 7);
         assert_eq!(v["items"], true);
         // no item kinds (no cached assets yet): no items, the runes still

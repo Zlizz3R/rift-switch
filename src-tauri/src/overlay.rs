@@ -61,7 +61,8 @@ async fn run() {
     RUNNING.store(false, SeqCst);
 }
 
-/// The window: top middle of the main screen, see-through, clicks go through, no focus.
+/// The window: on the right edge of the main screen, at the height of the scoreboard (beside it, it
+/// covers nothing of it), see-through, clicks go through, no focus.
 fn open() -> Option<WebviewWindow> {
     if let Some(w) = app().get_webview_window(LABEL) {
         return Some(w);
@@ -75,11 +76,11 @@ fn open() -> Option<WebviewWindow> {
             let size = m.size();
             let p = m.position();
             (
-                f64::from(p.x) / s + (f64::from(size.width) / s - W) / 2.0,
-                f64::from(p.y) / s + 6.0,
+                f64::from(p.x) / s + f64::from(size.width) / s - W - 12.0,
+                f64::from(p.y) / s + (f64::from(size.height) / s - H) * 0.4,
             )
         })
-        .unwrap_or((800.0, 6.0));
+        .unwrap_or((1600.0, 300.0));
     // the same WebView2 start options as the main window: WebView2 refuses a second view with other
     // ones ("the group or resource is not in the correct state")
     let mut b = WebviewWindowBuilder::new(app(), LABEL, WebviewUrl::App("overlay.html".into()))

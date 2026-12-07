@@ -703,7 +703,7 @@ button.gs-x:hover { color: var(--red); }
 .h-res .wr.good { color: #4cc38a; } .h-res .wr.bad { color: #e5737a; } .h-res .wr.even { color: #9aa3b2; }
 .h-lola { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--line); background: none; color: var(--muted); cursor: pointer; font-size: 12px; padding: 0; }
 .h-lola:hover { color: var(--gold); border-color: var(--gold); }
-/* champ select: the helper and the builds right of the players, below them on a narrow window */
+/* champ select: players and helper on the left, the builds on the right; one column on a narrow window */
 .cs-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .cs-left, .cs-right { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 @media (max-width: 1250px) { .cs-split { grid-template-columns: minmax(0, 1fr); } }
@@ -740,6 +740,7 @@ button.gs-x:hover { color: var(--red); }
 .bd-starts { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .bd-start { display: flex; align-items: flex-start; gap: 4px; }
 .bd-start > .bd-wr { padding-top: 8px; }
+.bd-spells .bd-ic { border-radius: 6px; }
 .bd-skills { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
 .bd-skills kbd { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: #0d1119; border: 1px solid var(--gold); color: var(--gold); font: 700 13px/1 inherit; }
 .bd-skills i { color: var(--muted); font-style: normal; }

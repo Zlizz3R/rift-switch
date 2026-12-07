@@ -7,7 +7,7 @@ const POS = { TOP: 'top', JUNGLE: 'jungle', MIDDLE: 'mid', BOTTOM: 'bot', UTILIT
 // a purchase in the first 90 s counts as the start
 const START_MS = 90000;
 // up to 8 choices for every step of the build (start, each item, boots)
-const TOP = { pages: 12, ks: 12, boots: 8, items: 24, start: 8, skills: 4 };
+const TOP = { pages: 12, ks: 12, boots: 8, items: 24, start: 8, skills: 4, spells: 8 };
 const CHOICES = 8;
 // finished items counted in buying order: six (a marksman sells the boots for a sixth item)
 const SLOTS = 6;
@@ -69,7 +69,7 @@ function addGame(tallies, match, timeline, kinds) {
   for (const p of info.participants || []) {
     const pos = POS[p.teamPosition];
     if (!pos || !p.championId) continue;
-    const c = byPatch[`${p.championId}|${pos}`] || (byPatch[`${p.championId}|${pos}`] = { n: 0, w: 0, pages: {}, ks: {}, boots: {}, items: {}, start: {}, order: [], skills: {} });
+    const c = byPatch[`${p.championId}|${pos}`] || (byPatch[`${p.championId}|${pos}`] = { n: 0, w: 0, pages: {}, ks: {}, boots: {}, items: {}, start: {}, order: [], skills: {}, spells: {} });
     const win = !!p.win;
     c.n++; if (win) c.w++;
     const [prim, sub] = (p.perks && p.perks.styles) || [];
@@ -92,6 +92,8 @@ function addGame(tallies, match, timeline, kinds) {
     for (const b of buys) if (kinds[b.id] === 'l' && !core.includes(b.id)) core.push(b.id);
     core.slice(0, SLOTS).forEach((id, i) => bump(c.order[i] || (c.order[i] = {}), id, win));
     bump(c.skills, skillOrder(timeline, p.participantId), win);
+    // the two summoner spells, the smaller id first (Flash on D or F is the same pair)
+    if (p.summoner1Id > 0 && p.summoner2Id > 0) bump(c.spells, [p.summoner1Id, p.summoner2Id].sort((a, b) => a - b).join(','), win);
   }
   return true;
 }
@@ -143,6 +145,7 @@ function finish(tallies, { keep = 2, at = Date.now() } = {}) {
       start: list(s.start, TOP.start, k => [ids(k)]),
       order,
       skills: list(s.skills, TOP.skills, k => [k]),
+      spells: list(s.spells, TOP.spells, k => [ids(k)]),
     };
   }
   return { v: 1, source: 'riot-api', at, patches, n: n / 10, champs };

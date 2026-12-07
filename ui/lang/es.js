@@ -1540,12 +1540,14 @@
     'help.builds': "## Qué muestra\nLo que dicen las partidas guardadas sobre tu campeón en tu línea: cada partida de los últimos 90 días en tu PC. Son valores del campeón, no del enfrentamiento.\n## Páginas de runas\nLas dos runas clave más jugadas, cada una con su página completa más jugada. «Importar al juego» pone la página en League como «RS: …», solo con tu clic. Se mantienen los fragmentos de tu página actual.\n## Botas y objetos\nDel inventario al final de la partida, mejor tasa de victoria primero. League no da el orden de compra.\n## Set de objetos\n«Crear como set de objetos» pone estos objetos en la cuenta conectada. Con la casilla marcada se hace solo al fijar un campeón.",
     'bd.incompleteT': "Elige primero una runa en cada fila (dos en el segundo árbol).",
     'set.tabOverlay': "Overlay de oro al mantener Tab",
-    'set.tabOverlayT': "En partida, mantener Tab muestra una caja arriba: la diferencia de oro de cada pareja de línea y de los equipos, calculada por el valor de los objetos. Azul: tu lado tiene más, rojo: el rival. Requiere League en modo sin bordes o ventana.",
+    'set.tabOverlayT': "En partida, mantener Tab muestra una pequeña caja en el borde derecho de la pantalla, junto al marcador: la diferencia de oro de cada pareja de calle y de los equipos, calculada a partir del valor de los objetos (League no da el oro rival). Azul: tu lado tiene más, rojo: el suyo. League debe estar en modo sin bordes o ventana.",
     'bd.subRiot': "{n} partidas clasificatorias de los servidores de Riot (Esmeralda o más) en {lane}, parche {patches}. Valores del campeón, no del enfrentamiento.",
     'bd.start': "Inicio",
     'bd.order': "Orden de objetos",
     'bd.skills': "Orden de habilidades",
     'bd.itemsNoteRiot': "Inicios, orden de objetos y botas según las compras de cada partida, los más jugados primero, hasta 8 opciones por paso. Atenuado: menos de {min} partidas.",
+    'bd.spells': "Hechizos de invocador",
+    'bd.spellsT': "Los tres pares con mejor tasa de victorias entre los usados en al menos el 5 % de las partidas, el mejor primero.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).es = L;

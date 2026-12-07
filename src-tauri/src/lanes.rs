@@ -161,8 +161,8 @@ pub fn build_all(dirs: &[PathBuf], now: i64, kinds: HashMap<i64, char>) -> (Valu
                     }
                     let mut h = DefaultHasher::new();
                     (&id, &p.puuid).hash(&mut h);
-                    if seen.insert(h.finish()) {
-                        acc.add(
+                    if seen.insert(h.finish())
+                        && acc.add(
                             g.t,
                             p.champ,
                             crate::builds::ARAM,
@@ -170,7 +170,9 @@ pub fn build_all(dirs: &[PathBuf], now: i64, kinds: HashMap<i64, char>) -> (Valu
                             p.win,
                             &p.runes,
                             &p.items,
-                        );
+                        )
+                    {
+                        acc.spells(p.champ, crate::builds::ARAM, &p.spells, p.win);
                     }
                 }
                 continue;
@@ -233,7 +235,9 @@ pub fn build_all(dirs: &[PathBuf], now: i64, kinds: HashMap<i64, char>) -> (Valu
                     .entry(p.champ)
                     .or_insert([0; 5])[r] += 1;
                 n += 1;
-                acc.add(g.t, p.champ, r, &g.patch, p.win, &p.runes, &p.items);
+                if acc.add(g.t, p.champ, r, &g.patch, p.win, &p.runes, &p.items) {
+                    acc.spells(p.champ, r, &p.spells, p.win);
+                }
             }
         }
     }
