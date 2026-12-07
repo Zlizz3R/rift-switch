@@ -11,10 +11,12 @@
   #box.on { display: block; }
   #frame { position: absolute; box-sizing: border-box; transform: translate(-50%, -50%); border-radius: 12%;
     border: 2px solid #f0c75e; box-shadow: 0 0 6px 1px rgba(240, 199, 94, .85), inset 0 0 6px rgba(240, 199, 94, .6);
-    animation: pulse 1.2s ease-in-out infinite; }
-  #arrow { position: absolute; transform: translate(-50%, -50%); animation: bob 1.2s ease-in-out infinite; }
+    animation: pulse 1.2s steps(2, jump-none) infinite; }
+  #arrow { position: absolute; transform: translate(-50%, -50%); animation: bob 1.2s steps(2, jump-none) infinite; }
   #arrow svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .9)); }
-  @keyframes pulse { 50% { box-shadow: 0 0 10px 3px rgba(240, 199, 94, 1), inset 0 0 8px rgba(240, 199, 94, .8); } }
+  /* two steps a beat, opacity only: the views paint without a GPU, a smooth glow would cost the
+     game frames */
+  @keyframes pulse { 50% { opacity: .55; } }
   @keyframes bob { 50% { transform: translate(-50%, -38%); } }
 </style>
 </head>

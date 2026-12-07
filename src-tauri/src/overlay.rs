@@ -52,19 +52,22 @@ async fn run() {
     // answer (up to 2 × 800 ms when it is slow)
     let (tx, rx) = std::sync::mpsc::channel::<Option<Value>>();
     let mut asking = false;
-    // instant on Tab: the numbers are fetched ahead (every 2 s, every second while shown) and the
-    // strip is placed ahead while the game is in front; the key is looked at every 15 ms
+    // instant on Tab: the numbers are fetched ahead (every 3 s while the game is in front, every
+    // second while shown) and the strip is placed ahead; the key is looked at every 15 ms. The window
+    // is hidden while Tab is up: no see-through window lies over the game and costs it frames
+    let mut hidden = false;
     while game_on() && wanted() {
         if win.is_none() && tries < 4 && now_ms() - tried_at > 5000 {
             tries += 1;
             tried_at = now_ms();
             win = open();
         }
-        let held = tab_held_in_game();
+        let front = front_is_game();
+        let held = front && tab_down();
         // the strip goes where the scoreboard is (again when the game window moved or changed size)
-        if held || now_ms() - placed_at > 1000 {
+        if (held && !shown) || (front && now_ms() - placed_at > 1000) {
             placed_at = now_ms();
-            if let (Some(w), Some(r), true) = (&win, game_rect(), held || front_is_game()) {
+            if let (Some(w), Some(r)) = (&win, game_rect()) {
                 let spot = board_spot(r);
                 if placed != Some(spot) {
                     let _ = w.set_position(tauri::PhysicalPosition::new(spot.0, spot.1));
@@ -80,7 +83,15 @@ async fn run() {
             let _ = app().emit_to(LABEL, "overlay", json!({ "show": false }));
             shown = false;
         }
-        if !asking && now_ms() - fetched > if held { 1000 } else { 2000 } {
+        if let (Some(w), true, true) = (&win, shown, hidden) {
+            show_quietly(w, true);
+            hidden = false;
+        } else if let (Some(w), false, false) = (&win, shown, hidden) {
+            show_quietly(w, false);
+            hidden = true;
+        }
+        // the game is asked only while it is in front (its answers cost it time too)
+        if !asking && front && now_ms() - fetched > if held { 1000 } else { 3000 } {
             fetched = now_ms();
             asking = true;
             let (tx, prices) = (tx.clone(), prices.clone());
@@ -143,7 +154,7 @@ fn open() -> Option<WebviewWindow> {
         .skip_taskbar(true)
         .resizable(false)
         .focused(false)
-        .visible(true);
+        .visible(false);
     if test_mode() {
         b = b.data_directory(data().join("webview"));
     }
@@ -193,15 +204,47 @@ pub fn board_spot((left, top, w, h): (i32, i32, i32, i32)) -> (i32, i32, u32, u3
     )
 }
 
-/// Tab held down while the game is the window in front (Tab in another window is not meant).
-fn tab_held_in_game() -> bool {
+/// Tab held down (only asked while the game is the window in front).
+fn tab_down() -> bool {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_TAB};
-    // SAFETY: plain Win32 calls without pointers kept
-    let down = unsafe { GetAsyncKeyState(i32::from(VK_TAB.0)) } as u16 & 0x8000 != 0;
-    down && front_is_game()
+    // SAFETY: plain Win32 call without pointers kept
+    unsafe { GetAsyncKeyState(i32::from(VK_TAB.0)) as u16 & 0x8000 != 0 }
 }
 
+/// Shows a window without taking the focus from the game (Tauri's show() may activate it), or
+/// hides it.
+pub(crate) fn show_quietly(w: &WebviewWindow, on: bool) {
+    use windows::Win32::{
+        Foundation::HWND,
+        UI::WindowsAndMessaging::{ShowWindow, SW_HIDE, SW_SHOWNOACTIVATE},
+    };
+    if let Ok(h) = w.hwnd() {
+        // SAFETY: the window handle of a live Tauri window
+        unsafe {
+            let _ = ShowWindow(HWND(h.0 as _), if on { SW_SHOWNOACTIVATE } else { SW_HIDE });
+        }
+    }
+}
+
+/// The window in front is the game's. Asked often (every 15 ms while a game runs), so the answer is
+/// kept for the window it was found for and looked up again only when another window comes to front.
 pub(crate) fn front_is_game() -> bool {
+    use std::sync::atomic::AtomicIsize;
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    static LAST: AtomicIsize = AtomicIsize::new(0);
+    static GAME: AtomicBool = AtomicBool::new(false);
+    // SAFETY: plain Win32 call
+    let hwnd = unsafe { GetForegroundWindow() }.0 as isize;
+    if hwnd != 0 && hwnd == LAST.load(SeqCst) {
+        return GAME.load(SeqCst);
+    }
+    let game = window_is_game();
+    LAST.store(hwnd, SeqCst);
+    GAME.store(game, SeqCst);
+    game
+}
+
+fn window_is_game() -> bool {
     use windows::core::PWSTR;
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{

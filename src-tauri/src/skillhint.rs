@@ -38,8 +38,10 @@ struct Ask {
 }
 
 async fn run() {
-    let (mut tries, mut tried_at) = (1u32, now_ms());
-    let mut win = open();
+    // the window is made only when there is something to show, and hidden in between: no
+    // see-through window lies over the game for nothing
+    let (mut tries, mut tried_at) = (0u32, 0i64);
+    let mut win: Option<WebviewWindow> = None;
     let mut ask = Ask { seq: None };
     let (mut scale, mut scale_at) = (hud_scale(), now_ms());
     let (mut next, mut asked_at): (Option<usize>, i64) = (None, 0);
@@ -47,26 +49,30 @@ async fn run() {
     let mut shown: Option<(usize, (i32, i32, u32, u32))> = None;
     let mut hidden = true;
     while game_on() && wanted() {
-        if win.is_none() && tries < 4 && now_ms() - tried_at > 5000 {
-            tries += 1;
-            tried_at = now_ms();
-            win = open();
+        // no order for this champion (no official games yet): nothing to ask the game for
+        if ask.seq.as_deref() == Some("") {
+            sleep(2000).await;
+            continue;
         }
+        let front = overlay::front_is_game();
         if now_ms() - scale_at > 5000 {
             scale_at = now_ms();
             scale = hud_scale();
         }
-        // the game's answer is quick (its own port); every 400 ms is enough for a level-up
-        if now_ms() - asked_at > 400 {
+        // the game is asked only while it is in front; every 600 ms is enough for a level-up
+        if front && now_ms() - asked_at > 600 {
             asked_at = now_ms();
             next = next_skill(&mut ask).await;
         }
-        let want = match (next, &win, overlay::front_is_game()) {
-            (Some(slot), Some(_), true) => {
-                overlay::game_rect().map(|r| (slot, hint_spot(r, scale)))
-            }
+        let want = match (next, front) {
+            (Some(slot), true) => overlay::game_rect().map(|r| (slot, hint_spot(r, scale))),
             _ => None,
         };
+        if want.is_some() && win.is_none() && tries < 3 && now_ms() - tried_at > 5000 {
+            tries += 1;
+            tried_at = now_ms();
+            win = open();
+        }
         match (want, &win) {
             (Some((slot, spot)), Some(w)) => {
                 if shown.map(|s| s.1) != Some(spot) {
@@ -79,17 +85,21 @@ async fn run() {
                         "skillhint",
                         json!({ "show": true, "slot": slot, "geo": hint_geo(scale) }),
                     );
+                    if hidden {
+                        overlay::show_quietly(w, true);
+                    }
                     shown = Some((slot, spot));
                     hidden = false;
                 }
             }
-            _ if !hidden => {
+            (_, Some(w)) if !hidden => {
                 let _ = app().emit_to(LABEL, "skillhint", json!({ "show": false }));
+                overlay::show_quietly(w, false);
                 hidden = true;
             }
             _ => {}
         }
-        sleep(100).await;
+        sleep(150).await;
     }
     if let Some(w) = app().get_webview_window(LABEL) {
         let _ = w.close();
@@ -228,7 +238,7 @@ fn open() -> Option<WebviewWindow> {
         .skip_taskbar(true)
         .resizable(false)
         .focused(false)
-        .visible(true);
+        .visible(false);
     if test_mode() {
         b = b.data_directory(data().join("webview"));
     }

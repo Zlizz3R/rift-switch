@@ -6,9 +6,11 @@
       v: '1.4.1',
       en: [
         "The window opens where it was last: same screen, same size, maximized or not. When that screen isn't there any more, it opens as usual.",
+        "Lighter in game: the Tab overlay and the skill hint are hidden when they show nothing, and they ask the game less often. Smoother on laptops.",
       ],
       de: [
         "Das Fenster öffnet sich, wo es zuletzt war: gleicher Bildschirm, gleiche Größe, maximiert oder nicht. Gibt es den Bildschirm nicht mehr, öffnet es sich wie gewohnt.",
+        "Leichter im Spiel: Tab-Overlay und Skill-Hinweis sind versteckt, solange sie nichts zeigen, und fragen das Spiel seltener ab. Flüssiger auf Laptops.",
       ],
     },
     {
