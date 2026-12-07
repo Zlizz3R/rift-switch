@@ -327,7 +327,7 @@ them onto the signed-in account; with the box ticked that happens by itself when
   An account's own sets stay; single accounts can be left out; each account's own list before the first change is
   kept and comes back with one click. A set taken out of the list goes off the accounts that got it from here
   (`item-sets.json`).
-- **Gold overlay** (Settings, on) – in a game, hold Tab: a small see-through box on the right edge of the screen, beside the scoreboard, shows the
+- **Gold overlay** (Settings, on) – in a game, hold Tab: in the middle of the scoreboard (one number per row, between the champions) it shows the
   gold difference of every lane pair and of the teams (blue: your side has more, red: theirs), from the value of the
   items – League gives out no enemy gold. Read from the game's own Live Client Data API on your PC; clicks go
   through the box and it never takes the focus. League must be in borderless or windowed mode (`overlay.rs`,

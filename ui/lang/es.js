@@ -1540,7 +1540,7 @@
     'help.builds': "## Qué muestra\nLo que dicen las partidas guardadas sobre tu campeón en tu línea: cada partida de los últimos 90 días en tu PC. Son valores del campeón, no del enfrentamiento.\n## Páginas de runas\nLas dos runas clave más jugadas, cada una con su página completa más jugada. «Importar al juego» pone la página en League como «RS: …», solo con tu clic. Se mantienen los fragmentos de tu página actual.\n## Botas y objetos\nDel inventario al final de la partida, mejor tasa de victoria primero. League no da el orden de compra.\n## Set de objetos\n«Crear como set de objetos» pone estos objetos en la cuenta conectada. Con la casilla marcada se hace solo al fijar un campeón.",
     'bd.incompleteT': "Elige primero una runa en cada fila (dos en el segundo árbol).",
     'set.tabOverlay': "Overlay de oro al mantener Tab",
-    'set.tabOverlayT': "En partida, mantener Tab muestra una pequeña caja en el borde derecho de la pantalla, junto al marcador: la diferencia de oro de cada pareja de calle y de los equipos, calculada a partir del valor de los objetos (League no da el oro rival). Azul: tu lado tiene más, rojo: el suyo. League debe estar en modo sin bordes o ventana.",
+    'set.tabOverlayT': "En partida, mantener Tab muestra la diferencia de oro en el centro del marcador: un número por fila (pareja de calle) y uno para los equipos, calculado a partir del valor de los objetos (League no da el oro rival). Azul: tu lado tiene más, rojo: el suyo. League debe estar en modo sin bordes o ventana.",
     'bd.subRiot': "{n} partidas clasificatorias de los servidores de Riot (Esmeralda o más) en {lane}, parche {patches}. Valores del campeón, no del enfrentamiento.",
     'bd.start': "Inicio",
     'bd.order': "Orden de objetos",

@@ -1539,7 +1539,7 @@
     'help.builds': "## O que mostra\nO que as partidas salvas dizem sobre seu campeão na sua rota: cada partida dos últimos 90 dias no seu PC. São valores do campeão, não do confronto.\n## Páginas de runas\nAs duas runas-chave mais jogadas, cada uma com sua página completa mais jogada. \"Importar no jogo\" coloca a página no League como \"RS: …\", só com seu clique. Os fragmentos da sua página atual continuam.\n## Botas e itens\nDo inventário no fim da partida, melhor taxa de vitória primeiro. O League não fornece a ordem de compra.\n## Conjunto de itens\n\"Criar como conjunto de itens\" coloca esses itens na conta conectada. Com a caixa marcada, isso acontece sozinho ao travar um campeão.",
     'bd.incompleteT': "Escolha primeiro uma runa em cada linha (duas na segunda árvore).",
     'set.tabOverlay': "Overlay de ouro ao segurar Tab",
-    'set.tabOverlayT': "Na partida, segurar Tab mostra uma pequena caixa na borda direita da tela, ao lado do placar: a diferença de ouro de cada par de rotas e das equipes, calculada pelo valor dos itens (o League não informa o ouro inimigo). Azul: seu lado tem mais, vermelho: o deles. O League precisa estar em modo sem bordas ou janela.",
+    'set.tabOverlayT': "Na partida, segurar Tab mostra a diferença de ouro no meio do placar: um número por linha (par de rota) e um para as equipes, calculado pelo valor dos itens (o League não informa o ouro inimigo). Azul: seu lado tem mais, vermelho: o deles. O League precisa estar em modo sem bordas ou janela.",
     'bd.subRiot': "{n} partidas ranqueadas dos servidores da Riot (Esmeralda ou mais) em {lane}, patch {patches}. Valores do campeão, não do confronto.",
     'bd.start': "Início",
     'bd.order': "Ordem dos itens",

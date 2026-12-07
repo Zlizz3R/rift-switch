@@ -1,15 +1,20 @@
-// The Tab overlay (overlay.rs): the gold difference of each lane pair and of the teams, from the
-// value of the items. Blue with the arrow to the left: your side has more; red to the right: theirs.
-const ICON = id => `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/${id}.png`;
+// The Tab overlay (overlay.rs): down the middle of League's scoreboard, the gold difference of each row
+// (lane pair, your team is the left column) and of the teams on its upper edge – from the value of the items.
+// A small diamond on the line between the teams points to the side with more (blue left: yours, red
+// right: theirs), the number sits right under it.
 const box = document.getElementById('box');
-function gd(diff) {
+// in game heights (overlay.rs board_spot): the strip starts 0.18 down and is 0.48 tall; the frame's
+// upper edge is at 0.216, the rows' centres are 0.318 + 0.0696 each (measured on screenshots)
+const TOP = 0.18, TALL = 0.48, EDGE = 0.216, ROW0 = 0.318, ROW = 0.0696;
+const at = u => ((u - TOP) / TALL * 100).toFixed(2) + '%';
+function gd(diff, mid, tot) {
   const cls = diff > 0 ? 'up' : diff < 0 ? 'down' : 'even';
-  const arr = diff > 0 ? '◀' : diff < 0 ? '▶' : '';
-  return `<span class="gd ${cls}">${diff > 0 ? `<span class="arr">${arr}</span>` : ''}${Math.abs(diff).toLocaleString()}${diff < 0 ? `<span class="arr">${arr}</span>` : ''}</span>`;
+  const arr = diff > 0 ? '◀' : diff < 0 ? '▶' : '•';
+  return `<div class="dm ${cls}${tot ? ' tot' : ''}" style="top:${at(mid - 0.008)}"><b>${arr}</b></div>` +
+    `<div class="nb ${cls}${tot ? ' tot' : ''}" style="top:${at(mid + 0.021)}">${Math.abs(diff)}</div>`;
 }
-const pic = id => (id ? `<img src="${ICON(id)}" alt="">` : '<i></i>');
 function render(d) {
-  box.innerHTML = `<div class="tot">${gd(d.total || 0)}</div>${(d.rows || []).map(r => `<div class="row">${pic(r.me)}${gd(r.diff)}${pic(r.foe)}</div>`).join('')}`;
+  box.innerHTML = (d.rows || []).slice(0, 5).map((r, i) => gd(r.diff, ROW0 + i * ROW)).join('') + gd(d.total || 0, EDGE + 0.008, true);
 }
 window.__TAURI__.event.listen('overlay', e => {
   const p = e.payload || {};

@@ -4,16 +4,24 @@
 <meta charset="utf-8">
 <title>Rift Switch overlay</title>
 <style>
-  /* see-through: only the box shows, and only while Tab is held (overlay.js) */
-  html, body { margin: 0; background: transparent; overflow: hidden; font-family: "Segoe UI", system-ui, sans-serif; user-select: none; }
-  #box { display: none; margin: 0 0 0 auto; width: 280px; padding: 8px 10px; border-radius: 12px; background: rgba(10, 14, 22, .78); border: 1px solid rgba(200, 170, 110, .35); }
+  /* see-through: only the numbers show, and only while Tab is held (overlay.js). The window is the strip
+     down the middle of League's scoreboard (overlay.rs board_spot); overlay.js places a diamond and a
+     number on each row; vh = the strip's height, 0.48 game heights */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Segoe UI", system-ui, sans-serif; user-select: none; }
+  #box { display: none; position: relative; height: 100%; }
   #box.on { display: block; }
-  .tot { display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 18px; font-weight: 700; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,.08); }
-  .row { display: grid; grid-template-columns: 30px 1fr 30px; align-items: center; gap: 8px; padding: 3px 0; }
-  .row img, .row i { width: 30px; height: 30px; border-radius: 50%; display: block; background: #1b2230; }
-  .gd { display: flex; justify-content: center; align-items: center; gap: 5px; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  /* the diamond: 0.026 game heights (5.4 % of the strip), on the line between the teams */
+  .dm { position: absolute; left: 50%; width: 5.4vh; height: 5.4vh; transform: translate(-50%, -50%) rotate(45deg);
+    background: linear-gradient(135deg, #1b2a3a, #0a121c); border: max(1px, .35vh) solid #b89a5e; box-sizing: border-box;
+    box-shadow: 0 0 .6vh rgba(0, 0, 0, .8); display: flex; align-items: center; justify-content: center; }
+  .dm b { transform: rotate(-45deg); font-size: 2.8vh; line-height: 1; }
+  .dm.tot { width: 6.2vh; height: 6.2vh; }
+  .nb { position: absolute; left: 50%; transform: translate(-50%, -50%); font-size: 3.6vh; font-weight: 700; line-height: 1;
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+    text-shadow: 0 0 .3vh #000, 0 0 .3vh #000, .15vh .15vh 0 #000, -.15vh -.15vh 0 #000; }
+  .nb.tot { font-size: 4vh; }
   .up { color: #4aa3ff; } .down { color: #ff5d5d; } .even { color: #9aa3b2; }
-  .arr { font-size: 11px; }
+  .dm.up { border-color: #3d7fc4; } .dm.down { border-color: #c44a4a; }
 </style>
 </head>
 <body>

@@ -1,17 +1,28 @@
-//! The Tab overlay (setting "tabOverlay"): while Tab is held in the game, a small see-through window
-//! at the top of the screen shows the gold difference of every lane pair and of the teams. League
+//! The Tab overlay (setting "tabOverlay"): while Tab is held in the game, a see-through strip down the
+//! middle of League's scoreboard (between the two teams) shows the gold difference of every row (lane
+//! pair) and, on the board's upper edge, of the teams. League
 //! hands out no gold of the enemies, so it is the value of the items each player has – the items the
 //! scoreboard shows anyway (Blitz counts the same way). Only the game's own Live Client Data API
 //! (port 2999) is read; nothing is sent to the game. The window lets clicks through, never takes the
 //! focus and is there only while a game runs (the window may only cover a game in borderless or
 //! windowed mode – League's full screen hides it).
+//!
+//! Where the scoreboard is: measured on screenshots (5120×1440, HUD scale 0 and 100 – the scoreboard
+//! doesn't follow the HUD scale). It is centred and grows with the game window's height (with the
+//! width on screens narrower than 16:9), so the strip follows the game window's client area.
 use super::*;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
 const LABEL: &str = "overlay";
-const W: f64 = 300.0;
+const W: f64 = 120.0;
 const H: f64 = 250.0;
+/// The scoreboard in units of the game's height (`board_unit`), from the top: the strip is centred on
+/// the line between the teams, spans the frame's upper edge (the teams' total) and the five rows;
+/// overlay.html places the numbers on the rows inside it.
+const STRIP_W: f64 = 0.16;
+const STRIP_TOP: f64 = 0.18;
+const STRIP_H: f64 = 0.48;
 const POSITIONS: [&str; 5] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
 
 fn wanted() -> bool {
@@ -32,6 +43,7 @@ async fn run() {
     let (mut tries, mut tried_at) = (1u32, now_ms());
     let mut win = open();
     let (mut shown, mut fetched, mut data) = (false, 0i64, Value::Null);
+    let mut placed: Option<(i32, i32, u32, u32)> = None;
     while game_on() && wanted() {
         if win.is_none() && tries < 4 && now_ms() - tried_at > 5000 {
             tries += 1;
@@ -43,6 +55,15 @@ async fn run() {
                 fetched = now_ms();
                 if let Some(d) = read_game(&prices, &names).await {
                     data = d;
+                }
+            }
+            // the strip goes where the scoreboard is (again when the game window moved or changed size)
+            if let (Some(w), Some(r)) = (&win, game_rect()) {
+                let spot = board_spot(r);
+                if placed != Some(spot) {
+                    let _ = w.set_position(tauri::PhysicalPosition::new(spot.0, spot.1));
+                    let _ = w.set_size(tauri::PhysicalSize::new(spot.2, spot.3));
+                    placed = Some(spot);
                 }
             }
             if !data.is_null() {
@@ -61,8 +82,8 @@ async fn run() {
     RUNNING.store(false, SeqCst);
 }
 
-/// The window: on the right edge of the main screen, at the height of the scoreboard (beside it, it
-/// covers nothing of it), see-through, clicks go through, no focus.
+/// The window: see-through, clicks go through, no focus; moved onto the scoreboard's middle when
+/// Tab is first held (`board_spot`). Until then on the right of the main screen.
 fn open() -> Option<WebviewWindow> {
     if let Some(w) = app().get_webview_window(LABEL) {
         return Some(w);
@@ -105,6 +126,44 @@ fn open() -> Option<WebviewWindow> {
         .ok()?;
     let _ = w.set_ignore_cursor_events(true);
     Some(w)
+}
+
+/// The game window's client area on the screen in physical pixels: (left, top, width, height) – the
+/// window in front while Tab is held is the game's.
+fn game_rect() -> Option<(i32, i32, i32, i32)> {
+    use windows::Win32::Foundation::{POINT, RECT};
+    use windows::Win32::Graphics::Gdi::ClientToScreen;
+    use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, GetForegroundWindow};
+    // SAFETY: plain Win32 calls with stack values
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        let mut r = RECT::default();
+        GetClientRect(hwnd, &mut r).ok()?;
+        let mut p = POINT { x: 0, y: 0 };
+        if !ClientToScreen(hwnd, &mut p).as_bool() {
+            return None;
+        }
+        let (w, h) = (r.right - r.left, r.bottom - r.top);
+        (w > 200 && h > 200).then_some((p.x, p.y, w, h))
+    }
+}
+
+/// League's interface unit: the height, or less on screens narrower than 16:9.
+fn board_unit(w: i32, h: i32) -> f64 {
+    f64::from(h).min(f64::from(w) * 9.0 / 16.0)
+}
+
+/// The strip down the scoreboard's middle for a game client area: (x, y, width, height), physical
+/// pixels.
+pub fn board_spot((left, top, w, h): (i32, i32, i32, i32)) -> (i32, i32, u32, u32) {
+    let u = board_unit(w, h);
+    let cx = f64::from(left) + f64::from(w) / 2.0;
+    (
+        (cx - STRIP_W * u / 2.0).round() as i32,
+        (f64::from(top) + STRIP_TOP * u).round() as i32,
+        (STRIP_W * u).round().max(1.0) as u32,
+        (STRIP_H * u).round().max(1.0) as u32,
+    )
 }
 
 /// Tab held down while the game is the window in front (Tab in another window is not meant).
@@ -238,6 +297,16 @@ pub fn lane_gold(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_strip_sits_on_the_middle_of_the_scoreboard() {
+        // 5120×1440 (the screenshots): centred on the line between the teams
+        assert_eq!(board_spot((0, 0, 5120, 1440)), (2445, 259, 230, 691));
+        // 1920×1080 on a second screen to the right
+        assert_eq!(board_spot((1920, 0, 1920, 1080)), (2794, 194, 173, 518));
+        // narrower than 16:9 (1920×1200): the width decides
+        assert_eq!(board_spot((0, 0, 1920, 1200)).3, 518);
+    }
 
     #[test]
     fn lane_pairs_by_position_with_the_item_values() {
