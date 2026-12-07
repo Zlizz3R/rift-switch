@@ -200,8 +200,23 @@ pub(crate) fn keep_geo() {
         .and_then(|v| geo_from(&v));
     let g = if max {
         match old {
-            Some(o) => Geo { max: true, ..o },
-            None => return,
+            // still on that screen: the size from before stays
+            Some(o) if same_screen(&w, &o) => Geo { max: true, ..o },
+            // maximized from the start or on another screen now: a normal size on this screen
+            _ => {
+                let Ok(Some(m)) = w.current_monitor() else {
+                    return;
+                };
+                let (p, s, f) = (m.position(), m.size(), m.scale_factor());
+                let (gw, gh) = ((1040.0 * f) as u32, (640.0 * f) as u32);
+                Geo {
+                    x: p.x + (s.width.saturating_sub(gw) / 2) as i32,
+                    y: p.y + (s.height.saturating_sub(gh) / 2) as i32,
+                    w: gw.min(s.width),
+                    h: gh.min(s.height),
+                    max: true,
+                }
+            }
         }
     } else {
         let (Ok(p), Ok(s)) = (w.outer_position(), w.inner_size()) else {
@@ -221,6 +236,22 @@ pub(crate) fn keep_geo() {
     let text = json!({ "x": g.x, "y": g.y, "w": g.w, "h": g.h, "max": g.max }).to_string();
     if let Err(e) = store::write_atomic(&geo_file(), text.as_bytes()) {
         log_error("window", &e.to_string());
+    }
+}
+
+/// The kept place lies on the screen the window is on now.
+fn same_screen(w: &WebviewWindow, g: &Geo) -> bool {
+    match w.current_monitor() {
+        Ok(Some(m)) => on_a_screen(
+            g,
+            &[(
+                m.position().x,
+                m.position().y,
+                m.size().width,
+                m.size().height,
+            )],
+        ),
+        _ => true,
     }
 }
 

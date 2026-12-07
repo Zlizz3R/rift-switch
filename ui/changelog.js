@@ -5,12 +5,12 @@
     {
       v: '1.4.1',
       en: [
-        "The window opens where it was last: same screen, same size, maximized or not. When that screen isn't there any more, it opens as usual.",
-        "Lighter in game: the Tab overlay and the skill hint are hidden when they show nothing, and they ask the game less often. Smoother on laptops.",
+        "The window opens where it was last: same screen, same size, maximized or not. When that screen isn't there any more, it opens as usual. Maximized windows are kept too.",
+        "Lighter in game: the skill hint is hidden when it shows nothing, and both it and the Tab overlay ask the game less often. Smoother on laptops.",
       ],
       de: [
-        "Das Fenster öffnet sich, wo es zuletzt war: gleicher Bildschirm, gleiche Größe, maximiert oder nicht. Gibt es den Bildschirm nicht mehr, öffnet es sich wie gewohnt.",
-        "Leichter im Spiel: Tab-Overlay und Skill-Hinweis sind versteckt, solange sie nichts zeigen, und fragen das Spiel seltener ab. Flüssiger auf Laptops.",
+        "Das Fenster öffnet sich, wo es zuletzt war: gleicher Bildschirm, gleiche Größe, maximiert oder nicht. Gibt es den Bildschirm nicht mehr, öffnet es sich wie gewohnt. Auch maximiert wird gemerkt.",
+        "Leichter im Spiel: Der Skill-Hinweis ist versteckt, solange er nichts zeigt, und er wie das Tab-Overlay fragen das Spiel seltener ab. Flüssiger auf Laptops.",
       ],
     },
     {

@@ -54,8 +54,7 @@ async fn run() {
     let mut asking = false;
     // instant on Tab: the numbers are fetched ahead (every 3 s while the game is in front, every
     // second while shown) and the strip is placed ahead; the key is looked at every 15 ms. The window
-    // is hidden while Tab is up: no see-through window lies over the game and costs it frames
-    let mut hidden = false;
+    // stays open (empty) while Tab is up: hidden, it would have to be drawn anew on Tab, which is late
     while game_on() && wanted() {
         if win.is_none() && tries < 4 && now_ms() - tried_at > 5000 {
             tries += 1;
@@ -82,13 +81,6 @@ async fn run() {
         } else if !held && shown {
             let _ = app().emit_to(LABEL, "overlay", json!({ "show": false }));
             shown = false;
-        }
-        if let (Some(w), true, true) = (&win, shown, hidden) {
-            show_quietly(w, true);
-            hidden = false;
-        } else if let (Some(w), false, false) = (&win, shown, hidden) {
-            show_quietly(w, false);
-            hidden = true;
         }
         // the game is asked only while it is in front (its answers cost it time too)
         if !asking && front && now_ms() - fetched > if held { 1000 } else { 3000 } {
@@ -154,7 +146,7 @@ fn open() -> Option<WebviewWindow> {
         .skip_taskbar(true)
         .resizable(false)
         .focused(false)
-        .visible(false);
+        .visible(true);
     if test_mode() {
         b = b.data_directory(data().join("webview"));
     }
