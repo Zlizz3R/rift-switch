@@ -76,11 +76,24 @@ pub(crate) fn create_window() {
     if shot {
         b = b.position(-4000.0, 0.0);
     }
+    // where it was last (screen, size, maximized): built hidden, put there, then shown
+    let geo = if shot { None } else { saved_geo() };
+    if geo.is_some() {
+        b = b.visible(false);
+    }
     match b.build() {
         Ok(w) => {
             if shot {
                 let _ = w.show();
                 run_shot(w);
+            } else if let Some(g) = geo {
+                let _ = w.set_size(tauri::PhysicalSize::new(g.w, g.h));
+                let _ = w.set_position(tauri::PhysicalPosition::new(g.x, g.y));
+                if g.max {
+                    let _ = w.maximize();
+                }
+                let _ = w.show();
+                let _ = w.set_focus();
             }
         }
         Err(e) => log_error("window", &e.to_string()),
@@ -91,7 +104,128 @@ pub(crate) fn create_window() {
         KICK.notify_one();
     });
 }
+// ---------- where the window was ----------
+
+/// The window's place on the desktop in physical pixels (outer position, inner size) and whether it
+/// was maximized – kept in window.json, so it opens again where it was, on the same screen.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Geo {
+    pub x: i32,
+    pub y: i32,
+    pub w: u32,
+    pub h: u32,
+    pub max: bool,
+}
+
+fn geo_file() -> std::path::PathBuf {
+    data().join("window.json")
+}
+
+pub(crate) fn geo_from(v: &Value) -> Option<Geo> {
+    let i = |k: &str| v[k].as_i64().and_then(|x| i32::try_from(x).ok());
+    let u = |k: &str| {
+        v[k].as_u64()
+            .and_then(|x| u32::try_from(x).ok())
+            .filter(|x| *x >= 200)
+    };
+    Some(Geo {
+        x: i("x")?,
+        y: i("y")?,
+        w: u("w")?,
+        h: u("h")?,
+        max: v["max"].as_bool().unwrap_or(false),
+    })
+}
+
+/// The kept place, when a screen still shows its top part (a screen unplugged since: none – the
+/// window opens as usual).
+fn saved_geo() -> Option<Geo> {
+    let text = std::fs::read_to_string(geo_file()).ok()?;
+    let g = geo_from(&serde_json::from_str(&text).ok()?)?;
+    let screens: Vec<(i32, i32, u32, u32)> = app()
+        .available_monitors()
+        .ok()?
+        .iter()
+        .map(|m| {
+            (
+                m.position().x,
+                m.position().y,
+                m.size().width,
+                m.size().height,
+            )
+        })
+        .collect();
+    on_a_screen(&g, &screens).then_some(g)
+}
+
+/// A point of the title bar (120 px in, 16 down) lies on one of the screens.
+pub(crate) fn on_a_screen(g: &Geo, screens: &[(i32, i32, u32, u32)]) -> bool {
+    let (px, py) = (g.x + 120.min(g.w as i32 / 2), g.y + 16);
+    screens.iter().any(|&(x, y, w, h)| {
+        px >= x
+            && py >= y
+            && i64::from(px) < i64::from(x) + i64::from(w)
+            && i64::from(py) < i64::from(y) + i64::from(h)
+    })
+}
+
+static GEO_PENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The window moved or changed size: kept half a second later (a drag sends many of these).
+pub(crate) fn geo_changed() {
+    if GEO_PENDING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    tauri::async_runtime::spawn(async {
+        sleep(500).await;
+        GEO_PENDING.store(false, std::sync::atomic::Ordering::SeqCst);
+        keep_geo();
+    });
+}
+
+/// Keeps where the window is now. Minimized: nothing; maximized: the size it had before stays,
+/// with "max".
+pub(crate) fn keep_geo() {
+    if shot_mode() {
+        return;
+    }
+    let Some(w) = window() else { return };
+    if w.is_minimized().unwrap_or(false) || !w.is_visible().unwrap_or(false) {
+        return;
+    }
+    let max = w.is_maximized().unwrap_or(false);
+    let old = std::fs::read_to_string(geo_file())
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .and_then(|v| geo_from(&v));
+    let g = if max {
+        match old {
+            Some(o) => Geo { max: true, ..o },
+            None => return,
+        }
+    } else {
+        let (Ok(p), Ok(s)) = (w.outer_position(), w.inner_size()) else {
+            return;
+        };
+        Geo {
+            x: p.x,
+            y: p.y,
+            w: s.width,
+            h: s.height,
+            max: false,
+        }
+    };
+    if old == Some(g) {
+        return;
+    }
+    let text = json!({ "x": g.x, "y": g.y, "w": g.w, "h": g.h, "max": g.max }).to_string();
+    if let Err(e) = store::write_atomic(&geo_file(), text.as_bytes()) {
+        log_error("window", &e.to_string());
+    }
+}
+
 pub(crate) fn to_tray() {
+    keep_geo();
     // closed from inside its own call: a moment later
     tauri::async_runtime::spawn(async {
         sleep(30).await;
@@ -105,6 +239,7 @@ pub(crate) fn to_tray() {
     });
 }
 pub(crate) fn quit() {
+    keep_geo();
     clear_copied(None);
     with(|c| c.quitting = true);
     app().exit(0);
@@ -493,5 +628,45 @@ pub(crate) async fn accept_loop() {
         if matches!(phase.as_deref(), Some("Matchmaking" | "ReadyCheck")) {
             try_accept().await;
         }
+    }
+}
+
+#[cfg(test)]
+mod geo_tests {
+    use super::*;
+
+    #[test]
+    fn the_window_opens_where_it_was_while_that_screen_is_there() {
+        let g =
+            geo_from(&json!({ "x": 2600, "y": 100, "w": 1200, "h": 800, "max": true })).unwrap();
+        assert_eq!(
+            g,
+            Geo {
+                x: 2600,
+                y: 100,
+                w: 1200,
+                h: 800,
+                max: true
+            }
+        );
+        // too small or broken: not used
+        assert!(geo_from(&json!({ "x": 0, "y": 0, "w": 50, "h": 800 })).is_none());
+        assert!(geo_from(&json!({ "x": "a" })).is_none());
+        // a second screen right of the first: there; that screen unplugged: not
+        let two = [(0, 0, 2560, 1440), (2560, 0, 1920, 1080)];
+        assert!(on_a_screen(&g, &two));
+        assert!(!on_a_screen(&g, &two[..1]));
+        // a screen left of the main one (negative x)
+        let left = Geo {
+            x: -1900,
+            y: 50,
+            w: 1000,
+            h: 700,
+            max: false,
+        };
+        assert!(on_a_screen(
+            &left,
+            &[(-1920, 0, 1920, 1080), (0, 0, 2560, 1440)]
+        ));
     }
 }

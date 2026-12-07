@@ -3,6 +3,15 @@
 (function (root) {
   const CHANGELOG = [
     {
+      v: '1.4.1',
+      en: [
+        "The window opens where it was last: same screen, same size, maximized or not. When that screen isn't there any more, it opens as usual.",
+      ],
+      de: [
+        "Das Fenster öffnet sich, wo es zuletzt war: gleicher Bildschirm, gleiche Größe, maximiert oder nicht. Gibt es den Bildschirm nicht mehr, öffnet es sich wie gewohnt.",
+      ],
+    },
+    {
       v: '1.4.0',
       en: [
         "Builds from Riot's official API: ranked games (Emerald and up) are counted every 6 hours by Rift Switch's own job on GitHub, and every Rift Switch downloads the counts – so every champion shows at once in champ select, with the starts, every item in buying order (item 1, boots, item 2 … item 5, six for marksmen; up to 8 choices each), the skill order and whole rune pages with shards. The item set follows the same order. The API key stays in that job. Where a champion has too few games there, your stored games answer as before.",

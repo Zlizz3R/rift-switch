@@ -637,6 +637,14 @@ fn main() {
                     quit();
                 }
             }
+            // where the window is: kept for the next time it opens
+            if matches!(
+                ev,
+                tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_)
+            ) && w.label() == "main"
+            {
+                crate::tray::geo_changed();
+            }
         })
         .build(tauri::generate_context!())
         .expect("error while building Rift Switch");
