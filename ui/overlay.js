@@ -7,15 +7,25 @@ const box = document.getElementById('box');
 // score is at 0.249, the rows' centres are 0.318 + 0.0696 each (measured on screenshots)
 const TOP = 0.18, TALL = 0.48, KILLS = 0.249, ROW0 = 0.318, ROW = 0.0696;
 const at = u => ((u - TOP) / TALL * 100).toFixed(2) + '%';
+// built as elements with .style set from here: the app's CSP drops style="" attributes in HTML (Tauri
+// hashes the inline <style>, so 'unsafe-inline' no longer counts)
+function el(cls, top, html) {
+  const x = document.createElement('div');
+  x.className = cls;
+  x.style.top = top;
+  x.innerHTML = html;
+  return x;
+}
 function gd(diff, mid, tot) {
-  const cls = diff > 0 ? 'up' : diff < 0 ? 'down' : 'even';
+  const cls = (diff > 0 ? 'up' : diff < 0 ? 'down' : 'even') + (tot ? ' tot' : '');
   const arr = diff > 0 ? '◀' : diff < 0 ? '▶' : '•';
   // the teams' total: the diamond between the kill counts, the number on the header's lower line
-  return `<div class="dm ${cls}${tot ? ' tot' : ''}" style="top:${at(tot ? mid + 0.009 : mid - 0.008)}"><b>${arr}</b></div>` +
-    `<div class="nb ${cls}${tot ? ' tot' : ''}" style="top:${at(mid + (tot ? 0.033 : 0.021))}">${Math.abs(diff)}</div>`;
+  return [el('dm ' + cls, at(tot ? mid + 0.009 : mid - 0.008), `<b>${arr}</b>`),
+    el('nb ' + cls, at(mid + (tot ? 0.033 : 0.021)), String(Math.abs(Math.round(diff))))];
 }
 function render(d) {
-  box.innerHTML = (d.rows || []).slice(0, 5).map((r, i) => gd(r.diff, ROW0 + i * ROW)).join('') + gd(d.total || 0, KILLS, true);
+  const parts = (d.rows || []).slice(0, 5).flatMap((r, i) => gd(r.diff, ROW0 + i * ROW));
+  box.replaceChildren(...parts, ...gd(d.total || 0, KILLS, true));
 }
 window.__TAURI__.event.listen('overlay', e => {
   const p = e.payload || {};
