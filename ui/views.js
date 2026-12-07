@@ -712,15 +712,14 @@ const CS_ROLE = { top: 'top', jungle: 'jungle', middle: 'mid', bottom: 'bot', ut
 const csLane = () => { const cs = typeof liveData !== 'undefined' && liveData && liveData.champSelect; return (cs && CS_LANE[cs.myPosition]) || null; };
 const lane = () => csLane() || (S.settings && S.settings.laneChosen && S.settings.lane) || mainLane() || 'top';
 // my pool against the chosen enemy, best first. mu: every stored game where the two met on this lane
-// (any players); vs: your own games with that champion against him; on: your own games with that
-// champion on this lane. The order: the matchup's win rate pulled towards 50 % while it has few
+// (any players); on: your own games with that champion on this lane (only for the order). The order: the matchup's win rate pulled towards 50 % while it has few
 // games (5 games count like 5 more at 50 %), else your own win rate on that champion – unknown last.
 const laneRole = () => (lane() === 'adc' ? 'bot' : lane());
 const muOf = (role, a, b) => {
   const m = ((laneDb.mu || {})[role] || {})[a < b ? `${a}-${b}` : `${b}-${a}`];
   return m && m[0] ? { n: m[0], w: a < b ? m[1] : m[0] - m[1] } : null;
 };
-// the own games on a lane: [{ champ, vs (the lane opponent's champion or 0), win }], once per set of games
+// the own games on a lane: [{ champ, win }], once per set of games
 const ownLane = { games: null, role: '', rows: [] };
 function ownLaneRows(role) {
   const games = typeof scv !== 'undefined' ? scv.own : null;
@@ -728,7 +727,7 @@ function ownLaneRows(role) {
   if (ownLane.games !== games || ownLane.role !== role) {
     const own = (S.accounts || []).map(a => a.puuid).filter(Boolean);
     ownLane.rows = Stats.byParticipation(games, own).filter(x => Stats.role(x.g, x.p) === role)
-      .map(x => { const o = Stats.laneOpponent(x.g, x.p); return { champ: x.p.champ, vs: o ? o.champ : 0, win: !!x.p.win }; });
+      .map(x => ({ champ: x.p.champ, win: !!x.p.win }));
     ownLane.games = games; ownLane.role = role;
   }
   return ownLane.rows;
@@ -740,9 +739,8 @@ function bestPicks() {
   const rec = list => (list.length ? { n: list.length, w: list.filter(x => x.win).length } : null);
   return pool().filter(id => id !== helper.enemy).map(id => {
     const mu = muOf(role, id, helper.enemy);
-    const vs = rec(rows.filter(x => x.champ === id && x.vs === helper.enemy));
     const on = rec(rows.filter(x => x.champ === id));
-    return { id, mu, vs, on, score: helperRate(mu), alt: helperRate(on, 10) };
+    return { id, mu, on, score: helperRate(mu), alt: helperRate(on, 10) };
   }).sort((x, y) => (y.score ?? -1) - (x.score ?? -1) || (y.alt ?? -1) - (x.alt ?? -1));
 }
 // counterstats.net's page of a champion ("Dr. Mundo" → dr-mundo) – a link

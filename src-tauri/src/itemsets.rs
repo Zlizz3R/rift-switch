@@ -251,8 +251,7 @@ pub(crate) async fn on_sign_in(id: String) {
 
 // ---------- item sets from the stored games ----------
 
-/// The uid of a champion's set from the stored games.
-/// One set for every champion and map: the next champion overwrites it
+/// The uid of the stats set: one set for every champion and map, the next champion overwrites it
 const STATS_UID: &str = "RS_STATS";
 /// Rift Switch's stats set, also the ones older versions made per champion ("RS_STATS_<id>")
 fn is_stats(u: &str) -> bool {

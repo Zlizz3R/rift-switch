@@ -101,7 +101,7 @@ async function main() {
       for (const id of list || []) {
         if (state.seen[id] || n >= perPf || Date.now() > until) continue;
         const m = await riot(region, `/lol/match/v5/matches/${id}`);
-        if (!m || m.info.queueId !== 420) { state.seen[id] = now; continue; }
+        if (!m || !m.info || m.info.queueId !== 420) { state.seen[id] = now; continue; }
         const tl = await riot(region, `/lol/match/v5/matches/${id}/timeline`);
         state.seen[id] = now;
         if (!tl) continue;

@@ -39,13 +39,16 @@ pub(crate) fn on_phase(p: &str) {
 }
 
 async fn run() {
-    let prices = item_prices().await;
-    let names = champ_ids().await;
+    let prices = std::sync::Arc::new(item_prices().await);
     // a window that can't be made is tried again a few times, 5 s apart – never in a loop
     let (mut tries, mut tried_at) = (1u32, now_ms());
     let mut win = open();
     let (mut shown, mut fetched, mut data) = (false, 0i64, Value::Null);
     let (mut placed, mut placed_at): (Option<(i32, i32, u32, u32)>, i64) = (None, 0);
+    // the numbers are read by a task of their own: the key is never kept waiting for the game's
+    // answer (up to 2 × 800 ms when it is slow)
+    let (tx, rx) = std::sync::mpsc::channel::<Option<Value>>();
+    let mut asking = false;
     // instant on Tab: the numbers are fetched ahead (every 2 s, every second while shown) and the
     // strip is placed ahead while the game is in front; the key is looked at every 15 ms
     while game_on() && wanted() {
@@ -74,9 +77,17 @@ async fn run() {
             let _ = app().emit_to(LABEL, "overlay", json!({ "show": false }));
             shown = false;
         }
-        if now_ms() - fetched > if held { 1000 } else { 2000 } {
+        if !asking && now_ms() - fetched > if held { 1000 } else { 2000 } {
             fetched = now_ms();
-            if let Some(d) = read_game(&prices, &names).await {
+            asking = true;
+            let (tx, prices) = (tx.clone(), prices.clone());
+            tauri::async_runtime::spawn(async move {
+                let _ = tx.send(read_game(&prices).await);
+            });
+        }
+        if let Ok(got) = rx.try_recv() {
+            asking = false;
+            if let Some(d) = got {
                 let new = d != data;
                 data = d;
                 // shown: the new numbers at once (held with no numbers yet: they show now)
@@ -94,8 +105,9 @@ async fn run() {
     RUNNING.store(false, SeqCst);
 }
 
-/// The window: see-through, clicks go through, no focus; moved onto the scoreboard's middle when
-/// Tab is first held (`board_spot`). Until then on the right of the main screen.
+/// The window: see-through, clicks go through, no focus; moved onto the scoreboard's middle
+/// (`board_spot`) as soon as the game is the window in front. Until then on the right of the main
+/// screen.
 fn open() -> Option<WebviewWindow> {
     if let Some(w) = app().get_webview_window(LABEL) {
         return Some(w);
@@ -140,8 +152,8 @@ fn open() -> Option<WebviewWindow> {
     Some(w)
 }
 
-/// The game window's client area on the screen in physical pixels: (left, top, width, height) – the
-/// window in front while Tab is held is the game's.
+/// The client area of the window in front on the screen in physical pixels: (left, top, width,
+/// height) – only used while that is the game (`front_is_game`).
 fn game_rect() -> Option<(i32, i32, i32, i32)> {
     use windows::Win32::Foundation::{POINT, RECT};
     use windows::Win32::Graphics::Gdi::ClientToScreen;
@@ -227,31 +239,15 @@ async fn item_prices() -> HashMap<i64, i64> {
         .collect()
 }
 
-/// Champion alias ("MonkeyKing") -> id.
-async fn champ_ids() -> HashMap<String, i64> {
-    live::champions(data())
-        .await
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|c| Some((c["alias"].as_str()?.to_lowercase(), c["id"].as_i64()?)))
-        .collect()
-}
-
-async fn read_game(prices: &HashMap<i64, i64>, names: &HashMap<String, i64>) -> Option<Value> {
+async fn read_game(prices: &HashMap<i64, i64>) -> Option<Value> {
     let players = riot::live_client("/liveclientdata/playerlist").await?;
     let me = riot::live_client("/liveclientdata/activeplayername").await?;
-    lane_gold(&players, me.as_str()?, prices, names)
+    lane_gold(&players, me.as_str()?, prices)
 }
 
 /// The lane pairs of the own team against the other: by position (draft and ranked), else in the
-/// game's order. {total, rows: [{me, foe, diff}]} – diff > 0: the own side has more.
-pub fn lane_gold(
-    players: &Value,
-    me: &str,
-    prices: &HashMap<i64, i64>,
-    names: &HashMap<String, i64>,
-) -> Option<Value> {
+/// game's order. {total, rows: [{diff}]} – diff > 0: the own side has more.
+pub fn lane_gold(players: &Value, me: &str, prices: &HashMap<i64, i64>) -> Option<Value> {
     let list = players.as_array()?;
     fn id_of(p: &Value) -> &str {
         p["riotId"]
@@ -273,11 +269,6 @@ pub fn lane_gold(
                     * i["count"].as_i64().unwrap_or(1).max(1)
             })
             .sum()
-    };
-    let champ = |p: &Value| -> i64 {
-        let raw = p["rawChampionName"].as_str().unwrap_or("");
-        let alias = raw.rsplit('_').next().unwrap_or("").to_lowercase();
-        names.get(&alias).copied().unwrap_or(0)
     };
     let side = |own: bool| -> Vec<&Value> {
         let mut v: Vec<&Value> = list
@@ -301,7 +292,7 @@ pub fn lane_gold(
     let rows: Vec<Value> = a
         .iter()
         .zip(&b)
-        .map(|(x, y)| json!({ "me": champ(x), "foe": champ(y), "diff": gold(x) - gold(y) }))
+        .map(|(x, y)| json!({ "diff": gold(x) - gold(y) }))
         .collect();
     Some(json!({ "total": total, "rows": rows }))
 }
@@ -323,13 +314,6 @@ mod tests {
     #[test]
     fn lane_pairs_by_position_with_the_item_values() {
         let prices: HashMap<i64, i64> = [(3078, 3300), (1055, 450), (3340, 0), (2003, 50)].into();
-        let names: HashMap<String, i64> = [
-            ("garen".into(), 86),
-            ("darius".into(), 122),
-            ("ahri".into(), 103),
-            ("zed".into(), 238),
-        ]
-        .into();
         let p = |id: &str, team: &str, pos: &str, champ: &str, items: Value| json!({ "riotId": id, "team": team, "position": pos, "rawChampionName": format!("game_character_displayname_{champ}"), "items": items });
         let list = json!([
             p(
@@ -361,14 +345,11 @@ mod tests {
                 json!([{ "itemID": 3078, "count": 1 }, { "itemID": 3340, "count": 1 }])
             ),
         ]);
-        let v = lane_gold(&list, "Me#EUW", &prices, &names).unwrap();
+        let v = lane_gold(&list, "Me#EUW", &prices).unwrap();
         // top first: Garen 450 against Darius 3300; mid: Ahri 3400 against Zed 450
-        assert_eq!(
-            v["rows"],
-            json!([{ "me": 86, "foe": 122, "diff": -2850 }, { "me": 103, "foe": 238, "diff": 2950 }])
-        );
+        assert_eq!(v["rows"], json!([{ "diff": -2850 }, { "diff": 2950 }]));
         assert_eq!(v["total"], 100);
         // not in the game: nothing
-        assert!(lane_gold(&list, "Other#1", &prices, &names).is_none());
+        assert!(lane_gold(&list, "Other#1", &prices).is_none());
     }
 }
