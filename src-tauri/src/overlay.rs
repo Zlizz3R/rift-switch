@@ -1,6 +1,6 @@
 //! The Tab overlay (setting "tabOverlay"): while Tab is held in the game, a see-through strip down the
 //! middle of League's scoreboard (between the two teams) shows the gold difference of every row (lane
-//! pair) and, on the board's upper edge, of the teams. League
+//! pair) and, in its header, of the teams. League
 //! hands out no gold of the enemies, so it is the value of the items each player has – the items the
 //! scoreboard shows anyway (Blitz counts the same way). Only the game's own Live Client Data API
 //! (port 2999) is read; nothing is sent to the game. The window lets clicks through, never takes the
@@ -18,7 +18,7 @@ const LABEL: &str = "overlay";
 const W: f64 = 120.0;
 const H: f64 = 250.0;
 /// The scoreboard in units of the game's height (`board_unit`), from the top: the strip is centred on
-/// the line between the teams, spans the frame's upper edge (the teams' total) and the five rows;
+/// the line between the teams, spans the header (the teams' total) and the five rows;
 /// overlay.html places the numbers on the rows inside it.
 const STRIP_W: f64 = 0.24;
 const STRIP_TOP: f64 = 0.18;
