@@ -21,6 +21,8 @@ const H: f64 = 250.0;
 /// the line between the teams, spans the header (the teams' total) and the five rows;
 /// overlay.html places the numbers on the rows inside it.
 const STRIP_W: f64 = 0.24;
+/// The line between the teams is a little left of the window's centre (measured: 0.0026 heights).
+const LINE_DX: f64 = -0.0026;
 const STRIP_TOP: f64 = 0.18;
 const STRIP_H: f64 = 0.48;
 const POSITIONS: [&str; 5] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
@@ -169,7 +171,7 @@ pub fn board_spot((left, top, w, h): (i32, i32, i32, i32)) -> (i32, i32, u32, u3
     let u = board_unit(w, h);
     let cx = f64::from(left) + f64::from(w) / 2.0;
     (
-        (cx - STRIP_W * u / 2.0).round() as i32,
+        (cx + (LINE_DX - STRIP_W / 2.0) * u).round() as i32,
         (f64::from(top) + STRIP_TOP * u).round() as i32,
         (STRIP_W * u).round().max(1.0) as u32,
         (STRIP_H * u).round().max(1.0) as u32,
@@ -311,9 +313,9 @@ mod tests {
     #[test]
     fn the_strip_sits_on_the_middle_of_the_scoreboard() {
         // 5120×1440 (the screenshots): centred on the line between the teams
-        assert_eq!(board_spot((0, 0, 5120, 1440)), (2387, 259, 346, 691));
+        assert_eq!(board_spot((0, 0, 5120, 1440)), (2383, 259, 346, 691));
         // 1920×1080 on a second screen to the right
-        assert_eq!(board_spot((1920, 0, 1920, 1080)), (2750, 194, 259, 518));
+        assert_eq!(board_spot((1920, 0, 1920, 1080)), (2748, 194, 259, 518));
         // narrower than 16:9 (1920×1200): the width decides
         assert_eq!(board_spot((0, 0, 1920, 1200)).3, 518);
     }
