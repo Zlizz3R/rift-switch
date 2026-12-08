@@ -12,7 +12,9 @@
         "Skill hint for every champion: where the official order 1–18 is missing or short, it goes on by the order the skills are maxed (one point in each by level 3, R at 6, 11 and 16). Works in the Practice Tool too, and showed nothing before in some cases.",
         "ARAM: Mayhem augment tiers in champ select: S to D for your champion, by how often players take each augment (from the Mayhem games Rift Switch has stored). No win rates – Riot doesn't allow them for augments.",
         "Much lighter in game with the window open: its looping animations stand still while the game is in front. Measured in a game: from a whole processor core down to under 1 %.",
-        "Benchmarks in game (Settings, on by default): above the minimap your CS and gold a minute and your KDA, each next to a target – the top quarter of the stored games on your champion and role. Green at or over it, gold close, red under.",
+        "Benchmarks in game (Settings, on by default): above the minimap your CS and gold a minute and your KDA, each next to a target – the top quarter of the stored games on your champion and role. Green at or over it, gold close, red under. In ARAM and Mayhem too, measured against games of the same mode.",
+        "ARAM and Mayhem: health relic timers on the minimap – when a relic is taken, the time until the next one shows on its spot.",
+        "Level-up hint: the gold frame sits exactly on the button again (it was a little high and big).",
       ],
       de: [
         "Das Fenster öffnet sich, wo es zuletzt war: gleicher Bildschirm, gleiche Größe, maximiert oder nicht. Gibt es den Bildschirm nicht mehr, öffnet es sich wie gewohnt. Auch maximiert wird gemerkt.",
@@ -22,7 +24,9 @@
         "Skill-Hinweis für jeden Champion: Fehlt die offizielle Reihenfolge 1–18 oder ist sie kurz, geht es nach der Max-Reihenfolge weiter (bis Level 3 je ein Punkt, R auf 6, 11 und 16). Klappt auch im Übungstool und zeigte vorher teils nichts.",
         "ARAM: Mayhem – Augment-Tiers in der Championauswahl: S bis D für deinen Champion, danach, wie oft Spieler ein Augment wählen (aus den gespeicherten Mayhem-Spielen). Keine Winrates – Riot erlaubt sie für Augments nicht.",
         "Viel leichter im Spiel bei offenem Fenster: Seine Endlos-Animationen stehen still, solange das Spiel vorn ist. Im Spiel gemessen: von einem ganzen Prozessorkern auf unter 1 %.",
-        "Benchmarks im Spiel (Einstellungen, an): Über der Minimap deine CS und dein Gold pro Minute und deine KDA, jeweils neben einem Zielwert – dem oberen Viertel der gespeicherten Spiele auf Champion und Rolle. Grün ab dem Ziel, gold knapp darunter, rot darunter.",
+        "Benchmarks im Spiel (Einstellungen, an): Über der Minimap deine CS und dein Gold pro Minute und deine KDA, jeweils neben einem Zielwert – dem oberen Viertel der gespeicherten Spiele auf Champion und Rolle. Grün ab dem Ziel, gold knapp darunter, rot darunter. Auch in ARAM und Mayhem, gemessen an Spielen desselben Modus.",
+        "ARAM und Mayhem: Timer für die Heilpakete auf der Minimap – wird eins genommen, steht an seiner Stelle die Zeit bis zum nächsten.",
+        "Level-up-Hinweis: Der goldene Rahmen sitzt wieder genau auf dem Knopf (er war etwas zu hoch und zu groß).",
       ],
     },
     {
