@@ -1019,6 +1019,7 @@
     'det.scoreEnd': "آخر میں:",
     'det.scoreEndShort': "اختتام",
     'det.scoreNote': "Rift Switch اسکور 0 سے 10 تک، منٹ بہ منٹ: گیم جیسے اسی وقت ختم ہوا ہو – اس منٹ کے کِلز، اموات، اسسٹس، گولڈ اور CS، باقی آخری اعداد کا حصہ۔ 5 ایک اوسط گیم ہے؛ آخری نقطہ پورے گیم کا اسکور ہے (درجے کے نیچے والا نمبر)۔",
+    'det.tOver': "خلاصہ", 'det.tStats': "اعداد و شمار", 'det.tTl': "ٹائم لائن", 'det.tGraphs': "گراف", 'det.tWin': "جیت کا امکان", 'det.gFight': "لڑائی", 'det.gDmg': "ڈیمیج", 'det.gTaken': "لیا گیا اور ہیلنگ", 'det.gVision': "وژن", 'det.gIncome': "آمدنی", 'det.gObj': "اہداف", 'det.multi': "سب سے بڑا ملٹی کل", 'det.jungleCs': "جنگل CS", 'det.towers': "ٹاور", 'det.inhibs': "انہیبیٹر", 'det.tlNone': "اس گیم میں تمہارے ساتھ کچھ نہیں ہوا۔", 'det.winBlue': "نیلی ٹیم آگے", 'det.winRed': "سرخ ٹیم آگے", 'det.winWonBlue': "نیلی ٹیم جیتی", 'det.winWonRed': "سرخ ٹیم جیتی", 'det.winNote': "ہر منٹ کی گولڈ برتری سے اندازہ (محفوظ سمنرز رفٹ گیمز پر فٹ)۔",
     'tag.arnGold.great': "گولڈ مشین",
     'tag.arnGold.t': "{n} Arena گیمز میں Ø {v} گولڈ/منٹ",
     'tag.arnGold.d': "Arena میں فی منٹ کمایا گیا گولڈ – کلز، اسسٹس اور راؤنڈز۔",

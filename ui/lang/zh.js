@@ -1017,6 +1017,7 @@
     'det.scoreEnd': "最终：",
     'det.scoreEndShort': "结束",
     'det.scoreNote': "Rift Switch 评分（0–10），逐分钟计算：假设对局在那一分钟结束——那一分钟的击杀、死亡、助攻、金币和补刀，其余按最终数据的比例。5 为普通水平；最后一个点是整局的评分（排名下方的数字）。",
+    'det.tOver': "概览", 'det.tStats': "数据", 'det.tTl': "时间线", 'det.tGraphs': "图表", 'det.tWin': "胜率预估", 'det.gFight': "战斗", 'det.gDmg': "伤害", 'det.gTaken': "承受与治疗", 'det.gVision': "视野", 'det.gIncome': "收入", 'det.gObj': "目标", 'det.multi': "最大多杀", 'det.jungleCs': "野怪补刀", 'det.towers': "防御塔", 'det.inhibs': "水晶", 'det.tlNone': "这局里你没有相关事件。", 'det.winBlue': "蓝方领先", 'det.winRed': "红方领先", 'det.winWonBlue': "蓝方获胜", 'det.winWonRed': "红方获胜", 'det.winNote': "根据每分钟的经济差估算（基于已保存的召唤师峡谷对局拟合）。",
     'tag.arnGold.great': "金币机器",
     'tag.arnGold.t': "{n} 场斗魂竞技场中平均每分钟 {v} 金币",
     'tag.arnGold.d': "斗魂竞技场中每分钟获得的金币——击杀、助攻和回合。",

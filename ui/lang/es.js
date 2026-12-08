@@ -1021,6 +1021,7 @@
     'det.scoreEnd': "Al final:",
     'det.scoreEndShort': "Final",
     'det.scoreNote': "La puntuación de Rift Switch de 0 a 10, minuto a minuto: la partida como si hubiera terminado entonces – kills, muertes y asistencias, oro y CS en ese minuto, el resto una parte de las cifras finales. 5 es una partida media; el último punto es la puntuación de toda la partida (el número bajo la posición).",
+    'det.tOver': "Resumen", 'det.tStats': "Estadísticas", 'det.tTl': "Cronología", 'det.tGraphs': "Gráficos", 'det.tWin': "Probabilidad de victoria", 'det.gFight': "Combate", 'det.gDmg': "Daño", 'det.gTaken': "Recibido y curación", 'det.gVision': "Visión", 'det.gIncome': "Ingresos", 'det.gObj': "Objetivos", 'det.multi': "Mayor multiasesinato", 'det.jungleCs': "CS de jungla", 'det.towers': "Torres", 'det.inhibs': "Inhibidores", 'det.tlNone': "En esta partida no te pasó nada.", 'det.winBlue': "Lado azul por delante", 'det.winRed': "Lado rojo por delante", 'det.winWonBlue': "Ganó el lado azul", 'det.winWonRed': "Ganó el lado rojo", 'det.winNote': "Estimado a partir de la ventaja de oro de cada minuto (ajustado con partidas guardadas de la Grieta).",
     'tag.arnGold.great': "Máquina de oro",
     'tag.arnGold.t': "Ø {v} de oro/min en {n} partidas de Arena",
     'tag.arnGold.d': "Oro ganado por minuto en Arena: asesinatos, asistencias y rondas.",

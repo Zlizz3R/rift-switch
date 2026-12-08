@@ -1280,16 +1280,67 @@ h3 .help-btn { width: 17px; height: 17px; font-size: 10px; vertical-align: 1px; 
 
 .menu .menu-sep { height: 1px; margin: 4px 6px; background: var(--line, rgba(255,255,255,.08)); }
 
-/* match details: folding sections like the settings */
-.det-g { display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none; padding: 10px 4px;
-  border-top: 1px solid var(--line); font-size: 10.5px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: var(--gold2); }
-.mh-det > .det-g:first-child, .mh-det > .fine + .det-g { border-top: none; }
-.det-g:hover { color: var(--text); }
-.det-g .chev { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; transition: transform .15s; flex: none; }
-.det-g.open .chev { transform: rotate(180deg); }
-.det-body { display: none; flex-direction: column; gap: 10px; padding: 0 0 10px; }
-.det-g.open + .det-body { display: flex; }
+/* match details: tabs like the client's match page */
 .mh-det { gap: 0; }
+.det-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.det-tabs button { padding: 7px 14px 8px; font-size: 12px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.det-tabs button:hover { color: var(--text); }
+.det-tabs button.on { color: var(--gold2); border-bottom-color: var(--gold); }
+.det-pane { display: flex; flex-direction: column; gap: 10px; padding-bottom: 10px; }
+/* Stats: the ten players side by side */
+.st-wrap { overflow-x: auto; }
+.st-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.st-table thead th { padding: 0 4px 6px; }
+.st-table thead img { width: 28px; height: 28px; border-radius: 7px; display: block; margin: 0 auto; border: 2px solid transparent; }
+.st-table thead th.tb img { border-color: rgba(83,131,232,.6); } .st-table thead th.tr img { border-color: rgba(232,64,87,.55); }
+.st-table thead th.me img { border-color: var(--gold); }
+.st-table tbody th { text-align: left; font-weight: 500; color: var(--muted); padding: 3px 8px 3px 0; white-space: nowrap; }
+.st-table td { text-align: center; padding: 3px 4px; color: #9aa3b5; }
+.st-table tr:not(.st-g):hover td, .st-table tr:not(.st-g):hover th { background: rgba(255,255,255,.03); }
+.st-table td.best { color: #fff; font-weight: 700; }
+.st-table td.me { color: var(--gold); background: rgba(200,170,110,.06); }
+.st-table td.me.best { color: #ffd36b; }
+.st-table .st-g th { padding: 12px 0 4px; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--gold2); text-align: left; }
+/* Timeline: one line per event */
+.det-tll { display: flex; flex-direction: column; gap: 2px; max-width: 720px; }
+.det-tl { padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,.025); border-left: 3px solid var(--line); font-size: 12px; }
+.det-tl.kill { border-left-color: #4cc38a; } .det-tl.death { border-left-color: #e5737a; } .det-tl.assist { border-left-color: #7da4f2; } .det-tl.obj { border-left-color: var(--gold); }
+.det-tl.tb { border-left-color: #5383e8; } .det-tl.tr { border-left-color: #e84057; }
+.det-tl svg { width: 14px; height: 14px; display: block; }
+.det-tl svg path, .det-tl svg ellipse, .det-tl svg circle { fill: currentColor; }
+.det-tl svg .st { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.det-tl svg .hole { fill: #0b1220; } .det-tl svg .gap { fill: none; stroke: #0b1220; stroke-width: .9; }
+/* Graphs: a line per player */
+.gr-bar { display: flex; }
+.gr-wrap { display: flex; gap: 14px; align-items: stretch; }
+.gr-chart { flex: 1; min-width: 0; }
+.gr-plot { position: relative; margin-right: 22px; }
+.gr-plot svg { width: 100%; height: 200px; display: block; background: rgba(0,0,0,.15); border-radius: 8px; }
+.gr-plot .gl { stroke: rgba(255,255,255,.06); stroke-width: 1; }
+.gr-ln { fill: none; stroke-width: 1.4; vector-effect: non-scaling-stroke; opacity: .55; }
+.gr-ln.tb { stroke: #7da4f2; } .gr-ln.tr { stroke: #ec7484; }
+.gr-ln.me { stroke: var(--gold); stroke-width: 2.6; opacity: 1; }
+.gr-ln:hover { opacity: 1; stroke-width: 2.6; }
+.gr-pic { position: absolute; right: -22px; width: 18px; height: 18px; border-radius: 5px; transform: translateY(-50%); opacity: .8; }
+.gr-pic.me { opacity: 1; outline: 2px solid var(--gold); z-index: 2; }
+.gr-teams { display: flex; flex-direction: column; gap: 10px; min-width: 120px; }
+.gr-team { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; border-radius: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.gr-team.tb { background: rgba(83,131,232,.10); } .gr-team.tr { background: rgba(232,64,87,.08); }
+.gr-team span { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.gr-team span.me { color: var(--gold); }
+.gr-team img { width: 16px; height: 16px; border-radius: 4px; }
+.gr-team b { border-top: 1px solid var(--line); padding-top: 3px; color: var(--text); text-align: right; }
+/* Win chance: a bar per minute, the left team's chance above the middle, the right team's below */
+.wc-chart { display: flex; gap: 6px; }
+.wc-axis { display: flex; flex-direction: column; justify-content: space-between; font-size: 9px; color: #5d6780; }
+.wc-axis i { font-style: normal; }
+.wc-bars { flex: 1; height: 160px; display: flex; align-items: stretch; gap: 2px; background: linear-gradient(transparent calc(50% - .5px), rgba(255,255,255,.2) calc(50% - .5px), rgba(255,255,255,.2) calc(50% + .5px), transparent calc(50% + .5px)), rgba(0,0,0,.15); border-radius: 8px; padding: 0 4px; }
+.wc-bars i { flex: 1; position: relative; }
+.wc-bars i::after { content: ''; position: absolute; left: 0; right: 0; height: calc(var(--h) / 2); border-radius: 2px; }
+.wc-bars i.up::after { bottom: 50%; background: #5383e8; } .wc-bars i.dn::after { top: 50%; background: #e84057; }
+.wc-bars i:hover::after { filter: brightness(1.3); }
+.wc-mins { margin-left: 34px; }
+.wc-k.tb { color: #7da4f2; } .wc-k.tr { color: #ec7484; }
 /* Overview → Map: kills, deaths and assists, the minute chart, the zones */
 .mp-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
 .mp-bar .seg button small { opacity: .6; margin-left: 3px; font-variant-numeric: tabular-nums; }
@@ -2674,3 +2725,4 @@ main { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 .hl-done [data-hlclip] { min-width: 112px; }
 /* window without focus (renderer.js): looping animations stand still - each frame is a repaint without a GPU */
 html.still *, html.still *::before, html.still *::after { animation-play-state: paused !important; }
+.gr-chart .det-mins { margin-right: 22px; }

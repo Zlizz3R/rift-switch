@@ -1021,6 +1021,7 @@
     'det.scoreEnd': "À la fin :",
     'det.scoreEndShort': "Fin",
     'det.scoreNote': "Le score Rift Switch de 0 à 10, minute par minute : la partie comme si elle s'était terminée à ce moment – kills, morts et assistances, or et CS à cette minute, le reste une part des chiffres finaux. 5 est une partie moyenne ; le dernier point est le score de toute la partie (le nombre sous le classement).",
+    'det.tOver': "Aperçu", 'det.tStats': "Statistiques", 'det.tTl': "Chronologie", 'det.tGraphs': "Graphiques", 'det.tWin': "Chance de victoire", 'det.gFight': "Combat", 'det.gDmg': "Dégâts", 'det.gTaken': "Subis et soins", 'det.gVision': "Vision", 'det.gIncome': "Revenus", 'det.gObj': "Objectifs", 'det.multi': "Plus grand multikill", 'det.jungleCs': "CS de jungle", 'det.towers': "Tourelles", 'det.inhibs': "Inhibiteurs", 'det.tlNone': "Rien ne t'est arrivé dans cette partie.", 'det.winBlue': "Côté bleu devant", 'det.winRed': "Côté rouge devant", 'det.winWonBlue': "Le côté bleu a gagné", 'det.winWonRed': "Le côté rouge a gagné", 'det.winNote': "Estimée à partir de l'avance en or de chaque minute (ajustée sur les parties de la Faille enregistrées).",
     'tag.arnGold.great': "Machine à or",
     'tag.arnGold.t': "Ø {v} or/min en {n} parties d'Arena",
     'tag.arnGold.d': "Or gagné par minute en Arena – kills, assists et manches.",

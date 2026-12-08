@@ -1020,6 +1020,7 @@
     'det.scoreEnd': "No fim:",
     'det.scoreEndShort': "Fim",
     'det.scoreNote': "A pontuação Rift Switch de 0 a 10, minuto a minuto: a partida como se tivesse terminado nesse momento – abates, mortes e assistências, ouro e CS nesse minuto, o resto uma parte dos números finais. 5 é uma partida média; o último ponto é a pontuação da partida inteira (o número sob a posição).",
+    'det.tOver': "Visão geral", 'det.tStats': "Estatísticas", 'det.tTl': "Linha do tempo", 'det.tGraphs': "Gráficos", 'det.tWin': "Chance de vitória", 'det.gFight': "Combate", 'det.gDmg': "Dano", 'det.gTaken': "Recebido e cura", 'det.gVision': "Visão", 'det.gIncome': "Renda", 'det.gObj': "Objetivos", 'det.multi': "Maior multiabate", 'det.jungleCs': "CS da selva", 'det.towers': "Torres", 'det.inhibs': "Inibidores", 'det.tlNone': "Nada aconteceu com você nesta partida.", 'det.winBlue': "Lado azul à frente", 'det.winRed': "Lado vermelho à frente", 'det.winWonBlue': "O lado azul venceu", 'det.winWonRed': "O lado vermelho venceu", 'det.winNote': "Estimada pela vantagem de ouro a cada minuto (ajustada em partidas salvas do Summoner's Rift).",
     'tag.arnGold.great': "Máquina de ouro",
     'tag.arnGold.t': "Ø {v} de ouro/min em {n} partidas de Arena",
     'tag.arnGold.d': "Ouro ganho por minuto na Arena – abates, assistências e rodadas.",

@@ -173,13 +173,33 @@ document.addEventListener('mousemove', e => {
 });
 function detailsHtml(g, as, mine) {
   const { a, b, roles } = lineUp(g, mine);
-  // lane against lane: who was ahead at the end (and at 10 / 15 minutes from the gold timeline)
+  const id = String(g.id);
+  const old = !g.v || g.v < 3;
+  // tabs, like the client's own match page: only those this game has the data for
+  const tabs = [
+    ['over', t('det.tOver'), () => overviewHtml(g, as, mine, a, b, roles)],
+    ['stats', t('det.tStats'), () => statsTableHtml(g, mine, a, b) + `<div class="det-h">${t('det.compare')}</div>` + compareHtml(g, a, b, roles, mine)],
+    ['tl', t('det.tTl'), Stats.hasKills(g) ? () => timelineHtml(g, mine) : null],
+    ['graphs', t('det.tGraphs'), Stats.mins(g.gold) > 2 ? () => graphsHtml(g, mine) : null],
+    ['win', t('det.tWin'), winChance(g) ? () => winHtml(g) : null],
+  ].filter(x => x[2]);
+  const on = tabs.find(x => x[0] === mh.tabs.get(id)) || tabs[0];
+  return `<div class="mh-det" data-det="${esc(id)}">
+    ${old ? `<p class="fine">${t('det.upgrading')}</p>` : ''}
+    <div class="det-tabs" role="tablist">${tabs.map(([k, label]) => `<button type="button" role="tab" data-dtab="${k}" class="${k === on[0] ? 'on' : ''}" aria-selected="${k === on[0]}">${esc(label)}</button>`).join('')}</div>
+    <div class="det-pane">${on[2]()}</div>
+    ${rpHtml(id)}
+  </div>`;
+}
+
+// Overview: the ten players, lane against lane, the score over the game
+function overviewHtml(g, as, mine, a, b, roles) {
   let h2h = '';
   if (roles) {
     const at = (p, m) => Stats.val(g.gold, m, g.players.indexOf(p));
     const cell = (v, fmt = sign) => `<span class="${v > 0 ? 'up' : v < 0 ? 'down' : ''}">${v == null ? '–' : fmt(v)}</span>`;
     const goldMins = Stats.mins(g.gold);
-    h2h = `<table class="det-h2h"><thead><tr><th></th>
+    h2h = `<div class="det-h">${t('det.h2h')}</div><table class="det-h2h"><thead><tr><th></th>
         ${goldMins > 10 ? `<th>${t('det.goldAt', { m: 10 })}</th>` : ''}${goldMins > 15 ? `<th>${t('det.goldAt', { m: 15 })}</th>` : ''}
         <th>${t('det.goldEnd')}</th><th>CS</th><th>${t('det.dmg')}</th><th>Level</th><th></th></tr></thead><tbody>${roles.map((r, i) => {
       const L = a[i], R = b[i];
@@ -191,21 +211,137 @@ function detailsHtml(g, as, mine) {
         <td class="dc r"><span>${esc(R.name || '?')}</span><img src="${CHAMP_ICON(R.champ)}" alt=""><img class="role" src="${posIcon(r)}" alt=""></td></tr>`;
     }).join('')}</tbody></table>`;
   }
+  const score = scoreHtml(g, a, b, roles, mine);
+  return pgTableHtml(g, as, mine) + h2h + (score ? `<div class="det-h">${t('det.score')}</div>${score}` : '');
+}
+
+// Stats: every figure of the ten players side by side, in groups; the best of a row stands out,
+// your own column is gold
+const ST_ROWS = [
+  ['det.gFight', [['det.kills', p => p.k], ['det.deaths', p => p.d, true], ['det.assists', p => p.a],
+    ['KDA', p => Stats.kda(p.k, p.d, p.a), false, v => v.toFixed(1)], ['det.spree', p => p.x && p.x.spree], ['det.multi', p => p.multi]]],
+  ['det.gDmg', [['det.dmg', p => p.dmg], ['det.phys', p => p.x && p.x.phys], ['det.magic', p => p.x && p.x.magic],
+    ['det.true', p => p.x && p.x.true], ['det.turretDmg', p => p.x && p.x.turretDmg], ['det.obj', p => p.x && p.x.obj]]],
+  ['det.gTaken', [['det.taken', p => p.x && p.x.taken], ['det.mitig', p => p.x && p.x.mitig], ['det.heal', p => p.x && p.x.heal],
+    ['det.cc', p => p.x && p.x.cc, false, v => v + ' s']]],
+  ['det.gVision', [['det.vision', p => p.vis], ['det.wards', p => p.x && p.x.wards], ['det.wardsKilled', p => p.x && p.x.wardsKilled]]],
+  ['det.gIncome', [['mh.gold', p => p.gold], ['det.spent', p => p.x && p.x.spent], ['CS', p => p.cs],
+    ['det.csMin', (p, g) => Stats.csMin(g, p), false, v => v.toFixed(1)], ['det.jungleCs', p => p.x && p.x.jungle]]],
+  ['det.gObj', [['det.towers', p => p.x && p.x.towers], ['det.inhibs', p => p.x && p.x.inhibs]]],
+];
+function statsTableHtml(g, mine, a, b) {
+  const ps = [...a, ...b].filter(Boolean);
+  if (ps.length < 2) return '';
+  const fmtN = v => Math.round(v).toLocaleString(locale());
+  const head = ps.map((p, i) => `<th class="${i < a.length ? 'tb' : 'tr'}${mine.has(p.puuid) ? ' me' : ''}" title="${esc(p.name || '?')}"><img src="${CHAMP_ICON(p.champ)}" alt=""></th>`).join('');
+  const body = ST_ROWS.map(([group, rows]) => {
+    const lines = rows.map(([key, f, lowBetter, fmt]) => {
+      const vs = ps.map(p => f(p, g));
+      if (vs.every(v => v == null)) return '';
+      const nums = vs.map(v => v || 0);
+      const best = lowBetter ? Math.min(...nums) : Math.max(...nums);
+      return `<tr><th>${key.includes('.') ? t(key) : key}</th>${vs.map((v, i) => {
+        const cls = [mine.has(ps[i].puuid) ? 'me' : '', (v || 0) === best && best !== 0 ? 'best' : ''].filter(Boolean).join(' ');
+        return `<td class="${cls}">${v == null ? '–' : fmt ? fmt(v) : fmtN(v)}</td>`;
+      }).join('')}</tr>`;
+    }).join('');
+    return lines ? `<tr class="st-g"><th colspan="${ps.length + 1}">${t(group)}</th></tr>${lines}` : '';
+  }).join('');
+  return `<div class="st-wrap"><table class="st-table"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+// Timeline: what happened to you, one line each – your kills, deaths (with the killer), assists,
+// the objectives you were in on. Another player's game: everything.
+function timelineHtml(g, mine) {
+  const me = g.players.findIndex(p => mine.has(p.puuid));
+  const evs = kmEvents(g).filter(e => me < 0 || (e.k === 'kill' ? e.killer === me || e.victim === me || e.help.includes(me) : e.who.includes(me)));
+  if (!evs.length) return `<p class="fine">${t('det.tlNone')}</p>`;
   const left = Math.min(...g.players.map(p => p.team));
-  const old = !g.v || g.v < 3;
-  // folding sections like the settings (several may be open); players open at first
-  const open = mh.secs.get(String(g.id)) || new Set(['players', 'score']);
-  const sec = (key, title, body) => body ? `<div class="det-g${open.has(key) ? ' open' : ''}" data-sec="${key}" role="button" tabindex="0"><span>${title}</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
-    <div class="det-body">${open.has(key) ? body : ''}</div>` : '';
-  return `<div class="mh-det" data-det="${esc(String(g.id))}">
-    ${old ? `<p class="fine">${t('det.upgrading')}</p>` : ''}
-    ${sec('players', t('det.players'), pgTableHtml(g, as, mine))}
-    ${sec('score', t('det.score'), scoreHtml(g, a, b, roles, mine))}
-    ${sec('h2h', t('det.h2h'), h2h)}
-    ${sec('gold', t('det.goldDiff'), Stats.mins(g.gold) > 2 ? goldChart(g, left) : '')}
-    ${sec('compare', t('det.compare'), compareHtml(g, a, b, roles, mine))}
-    ${rpHtml(String(g.id))}
-  </div>`;
+  // yours: kill, death, assist, objective; another player's game: the side that did it
+  const kind = e => (me < 0 ? (e.team === left ? 'tb' : 'tr') : e.k !== 'kill' ? 'obj' : e.victim === me ? 'death' : e.killer === me ? 'kill' : 'assist');
+  return `<div class="det-tll">${evs.map(e => `<div class="det-tl ${kind(e)}">${kmPop(g, e)}</div>`).join('')}</div>`;
+}
+
+// Graphs: each player's line over the game (gold, CS, level), yours in gold and on top; the champion
+// at each line's end, the teams' sums at the right. Below, the teams' gold lead.
+const GR_METRICS = {
+  gold: { key: 'mh.gold', at: (g, m, i) => Stats.val(g.gold, m, i) },
+  cs: { key: 'CS', at: (g, m, i) => (g.csm ? (Stats.val(g.csm, m, i) || 0) + (Stats.val(g.jcs, m, i) || 0) : null) },
+  lvl: { key: 'Level', at: (g, m, i) => { const x = Stats.val(g.xp, m, i); return x == null ? null : levelOf(x); } },
+};
+// total XP needed for each level (2 … 18)
+const XP_AT = [280, 660, 1140, 1720, 2400, 3180, 4060, 5040, 6120, 7300, 8580, 9960, 11440, 13020, 14700, 16480, 18360];
+const levelOf = xp => 1 + XP_AT.filter(n => xp >= n).length;
+function graphsHtml(g, mine) {
+  const id = String(g.id);
+  const have = Object.keys(GR_METRICS).filter(k => GR_METRICS[k].at(g, 1, 0) != null);
+  const metric = have.includes(mh.graph.get(id)) ? mh.graph.get(id) : have[0];
+  const M = GR_METRICS[metric];
+  const n = Stats.mins(g.gold);
+  const lines = g.players.map((p, i) => Array.from({ length: n }, (_, m) => M.at(g, m, i) ?? null));
+  // the last point is the end of the game: the final figures where the game has them
+  const end = { gold: p => p.gold, cs: p => p.cs, lvl: p => p.lvl }[metric];
+  lines.forEach((l, i) => { if (end && g.players[i][metric === 'lvl' ? 'lvl' : metric] != null) l.push(end(g.players[i])); });
+  const max = Math.max(1, ...lines.flat().filter(v => v != null));
+  const W = 600, H = 180, len = Math.max(...lines.map(l => l.length));
+  const x = j => (j / Math.max(1, len - 1)) * W, y = v => H - 4 - (v / max) * (H - 8);
+  const left = Math.min(...g.players.map(p => p.team));
+  const me = g.players.findIndex(p => mine.has(p.puuid));
+  const order = g.players.map((_, i) => i).sort((p, q) => (p === me) - (q === me));
+  const polys = order.map(i => {
+    const pts = lines[i].map((v, j) => (v == null ? null : `${x(j).toFixed(1)},${y(v).toFixed(1)}`)).filter(Boolean).join(' ');
+    const cls = i === me ? 'me' : g.players[i].team === left ? 'tb' : 'tr';
+    return `<polyline points="${pts}" class="gr-ln ${cls}"><title>${esc(g.players[i].name || '?')}</title></polyline>`;
+  }).join('');
+  const ms = [5, 10, 15, 20, 25, 30, 35, 40].filter(m => m < len - 1);
+  const pics = g.players.map((p, i) => {
+    const l = lines[i], v = l[l.length - 1];
+    return v == null ? '' : `<img class="gr-pic${i === me ? ' me' : ''}" src="${CHAMP_ICON(p.champ)}" alt="" title="${esc(p.name || '?')}" style="top:${(100 * y(v) / H).toFixed(1)}%">`;
+  }).join('');
+  const fmt = v => (metric === 'lvl' ? String(v) : k1(v));
+  const team = tm => {
+    const ids = g.players.map((p, i) => (p.team === tm ? i : -1)).filter(i => i >= 0);
+    const vals = ids.map(i => lines[i][lines[i].length - 1] || 0);
+    return `<div class="gr-team ${tm === left ? 'tb' : 'tr'}">${ids.map((i, k) => `<span class="${i === me ? 'me' : ''}"><img src="${CHAMP_ICON(g.players[i].champ)}" alt="">${fmt(vals[k])}</span>`).join('')}
+      ${metric === 'lvl' ? '' : `<b>${fmt(vals.reduce((s, v) => s + v, 0))}</b>`}</div>`;
+  };
+  const right = g.players.find(p => p.team !== left);
+  return `<div class="gr-bar"><div class="seg">${have.map(k => `<button type="button" data-graph="${k}" class="${k === metric ? 'on' : ''}">${esc(GR_METRICS[k].key.includes('.') ? t(GR_METRICS[k].key) : GR_METRICS[k].key)}</button>`).join('')}</div></div>
+    <div class="gr-wrap"><div class="gr-chart"><div class="gr-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${ms.map(m => `<line x1="${x(m)}" x2="${x(m)}" y1="0" y2="${H}" class="gl"/>`).join('')}${polys}</svg>${pics}</div>
+      <div class="det-mins">${ms.map(m => `<span style="left:${(100 * m / Math.max(1, len - 1)).toFixed(2)}%">${m}′</span>`).join('')}</div></div>
+      <div class="gr-teams">${team(left)}${right ? team(right.team) : ''}</div></div>
+    <div class="det-h">${t('det.goldDiff')}</div>${goldChart(g, left)}`;
+}
+
+// Win chance: the left team's chance to win at each minute from its gold lead, as Riot's own
+// broadcasts show it. Fitted on 7,835 stored Summoner's Rift games (2026-12-08, logistic, the lead
+// in thousands over the square root of the game's tenth minutes): right 71 % of the time.
+const WIN_K = 0.4984;
+function winChance(g) {
+  if (g.mode !== 'CLASSIC' || Stats.mins(g.gold) < 3) return null;
+  const left = Math.min(...g.players.map(p => p.team));
+  const L = g.players.map((p, i) => (p.team === left ? i : -1)).filter(i => i >= 0);
+  const R = g.players.map((_, i) => i).filter(i => !L.includes(i));
+  if (!L.length || !R.length) return null;
+  const sumAt = (m, ids) => ids.reduce((s, i) => s + (Stats.val(g.gold, m, i) || 0), 0);
+  return Array.from({ length: Stats.mins(g.gold) }, (_, m) => {
+    const d = sumAt(m, L) - sumAt(m, R);
+    return 1 / (1 + Math.exp(-WIN_K * (d / 1000) / Math.sqrt(Math.max(1, m) / 10)));
+  });
+}
+function winHtml(g) {
+  const ps = winChance(g);
+  const left = Math.min(...g.players.map(p => p.team));
+  const won = g.players.find(p => p.team === left)?.win;
+  const bars = ps.map((p, m) => {
+    const up = p >= 0.5, h = Math.abs(p - 0.5) * 200;
+    return `<i class="${up ? 'up' : 'dn'}" style="--h:${h.toFixed(1)}%" title="${m}′  ${Math.round(100 * p)} % : ${100 - Math.round(100 * p)} %"></i>`;
+  }).join('');
+  const ms = [5, 10, 15, 20, 25, 30, 35, 40].filter(m => m < ps.length);
+  return `<div class="wc-chart"><span class="wc-axis"><i>100 %</i><i>50 %</i><i>100 %</i></span><div class="wc-bars">${bars}</div></div>
+    <div class="det-mins wc-mins">${ms.map(m => `<span style="left:${(100 * (m + 0.5) / ps.length).toFixed(2)}%">${m}′</span>`).join('')}</div>
+    <div class="det-scale"><span class="wc-k tb">${t('det.winBlue')}</span><span>${t(won ? 'det.winWonBlue' : 'det.winWonRed')}</span><span class="wc-k tr">${t('det.winRed')}</span></div>
+    <p class="fine">${t('det.winNote')}</p>`;
 }
 
 // ---------- the replay of an opened game (through the League client) ----------
@@ -479,7 +615,7 @@ function rankTip(r) {
   const [tier, div, lp] = r;
   return tierName(tier) + (['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(tier) ? '' : ' ' + div) + ' · ' + lp + ' LP';
 }
-let mh = { open: new Set(), secs: new Map(), cmp: new Map(), pin: 0, ranks: {}, more: {}, filter: { queues: new Set() }, f: { ...MH_DEFAULT }, show: 40, adv: false, data: null, loading: false };
+let mh = { open: new Set(), tabs: new Map(), graph: new Map(), cmp: new Map(), pin: 0, ranks: {}, more: {}, filter: { queues: new Set() }, f: { ...MH_DEFAULT }, show: 40, adv: false, data: null, loading: false };
 // the match history is a tab of the Overview (mastery.js showDashTab); its accounts are the Overview's
 // choice (ovfilter.js) – every account chosen = all games
 const mhOn = () => view === 'dash' && typeof dashTab === 'function' && dashTab() === 'matches';
@@ -1061,24 +1197,21 @@ $('mhList').addEventListener('click', e => {
 const detRedraw = el => (el.closest('#liveBody') ? renderLive(true) : el.closest('#plBody') ? renderPlayer() : renderMatches());
 // the match list that is shown: the own one (Overview) or a player's
 const mhRedraw = () => (mhOn() ? renderMatches() : view === 'player' && typeof renderPlayer === 'function' ? renderPlayer() : null);
-// details: fold a section open/closed
-function toggleSec(head) {
-  const det = head.closest('[data-det]');
-  const id = det.dataset.det;
-  const open = new Set(mh.secs.get(id) || ['players']);
-  if (open.has(head.dataset.sec)) open.delete(head.dataset.sec); else open.add(head.dataset.sec);
-  mh.secs.set(id, open);
-  detRedraw(head);
+// details: a tab, and the graph's figure
+function detPick(el) {
+  const det = el.closest('[data-det]');
+  if (el.dataset.dtab) mh.tabs.set(det.dataset.det, el.dataset.dtab);
+  else mh.graph.set(det.dataset.det, el.dataset.graph);
+  detRedraw(el);
 }
 for (const host of [$('mhList'), $('liveBody'), $('plBody')]) {
-  host.addEventListener('click', e => { const h = e.target.closest('[data-det] [data-sec]'); if (h) toggleSec(h); });
-  host.addEventListener('keydown', e => { const h = e.target.closest('[data-det] [data-sec]'); if (h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleSec(h); } });
+  host.addEventListener('click', e => { const h = e.target.closest('[data-det] [data-dtab], [data-det] [data-graph]'); if (h) detPick(h); });
   host.addEventListener('change', e => {
     const sel = e.target.closest('[data-cmp]');
     if (!sel) return;
     const det = sel.closest('[data-det]');
     // the two pickers of this section (Compare and the score have a pair each, for the same two)
-    const both = [...(sel.closest('.det-body') || det).querySelectorAll('[data-cmp]')].map(s => Number(s.value));
+    const both = [...(sel.closest('.det-pane') || det).querySelectorAll('[data-cmp]')].map(s => Number(s.value));
     mh.cmp.set(det.dataset.det, both);
     detRedraw(sel);
   });

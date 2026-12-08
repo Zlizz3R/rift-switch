@@ -269,12 +269,12 @@ test('match details: the score over the game – two players\' curves from 0 to 
     assert.equal(a[a.length - 1].toFixed(1), myEm);
     assert.match(app.$('.mh-det .sc-end').textContent, new RegExp(myEm.replace('.', '\\.')));
     // another player in the score's own picker: the pair changes, Compare follows
-    const sel = app.$('.mh-det [data-sec="score"] + .det-body [data-cmp="1"]');
+    const sel = app.$('.mh-det .det-pane [data-cmp="1"]');
     sel.value = '2';
     sel.dispatchEvent(new app.w.Event('change', { bubbles: true }));
     await app.settle();
-    assert.equal(app.$('.mh-det [data-sec="score"] + .det-body [data-cmp="0"]').value, '0', 'the first one stays');
-    assert.equal(app.$('.mh-det [data-sec="score"] + .det-body [data-cmp="1"]').value, '2');
+    assert.equal(app.$('.mh-det .det-pane [data-cmp="0"]').value, '0', 'the first one stays');
+    assert.equal(app.$('.mh-det .det-pane [data-cmp="1"]').value, '2');
     // hovering any player's number: a small window with that player's score and curve
     const hover = (el, type = 'mouseover') => el.dispatchEvent(new app.w.MouseEvent(type, { bubbles: true }));
     const pop = app.$('#scPop');
@@ -359,13 +359,48 @@ test('the score\'s window: a sentence about the game under the curve – a lead 
     assert.ok(sc.querySelector('.km-row.r .km'), 'the other player below');
     assert.ok(parseFloat(mine.querySelector('.km.k').style.left) > parseFloat(mine.querySelector('.km.d').style.left));
     // the team's gold: everything each team did – blue above (my kill in gold), red below (my death)
-    await app.click('.mh-det [data-sec="gold"]');
+    await app.click('.mh-det [data-dtab="graphs"]');
     assert.ok(app.$('.mh-det .det-chart.team .km-row.tb .km.k.mine'));
     assert.ok(app.$('.mh-det .det-chart.team .km-row.tr .km.d'));
+    await app.click('.mh-det [data-dtab="over"]');
     // in German
     app.w.eval("S.settings.lang = 'de'");
     hover(app.$$('.mh-det .pg-row')[0].querySelector('.pg-pl'));
     assert.match(pop.querySelector('.sp-story p').textContent, /^SpielComeback: bis zu 4\.000 Gold hinten – ab Minute 22 dauerhaft vorne\.$/);
+  });
+});
+
+test('match details: the tabs – timeline, graphs and win chance from the game\'s minutes', () => {
+  const g = mhGame(9, 420, { v: 7, mode: 'CLASSIC', dur: 1800 });
+  // blue (0–4) gains 100 gold a minute per player on red
+  g.gold = Array.from({ length: 31 }, (_, m) => g.players.map((_, i) => 500 + m * 400 + (i < 5 ? m * 100 : 0)));
+  g.csm = Array.from({ length: 31 }, (_, m) => g.players.map(() => m * 7));
+  g.kills = [[600, 0, 5, []], [602, 5, 0, [6]], [900, 1, 6, [0]]];
+  g.obj = [[720, 'D', 100, [0, 1], 0, 0]];
+  return withApp({ replies: { matches: { index: [[g.id, g.t, g.q, P(1)]], waiting: 0, clientUp: true }, 'matches-get': [g] } }, async (app) => {
+    await app.openMatches();
+    await app.click(app.$('.mh-row .mh-meta'));
+    assert.deepEqual(app.$$('[data-dtab]').map(b => b.dataset.dtab), ['over', 'stats', 'tl', 'graphs', 'win']);
+    // the timeline: my kill, my death, my assist, the dragon I was in on – in order
+    await app.click('[data-dtab="tl"]');
+    assert.deepEqual(app.$$('.det-tl').map(r => r.className.replace('det-tl ', '')), ['kill', 'death', 'obj', 'assist']);
+    // the graphs: a line per player, mine on top; CS as the other figure; the team gold lead below
+    await app.click('[data-dtab="graphs"]');
+    const lines = app.$$('.gr-ln');
+    assert.equal(lines.length, 10);
+    assert.ok(lines[lines.length - 1].classList.contains('me'), 'my line drawn last');
+    assert.deepEqual(app.$$('[data-graph]').map(b => b.dataset.graph), ['gold', 'cs'], 'no level without XP');
+    await app.click('[data-graph="cs"]');
+    assert.ok(app.$('[data-graph="cs"]').classList.contains('on'), 'kept after the redraw');
+    assert.ok(app.$('.det-chart.team'), 'the team gold lead');
+    // the win chance: a bar a minute, blue's chance growing with its lead
+    await app.click('[data-dtab="win"]');
+    const bars = app.$$('.wc-bars i');
+    assert.equal(bars.length, 31);
+    assert.ok(bars.slice(1).every(b => b.classList.contains('up')));
+    const h = i => parseFloat(bars[i].style.getPropertyValue('--h'));
+    assert.ok(h(20) > h(5));
+    assert.deepEqual(app.errors.map(String), []);
   });
 });
 
@@ -397,7 +432,7 @@ test('match details: objectives along the charts, and marks on each other become
     assert.match(pop.querySelector('.kp-a').textContent, /Assists:N6/);
     assert.equal(marks[1].querySelectorAll('.km-pop img').length, 2, 'everyone in on the dragon');
     // the team's gold: red's grubs below
-    await app.click('.mh-det [data-sec="gold"]');
+    await app.click('.mh-det [data-dtab="graphs"]');
     assert.match(app.$('.mh-det .det-chart.team .km-row.tr .km.G').getAttribute('aria-label'), /6:00 – Voidgrub \(N6\)/);
     assert.deepEqual(app.errors.map(String), []);
   });
