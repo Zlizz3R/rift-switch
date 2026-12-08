@@ -1563,6 +1563,7 @@
     'set.skillHintT': "Con un punto de habilidad libre, una flecha y un marco dorado marcan la habilidad a subir (el orden 1–18 de las partidas oficiales). League debe estar en modo sin bordes o ventana.",
     'set.objTimers': "Temporizadores de inhibidores en partida",
     'set.objTimersT': "En la Grieta, el minimapa muestra cuándo vuelve un inhibidor (5:00) o una torre del nexo (3:00) destruidos. Requiere League en modo sin bordes o ventana.",
+    'set.gOverlay': "Overlay en la partida",
     'set.bench': "Referencias en la partida",
     'set.benchT': "Sobre el minimapa: tu CS, oro por minuto y KDA junto a un objetivo (el cuarto superior de las partidas guardadas con tu campeón y rol).",
     'set.augCards': "Tiers de aumentos en las cartas",

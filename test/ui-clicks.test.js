@@ -329,23 +329,24 @@ test('settings: one page per category – a click on the left shows that one alo
   assert.ok(heads.length >= 5);
   assert.equal(jumps.length, heads.length);
   const shown = () => app.$$('.set-sec').filter((s) => !s.hidden).map((s) => s.id);
-  assert.ok(app.$('#setSec2 [data-setting="streamer"]'));
-  assert.match(jumps[2].textContent, /Privacy & Security/);
+  assert.ok(app.$('#setSec3 [data-setting="streamer"]'));
+  assert.ok(app.$('#setSec2 [data-setting="augCards"]'));
+  assert.match(jumps[3].textContent, /Privacy & Security/);
   assert.ok(jumps[0].classList.contains('on'));
   assert.deepEqual(shown(), ['setSec0']);
-  await app.click(jumps[2]);
-  assert.deepEqual(shown(), ['setSec2']);
-  assert.deepEqual(jumps.filter((b) => b.classList.contains('on')), [jumps[2]]);
+  await app.click(jumps[3]);
+  assert.deepEqual(shown(), ['setSec3']);
+  assert.deepEqual(jumps.filter((b) => b.classList.contains('on')), [jumps[3]]);
   // the legal note is on "About" only
   assert.ok(app.$(`#setSec${heads.length - 1} .legal`));
   // closed and opened again: the same page
   await app.click('#settingsClose');
   await app.click('#navSettings');
-  assert.deepEqual(shown(), ['setSec2']);
+  assert.deepEqual(shown(), ['setSec3']);
   // a language change: chapters and headings both
   await app.push({ ...app.S.state, settings: { ...app.S.state.settings, lang: 'de' } });
-  assert.match(app.$$('.set-nav [data-setjump]')[2].textContent, /Privatsphäre & Sicherheit/);
-  assert.match(app.$$('.set-g')[2].textContent, /Privatsphäre & Sicherheit/);
+  assert.match(app.$$('.set-nav [data-setjump]')[3].textContent, /Privatsphäre & Sicherheit/);
+  assert.match(app.$$('.set-g')[3].textContent, /Privatsphäre & Sicherheit/);
 }));
 
 test('settings: switches send their setting', () => withApp({}, async (app) => {

@@ -1563,6 +1563,7 @@
     'set.skillHintT': "Quand un point de compétence est libre, une flèche et un cadre doré marquent la compétence à monter (l'ordre 1–18 des parties officielles). League doit être en mode sans bordure ou fenêtré.",
     'set.objTimers': "Minuteurs d'inhibiteurs en partie",
     'set.objTimersT': "Sur la Faille, la mini-carte indique quand un inhibiteur (5:00) ou une tourelle du Nexus (3:00) détruits reviennent. League doit être en mode fenêtré ou sans bordure.",
+    'set.gOverlay': "Overlay en jeu",
     'set.bench': "Repères en jeu",
     'set.benchT': "Au-dessus de la minicarte : tes CS, ton or par minute et ton KDA à côté d'un objectif (le meilleur quart des parties enregistrées sur ton champion et ton rôle).",
     'set.augCards': "Tiers des augments sur les cartes",

@@ -1,19 +1,22 @@
 //! ARAM: Mayhem augment tiers (S–D) for a champion, from the stored Mayhem games (the own ones and
-//! every player's the app read): how often players TAKE an augment – no win rates. Riot's policy
-//! forbids showing win rates for augments ("Products cannot display win rates for Augments or Arena
-//! Mode items"), so the tiers never come from wins, only from how often an augment is picked.
+//! every player's the app read), ranked by how often a game with the augment was won. Riot's policy
+//! says products cannot DISPLAY win rates for augments: no number is ever shown or sent to the
+//! window, only the letter (the user's decision 2026-12-08, as Blitz does).
 //!
 //! Within each rarity (silver, gold, prismatic: offered at their own stages) the augments are ranked
-//! by how often a player of the champion took them, pulled towards all players' rate while the
-//! champion has few games; the top 10 % are S, then A (to 30 %), B (to 60 %), C (to 85 %), D.
+//! by the champion's win rate with them, pulled towards all players' win rate with the augment while
+//! the champion has few games with it (and that one towards 50 % while the augment is rare); the
+//! top 10 % are S, then A (to 30 %), B (to 60 %), C (to 85 %), D.
 use super::*;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
 /// Games of the last 30 days; 90 when there are fewer than this many.
 const MIN_GAMES: u64 = 300;
-/// How many of the champion's own picks count as much as all players' rate (the pull).
+/// How many of the champion's own games with an augment count as much as all players' win rate
+/// with it (the pull), and how many games of an augment count as much as an even 50 %.
 const PULL: f64 = 25.0;
+const PRIOR: f64 = 40.0;
 /// An augment taken fewer times than this in the whole window is left out (gone from the mode).
 const MIN_SEEN: u64 = 5;
 /// Read again after this long.
@@ -25,8 +28,10 @@ pub struct Tally {
     pub games: u64,
     pub players: u64,
     pub days: u32,
-    pub picks: HashMap<i64, u64>,
-    pub champs: HashMap<i64, (u64, HashMap<i64, u64>)>,
+    /// augment → (games taken, games won)
+    pub picks: HashMap<i64, (u64, u64)>,
+    /// champion → (games, augment → (games taken, games won))
+    pub champs: HashMap<i64, (u64, HashMap<i64, (u64, u64)>)>,
 }
 
 static CACHE: Mutex<Option<(i64, Tally)>> = Mutex::new(None);
@@ -50,11 +55,16 @@ pub fn add_game(t: &mut Tally, g: &Value) {
         };
         any = true;
         t.players += 1;
+        let won = u64::from(p["win"] == true);
         let c = t.champs.entry(champ).or_default();
         c.0 += 1;
         for a in augs {
-            *t.picks.entry(a).or_default() += 1;
-            *c.1.entry(a).or_default() += 1;
+            let g = t.picks.entry(a).or_default();
+            g.0 += 1;
+            g.1 += won;
+            let m = c.1.entry(a).or_default();
+            m.0 += 1;
+            m.1 += won;
         }
     }
     if any {
@@ -128,10 +138,9 @@ pub fn tier_at(rank: usize, of: usize) -> &'static str {
 /// The tiers of a champion: { rarity: [[augment id, tier], …] (best first) } – rarity from the
 /// game's augment list ({ id: [icon, name, rarity] }); augments it doesn't know are left out.
 pub fn tiers_of(t: &Tally, champ: i64, known: &Value) -> Value {
-    let (own_n, own) = t.champs.get(&champ).cloned().unwrap_or_default();
-    let all = t.players.max(1) as f64;
+    let (_, own) = t.champs.get(&champ).cloned().unwrap_or_default();
     let mut by_rarity: HashMap<String, Vec<(i64, f64)>> = HashMap::new();
-    for (&a, &n) in &t.picks {
+    for (&a, &(n, won)) in &t.picks {
         if n < MIN_SEEN {
             continue;
         }
@@ -146,9 +155,9 @@ pub fn tiers_of(t: &Tally, champ: i64, known: &Value) -> Value {
         if k[1].as_str().is_none_or(|n| n.trim().is_empty()) {
             continue;
         }
-        let global = n as f64 / all;
-        let mine = own.get(&a).copied().unwrap_or(0) as f64;
-        let score = (mine + PULL * global) / (own_n as f64 + PULL);
+        let global = (won as f64 + PRIOR * 0.5) / (n as f64 + PRIOR);
+        let (mn, mw) = own.get(&a).copied().unwrap_or_default();
+        let score = (mw as f64 + PULL * global) / (mn as f64 + PULL);
         by_rarity
             .entry(rarity.to_string())
             .or_default()
@@ -192,50 +201,43 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tiers_follow_how_often_an_augment_is_taken() {
+    fn tiers_follow_how_often_an_augment_wins() {
         let mut t = Tally::default();
-        // 20 Mayhem games: every player of champion 1 takes 10 and 11; others take 20 more often than 21
-        for i in 0..20 {
+        // 40 Mayhem games: champion 1 wins every game with 10, half with 11; champion 2 wins with 20
+        // three in four, with 21 never
+        for i in 0..40 {
             add_game(
                 &mut t,
                 &json!({ "mode": "KIWI", "players": [
-                    { "champ": 1, "aug": [10, 11] },
-                    { "champ": 2, "aug": [20, if i % 4 == 0 { 21 } else { 20 }, 10] },
+                    { "champ": 1, "win": true, "aug": [10] },
+                    { "champ": 1, "win": i % 2 == 0, "aug": [11] },
+                    { "champ": 2, "win": i % 4 != 0, "aug": [20] },
+                    { "champ": 2, "win": false, "aug": [21] },
                     { "champ": 3, "aug": [] }
                 ] }),
             );
         }
         // other modes and remakes don't count
-        add_game(
-            &mut t,
-            &json!({ "mode": "CLASSIC", "players": [{ "champ": 1, "aug": [99] }] }),
-        );
-        add_game(
-            &mut t,
-            &json!({ "mode": "KIWI", "remake": true, "players": [{ "champ": 1, "aug": [99] }] }),
-        );
-        assert_eq!((t.games, t.players), (20, 40));
+        add_game(&mut t, &json!({ "mode": "CLASSIC", "players": [{ "champ": 1, "aug": [99] }] }));
+        add_game(&mut t, &json!({ "mode": "KIWI", "remake": true, "players": [{ "champ": 1, "aug": [99] }] }));
+        assert_eq!((t.games, t.players), (40, 160));
+        assert_eq!(t.picks[&10], (40, 40));
         let known = json!({ "10": ["", "A", "gold"], "11": ["", "B", "gold"], "20": ["", "C", "gold"],
             "21": ["", "D", "silver"] });
+        let ids = |v: &Value, r: &str| -> Vec<i64> {
+            v[r].as_array().unwrap().iter().map(|x| x[0].as_i64().unwrap()).collect()
+        };
+        // all players: 10 (always won) before 20 (3 in 4) before 11 (half)
+        assert_eq!(ids(&tiers_of(&t, 77, &known), "gold"), vec![10, 20, 11]);
         let one = tiers_of(&t, 1, &known);
-        let gold: Vec<i64> = one["gold"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|x| x[0].as_i64().unwrap())
-            .collect();
-        // champion 1 takes 10 and 11 every game: they lead its gold list; 20 trails
-        assert_eq!(gold, vec![10, 11, 20]);
-        assert_eq!(one["gold"][0][1], "S");
-        // 21 (5 picks) is known as silver: a list of its own
+        assert_eq!(one["gold"][0], json!([10, "S"]));
+        // 21 is known as silver: a list of its own
         assert_eq!(one["silver"][0][0], 21);
-        // a champion without games: all players' rates – 10 (40 picks) before 20 (35)
-        let none = tiers_of(&t, 77, &known);
-        assert_eq!(none["gold"][0][0], 10);
+        // only letters go out, never a number
+        assert!(one.to_string().chars().filter(|c| *c == '.').count() == 0);
         assert_eq!(tier_at(0, 10), "S");
         assert_eq!(tier_at(9, 10), "D");
-    }
-    /// Real data, read only: RS_REAL_DATA=<data folder> cargo test real_data -- --ignored --nocapture
+    }    /// Real data, read only: RS_REAL_DATA=<data folder> cargo test real_data -- --ignored --nocapture
     #[test]
     #[ignore]
     fn real_data() {
