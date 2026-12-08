@@ -324,7 +324,7 @@ pub fn board_spot((left, top, w, h): (i32, i32, i32, i32)) -> (i32, i32, u32, u3
 }
 
 /// Tab held down (only asked while the game is the window in front).
-fn tab_down() -> bool {
+pub(crate) fn tab_down() -> bool {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_TAB};
     // SAFETY: plain Win32 call without pointers kept
     unsafe { GetAsyncKeyState(i32::from(VK_TAB.0)) as u16 & 0x8000 != 0 }

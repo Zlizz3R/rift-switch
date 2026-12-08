@@ -77,21 +77,16 @@ pub fn timers_from(events: &[Value], now: f64) -> Vec<Value> {
             "InhibKilled" => {
                 let n = e["InhibKilled"].as_str().unwrap_or("").to_string();
                 down.retain(|d| d.0 != n);
-                if let Some((spot, team)) = rift_spot(&n).or_else(|| aram_spot(&n, 0)) {
+                if let Some((spot, team)) = rift_spot(&n).or_else(|| aram_spot(&n)) {
                     down.push((n, t, INHIB_BACK, spot, true, team));
                 }
             }
             "TurretKilled" => {
                 let n = e["TurretKilled"].as_str().unwrap_or("").to_string();
                 down.retain(|d| d.0 != n);
+                // only the Rift's nexus turrets come back (ARAM's stay down)
                 let rift = if n.contains("_C_01_") || n.contains("_C_02_") { rift_spot(&n) } else { None };
-                // ARAM: the nexus turrets by the order they fall in (their names don't say which)
-                let aram = || {
-                    let team = aram_team(&n)?;
-                    let taken = down.iter().filter(|d| !d.4 && d.5 == team && d.1 + d.2 > t).count();
-                    aram_spot(&n, taken)
-                };
-                if let Some((spot, team)) = rift.or_else(aram) {
+                if let Some((spot, team)) = rift {
                     down.push((n, t, NEXUS_TURRET_BACK, spot, false, team));
                 }
             }
@@ -135,26 +130,16 @@ fn aram_team(name: &str) -> Option<i64> {
     }
 }
 
-/// An ARAM inhibitor or nexus turret (the `nth` of its side down): its spot on the minimap,
-/// measured on captures 2026-12-08 (a 510 px minimap). The lane turrets (P3 outer, P2 inner)
-/// don't come back: None.
-fn aram_spot(name: &str, nth: usize) -> Option<((f64, f64), i64)> {
+/// An ARAM inhibitor: its spot on the minimap, measured on captures 2026-12-08 (a 510 px minimap).
+/// ARAM's turrets, the nexus ones too, don't come back: None.
+fn aram_spot(name: &str) -> Option<((f64, f64), i64)> {
     let team = aram_team(name)?;
-    let blue = team == 100;
-    let spot = if name.starts_with("Inhib_") {
-        if blue { (0.243, 0.753) } else { (0.751, 0.261) }
-    } else if name.starts_with("Turret_") && !name.contains("_P3_") && !name.contains("_P2_") {
-        match (blue, nth) {
-            (true, 0) => (0.161, 0.788),
-            (true, _) => (0.196, 0.833),
-            (false, 0) => (0.806, 0.175),
-            (false, _) => (0.839, 0.212),
-        }
-    } else {
+    if !name.starts_with("Inhib_") {
         return None;
-    };
-    Some((spot, team))
+    }
+    Some((if team == 100 { (0.243, 0.753) } else { (0.751, 0.261) }, team))
 }
+
 /// Every inhibitor and nexus turret fallen 10 s before `now` (test copies only, RS_TIMERS_DEMO).
 fn demo_events(now: f64) -> Vec<Value> {
     [
@@ -247,7 +232,7 @@ async fn run() {
     let mut prices: Option<std::collections::HashMap<i64, i64>> = None;
     // the Howling Abyss' health relics (relics.rs): read off the minimap once a second
     let mut aram = false;
-    let mut relics = relics::Relics::default();
+    let mut relics = relics::Relics::aram();
     let mut grabbed_at = 0i64;
     let mut raised_at = 0i64;
     // what the window shows now: (spot, list) – sent again only when it changes
@@ -264,9 +249,9 @@ async fn run() {
             cfg_at = now_ms();
             cfg = read_cfg();
         }
-        // the game is asked only while it is in front; every 2 s is plenty for a 5-minute timer
+        // the game is asked only while it is in front, once a second: a fallen structure's timer shows
         // (with the benchmarks: one "allgamedata" answer has the events, the clock and the scores)
-        if front && now_ms() - asked_at > 2000 {
+        if front && now_ms() - asked_at > 1000 {
             asked_at = now_ms();
             let bench_wanted = bench_on();
             let (stats, events) = if bench_wanted {
@@ -331,8 +316,26 @@ async fn run() {
                     // a grey minimap (the player dying) shows no relic: that look is left out
                     if relics::in_colour(&px, s as usize) {
                         let size = s as usize;
-                        relics.update(at, &relics::find_plus(&px, size), |p| relics::light_at(&px, size, p));
-                        relics.update_plant(at, relics::plant_seen(&px, size), relics::light_at(&px, size, relics::plant_spot()));
+                        relics.update(at, &relics::find_plus(&px, size), |p| relics::champ_near(&px, size, p));
+                        relics.update_plant(at, relics::plant_seen(&px, size), relics::champ_near(&px, size, relics::plant_spot()));
+                    }
+                    // Tab held: the game lists the relics' own timers at the top – they see the fog too
+                    if overlay::tab_down() {
+                        let (left, top, w, h) = r;
+                        let u = overlay::board_unit(w, h);
+                        let (bw, bh) = ((relics::TAB_W * u).round() as i32, (relics::TAB_H * u).round() as i32);
+                        let bx = left + w / 2 - bw / 2;
+                        let words = tauri::async_runtime::spawn_blocking(move || {
+                            relics::grab_rect(bx, top, bw, bh).and_then(|px| crate::augcards::read_words(px, bw, bh))
+                        })
+                        .await
+                        .ok()
+                        .flatten()
+                        .unwrap_or_default();
+                        let words: Vec<(f64, String)> = words.iter().map(|w| (w.x + w.w / 2.0, w.text.clone())).collect();
+                        for (slot, secs) in relics::tab_times(&words, f64::from(bw)) {
+                            relics.set_left(slot, at, Some(secs));
+                        }
                     }
                     list.retain(|t| t["heal"] != true);
                     list.extend(relics.list(at));

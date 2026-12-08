@@ -102,7 +102,7 @@ pub struct Word {
 }
 
 /// The words in a picture (BGRA rows).
-fn read_words(mut px: Vec<u8>, w: i32, h: i32) -> Option<Vec<Word>> {
+pub(crate) fn read_words(mut px: Vec<u8>, w: i32, h: i32) -> Option<Vec<Word>> {
     use windows::core::HSTRING;
     use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
     use windows::Media::Ocr::OcrEngine;

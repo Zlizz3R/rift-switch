@@ -19,15 +19,11 @@ const SAME: f64 = 0.035;
 /// Seen at a spot this many looks in a row before it counts as a relic: something green passing by
 /// (an icon, a ping) never gets a timer.
 const CONFIRM: u32 = 4;
-/// Ground darker than this share of its light when the relic was seen: fog of war (measured
-/// 2026-12-08: ~ 120–145 lit, 50–65 in the fog, 80–100 with a champion's icon over it).
-const FOG: f64 = 0.6;
-
 #[derive(Clone, Debug, PartialEq)]
 enum State {
     Up,
-    /// not seen since (game time)
-    Gone(f64),
+    /// not seen since (game time); whether a champion's icon was by it meanwhile
+    Gone(f64, bool),
     /// taken: back at (game time)
     Down(f64),
     /// its timer ran out and it is still not seen (hidden under an icon, or a slow respawn)
@@ -36,34 +32,60 @@ enum State {
 
 #[derive(Default)]
 pub struct Relics {
-    /// spot, state, looks in a row it was seen (up to CONFIRM), how light its ground is when seen
-    spots: Vec<((f64, f64), State, u32, f64)>,
-    /// the plant's state and its ground's light, None until it was seen once (not every map has it)
-    plant: Option<(State, f64)>,
+    /// spot, state, looks in a row it was seen (up to CONFIRM)
+    spots: Vec<((f64, f64), State, u32)>,
+    /// the plant's state, None until it was seen once (not every map has it)
+    plant: Option<State>,
 }
 
+/// The four relics' spots on the minimap (measured 2026-12-08 on a 510 px minimap), in the order the
+/// game's own Tab display lists their timers: blue outer, blue inner, red inner, red outer.
+const SPOTS: [(f64, f64); 4] = [(0.376, 0.694), (0.459, 0.600), (0.588, 0.471), (0.694, 0.388)];
+/// When each first appears (game time): the inner ones at 1:45, the outer ones at 2:30.
+const FIRST: [f64; 4] = [150.0, 105.0, 105.0, 150.0];
+
 impl Relics {
+    /// The Howling Abyss: the four relics known from the start, counting down to their first spawn.
+    pub fn aram() -> Self {
+        Relics {
+            spots: SPOTS.iter().zip(FIRST).map(|(&s, f)| (s, State::Down(f), CONFIRM)).collect(),
+            plant: None,
+        }
+    }
+
+    /// What the game's Tab display says for a relic (`slot` in its order): back in `left` seconds,
+    /// or up when no time stands there. It sees what the minimap can't (taken in the fog).
+    pub fn set_left(&mut self, slot: usize, now: f64, left: Option<f64>) {
+        if let Some(s) = self.spots.get_mut(slot) {
+            s.1 = match left {
+                Some(l) if l > 0.5 => State::Down(now + l),
+                _ => State::Up,
+            };
+            s.2 = CONFIRM;
+        }
+    }
+
     /// One look at the minimap at game time `now`: the plus signs found (0..1, y from the top) and
-    /// how light the ground is around a spot (fog of war darkens it: a relic in the fog isn't shown,
-    /// which says nothing about whether it was taken).
-    pub fn update(&mut self, now: f64, found: &[(f64, f64)], light: impl Fn((f64, f64)) -> f64) {
+    /// whether a champion's icon is by a spot. A relic only counts as taken when it vanishes with a
+    /// champion by it: in the fog of war the game hides the relic and draws no enemy there, so a
+    /// relic gone with nobody by it is unknown, not taken (measured 2026-12-08: 30–150 ring pixels
+    /// by every real pickup, 0 by every vanishing in the fog).
+    pub fn update(&mut self, now: f64, found: &[(f64, f64)], near: impl Fn((f64, f64)) -> bool) {
         let mut seen = vec![false; self.spots.len()];
         for &(x, y) in found {
             match self
                 .spots
                 .iter()
-                .position(|((sx, sy), _, _, _)| (sx - x).abs() < SAME && (sy - y).abs() < SAME)
+                .position(|((sx, sy), _, _)| (sx - x).abs() < SAME && (sy - y).abs() < SAME)
             {
                 Some(i) if !seen[i] => {
                     seen[i] = true;
                     self.spots[i].1 = State::Up;
                     self.spots[i].2 = (self.spots[i].2 + 1).min(CONFIRM);
-                    let l = light(self.spots[i].0);
-                    self.spots[i].3 = 0.8 * self.spots[i].3 + 0.2 * l;
                 }
                 Some(_) => {}
                 None => {
-                    self.spots.push(((x, y), State::Up, 1, light((x, y))));
+                    self.spots.push(((x, y), State::Up, 1));
                     seen.push(true);
                 }
             }
@@ -76,62 +98,50 @@ impl Relics {
             }
         }
         for (s, was_seen) in kept {
-            let (spot, mut st, n, lit) = s;
+            let (spot, mut st, n) = s;
             if !was_seen {
-                st = Self::unseen(st, now, RELIC_BACK, light(spot) < FOG * lit);
+                st = Self::next(st, now, RELIC_BACK, near(spot));
             }
-            self.spots.push((spot, st, n, lit));
+            self.spots.push((spot, st, n));
         }
     }
 
-    /// A confirmed spot not seen in a look.
-    fn next(st: State, now: f64, back: f64) -> State {
+    /// A confirmed spot not seen in a look (`near`: a champion's icon by it now). Gone a while with a
+    /// champion by it: taken; with nobody: unknown (the fog). A running timer keeps running.
+    fn next(st: State, now: f64, back: f64, near: bool) -> State {
         match st {
-            State::Up => State::Gone(now),
-            State::Gone(at) if now - at >= GONE_FOR => State::Down(at + back),
+            State::Up => State::Gone(now, near),
+            // a champion still on it may just hide it: wait until the spot is clear
+            State::Gone(at, _) if near => State::Gone(at, true),
+            State::Gone(at, by) if now - at >= GONE_FOR => {
+                if by { State::Down(at + back) } else { State::Unknown }
+            }
             State::Down(back) if now > back + 5.0 => State::Unknown,
             s => s,
         }
     }
 
-    /// Not seen in a look: in the fog a relic that was up (or just gone) is unknown – no timer –
-    /// while a running timer keeps running; in sight it counts as taken.
-    fn unseen(st: State, now: f64, back: f64, fog: bool) -> State {
-        match st {
-            State::Up | State::Gone(_) if fog => State::Unknown,
-            s if fog => s,
-            s => Self::next(s, now, back),
-        }
-    }
-
-    /// One look at the plant's spot: its leaves seen or not, and how light its ground is.
-    pub fn update_plant(&mut self, now: f64, seen: bool, light: f64) {
-        self.plant = match self.plant.take() {
-            _ if seen && light > 0.0 => {
-                let lit = self.plant_lit().map_or(light, |l| 0.8 * l + 0.2 * light);
-                Some((State::Up, lit))
-            }
-            Some((st, lit)) => Some((Self::unseen(st, now, PLANT_BACK, light < FOG * lit), lit)),
-            None => None,
+    /// One look at the plant's spot: its leaves seen or not, a champion's icon by it or not.
+    pub fn update_plant(&mut self, now: f64, seen: bool, near: bool) {
+        self.plant = if seen {
+            Some(State::Up)
+        } else {
+            self.plant.take().map(|st| Self::next(st, now, PLANT_BACK, near))
         };
-    }
-
-    fn plant_lit(&self) -> Option<f64> {
-        self.plant.as_ref().map(|p| p.1)
     }
 
     /// The running timers, as timers.rs lists them: [{ "heal": true, "x", "y", "until" }].
     pub fn list(&self, now: f64) -> Vec<Value> {
         self.spots
             .iter()
-            .filter_map(|((x, y), st, _, _)| match st {
+            .filter_map(|((x, y), st, _)| match st {
                 State::Down(back) if *back > now => {
                     Some(json!({ "heal": true, "x": x, "y": y, "until": back }))
                 }
                 _ => None,
             })
             .chain(match self.plant {
-                Some((State::Down(back), _)) if back > now => {
+                Some(State::Down(back)) if back > now => {
                     Some(json!({ "heal": true, "plant": true, "x": PLANT.0, "y": PLANT.1, "until": back }))
                 }
                 _ => None,
@@ -147,25 +157,52 @@ impl Relics {
 /// Where the plant in the middle of the ARAM map sits on the minimap (measured on captures).
 const PLANT: (f64, f64) = (0.548, 0.564);
 
-/// How light the minimap's ground is around a spot (0..1, y from the top): the mean of its pixels'
-/// channels in a square 8 % of the map wide.
-pub fn light_at(px: &[u8], size: usize, (fx, fy): (f64, f64)) -> f64 {
+/// Where the game's relic timers stand with Tab held, as a share of the interface unit: a strip at the
+/// top of the screen, centred, `TAB_W` wide and `TAB_H` high (measured 2026-12-08: four times
+/// "1:32 0:47 | 0:47 1:32", 80 px apart on a 1440 px high screen).
+pub const TAB_W: f64 = 0.26;
+pub const TAB_H: f64 = 0.03;
+
+/// The times read in that strip: (slot 0..4 in the game's order, seconds left). `words` are the
+/// reader's words with their middle's x in the strip, `w` the strip's width.
+pub fn tab_times(words: &[(f64, String)], w: f64) -> Vec<(usize, f64)> {
+    words
+        .iter()
+        .filter_map(|(cx, text)| {
+            let t: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+            let (m, s) = t.split_once(':')?;
+            let (m, s): (u32, u32) = (m.parse().ok()?, s.parse().ok()?);
+            if s >= 60 || s.to_string().len() > 2 || m > 9 {
+                return None;
+            }
+            let f = cx / w;
+            let slot = if f < 0.29 { 0 } else if f < 0.5 { 1 } else if f < 0.71 { 2 } else { 3 };
+            Some((slot, f64::from(m * 60 + s)))
+        })
+        .collect()
+}
+
+/// A champion's icon by a spot (0..1, y from the top): its ring's team blue or red in a square
+/// ~ 10 % of the map wide (an icon's ring is ~ 200 such pixels at 510 px, the lane's dashes few).
+pub fn champ_near(px: &[u8], size: usize, (fx, fy): (f64, f64)) -> bool {
     let s = size as f64;
-    let r = (0.04 * s) as i64;
+    let r = (0.051 * s) as i64;
     let (cx, cy) = ((fx * s) as i64, (fy * s) as i64);
-    let (mut sum, mut n) = (0u64, 0u64);
+    let mut n = 0u32;
     for y in (cy - r).max(0)..=(cy + r).min(size as i64 - 1) {
         for x in (cx - r).max(0)..=(cx + r).min(size as i64 - 1) {
             let i = (y as usize * size + x as usize) * 4;
-            if i + 2 < px.len() {
-                sum += u64::from(px[i]) + u64::from(px[i + 1]) + u64::from(px[i + 2]);
-                n += 3;
+            if i + 2 >= px.len() {
+                continue;
+            }
+            let (b, g, rr) = (i32::from(px[i]), i32::from(px[i + 1]), i32::from(px[i + 2]));
+            if (b > rr + 70 && b > 170) || (rr > b + 80 && rr > 170 && g < 110) {
+                n += 1;
             }
         }
     }
-    if n == 0 { 0.0 } else { sum as f64 / n as f64 }
+    f64::from(n) >= (25.0 * (s / 510.0).powi(2)).max(6.0)
 }
-
 /// The plant's spot on the minimap.
 pub fn plant_spot() -> (f64, f64) {
     PLANT
@@ -341,63 +378,92 @@ mod tests {
         let mut r = Relics::default();
         let a = (0.68, 0.37);
         // a green thing seen once and gone: forgotten, no timer
-        r.update(5.0, &[(0.5, 0.5)], |_| 100.0);
-        r.update(6.0, &[], |_| 100.0);
-        r.update(9.0, &[], |_| 100.0);
+        r.update(5.0, &[(0.5, 0.5)], |_| true);
+        r.update(6.0, &[], |_| true);
+        r.update(9.0, &[], |_| true);
         assert!(r.list(9.0).is_empty());
         // the relics: seen four looks in a row
         for t in [7.0, 8.0, 9.0, 10.0] {
-            r.update(t, &[a, (0.37, 0.68)], |_| 100.0);
+            r.update(t, &[a, (0.37, 0.68)], |_| true);
         }
         assert!(r.list(10.0).is_empty());
         // gone for a second: a champion over it, no timer yet
-        r.update(11.0, &[(0.37, 0.68)], |_| 100.0);
+        r.update(11.0, &[(0.37, 0.68)], |_| true);
         assert!(r.list(11.0).is_empty());
-        r.update(12.0, &[(0.371, 0.681)], |_| 100.0);
+        r.update(12.0, &[(0.371, 0.681)], |_| true);
         assert!(r.list(12.0).is_empty());
-        // two seconds gone: taken (the time counts from the first look without it)
-        r.update(13.0, &[(0.371, 0.681)], |_| 100.0);
+        // two seconds gone, the champion off it: taken (the time counts from the first look without it)
+        r.update(13.0, &[(0.371, 0.681)], |_| false);
         let l = r.list(13.0);
         assert_eq!(l.len(), 1);
         assert_eq!(l[0]["until"], json!(11.0 + RELIC_BACK));
         assert_eq!(l[0]["x"], json!(0.68));
         // seen again early: it was only hidden
-        r.update(20.0, &[a, (0.37, 0.68)], |_| 100.0);
+        r.update(20.0, &[a, (0.37, 0.68)], |_| true);
         assert!(r.list(20.0).is_empty());
         // taken, then back on time
-        r.update(30.0, &[(0.37, 0.68)], |_| 100.0);
-        r.update(33.0, &[(0.37, 0.68)], |_| 100.0);
+        r.update(30.0, &[(0.37, 0.68)], |_| true);
+        r.update(33.0, &[(0.37, 0.68)], |_| false);
         assert_eq!(r.list(100.0).len(), 1);
         assert!(r.list(121.0).is_empty());
-        r.update(121.0, &[a, (0.37, 0.68)], |_| 100.0);
+        r.update(121.0, &[a, (0.37, 0.68)], |_| true);
         assert!(r.list(121.0).is_empty());
+        // a champion standing on it: no timer while it stays
+        r.update(130.0, &[(0.37, 0.68)], |_| true);
+        r.update(140.0, &[(0.37, 0.68)], |_| true);
+        assert!(r.list(140.0).is_empty());
+        r.update(141.0, &[a, (0.37, 0.68)], |_| false);
+        // gone with nobody by it (the fog hides it): unknown, no timer
+        r.update(150.0, &[(0.37, 0.68)], |_| false);
+        r.update(155.0, &[(0.37, 0.68)], |_| false);
+        assert!(r.list(155.0).is_empty());
+    }
+
+    #[test]
+    fn the_tab_display_sets_the_relics() {
+        // as read in a game (2026-12-08): a 374 px strip, "1:32 0:47 | 0:47 1:32"
+        let words: Vec<(f64, String)> =
+            [(95.0, "1:32"), (171.0, "0:47"), (251.0, "0:47"), (331.0, "1:32"), (200.0, "Gold")]
+                .iter()
+                .map(|(x, s)| (*x, s.to_string()))
+                .collect();
+        assert_eq!(tab_times(&words, 374.0), vec![(0, 92.0), (1, 47.0), (2, 47.0), (3, 92.0)]);
+        // they set the relics' timers, even one the minimap never saw go (the fog)
+        let mut r = Relics::aram();
+        for (slot, s) in tab_times(&words, 374.0) {
+            r.set_left(slot, 58.0, Some(s));
+        }
+        let l = r.list(58.0);
+        assert_eq!(l.len(), 4);
+        assert!(l.iter().any(|t| t["until"] == json!(105.0)));
+        assert!(l.iter().any(|t| t["until"] == json!(150.0)));
     }
 
     #[test]
     fn the_plant_runs_57_seconds() {
         let mut r = Relics::default();
         // never seen (a map without it): no timer however long it is missing
-        r.update_plant(10.0, false, 100.0);
-        r.update_plant(20.0, false, 100.0);
+        r.update_plant(10.0, false, true);
+        r.update_plant(20.0, false, true);
         assert!(r.list(20.0).is_empty());
         // seen, taken at 100 (as in the game: 4:11 → 5:08)
-        r.update_plant(99.0, true, 100.0);
-        r.update_plant(100.0, false, 100.0);
-        r.update_plant(102.0, false, 100.0);
+        r.update_plant(99.0, true, true);
+        r.update_plant(100.0, false, true);
+        r.update_plant(102.0, false, false);
         let l = r.list(102.0);
         assert_eq!(l.len(), 1);
         assert_eq!(l[0]["plant"], true);
         assert_eq!(l[0]["until"], 157.0);
         // seen again early (it lay under an icon): the timer ends
-        r.update_plant(110.0, true, 100.0);
+        r.update_plant(110.0, true, true);
         assert!(r.list(110.0).is_empty());
-        // gone while its ground lies in the fog (darker than 60 % of its light): unknown, no timer
-        r.update_plant(111.0, false, 40.0);
-        r.update_plant(115.0, false, 40.0);
+        // gone with nobody by it (the fog hides it): unknown, no timer
+        r.update_plant(111.0, false, false);
+        r.update_plant(115.0, false, false);
         assert!(r.list(115.0).is_empty());
-        // out of the fog and still not there: still no timer (nobody saw when it was taken)
-        r.update_plant(118.0, false, 100.0);
-        r.update_plant(121.0, false, 100.0);
+        // a champion by it later, still not there: still no timer (nobody saw when it was taken)
+        r.update_plant(118.0, false, true);
+        r.update_plant(121.0, false, true);
         assert!(r.list(121.0).is_empty());
         // a picture with leaves at its spot is seen, an empty one not
         let size = 100;
