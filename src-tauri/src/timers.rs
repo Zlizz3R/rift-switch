@@ -28,9 +28,18 @@ const GAP_BOTTOM: f64 = 0.0181;
 /// Summoner's Rift's size in game units (the minimap shows 0..WORLD both ways).
 const WORLD: f64 = 14870.0;
 
-fn wanted() -> bool {
+fn timers_on() -> bool {
     with(|c| c.st.set_bool("objTimers"))
 }
+/// The benchmark strip above the minimap (bench.rs) shares this window and this loop.
+fn bench_on() -> bool {
+    with(|c| c.st.set_bool("bench"))
+}
+fn wanted() -> bool {
+    timers_on() || bench_on()
+}
+/// The benchmark strip's height in minimap sizes.
+const STRIP: f64 = 0.1;
 
 /// A new game phase: the timers come with the game (and go after it).
 pub(crate) fn on_phase(p: &str) {
@@ -191,8 +200,11 @@ async fn run() {
     let mut rift: Option<bool> = None;
     let mut list: Vec<Value> = vec![];
     let (mut now, mut asked_at) = (0.0f64, 0i64);
+    // the benchmarks: the own pace now and the targets (read once a game)
+    let mut bench_now: Option<Value> = None;
+    let mut targets: Option<Value> = None;
     // what the window shows now: (spot, list) – sent again only when it changes
-    let mut shown: Option<((i32, i32, u32), String)> = None;
+    let mut shown: Option<((i32, i32, u32, u32), String)> = None;
     let mut hidden = true;
     while game_on() && wanted() {
         if rift == Some(false) {
@@ -205,16 +217,44 @@ async fn run() {
             cfg = read_cfg();
         }
         // the game is asked only while it is in front; every 2 s is plenty for a 5-minute timer
+        // (with the benchmarks: one "allgamedata" answer has the events, the clock and the scores)
         if front && now_ms() - asked_at > 2000 {
             asked_at = now_ms();
-            if let Some(g) = riot::live_client("/liveclientdata/gamestats").await {
+            let bench_wanted = bench_on();
+            let (stats, events) = if bench_wanted {
+                match riot::live_client("/liveclientdata/allgamedata").await {
+                    Some(all) => {
+                        if targets.is_none() {
+                            if let Some((champ, pos)) = bench::champ_and_pos(&all).await {
+                                targets = Some(bench::targets(champ, &pos).await);
+                            }
+                        }
+                        bench_now = bench::live(&all).map(|mut b| {
+                            b["t"] = targets.clone().unwrap_or(Value::Null);
+                            b
+                        });
+                        (Some(all["gameData"].clone()), Some(all["events"].clone()))
+                    }
+                    None => (None, None),
+                }
+            } else {
+                bench_now = None;
+                match riot::live_client("/liveclientdata/gamestats").await {
+                    Some(g) => (Some(g), riot::live_client("/liveclientdata/eventdata").await),
+                    None => (None, None),
+                }
+            };
+            if let Some(g) = stats {
                 rift = Some(g["mapNumber"].as_i64() == Some(11));
                 now = g["gameTime"].as_f64().unwrap_or(0.0);
-                if let Some(ev) = riot::live_client("/liveclientdata/eventdata").await {
-                    list = timers_from(ev["Events"].as_array().map_or(&[][..], |v| v), now);
-                }
+                list = match (&events, timers_on()) {
+                    (Some(ev), true) => {
+                        timers_from(ev["Events"].as_array().map_or(&[][..], |v| v), now)
+                    }
+                    _ => vec![],
+                };
                 // test copies (RS_DATA) with RS_TIMERS_DEMO: every structure down, to see the spots
-                if test_mode() && std::env::var_os("RS_TIMERS_DEMO").is_some() {
+                if test_mode() && std::env::var_os("RS_TIMERS_DEMO").is_some() && timers_on() {
                     list = timers_from(&demo_events(now), now);
                 }
                 if team.is_none() && !list.is_empty() {
@@ -222,8 +262,14 @@ async fn run() {
                 }
             }
         }
-        let want = match (front, list.is_empty()) {
-            (true, false) => overlay::game_rect().map(|r| map_spot(r, cfg.0, cfg.1)),
+        // the window: the minimap's square, with the benchmark strip on top while that is on
+        let strip = bench_on();
+        let want = match (front, list.is_empty() && bench_now.is_none()) {
+            (true, false) => overlay::game_rect().map(|r| {
+                let (x, y, s) = map_spot(r, cfg.0, cfg.1);
+                let b = if strip { (f64::from(s) * STRIP).round() as u32 } else { 0 };
+                (x, y - b as i32, s, s + b)
+            }),
             _ => None,
         };
         if want.is_some() && win.is_none() && tries < 3 && now_ms() - tried_at > 5000 {
@@ -233,16 +279,21 @@ async fn run() {
         }
         match (want, &win) {
             (Some(spot), Some(w)) if READY.load(SeqCst) => {
-                let key = serde_json::to_string(&list).unwrap_or_default();
+                let key = format!(
+                    "{}{}",
+                    serde_json::to_string(&list).unwrap_or_default(),
+                    bench_now.as_ref().map(Value::to_string).unwrap_or_default()
+                );
                 if shown.as_ref().map(|s| s.0) != Some(spot) {
                     let _ = w.set_position(tauri::PhysicalPosition::new(spot.0, spot.1));
-                    let _ = w.set_size(tauri::PhysicalSize::new(spot.2, spot.2));
+                    let _ = w.set_size(tauri::PhysicalSize::new(spot.2, spot.3));
                 }
                 if shown.as_ref().map(|s| &s.1) != Some(&key) || hidden {
                     let _ = app().emit_to(
                         LABEL,
                         "timers",
-                        json!({ "show": true, "now": now, "team": team.unwrap_or(100), "list": list }),
+                        json!({ "show": true, "now": now, "team": team.unwrap_or(100), "list": list,
+                            "bench": bench_now, "flip": cfg.1 }),
                     );
                     if hidden {
                         overlay::show_quietly(w, true);

@@ -337,6 +337,8 @@ them onto the signed-in account; with the box ticked that happens by itself when
 - **Inhibitor timers** (Settings, on) – on Summoner's Rift, the minimap shows when a fallen inhibitor
   (5:00) or nexus turret (3:00) is back, on its spot. From the game's own events; follows League's minimap
   size and side. Needs League in borderless or windowed mode.
+- **Benchmarks in game** (Settings, on) – above the minimap, your CS and gold a minute and your KDA next to a
+  target: the top quarter of the stored games on your champion and role.
 - **ARAM: Mayhem augment tiers** – in champ select, S to D for your champion by how often players take
   each augment (the stored Mayhem games). No win rates: Riot's policy doesn't allow them for augments.
 - **Highlights** (Settings) – the replays of your best games are downloaded by themselves: after each game of your

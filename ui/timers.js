@@ -2,6 +2,7 @@
 // on the minimap. The list comes with the game time it was read at; the seconds count on here (a
 // repaint every half second). Positions are set through .style – the window's CSP drops style="" attributes.
 const map = document.getElementById('map');
+const bench = document.getElementById('bench');
 let state = null;
 let tick = null;
 const pct = v => (v * 100).toFixed(3) + '%';
@@ -40,4 +41,33 @@ window.__TAURI__.event.listen('timers', e => {
     paint();
   }
   map.classList.toggle('on', !!p.show);
+  paintBench(p.show && p.bench, !!p.flip);
 });
+
+// The benchmark strip: CS and gold a minute and the KDA, each with its target (the top quarter of
+// the stored games on the champion and position) when there is one.
+function paintBench(b, flip) {
+  bench.textContent = '';
+  bench.classList.toggle('on', !!b);
+  bench.classList.toggle('flip', flip);
+  if (!b) return;
+  const t = b.t || {};
+  for (const [label, k, digits] of [['CS', 'cs', 1], ['Gold', 'gold', 0], ['KDA', 'kda', 1]]) {
+    const v = b[k];
+    if (typeof v !== 'number') continue;
+    const box = document.createElement('span');
+    const name = document.createElement('b');
+    name.textContent = label;
+    const val = document.createElement('span');
+    val.textContent = v.toFixed(digits);
+    if (typeof t[k] === 'number' && t[k] > 0) {
+      val.className = v >= t[k] ? 'up' : v >= t[k] * 0.85 ? 'near' : 'down';
+      const goal = document.createElement('i');
+      goal.textContent = '/ ' + t[k].toFixed(digits);
+      box.append(name, val, goal);
+    } else {
+      box.append(name, val);
+    }
+    bench.appendChild(box);
+  }
+}

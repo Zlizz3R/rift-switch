@@ -1,0 +1,227 @@
+//! Benchmarks in game (setting "bench"): CS, gold and KDA per minute, each next to a target – the
+//! top quarter of the stored Summoner's Rift games on the same champion and position (the own games
+//! and every player's the app read). Shown in the timers' window, in a strip above the minimap
+//! (timers.rs asks the game; this module turns its answer into the numbers).
+//!
+//! The game's Live Client Data API has no gold earned: it is the gold in the pocket plus what the
+//! items bought are worth (potions drunk and items sold are missing – close enough for a pace).
+use super::*;
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+/// Games shorter than this (minutes) say little about a pace (surrenders at 15, remakes).
+const MIN_MINUTES: f64 = 15.0;
+/// A target needs at least this many games of the champion (on the position, else on any).
+const MIN_GAMES: usize = 20;
+/// Which share of the games lies under the target: 0.75 = the top quarter.
+const TOP: f64 = 0.75;
+/// Games of the last this many days.
+const DAYS: i64 = 120;
+
+/// One player's pace in a stored game: [cs, gold, kda] per minute (KDA as it is).
+pub fn pace(p: &Value, minutes: f64) -> Option<[f64; 3]> {
+    if minutes < MIN_MINUTES {
+        return None;
+    }
+    let n = |k: &str| p[k].as_f64().unwrap_or(0.0);
+    Some([
+        n("cs") / minutes,
+        n("gold") / minutes,
+        (n("k") + n("a")) / n("d").max(1.0),
+    ])
+}
+
+/// The value under which `share` of the list lies (the list gets sorted).
+fn quantile(v: &mut [f64], share: f64) -> f64 {
+    v.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let i = ((v.len() - 1) as f64 * share).round() as usize;
+    v[i.min(v.len() - 1)]
+}
+
+/// The targets from the paces: { n, cs, gold, kda } (Null when there are too few).
+pub fn targets_of(rows: &[[f64; 3]]) -> Value {
+    if rows.len() < MIN_GAMES {
+        return Value::Null;
+    }
+    let col = |i: usize| quantile(&mut rows.iter().map(|r| r[i]).collect::<Vec<_>>(), TOP);
+    json!({ "n": rows.len(), "cs": col(0), "gold": col(1), "kda": col(2) })
+}
+
+/// The paces of a champion in the stored games: (on the position, on any position).
+fn read(data: &Path, champ: i64, pos: &str) -> (Vec<[f64; 3]>, Vec<[f64; 3]>) {
+    use std::io::BufRead;
+    let since = now_ms() - DAYS * 86_400_000;
+    let (mut on_pos, mut any) = (vec![], vec![]);
+    let mut seen = std::collections::HashSet::new();
+    let tag = format!("\"champ\":{champ},");
+    for dir in ["matches", "matches-others"] {
+        let Ok(f) = std::fs::File::open(data.join(dir).join("games.jsonl")) else {
+            continue;
+        };
+        for line in std::io::BufReader::new(f).lines().map_while(Result::ok) {
+            // most lines are other modes or champions: parsed only when they can matter
+            if !line.contains("\"CLASSIC\"") || !line.contains(&tag) {
+                continue;
+            }
+            let Ok(g) = serde_json::from_str::<Value>(&line) else {
+                continue;
+            };
+            // custom games (queue 0) are no measure
+            if g["remake"] == true
+                || g["q"] == 0
+                || g["t"].as_i64().unwrap_or(0) < since
+                || !seen.insert(g["id"].to_string())
+            {
+                continue;
+            }
+            let minutes = g["dur"].as_f64().unwrap_or(0.0) / 60.0;
+            for p in g["players"].as_array().into_iter().flatten() {
+                if p["champ"].as_i64() != Some(champ) {
+                    continue;
+                }
+                if let Some(r) = pace(p, minutes) {
+                    if !pos.is_empty() && p["pos"].as_str() == Some(pos) {
+                        on_pos.push(r);
+                    }
+                    any.push(r);
+                }
+            }
+        }
+    }
+    (on_pos, any)
+}
+
+static CACHE: Mutex<Option<HashMap<(i64, String), Value>>> = Mutex::new(None);
+
+/// The targets for a champion on a position ("top" … "support", "" = any): the position's games
+/// when there are enough, else all of the champion's. Read once per champion and position a run.
+pub async fn targets(champ: i64, pos: &str) -> Value {
+    let key = (champ, pos.to_string());
+    if let Some(v) = CACHE.lock().unwrap().as_ref().and_then(|m| m.get(&key)) {
+        return v.clone();
+    }
+    let dir = data().to_path_buf();
+    let p = pos.to_string();
+    let v = tauri::async_runtime::spawn_blocking(move || {
+        let (on_pos, any) = read(&dir, champ, &p);
+        match targets_of(&on_pos) {
+            Value::Null => targets_of(&any),
+            t => t,
+        }
+    })
+    .await
+    .unwrap_or(Value::Null);
+    CACHE
+        .lock()
+        .unwrap()
+        .get_or_insert_with(HashMap::new)
+        .insert(key, v.clone());
+    v
+}
+
+/// The own player in the game's "allgamedata" answer.
+pub fn me_in(all: &Value) -> Option<&Value> {
+    let a = &all["activePlayer"];
+    let name = a["riotId"].as_str().or(a["summonerName"].as_str())?;
+    all["allPlayers"]
+        .as_array()?
+        .iter()
+        .find(|p| p["riotId"].as_str().or(p["summonerName"].as_str()) == Some(name))
+}
+
+/// The own pace now from "allgamedata": { cs, gold, kda } (per minute; KDA as it is). None in the
+/// first two minutes (minions come at 1:05 – a pace says nothing yet).
+pub fn live(all: &Value) -> Option<Value> {
+    let minutes = all["gameData"]["gameTime"].as_f64()? / 60.0;
+    if minutes < 2.0 {
+        return None;
+    }
+    let p = me_in(all)?;
+    let s = &p["scores"];
+    let n = |k: &str| s[k].as_f64().unwrap_or(0.0);
+    let items: f64 = p["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|i| i["price"].as_f64().unwrap_or(0.0) * i["count"].as_f64().unwrap_or(1.0))
+        .sum();
+    let gold = all["activePlayer"]["currentGold"].as_f64().unwrap_or(0.0) + items;
+    Some(json!({
+        "cs": n("creepScore") / minutes,
+        "gold": gold / minutes,
+        "kda": (n("kills") + n("assists")) / n("deaths").max(1.0),
+    }))
+}
+
+/// The own champion's id and position ("top" … "support", "" when none) from "allgamedata".
+pub async fn champ_and_pos(all: &Value) -> Option<(i64, String)> {
+    let p = me_in(all)?;
+    let raw = p["rawChampionName"].as_str().unwrap_or("");
+    let alias = raw.rsplit('_').next().unwrap_or("").to_lowercase();
+    let champ = live::champions(data())
+        .await
+        .as_array()?
+        .iter()
+        .find(|c| c["alias"].as_str().map(str::to_lowercase).as_deref() == Some(alias.as_str()))?
+        ["id"]
+        .as_i64()?;
+    let mode = all["gameData"]["gameMode"].as_str().unwrap_or("");
+    let pos = crate::skillhint::role_of(mode, p["position"].as_str().unwrap_or(""));
+    Some((champ, pos.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn targets_are_the_top_quarter() {
+        // 20-minute games: cs 100..=139 → 5.0..6.95 a minute
+        let rows: Vec<[f64; 3]> = (0..40)
+            .map(|i| pace(&json!({ "cs": 100 + i, "gold": 8000, "k": 2, "d": 0, "a": 4 }), 20.0).unwrap())
+            .collect();
+        let t = targets_of(&rows);
+        assert_eq!(t["n"], 40);
+        // the 75 % mark of 40 values: index 29 → cs 129 / 20
+        assert!((t["cs"].as_f64().unwrap() - 6.45).abs() < 1e-9);
+        assert_eq!(t["gold"], json!(400.0));
+        // no deaths count as one
+        assert_eq!(t["kda"], json!(6.0));
+        // too few games or too short ones: nothing
+        assert!(targets_of(&rows[..10]).is_null());
+        assert!(pace(&json!({ "cs": 100 }), 14.0).is_none());
+    }
+
+    #[test]
+    fn the_live_pace_counts_items_as_gold() {
+        let all = json!({
+            "activePlayer": { "riotId": "Me#EUW", "currentGold": 300.0 },
+            "allPlayers": [
+                { "riotId": "Other#EUW", "scores": { "creepScore": 999 } },
+                { "riotId": "Me#EUW", "rawChampionName": "game_character_displayname_Garen", "position": "TOP",
+                  "scores": { "creepScore": 70, "kills": 2, "deaths": 1, "assists": 3 },
+                  "items": [{ "price": 1100, "count": 1 }, { "price": 50, "count": 2 }] }
+            ],
+            "gameData": { "gameTime": 600.0, "gameMode": "CLASSIC" }
+        });
+        let l = live(&all).unwrap();
+        assert_eq!(l["cs"], json!(7.0));
+        assert_eq!(l["gold"], json!(150.0));
+        assert_eq!(l["kda"], json!(5.0));
+        // the first two minutes: nothing yet
+        let mut early = all.clone();
+        early["gameData"]["gameTime"] = json!(100.0);
+        assert!(live(&early).is_none());
+    }
+    /// Real data, read only: RS_REAL_DATA=<data folder> cargo test bench_real -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn bench_real() {
+        let Some(dir) = std::env::var_os("RS_REAL_DATA") else { return };
+        let dir = std::path::PathBuf::from(dir);
+        for (c, pos) in [(86, "top"), (222, "bot"), (64, "jungle"), (103, "mid"), (412, "support")] {
+            let (on_pos, any) = read(&dir, c, pos);
+            println!("{c} {pos}: {} on position, {} any -> {}", on_pos.len(), any.len(), targets_of(&on_pos));
+        }
+    }
+}

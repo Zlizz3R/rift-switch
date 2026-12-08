@@ -1562,6 +1562,8 @@
     'set.skillHintT': "Com um ponto de habilidade livre, uma seta e uma moldura dourada marcam a habilidade a evoluir (a ordem 1–18 das partidas oficiais). O League precisa estar em modo sem bordas ou janela.",
     'set.objTimers': "Temporizadores de inibidores na partida",
     'set.objTimersT': "No Summoner's Rift, o minimapa mostra quando um inibidor (5:00) ou torre do Nexus (3:00) destruídos voltam. Requer o League em modo janela ou sem bordas.",
+    'set.bench': "Referências na partida",
+    'set.benchT': "Acima do minimapa: seu CS, ouro por minuto e KDA ao lado de uma meta (o quarto superior das partidas salvas com seu campeão e função).",
     'bd.seq': "Ordem de habilidades 1–18",
     'bd.augs': "Aprimoramentos",
     'bd.augsT': "Tiers pela frequência com que os jogadores escolhem cada aprimoramento com {name} no ARAM: Caos ({n} de {games} partidas salvas, últimos {days} dias). Sem taxas de vitória: a Riot não as permite para aprimoramentos.",

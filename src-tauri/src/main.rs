@@ -6,6 +6,7 @@
 
 mod accounts;
 mod augtiers;
+mod bench;
 mod backup;
 mod builds;
 mod clip;
