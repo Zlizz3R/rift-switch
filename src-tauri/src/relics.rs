@@ -463,6 +463,37 @@ mod tests {
         assert!(r.list(155.0).is_empty());
     }
 
+    /// A recorded game through the real code: RS_FRAMES = file of (u32 game second, u32 size, size²
+    /// BGRA pixels) per look; prints every timer as it starts and ends.
+    #[test]
+    #[ignore]
+    fn replay_frames() {
+        let Some(f) = std::env::var_os("RS_FRAMES") else { return };
+        let data = std::fs::read(f).unwrap();
+        let (mut r, mut at, mut shown) = (Relics::aram(), 0usize, String::new());
+        while at + 8 <= data.len() {
+            let t = f64::from(u32::from_le_bytes(data[at..at + 4].try_into().unwrap()));
+            let size = u32::from_le_bytes(data[at + 4..at + 8].try_into().unwrap()) as usize;
+            let px = &data[at + 8..at + 8 + size * size * 4];
+            at += 8 + size * size * 4;
+            if in_colour(px, size) {
+                r.update(t, &find_plus(px, size), |p| (green_at(px, size, p), champ_near(px, size, p)));
+                r.update_plant(t, plant_seen(px, size), champ_near(px, size, PLANT), plant_hourglass(px, size));
+            }
+            let now: Vec<String> = r
+                .list(t)
+                .iter()
+                .map(|x| format!("{}({:.2},{:.2})→{}", if x["plant"] == true { "plant" } else { "relic" },
+                    x["x"].as_f64().unwrap(), x["y"].as_f64().unwrap(), x["until"]))
+                .collect();
+            let now = now.join(" ");
+            if now != shown {
+                println!("{t:>4}: {now}");
+                shown = now;
+            }
+        }
+    }
+
     #[test]
     fn the_tab_display_sets_the_relics() {
         // as read in a game (2026-12-08): a 374 px strip, "1:32 0:47 | 0:47 1:32"
