@@ -15,6 +15,12 @@ let S = { accounts: [], active: null, live: {}, pendingAdd: false, busy: false, 
 let menuFor = null;
 let shownSaveError = null;
 
+// Without focus (the game in front, or another app) the looping CSS animations stand still: the window
+// paints without a GPU, and a looping dot made it repaint every frame even behind the game
+// (measured in a game: a whole core with the window open, 0.3 % in the tray).
+addEventListener('blur', () => document.documentElement.classList.add('still'));
+addEventListener('focus', () => document.documentElement.classList.remove('still'));
+
 // ---------- language ----------
 const lang = () => (S.settings && S.settings.lang) || 'en';
 const t = (key, vars) => I18N.t(lang(), key, vars);

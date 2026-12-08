@@ -11,6 +11,7 @@
         "Inhibitor timers (Settings, on by default): on Summoner's Rift the minimap shows when a fallen inhibitor (5:00) or nexus turret (3:00) is back, right on its spot – blue for yours, red for theirs. Follows League's minimap size and side.",
         "Skill hint for every champion: where the official order 1–18 is missing or short, it goes on by the order the skills are maxed (one point in each by level 3, R at 6, 11 and 16). Works in the Practice Tool too, and showed nothing before in some cases.",
         "ARAM: Mayhem augment tiers in champ select: S to D for your champion, by how often players take each augment (from the Mayhem games Rift Switch has stored). No win rates – Riot doesn't allow them for augments.",
+        "Much lighter in game with the window open: its looping animations stand still while the game is in front. Measured in a game: from a whole processor core down to under 1 %.",
       ],
       de: [
         "Das Fenster öffnet sich, wo es zuletzt war: gleicher Bildschirm, gleiche Größe, maximiert oder nicht. Gibt es den Bildschirm nicht mehr, öffnet es sich wie gewohnt. Auch maximiert wird gemerkt.",
@@ -19,6 +20,7 @@
         "Inhibitor-Timer (Einstellungen, an): Auf der Kluft zeigt die Minimap, wann ein zerstörter Inhibitor (5:00) oder Nexusturm (3:00) wieder steht, direkt an seiner Stelle – blau für eure, rot für ihre. Folgt Größe und Seite der Minimap aus League.",
         "Skill-Hinweis für jeden Champion: Fehlt die offizielle Reihenfolge 1–18 oder ist sie kurz, geht es nach der Max-Reihenfolge weiter (bis Level 3 je ein Punkt, R auf 6, 11 und 16). Klappt auch im Übungstool und zeigte vorher teils nichts.",
         "ARAM: Mayhem – Augment-Tiers in der Championauswahl: S bis D für deinen Champion, danach, wie oft Spieler ein Augment wählen (aus den gespeicherten Mayhem-Spielen). Keine Winrates – Riot erlaubt sie für Augments nicht.",
+        "Viel leichter im Spiel bei offenem Fenster: Seine Endlos-Animationen stehen still, solange das Spiel vorn ist. Im Spiel gemessen: von einem ganzen Prozessorkern auf unter 1 %.",
       ],
     },
     {
