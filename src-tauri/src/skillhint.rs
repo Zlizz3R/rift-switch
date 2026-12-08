@@ -19,9 +19,10 @@ const LABEL: &str = "skillhint";
 /// centre from the window's centre (x) and from its bottom (up), the step from one button to the
 /// next, the button's size.
 const Q_DX: (f64, f64) = (-0.1246, -0.1878);
-const Q_UP: (f64, f64) = (0.1052, 0.1548);
+// measured again in a game 2026-12-08 (5120x1440, scale 0.5): centre 179 px up, button 54 px
+const Q_UP: (f64, f64) = (0.1005, 0.1479);
 const STEP: (f64, f64) = (0.0405, 0.0614);
-const SIZE: (f64, f64) = (0.0312, 0.0476);
+const SIZE: (f64, f64) = (0.0297, 0.0453);
 
 fn wanted() -> bool {
     with(|c| c.st.set_bool("skillHint"))
@@ -352,16 +353,16 @@ mod tests {
             Some(0.5)
         );
         assert_eq!(global_scale("[HUD]\nFlipMiniMap=0\n"), None);
-        // 5120×1440 at the smallest size: Q's button 0.1246 heights left of the centre, 0.1052 up
+        // 5120×1440 at the smallest size: Q's button 0.1246 heights left of the centre, 0.1005 up
         let (x, y, w, h) = hint_spot((0, 0, 5120, 1440), 0.0);
         let u: f64 = 1440.0;
-        assert_eq!(x, (2560.0 - 0.1246 * u - 0.0312 * u).round() as i32);
-        assert_eq!(y, (1440.0 - 0.1052 * u - 2.0 * 0.0312 * u).round() as i32);
+        assert_eq!(x, (2560.0 - 0.1246 * u - 0.0297 * u).round() as i32);
+        assert_eq!(y, (1440.0 - 0.1005 * u - 2.0 * 0.0297 * u).round() as i32);
         assert_eq!(
             (w, h),
             (
-                (3.0 * 0.0405 * u + 2.0 * 0.0312 * u).round() as u32,
-                (2.5 * 0.0312 * u).round() as u32
+                (3.0 * 0.0405 * u + 2.0 * 0.0297 * u).round() as u32,
+                (2.5 * 0.0297 * u).round() as u32
             )
         );
         // the geometry for the page: Q's centre one size in, two sizes down

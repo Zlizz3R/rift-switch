@@ -243,9 +243,18 @@ mod tests {
         let dir = std::path::PathBuf::from(dir);
         let t = tally(&dir);
         let assets: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("assets.json")).unwrap()).unwrap();
-        let tiers = tiers_of(&t, 86, &assets["augments"]);
+        // RS_CHAMP=<id> for another champion, RS_AUG_FIND=<name>,<name> to print those augments' tiers
+        let champ = std::env::var("RS_CHAMP").ok().and_then(|c| c.parse().ok()).unwrap_or(86);
+        let tiers = tiers_of(&t, champ, &assets["augments"]);
+        let find = std::env::var("RS_AUG_FIND").unwrap_or_default().to_lowercase();
         for r in ["prismatic", "gold", "silver"] {
             let row = tiers[r].as_array().cloned().unwrap_or_default();
+            for x in &row {
+                let name = assets["augments"][x[0].to_string()][1].as_str().unwrap_or("?");
+                if !find.is_empty() && find.split(',').any(|f| f == name.to_lowercase()) {
+                    println!("{name}: {} ({r})", x[1]);
+                }
+            }
             let s: Vec<String> = row.iter().filter(|x| x[1] == "S").map(|x| assets["augments"][x[0].to_string()][1].as_str().unwrap_or("?").to_string()).collect();
             println!("{r}: {} augments, S = {:?}", row.len(), s);
         }

@@ -19,10 +19,13 @@
   /* nexus turrets: a little smaller, their two spots lie close together */
   .t.nt { font-size: 3.2vw; }
   .t.soon { color: #ffd36b; }
+  /* health relics (ARAM): green, the plus sign's colour */
+  .t.heal { border-color: #8fd16a; font-size: 3.2vw; }
   /* benchmarks: the own pace and, small, the target – green at or over it, gold close, red under */
   #bench { display: none; position: absolute; top: 0; left: 0; right: 0; height: calc(100vh - 100vw);
-    justify-content: flex-end; align-items: center; gap: .9em; padding: 0 .4em; box-sizing: border-box;
-    font: 700 3.6vw/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #fff;
+    justify-content: flex-end; align-items: center; gap: .6em; padding: 0 .3em; box-sizing: border-box;
+    /* the smallest minimap: still readable */
+    font: 700 max(3.6vw, 11px)/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #fff;
     text-shadow: 0 0 .15em #000, 0 0 .3em #000; white-space: nowrap; }
   #bench.on { display: flex; }
   #bench.flip { justify-content: flex-start; }

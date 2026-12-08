@@ -1,4 +1,5 @@
-// Objective timers (timers.rs): the time until a fallen inhibitor or nexus turret is back, on its spot
+// Objective timers (timers.rs): the time until a fallen inhibitor or nexus turret (or, on the Howling Abyss,
+// a taken health relic – relics.rs) is back, on its spot
 // on the minimap. The list comes with the game time it was read at; the seconds count on here (a
 // repaint every half second). Positions are set through .style – the window's CSP drops style="" attributes.
 const map = document.getElementById('map');
@@ -31,7 +32,7 @@ window.__TAURI__.event.listen('timers', e => {
   if (p.show && Array.isArray(p.list)) {
     const items = p.list.map(x => {
       const el = document.createElement('div');
-      el.className = 't' + (x.team !== p.team ? ' foe' : '') + (x.inhib ? '' : ' nt');
+      el.className = x.heal ? 't heal' : 't' + (x.team !== p.team ? ' foe' : '') + (x.inhib ? '' : ' nt');
       el.style.left = pct(x.x);
       el.style.top = pct(x.y);
       map.appendChild(el);

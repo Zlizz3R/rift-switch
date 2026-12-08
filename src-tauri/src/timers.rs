@@ -204,11 +204,16 @@ async fn run() {
     let mut bench_now: Option<Value> = None;
     let mut targets: Option<Value> = None;
     let mut prices: Option<std::collections::HashMap<i64, i64>> = None;
+    // the Howling Abyss' health relics (relics.rs): read off the minimap once a second
+    let mut aram = false;
+    let mut relics = relics::Relics::default();
+    let mut grabbed_at = 0i64;
     // what the window shows now: (spot, list) – sent again only when it changes
     let mut shown: Option<((i32, i32, u32, u32), String)> = None;
     let mut hidden = true;
     while game_on() && wanted() {
-        if rift == Some(false) {
+        // off the Rift there are no structure timers: only the benchmarks (or nothing to ask)
+        if rift == Some(false) && !aram && !bench_on() {
             sleep(5000).await;
             continue;
         }
@@ -226,8 +231,8 @@ async fn run() {
                 match riot::live_client("/liveclientdata/allgamedata").await {
                     Some(all) => {
                         if targets.is_none() {
-                            if let Some((champ, pos)) = bench::champ_and_pos(&all).await {
-                                targets = Some(bench::targets(champ, &pos).await);
+                            if let Some((champ, pos, mode)) = bench::champ_and_pos(&all).await {
+                                targets = Some(bench::targets(champ, &pos, &mode).await);
                             }
                         }
                         if prices.is_none() {
@@ -250,8 +255,9 @@ async fn run() {
             };
             if let Some(g) = stats {
                 rift = Some(g["mapNumber"].as_i64() == Some(11));
+                aram = g["mapNumber"].as_i64() == Some(12);
                 now = g["gameTime"].as_f64().unwrap_or(0.0);
-                list = match (&events, timers_on()) {
+                list = match (&events, timers_on() && rift == Some(true)) {
                     (Some(ev), true) => {
                         timers_from(ev["Events"].as_array().map_or(&[][..], |v| v), now)
                     }
@@ -261,8 +267,28 @@ async fn run() {
                 if test_mode() && std::env::var_os("RS_TIMERS_DEMO").is_some() && timers_on() {
                     list = timers_from(&demo_events(now), now);
                 }
+                if aram && timers_on() {
+                    list.extend(relics.list(now));
+                }
                 if team.is_none() && !list.is_empty() {
                     team = my_team().await;
+                }
+            }
+        }
+        // the relics: a look at the minimap's pixels once a second while the game is in front
+        if front && aram && timers_on() && now_ms() - grabbed_at > 1000 {
+            grabbed_at = now_ms();
+            if let Some(r) = overlay::game_rect() {
+                let (x, y, s) = map_spot(r, cfg.0, cfg.1);
+                let at = now + (now_ms() - asked_at) as f64 / 1000.0;
+                if let Some(px) = tauri::async_runtime::spawn_blocking(move || relics::grab(x, y, s as i32))
+                    .await
+                    .ok()
+                    .flatten()
+                {
+                    relics.update(at, &relics::find_plus(&px, s as usize));
+                    list.retain(|t| t["heal"] != true);
+                    list.extend(relics.list(at));
                 }
             }
         }
@@ -355,6 +381,8 @@ fn open() -> Option<WebviewWindow> {
         .map_err(|e| log_error("timers", &e.to_string()))
         .ok()?;
     let _ = w.set_ignore_cursor_events(true);
+    // its labels must not hide the relics' plus signs from relics::grab
+    relics::hide_from_capture(&w);
     Some(w)
 }
 
