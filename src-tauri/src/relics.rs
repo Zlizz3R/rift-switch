@@ -13,6 +13,9 @@ pub const RELIC_BACK: f64 = 90.0;
 const GONE_FOR: f64 = 2.0;
 /// Two plus signs closer than this (minimap sizes) are the same spot.
 const SAME: f64 = 0.035;
+/// Seen at a spot this many looks in a row before it counts as a relic: something green passing by
+/// (an icon, a ping) never gets a timer.
+const CONFIRM: u32 = 4;
 
 #[derive(Clone, Debug, PartialEq)]
 enum State {
@@ -27,7 +30,8 @@ enum State {
 
 #[derive(Default)]
 pub struct Relics {
-    spots: Vec<((f64, f64), State)>,
+    /// spot, state, looks in a row it was seen (up to CONFIRM)
+    spots: Vec<((f64, f64), State, u32)>,
 }
 
 impl Relics {
@@ -38,28 +42,43 @@ impl Relics {
             match self
                 .spots
                 .iter()
-                .position(|((sx, sy), _)| (sx - x).abs() < SAME && (sy - y).abs() < SAME)
+                .position(|((sx, sy), _, _)| (sx - x).abs() < SAME && (sy - y).abs() < SAME)
             {
-                Some(i) => {
+                Some(i) if !seen[i] => {
                     seen[i] = true;
                     self.spots[i].1 = State::Up;
+                    self.spots[i].2 = (self.spots[i].2 + 1).min(CONFIRM);
                 }
+                Some(_) => {}
                 None => {
-                    self.spots.push(((x, y), State::Up));
+                    self.spots.push(((x, y), State::Up, 1));
                     seen.push(true);
                 }
             }
         }
-        for (i, (_, st)) in self.spots.iter_mut().enumerate() {
-            if seen[i] {
-                continue;
+        // not seen and never confirmed: forgotten (it was something passing by)
+        let mut kept = vec![];
+        for (s, was_seen) in std::mem::take(&mut self.spots).into_iter().zip(seen) {
+            if was_seen || s.2 >= CONFIRM {
+                kept.push((s, was_seen));
             }
-            *st = match *st {
-                State::Up => State::Gone(now),
-                State::Gone(at) if now - at >= GONE_FOR => State::Down(at + RELIC_BACK),
-                State::Down(back) if now > back + 5.0 => State::Unknown,
-                ref s => s.clone(),
-            };
+        }
+        for (s, was_seen) in kept {
+            let (spot, mut st, n) = s;
+            if !was_seen {
+                st = Self::next(st, now);
+            }
+            self.spots.push((spot, st, n));
+        }
+    }
+
+    /// A confirmed spot not seen in a look.
+    fn next(st: State, now: f64) -> State {
+        match st {
+            State::Up => State::Gone(now),
+            State::Gone(at) if now - at >= GONE_FOR => State::Down(at + RELIC_BACK),
+            State::Down(back) if now > back + 5.0 => State::Unknown,
+            s => s,
         }
     }
 
@@ -67,7 +86,7 @@ impl Relics {
     pub fn list(&self, now: f64) -> Vec<Value> {
         self.spots
             .iter()
-            .filter_map(|((x, y), st)| match st {
+            .filter_map(|((x, y), st, _)| match st {
                 State::Down(back) if *back > now => {
                     Some(json!({ "heal": true, "x": x, "y": y, "until": back }))
                 }
@@ -120,6 +139,15 @@ pub fn find_plus(px: &[u8], size: usize) -> Vec<(f64, f64)> {
             }
         }
         if n < min_px || x1 - x0 > most || y1 - y0 > most {
+            continue;
+        }
+        // a plus: about as wide as high, its arms fill roughly half its box, its middle is green
+        // (an icon's rim, a ring or a letter fails one of these)
+        let (bw, bh) = ((x1 - x0 + 1) as f64, (y1 - y0 + 1) as f64);
+        let fill = n as f64 / (bw * bh);
+        let mid = ((y0 + y1) / 2) * size + (x0 + x1) / 2;
+        let middle_green = mid * 4 + 2 < px.len() && green(mid * 4);
+        if bw < 3.0 || bh < 3.0 || bw / bh > 1.5 || bh / bw > 1.5 || !(0.3..=0.75).contains(&fill) || !middle_green {
             continue;
         }
         let (fx, fy) = (sx as f64 / n as f64 / size as f64, sy as f64 / n as f64 / size as f64);
@@ -204,7 +232,15 @@ mod tests {
     fn a_relic_taken_runs_until_it_is_back() {
         let mut r = Relics::default();
         let a = (0.68, 0.37);
-        r.update(10.0, &[a, (0.37, 0.68)]);
+        // a green thing seen once and gone: forgotten, no timer
+        r.update(5.0, &[(0.5, 0.5)]);
+        r.update(6.0, &[]);
+        r.update(9.0, &[]);
+        assert!(r.list(9.0).is_empty());
+        // the relics: seen four looks in a row
+        for t in [7.0, 8.0, 9.0, 10.0] {
+            r.update(t, &[a, (0.37, 0.68)]);
+        }
         assert!(r.list(10.0).is_empty());
         // gone for a second: a champion over it, no timer yet
         r.update(11.0, &[(0.37, 0.68)]);

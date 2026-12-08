@@ -208,6 +208,7 @@ async fn run() {
     let mut aram = false;
     let mut relics = relics::Relics::default();
     let mut grabbed_at = 0i64;
+    let mut raised_at = 0i64;
     // what the window shows now: (spot, list) – sent again only when it changes
     let mut shown: Option<((i32, i32, u32, u32), String)> = None;
     let mut hidden = true;
@@ -329,6 +330,11 @@ async fn run() {
                         overlay::show_quietly(w, true);
                     }
                     hidden = false;
+                }
+                // back on top now and then: the game can come over it
+                if now_ms() - raised_at > 2000 {
+                    raised_at = now_ms();
+                    overlay::keep_on_top(w);
                 }
                 shown = Some((spot, key));
             }

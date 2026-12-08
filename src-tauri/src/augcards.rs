@@ -1,12 +1,10 @@
 //! Augment tiers on the cards (setting "augCards"): in ARAM: Mayhem, while the augment choice is up,
-//! a badge with the tier (S–D, augtiers.rs) sits on the top edge of each card. The game tells no one
+//! a badge with the tier (S–D, augtiers.rs) sits above each card's title. The game tells no one
 //! which augments it offers, so the cards' titles are read off the screen with Windows' own text
-//! recognition (Windows.Media.Ocr) – only while a choice can be up (the first two minutes, or while
-//! the player is dead) and the game is in front, once a second. Nothing is sent to the game.
+//! recognition (Windows.Media.Ocr) – only while a choice can be up (the first minutes, while the
+//! player is dead and a while after, or while one is seen) and the game is in front, once a second. Nothing is sent to the game.
 //!
-//! Where the cards are: measured on a screenshot (5120×1440, GlobalScale 0.5): four cards, their
-//! centres 0.510 and 0.170 heights left and right of the middle, their top edge 0.179 heights from
-//! the top, the titles 0.410 down.
+//! Where: the titles are found where the reader finds them (see BAND).
 use super::*;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
@@ -14,15 +12,12 @@ use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static READY: AtomicBool = AtomicBool::new(false);
 const LABEL: &str = "augcards";
-/// The cards' centres from the middle, in heights (`overlay::board_unit`).
-const CARD_DX: [f64; 4] = [-0.510, -0.170, 0.168, 0.508];
-/// Half the band the four cards span, the titles' band and the cards' top edge (heights).
-const HALF: f64 = 0.68;
-const TITLE: (f64, f64) = (0.392, 0.427);
-const TOP: f64 = 0.179;
-/// The badges' window: this high (heights), centred on the top edge.
-const BADGE_BAND: f64 = 0.06;
-
+/// The band searched for titles, in heights (`overlay::board_unit`): half its width around the
+/// middle, and from/to below the top. The titles stood 0.41 down with three and with four cards
+/// (GlobalScale 0.5); the band leaves room for other interface sizes. The badges go by what is read
+/// – above each title, as big as its letters – so neither the card count nor the size is assumed.
+const BAND_HALF: f64 = 0.9;
+const BAND: (f64, f64) = (0.30, 0.52);
 fn wanted() -> bool {
     with(|c| c.st.set_bool("augCards"))
 }
@@ -94,8 +89,20 @@ pub fn name_tiers(tiers: &Value, known: &Value) -> HashMap<String, String> {
     out
 }
 
-/// The words in a picture (BGRA rows) and where they stand (their centre, 0..1 of the width).
-fn read_words(mut px: Vec<u8>, w: i32, h: i32) -> Option<Vec<(f64, String)>> {
+/// A word read off the screen: its box in the picture (pixels) and its text.
+#[derive(Clone, Debug)]
+pub struct Word {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    pub text: String,
+    /// which line of the reader's answer it is in
+    pub line: usize,
+}
+
+/// The words in a picture (BGRA rows).
+fn read_words(mut px: Vec<u8>, w: i32, h: i32) -> Option<Vec<Word>> {
     use windows::core::HSTRING;
     use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
     use windows::Media::Ocr::OcrEngine;
@@ -118,28 +125,62 @@ fn read_words(mut px: Vec<u8>, w: i32, h: i32) -> Option<Vec<(f64, String)>> {
     let bmp = SoftwareBitmap::CreateCopyFromBuffer(&buf, BitmapPixelFormat::Bgra8, w, h).ok()?;
     let res = engine.RecognizeAsync(&bmp).ok()?.get().ok()?;
     let mut out = vec![];
-    for line in res.Lines().ok()? {
-        for word in line.Words().ok()? {
+    for (line, l) in res.Lines().ok()?.into_iter().enumerate() {
+        for word in l.Words().ok()? {
             let r = word.BoundingRect().ok()?;
-            out.push((f64::from(r.X + r.Width / 2.0) / f64::from(w), word.Text().ok()?.to_string()));
+            out.push(Word {
+                x: f64::from(r.X),
+                y: f64::from(r.Y),
+                w: f64::from(r.Width),
+                h: f64::from(r.Height),
+                text: word.Text().ok()?.to_string(),
+                line,
+            });
         }
     }
     Some(out)
 }
 
-/// The words grouped by card (a quarter of the band each).
-pub fn by_card(words: &[(f64, String)]) -> [String; 4] {
-    let mut cards: [String; 4] = Default::default();
-    for (x, t) in words {
-        let i = ((x * 4.0).floor() as usize).min(3);
-        if !cards[i].is_empty() {
-            cards[i].push(' ');
-        }
-        cards[i].push_str(t);
-    }
-    cards
+/// A title: words of one line close together (cards side by side can share a line – a gap wider
+/// than the letters are high splits them). Its centre x, top y and letter height, in pixels.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Title {
+    pub cx: f64,
+    pub top: f64,
+    pub h: f64,
+    pub text: String,
 }
 
+pub fn titles(words: &[Word]) -> Vec<Title> {
+    let mut ws: Vec<&Word> = words.iter().collect();
+    ws.sort_by(|a, b| (a.line, a.x as i64).cmp(&(b.line, b.x as i64)));
+    let mut out: Vec<Title> = vec![];
+    let mut cur: Vec<&Word> = vec![];
+    let flush = |cur: &mut Vec<&Word>, out: &mut Vec<Title>| {
+        if cur.is_empty() {
+            return;
+        }
+        let x0 = cur.iter().map(|w| w.x).fold(f64::MAX, f64::min);
+        let x1 = cur.iter().map(|w| w.x + w.w).fold(f64::MIN, f64::max);
+        out.push(Title {
+            cx: (x0 + x1) / 2.0,
+            top: cur.iter().map(|w| w.y).fold(f64::MAX, f64::min),
+            h: cur.iter().map(|w| w.h).fold(0.0, f64::max),
+            text: cur.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join(" "),
+        });
+        cur.clear();
+    };
+    for w in ws {
+        if let Some(last) = cur.last() {
+            if last.line != w.line || w.x - (last.x + last.w) > 1.2 * last.h.max(w.h) {
+                flush(&mut cur, &mut out);
+            }
+        }
+        cur.push(w);
+    }
+    flush(&mut cur, &mut out);
+    out
+}
 async fn me_dead() -> bool {
     let Some(name) = riot::live_client("/liveclientdata/activeplayername").await else {
         return false;
@@ -162,6 +203,8 @@ async fn run() {
     let mut mayhem: Option<bool> = None;
     let mut shown: Option<String> = None;
     let mut misses = 0;
+    // game time the player was last seen dead: a choice stays up after the respawn until taken
+    let mut dead_at = f64::MIN;
     while game_on() && wanted() {
         sleep(1000).await;
         if mayhem == Some(false) {
@@ -179,8 +222,12 @@ async fn run() {
             continue;
         }
         let now = stats["gameTime"].as_f64().unwrap_or(0.0);
-        // a choice is up at the start and while dead; else nothing is read
-        let may = now < 150.0 || me_dead().await;
+        // a choice comes at the start and while dead, and stays up until taken: read then, while one
+        // is seen, and for a while after a respawn; else nothing is read
+        if me_dead().await {
+            dead_at = now;
+        }
+        let may = now < 150.0 || now - dead_at < 90.0 || shown.is_some();
         let Some(rect) = overlay::game_rect().filter(|_| may) else {
             if shown.take().is_some() {
                 hide(&win);
@@ -199,11 +246,13 @@ async fn run() {
         let Some(names) = tiers.as_ref() else {
             continue;
         };
+        // the band the titles can be in: wide and high enough for any card count and interface size
         let (left, top, w, h) = rect;
         let u = overlay::board_unit(w, h);
         let cx = f64::from(left) + f64::from(w) / 2.0;
-        let (bx, by) = ((cx - HALF * u).round() as i32, (f64::from(top) + TITLE.0 * u).round() as i32);
-        let (bw, bh) = ((2.0 * HALF * u).round() as i32, ((TITLE.1 - TITLE.0) * u).round() as i32);
+        let half = (BAND_HALF * u).min(f64::from(w) / 2.0);
+        let (bx, by) = ((cx - half).round() as i32, (f64::from(top) + BAND.0 * u).round() as i32);
+        let (bw, bh) = ((2.0 * half).round() as i32, ((BAND.1 - BAND.0) * u).round() as i32);
         let words = tauri::async_runtime::spawn_blocking(move || {
             relics::grab_rect(bx, by, bw, bh).and_then(|px| read_words(px, bw, bh))
         })
@@ -211,10 +260,18 @@ async fn run() {
         .ok()
         .flatten()
         .unwrap_or_default();
-        let cards = by_card(&words);
-        let found: Vec<Option<&str>> = cards.iter().map(|c| match_tier(c, names)).collect();
+        // each known title gets a badge just above it, sized by its letters
+        let badges: Vec<Value> = titles(&words)
+            .iter()
+            .filter_map(|t| {
+                let tier = match_tier(&t.text, names)?;
+                let size = 1.7 * t.h;
+                Some(json!({ "tier": tier, "x": t.cx / f64::from(bw),
+                    "y": (t.top - 1.3 * t.h) / f64::from(bh), "size": size / f64::from(bh) }))
+            })
+            .collect();
         // two cards known at least: the choice is up (one could be any text on screen)
-        if found.iter().flatten().count() < 2 {
+        if badges.len() < 2 {
             misses += 1;
             if misses >= 2 && shown.take().is_some() {
                 hide(&win);
@@ -222,8 +279,11 @@ async fn run() {
             continue;
         }
         misses = 0;
-        let key = format!("{found:?}");
+        let key = format!("{bx},{by},{bw},{bh}{badges:?}");
         if shown.as_deref() == Some(key.as_str()) {
+            if let Some(w) = win.as_ref() {
+                overlay::keep_on_top(w);
+            }
             continue;
         }
         if win.is_none() {
@@ -232,15 +292,12 @@ async fn run() {
         let Some(w) = win.as_ref().filter(|_| READY.load(SeqCst)) else {
             continue;
         };
-        let wy = f64::from(top) + (TOP - BADGE_BAND / 2.0) * u;
-        let _ = w.set_position(tauri::PhysicalPosition::new(bx, wy.round() as i32));
-        let _ = w.set_size(tauri::PhysicalSize::new(bw as u32, (BADGE_BAND * u).round() as u32));
-        let at: Vec<f64> = CARD_DX.iter().map(|dx| (dx + HALF) / (2.0 * HALF)).collect();
-        let _ = app().emit_to(LABEL, "augcards", json!({ "show": true, "at": at, "tiers": found }));
+        let _ = w.set_position(tauri::PhysicalPosition::new(bx, by));
+        let _ = w.set_size(tauri::PhysicalSize::new(bw as u32, bh as u32));
+        let _ = app().emit_to(LABEL, "augcards", json!({ "show": true, "badges": badges }));
         overlay::show_quietly(w, true);
         shown = Some(key);
-    }
-    if let Some(w) = app().get_webview_window(LABEL) {
+    }    if let Some(w) = app().get_webview_window(LABEL) {
         let _ = w.close();
     }
     RUNNING.store(false, SeqCst);
@@ -292,6 +349,10 @@ fn open() -> Option<WebviewWindow> {
 mod tests {
     use super::*;
 
+    fn word(x: f64, y: f64, text: &str, line: usize) -> Word {
+        Word { x, y, w: 12.0 * text.len() as f64, h: 26.0, text: text.into(), line }
+    }
+
     /// Windows' text recognition on a strip of titles (raw BGRA, 1958×50):
     /// RS_OCR_FILE=<file> cargo test ocr_strip -- --ignored --nocapture
     #[test]
@@ -300,9 +361,11 @@ mod tests {
         let Some(f) = std::env::var_os("RS_OCR_FILE") else { return };
         let px = std::fs::read(f).unwrap();
         let words = read_words(px, 1958, 50).expect("no text recognition");
-        let cards = by_card(&words);
-        println!("{cards:?}");
-        assert_eq!(norm(&cards[3]), "heavyhitter");
+        let t = titles(&words);
+        println!("{t:?}");
+        assert_eq!(t.len(), 4);
+        assert_eq!(norm(&t[3].text), "heavyhitter");
+        assert!((t[3].cx - 1958.0 * 0.875).abs() < 40.0);
     }
 
     #[test]
@@ -318,20 +381,22 @@ mod tests {
         assert_eq!(match_tier("Upgrade lmmolate", &names), Some("A"));
         assert_eq!(match_tier("Damage", &names), None);
         assert_eq!(match_tier("", &names), None);
-        // words by where they stand: a quarter of the band per card
+        // three cards in one line of the reader: split where the gap is wide
         let words = vec![
-            (0.10, "Trusty".to_string()),
-            (0.15, "Weapon".to_string()),
-            (0.37, "Mind".to_string()),
-            (0.38, "to".to_string()),
-            (0.40, "Matter".to_string()),
-            (0.88, "Heavy".to_string()),
-            (0.90, "Hitter".to_string()),
+            word(130.0, 290.0, "Double", 0),
+            word(220.0, 290.0, "Time", 0),
+            word(620.0, 290.0, "Skilled", 0),
+            word(715.0, 290.0, "Sniper", 0),
+            word(1110.0, 290.0, "Upgrade", 1),
+            word(1210.0, 290.0, "Sheen", 1),
         ];
-        let c = by_card(&words);
-        assert_eq!(c[0], "Trusty Weapon");
-        assert_eq!(c[1], "Mind to Matter");
-        assert_eq!(c[2], "");
-        assert_eq!(c[3], "Heavy Hitter");
+        let t = titles(&words);
+        assert_eq!(t.len(), 3);
+        assert_eq!(t[0].text, "Double Time");
+        assert_eq!(t[1].text, "Skilled Sniper");
+        assert_eq!(t[2].text, "Upgrade Sheen");
+        assert_eq!(t[0].top, 290.0);
+        assert_eq!(t[0].h, 26.0);
+        assert!((t[1].cx - (620.0 + 715.0 + 72.0) / 2.0).abs() < 1e-9);
     }
 }

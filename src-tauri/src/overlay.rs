@@ -345,6 +345,31 @@ pub(crate) fn show_quietly(w: &WebviewWindow, on: bool) {
     }
 }
 
+/// Puts a shown window on top again without moving or activating it: the game, borderless, can
+/// come over an always-on-top window when it takes the front back (seen with the minimap timers).
+pub(crate) fn keep_on_top(w: &WebviewWindow) {
+    use windows::Win32::{
+        Foundation::HWND,
+        UI::WindowsAndMessaging::{
+            SetWindowPos, HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        },
+    };
+    if let Ok(h) = w.hwnd() {
+        // SAFETY: the window handle of a live Tauri window
+        unsafe {
+            let _ = SetWindowPos(
+                HWND(h.0 as _),
+                HWND_TOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
+            );
+        }
+    }
+}
+
 /// The window in front is the game's. Asked often (every 15 ms while a game runs), so the answer is
 /// kept for the window it was found for and looked up again only when another window comes to front.
 pub(crate) fn front_is_game() -> bool {
