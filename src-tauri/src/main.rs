@@ -5,6 +5,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod accounts;
+mod augtiers;
 mod backup;
 mod builds;
 mod clip;

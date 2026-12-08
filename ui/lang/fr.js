@@ -1564,6 +1564,13 @@
     'set.objTimers': "Minuteurs d'inhibiteurs en partie",
     'set.objTimersT': "Sur la Faille, la mini-carte indique quand un inhibiteur (5:00) ou une tourelle du Nexus (3:00) détruits reviennent. League doit être en mode fenêtré ou sans bordure.",
     'bd.seq': "Ordre des compétences 1–18",
+    'bd.augs': "Augments",
+    'bd.augsT': "Tiers selon la fréquence à laquelle les joueurs prennent chaque augment avec {name} en ARAM : Chaos ({n} sur {games} parties enregistrées, {days} derniers jours). Pas de taux de victoire : Riot ne les autorise pas pour les augments.",
+    'bd.augsMore': "Tous les tiers",
+    'bd.augsLess': "S et A seulement",
+    'bd.aug.prismatic': "Prismatique",
+    'bd.aug.gold': "Or",
+    'bd.aug.silver': "Argent",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).fr = L;

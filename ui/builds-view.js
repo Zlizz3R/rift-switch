@@ -7,6 +7,9 @@
 // The own games only know the inventory at the end of the game: League's client hands out no
 // purchase order (its timelines hold kills, buildings and gold, no item events).
 const bld = { key: '', data: null, asked: 0, assets: null, busy: false, opt: 0, ed: null, edKey: '' };
+// ARAM: Mayhem: the champion's augment tiers (augtiers.rs – how often taken, never win rates)
+const bldAug = { champ: 0, data: null, asked: 0, all: false };
+const AUG_RARITIES = ['prismatic', 'gold', 'silver'];
 // the trees in League's order, the stat shards of a new page (adaptive, adaptive, health)
 const BLD_TREES = [8000, 8100, 8200, 8400, 8300];
 const BLD_SHARDS = [5008, 5008, 5011];
@@ -27,6 +30,43 @@ function bldLoad(champ, role) {
     bld.data = d || { n: 0 };
     if (view === 'live') renderLive();
   }).catch(() => {});
+}
+
+// asked again after ten minutes at most (the tally is kept for half an hour)
+function bldAugLoad(champ) {
+  if (bldAug.champ === champ && Date.now() - bldAug.asked < 600000) return;
+  if (bldAug.champ !== champ) { bldAug.data = null; bldAug.all = false; }
+  bldAug.champ = champ; bldAug.asked = Date.now();
+  api.augTiers(champ).then(d => {
+    if (bldAug.champ !== champ) return;
+    bldAug.data = d || null;
+    if (view === 'live') renderLive();
+  }).catch(() => {});
+}
+
+// the augment tiers, best first in each rarity: S and A, the rest behind "All tiers"
+function bldAugHtml(name) {
+  const d = bldAug.data;
+  const as = bld.assets || (typeof assets !== 'undefined' ? assets : null) || {};
+  if (!d || !d.games || !d.tiers) return '';
+  const shown = bldAug.all ? ['S', 'A', 'B', 'C', 'D'] : ['S', 'A'];
+  const rows = AUG_RARITIES.filter(r => (d.tiers[r] || []).length).map(r => {
+    const groups = shown.map(tier => {
+      const ids = d.tiers[r].filter(x => x[1] === tier).map(x => x[0]);
+      if (!ids.length) return '';
+      const icons = ids.map(id => {
+        const a = (as.augments || {})[id];
+        const tip = `${(a && a[1]) || '#' + id} – ${tier}`;
+        return a && a[0] ? `<img class="aug r-${esc(r)}" src="${esc(a[0])}" title="${esc(tip)}" alt="">` : '';
+      }).join('');
+      return `<span class="bd-tier"><i class="tier t-${tier}">${tier}</i>${icons}</span>`;
+    }).join('');
+    return `<div class="bd-aug-r"><b class="aug-r r-${esc(r)}">${esc(t('bd.aug.' + r))}</b><div class="bd-tiers">${groups}</div></div>`;
+  }).join('');
+  if (!rows) return '';
+  const tip = t('bd.augsT', { name, n: d.champGames || 0, games: d.games, days: d.days || 30 });
+  return `<div class="h-sub" title="${esc(tip)}">${t('bd.augs')}</div><div class="bd-augs">${rows}</div>
+    <button class="btn small bd-aug-more" data-bdaugall>${t(bldAug.all ? 'bd.augsLess' : 'bd.augsMore')}</button>`;
 }
 
 // "16.20–16.23": the patches the games come from
@@ -141,6 +181,9 @@ function bldCardHtml() {
   // ARAM: Mayhem has no rune pages (augments instead): none offered there
   const noRunes = !!((liveData || {}).champSelect || {}).noRunes;
   const runes = !noRunes && opts.length && bld.ed && bldHasTrees(as) ? bldRunesHtml(opts, small, stat) : '';
+  // ...the augment tiers in their place
+  if (noRunes) bldAugLoad(champ);
+  const augs = noRunes ? bldAugHtml(name) : '';
   // boots and items: best win rate first (pulled towards 50 % while there are few games)
   const rate = ([, n, w]) => (w + 2.5) / (n + 5);
   const row = list => [...(list || [])].sort((a, b) => rate(b) - rate(a)).slice(0, 8).map(([id, n, w]) =>
@@ -168,6 +211,7 @@ function bldCardHtml() {
   return `<div class="live-card builds">${head}
     <p class="fine">${riot ? t('bd.subRiot', { n: d.n, lane: lanes, patches: bldPatches(d.patches) }) : t('bd.sub', { n: d.n, lane: lanes, patches: bldPatches(d.patches), days: d.days || 90 })}</p>
     ${runes ? `<div class="bd-runes">${runes}</div>` : ''}
+    ${augs}
     ${spells.length ? `<div class="h-sub" title="${esc(t('bd.spellsT'))}">${t('bd.spells')}</div><div class="bd-starts bd-spells">${spells.map(([ids, n, w]) => `<span class="bd-start">${ids.map(id => bldIcon(as.spells, id, 'bd-ic') || '<i class="bd-ic"></i>').join('')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(n, w), n })}</span></span>`).join('')}</div>` : ''}
     ${purchase}
     ${skillHtml}
@@ -181,6 +225,7 @@ function bldCardHtml() {
 }
 
 $('liveBody').addEventListener('click', async e => {
+  if (e.target.closest('[data-bdaugall]')) { bldAug.all = !bldAug.all; return renderLive(true); }
   // the editor: another offered page, another tree, another rune
   const rb = e.target.closest('[data-bdr]');
   if (rb && bld.ed && bld.data) {

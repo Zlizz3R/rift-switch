@@ -1561,6 +1561,13 @@
     'set.objTimers': "مؤقتات المثبطات في المباراة",
     'set.objTimersT': "في وادي المستدعين تعرض الخريطة المصغرة متى يعود المثبط (5:00) أو برج النكسس (3:00) المدمَّر. يتطلب تشغيل League في وضع النافذة أو بلا حدود.",
     'bd.seq': "ترتيب المهارات 1–18",
+    'bd.augs': "التعزيزات",
+    'bd.augsT': "المستويات بحسب عدد مرات اختيار اللاعبين لكل تعزيز مع {name} في ARAM: الفوضى ({n} من {games} مباراة محفوظة، آخر {days} يومًا). لا نسب فوز: لا تسمح بها Riot للتعزيزات.",
+    'bd.augsMore': "كل المستويات",
+    'bd.augsLess': "S و A فقط",
+    'bd.aug.prismatic': "منشوري",
+    'bd.aug.gold': "ذهبي",
+    'bd.aug.silver': "فضي",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ar = L;

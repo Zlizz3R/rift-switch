@@ -1563,6 +1563,13 @@
     'set.objTimers': "Temporizadores de inibidores na partida",
     'set.objTimersT': "No Summoner's Rift, o minimapa mostra quando um inibidor (5:00) ou torre do Nexus (3:00) destruídos voltam. Requer o League em modo janela ou sem bordas.",
     'bd.seq': "Ordem de habilidades 1–18",
+    'bd.augs': "Aprimoramentos",
+    'bd.augsT': "Tiers pela frequência com que os jogadores escolhem cada aprimoramento com {name} no ARAM: Caos ({n} de {games} partidas salvas, últimos {days} dias). Sem taxas de vitória: a Riot não as permite para aprimoramentos.",
+    'bd.augsMore': "Todos os tiers",
+    'bd.augsLess': "Só S e A",
+    'bd.aug.prismatic': "Prismático",
+    'bd.aug.gold': "Ouro",
+    'bd.aug.silver': "Prata",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).pt = L;

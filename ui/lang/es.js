@@ -1564,6 +1564,13 @@
     'set.objTimers': "Temporizadores de inhibidores en partida",
     'set.objTimersT': "En la Grieta, el minimapa muestra cuándo vuelve un inhibidor (5:00) o una torre del nexo (3:00) destruidos. Requiere League en modo sin bordes o ventana.",
     'bd.seq': "Orden de habilidades 1–18",
+    'bd.augs': "Aumentos",
+    'bd.augsT': "Niveles según la frecuencia con que los jugadores eligen cada aumento con {name} en ARAM: Caos ({n} de {games} partidas guardadas, últimos {days} días). Sin tasas de victoria: Riot no las permite para aumentos.",
+    'bd.augsMore': "Todos los niveles",
+    'bd.augsLess': "Solo S y A",
+    'bd.aug.prismatic': "Prismático",
+    'bd.aug.gold': "Oro",
+    'bd.aug.silver': "Plata",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).es = L;

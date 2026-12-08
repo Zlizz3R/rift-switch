@@ -720,6 +720,8 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
             }
             out
         }
+        // ARAM: Mayhem: a champion's augment tiers (how often taken, no win rates – augtiers.rs)
+        "aug-tiers" => crate::augtiers::of(data(), a(0).as_i64().unwrap_or(0)).await,
         "lane-stats" => {
             let t = lanes::read(data());
             if now_ms() - t["at"].as_i64().unwrap_or(0) > lanes::STALE_MS {

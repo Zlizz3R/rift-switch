@@ -1562,6 +1562,13 @@
     'set.objTimers': "گیم میں انہیبیٹر ٹائمر",
     'set.objTimersT': "سمنرز رفٹ پر منی میپ دکھاتا ہے کہ تباہ شدہ انہیبیٹر (5:00) یا نیکسس ٹاور (3:00) کب واپس آئے گا۔ League کو بارڈر لیس یا ونڈو موڈ میں ہونا چاہیے۔",
     'bd.seq': "اسکل ترتیب 1–18",
+    'bd.augs': "آگمنٹس",
+    'bd.augsT': "ARAM: Mayhem میں {name} کے ساتھ کھلاڑی ہر آگمنٹ کتنی بار لیتے ہیں، اس کے مطابق ٹیئر ({games} محفوظ گیمز میں سے {n}، پچھلے {days} دن)۔ جیت کی شرح نہیں: Riot آگمنٹس کے لیے اس کی اجازت نہیں دیتا۔",
+    'bd.augsMore': "تمام ٹیئر",
+    'bd.augsLess': "صرف S اور A",
+    'bd.aug.prismatic': "پرزمیٹک",
+    'bd.aug.gold': "گولڈ",
+    'bd.aug.silver': "سلور",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).ur = L;

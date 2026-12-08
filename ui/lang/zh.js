@@ -1560,6 +1560,13 @@
     'set.objTimers': "游戏内水晶计时",
     'set.objTimersT': "在召唤师峡谷，小地图显示被摧毁的水晶（5:00）或基地塔（3:00）何时重生。需要英雄联盟使用无边框或窗口模式。",
     'bd.seq': "1–18 级加点顺序",
+    'bd.augs': "强化符文",
+    'bd.augsT': "按玩家在 ARAM：混乱 中使用 {name} 选择各强化符文的频率分级（{games} 场已存对局中的 {n} 场，最近 {days} 天）。不显示胜率：Riot 不允许显示强化符文的胜率。",
+    'bd.augsMore': "全部等级",
+    'bd.augsLess': "仅 S 和 A",
+    'bd.aug.prismatic': "棱彩",
+    'bd.aug.gold': "金色",
+    'bd.aug.silver': "银色",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;

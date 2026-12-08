@@ -1610,6 +1610,13 @@
     'set.objTimers': "Inhibitor timers in the game",
     'set.objTimersT': "On Summoner's Rift the minimap shows when a fallen inhibitor (5:00) or nexus turret (3:00) is back. Needs League in borderless or windowed mode.",
     'bd.seq': "Skill order 1–18",
+    'bd.augs': "Augments",
+    'bd.augsT': "Tiers from how often players take each augment with {name} in ARAM: Mayhem ({n} of {games} stored games, last {days} days). No win rates: Riot doesn't allow them for augments.",
+    'bd.augsMore': "All tiers",
+    'bd.augsLess': "S and A only",
+    'bd.aug.prismatic': "Prismatic",
+    'bd.aug.gold': "Gold",
+    'bd.aug.silver': "Silver",
   };
 
   const de = {
@@ -3203,6 +3210,13 @@
     'set.objTimers': "Inhibitor-Timer im Spiel",
     'set.objTimersT': "Auf der Kluft zeigt die Minimap, wann ein zerstörter Inhibitor (5:00) oder Nexusturm (3:00) wieder steht. Braucht League im randlosen oder Fenster-Modus.",
     'bd.seq': "Skill-Reihenfolge 1–18",
+    'bd.augs': "Augments",
+    'bd.augsT': "Tiers danach, wie oft Spieler mit {name} in ARAM: Mayhem ein Augment wählen ({n} von {games} gespeicherten Spielen, letzte {days} Tage). Keine Winrates: Riot erlaubt sie für Augments nicht.",
+    'bd.augsMore': "Alle Tiers",
+    'bd.augsLess': "Nur S und A",
+    'bd.aug.prismatic': "Prismatisch",
+    'bd.aug.gold': "Gold",
+    'bd.aug.silver': "Silber",
   };
 
   // further languages: one file each in src/lang/ (missing keys fall back to English)

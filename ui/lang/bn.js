@@ -1561,6 +1561,13 @@
     'set.objTimers': "গেমে ইনহিবিটর টাইমার",
     'set.objTimersT': "সামনার্স রিফটে মিনিম্যাপে দেখায় ধ্বংস হওয়া ইনহিবিটর (5:00) বা নেক্সাস টাওয়ার (3:00) কখন ফিরবে। League বর্ডারলেস বা উইন্ডো মোডে থাকতে হবে।",
     'bd.seq': "স্কিল ক্রম ১–১৮",
+    'bd.augs': "অগমেন্ট",
+    'bd.augsT': "ARAM: Mayhem-এ {name} নিয়ে খেলোয়াড়রা প্রতিটি অগমেন্ট কতবার নেয় তা থেকে টিয়ার ({games}টি সংরক্ষিত গেমের {n}টি, শেষ {days} দিন)। কোনো জয়ের হার নেই: Riot অগমেন্টের জন্য তা অনুমতি দেয় না।",
+    'bd.augsMore': "সব টিয়ার",
+    'bd.augsLess': "শুধু S ও A",
+    'bd.aug.prismatic': "প্রিজম্যাটিক",
+    'bd.aug.gold': "গোল্ড",
+    'bd.aug.silver': "সিলভার",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).bn = L;

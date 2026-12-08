@@ -5,10 +5,11 @@
 //! covers the minimap, lets clicks through, never takes the focus, and is hidden while no timer runs
 //! or the game is not the window in front.
 //!
-//! Where the minimap is: measured on a screenshot (5120×1440, MinimapScale 3, GlobalScale 0.5) – the
-//! map's square is 0.3542 heights big, 0.0147 heights from the right edge and 0.0181 from the
-//! bottom. Smaller minimap sizes ("MinimapScale" 0..3 in Config\game.cfg) are scaled from that (an
-//! estimate: only the biggest size was measured); "FlipMiniMap" puts it on the left.
+//! Where the minimap is: measured on screenshots (5120×1440) by its inhibitors' spots – at
+//! MinimapScale 3 the map's square is 0.3542 heights big, 0.0147 heights from the right edge and
+//! 0.0181 from the bottom; at 1.5 three quarters of that, at 0 half (gaps included). The interface
+//! size (GlobalScale) doesn't change it. "MinimapScale" (0..3) and "FlipMiniMap" (left) come from
+//! Config\game.cfg.
 use super::*;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 
@@ -130,8 +131,8 @@ pub fn map_spot(
     flip: bool,
 ) -> (i32, i32, u32) {
     let u = overlay::board_unit(w, h);
-    // size 0..3: from a little over half to the full measured size (an estimate below 3)
-    let f = 0.55 + 0.15 * mm_scale.clamp(0.0, 3.0);
+    // size 0..3: from half to the full size, in a straight line (measured at 0, 1.5 and 3)
+    let f = 0.5 + mm_scale.clamp(0.0, 3.0) / 6.0;
     let (size, side, bottom) = (MAP * f * u, GAP_SIDE * f * u, GAP_BOTTOM * f * u);
     let x = if flip {
         f64::from(left) + side
@@ -338,8 +339,10 @@ mod tests {
         assert_eq!(map_spot((0, 0, 5120, 1440), 3.0, false), (4589, 904, 510));
         let (x, _, s) = map_spot((0, 0, 1920, 1080), 3.0, true);
         assert_eq!((x, s), (16, 383));
-        // smaller sizes: smaller
-        assert!(map_spot((0, 0, 1920, 1080), 0.0, false).2 < 250);
+        // size 0: half (measured: the square from x 4854, 255 big), 1.5: three quarters (383)
+        assert_eq!(map_spot((0, 0, 5120, 1440), 0.0, false).2, 255);
+        assert_eq!(map_spot((0, 0, 5120, 1440), 1.5, false).2, 383);
+        assert!((map_spot((0, 0, 5120, 1440), 0.0, false).0 - 4854).abs() <= 2);
         assert_eq!(
             minimap_cfg("[HUD]\r\nMinimapScale=1.5000\r\nFlipMiniMap=1\r\n"),
             (1.5, true)

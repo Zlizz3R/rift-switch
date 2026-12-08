@@ -62,6 +62,7 @@
     playerRetry: (puuid) => call('player-retry', puuid),
     laneStats: () => call('lane-stats'),
     builds: (champ, role) => call('builds', champ, role),
+    augTiers: champ => call('aug-tiers', champ),
     runesImport: (name, ps, rp, sub) => call('runes-import', name, ps, rp, sub),
     findPlayer: q => call('find-player', q),
     champDamage: ids => call('champ-damage', ids),

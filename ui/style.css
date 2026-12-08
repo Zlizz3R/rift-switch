@@ -760,6 +760,18 @@ button.gs-x:hover { color: var(--red); }
 .bd-skills i { color: var(--muted); font-style: normal; }
 .bd-skills .bd-wr { margin-left: 8px; font-size: 12px; }
 .bd-seq { display: grid; gap: 2px; margin-top: 4px; }
+/* ARAM: Mayhem augment tiers: a row per rarity, the tiers' icons behind their letter */
+.bd-augs { display: grid; gap: 6px; margin-top: 4px; }
+.bd-aug-r { display: flex; gap: 8px; align-items: flex-start; }
+.bd-aug-r .aug-r { width: 64px; flex: none; font-size: 11px; padding-top: 4px; }
+.aug-r.r-prismatic { color: #c48bff; } .aug-r.r-gold { color: #e0b85c; } .aug-r.r-silver { color: #b8c4d0; }
+.bd-tiers { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.bd-tier { display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.bd-tier .aug { width: 26px; height: 26px; }
+.tier { font-style: normal; font-weight: 800; font-size: 11px; width: 16px; height: 16px; line-height: 16px; text-align: center; border-radius: 4px; color: #0b0e14; }
+.tier.t-S { background: #ff9f43; } .tier.t-A { background: #e0b85c; } .tier.t-B { background: #7fb3ff; }
+.tier.t-C { background: #8fd18f; } .tier.t-D { background: #7a8496; }
+.bd-aug-more { margin-top: 6px; }
 .bd-seq-row { display: flex; gap: 2px; align-items: center; }
 .bd-seq-row b { width: 16px; color: var(--gold); font-size: 11px; }
 .bd-seq-row i { width: 18px; height: 18px; border-radius: 3px; background: #0d1119; font: 700 10px/18px inherit; text-align: center; font-style: normal; color: #0d1119; }

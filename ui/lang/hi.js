@@ -1562,6 +1562,13 @@
     'set.objTimers': "गेम में इनहिबिटर टाइमर",
     'set.objTimersT': "समनर्स रिफ्ट पर मिनिमैप दिखाता है कि नष्ट इनहिबिटर (5:00) या नेक्सस टावर (3:00) कब लौटेगा। League बॉर्डरलेस या विंडो मोड में होना चाहिए।",
     'bd.seq': "स्किल क्रम 1–18",
+    'bd.augs': "ऑगमेंट",
+    'bd.augsT': "ARAM: Mayhem में {name} के साथ खिलाड़ी हर ऑगमेंट कितनी बार लेते हैं, उसके आधार पर टियर ({games} सहेजे गए गेम में से {n}, पिछले {days} दिन)। कोई जीत दर नहीं: Riot ऑगमेंट के लिए इसकी अनुमति नहीं देता।",
+    'bd.augsMore': "सभी टियर",
+    'bd.augsLess': "केवल S और A",
+    'bd.aug.prismatic': "प्रिज़्मैटिक",
+    'bd.aug.gold': "गोल्ड",
+    'bd.aug.silver': "सिल्वर",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).hi = L;

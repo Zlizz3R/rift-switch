@@ -1608,6 +1608,20 @@ test('champ select: the builds of the own champion in the right column – three
     // ARAM: Mayhem: no rune pages there
     app.w.eval('liveData.champSelect.noRunes = true; renderLive(true)');
     assert.ok(!app.$('.bd-runes') && app.$('.bd-order'), 'items yes, runes no');
+    // ...the augment tiers instead (how often taken – no win rates): S and A, the rest behind a button
+    await app.settle();
+    assert.ok(app.called('aug-tiers').length, 'asked for the tiers');
+    app.w.eval(`bld.assets = Object.assign({}, bld.assets, { augments: { 7: ['a.png', 'Seven', 'prismatic'],
+        8: ['b.png', 'Eight', 'prismatic'], 9: ['c.png', 'Nine', 'gold'], 10: ['d.png', 'Ten', 'gold'] } });
+      bldAug.champ = csMine(); bldAug.asked = Date.now();
+      bldAug.data = { games: 500, champGames: 40, days: 30, tiers: { prismatic: [[7, 'S'], [8, 'D']], gold: [[9, 'A'], [10, 'C']] } };
+      renderLive(true)`);
+    assert.deepEqual(app.$$('.bd-aug-r .aug-r').map(b => b.textContent), ['Prismatic', 'Gold']);
+    assert.deepEqual(app.$$('.bd-augs img.aug').map(i => i.title), ['Seven – S', 'Nine – A']);
+    assert.doesNotMatch(app.$('.bd-augs').textContent, /%/);
+    await app.click('[data-bdaugall]');
+    await app.settle();
+    assert.deepEqual(app.$$('.bd-augs img.aug').map(i => i.title), ['Seven – S', 'Eight – D', 'Nine – A', 'Ten – C']);
     app.w.eval('liveData.champSelect.noRunes = false; renderLive(true)');
     assert.deepEqual(app.errors.map(String), []);
   });
