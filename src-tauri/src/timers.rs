@@ -1,0 +1,349 @@
+//! Objective timers (setting "objTimers"): on Summoner's Rift, when an inhibitor or a nexus turret
+//! falls, the time until it is back shows on the minimap, on the spot where it stands (inhibitors
+//! 5:00, nexus turrets 3:00). The game's own Live Client Data API (port 2999) tells what fell and
+//! when ("InhibKilled", "TurretKilled", "InhibRespawned"); nothing is sent to the game. The window
+//! covers the minimap, lets clicks through, never takes the focus, and is hidden while no timer runs
+//! or the game is not the window in front.
+//!
+//! Where the minimap is: measured on a screenshot (5120×1440, MinimapScale 3, GlobalScale 0.5) – the
+//! map's square is 0.3542 heights big, 0.0147 heights from the right edge and 0.0181 from the
+//! bottom. Smaller minimap sizes ("MinimapScale" 0..3 in Config\game.cfg) are scaled from that (an
+//! estimate: only the biggest size was measured); "FlipMiniMap" puts it on the left.
+use super::*;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+
+static RUNNING: AtomicBool = AtomicBool::new(false);
+/// The window's page has loaded (events sent before are lost).
+static READY: AtomicBool = AtomicBool::new(false);
+const LABEL: &str = "timers";
+/// Seconds until a structure is back.
+const INHIB_BACK: f64 = 300.0;
+const NEXUS_TURRET_BACK: f64 = 180.0;
+/// The map's square in units of the game's height at MinimapScale 3, and its gaps to the screen's
+/// edge (right or left, bottom).
+const MAP: f64 = 0.3542;
+const GAP_SIDE: f64 = 0.0147;
+const GAP_BOTTOM: f64 = 0.0181;
+/// Summoner's Rift's size in game units (the minimap shows 0..WORLD both ways).
+const WORLD: f64 = 14870.0;
+
+fn wanted() -> bool {
+    with(|c| c.st.set_bool("objTimers"))
+}
+
+/// A new game phase: the timers come with the game (and go after it).
+pub(crate) fn on_phase(p: &str) {
+    if crate::watcher::IN_GAME.contains(&p) && wanted() && !RUNNING.swap(true, SeqCst) {
+        tauri::async_runtime::spawn(run());
+    }
+}
+
+/// Where a structure stands (game units) by its name in the game's events.
+fn spot_of(name: &str) -> Option<(f64, f64)> {
+    Some(match name {
+        "Barracks_T1_L1" => (1171.0, 3571.0),
+        "Barracks_T1_C1" => (3203.0, 3208.0),
+        "Barracks_T1_R1" => (3452.0, 1236.0),
+        "Barracks_T2_L1" => (11261.0, 13676.0),
+        "Barracks_T2_C1" => (11598.0, 11667.0),
+        "Barracks_T2_R1" => (13604.0, 11316.0),
+        "Turret_T1_C_01_A" => (1748.0, 2270.0),
+        "Turret_T1_C_02_A" => (2177.0, 1807.0),
+        "Turret_T2_C_01_A" => (12611.0, 13084.0),
+        "Turret_T2_C_02_A" => (13052.0, 12612.0),
+        _ => return None,
+    })
+}
+
+/// The timers running at game time `now` from the game's events: [{ "team": 100|200 (the side the
+/// structure belongs to), "inhib": bool, "x", "y" (0..1 on the minimap, y from the top), "until"
+/// (game time it is back) }], soonest first.
+pub fn timers_from(events: &[Value], now: f64) -> Vec<Value> {
+    // name → (fell at, back after)
+    let mut down: Vec<(String, f64, f64)> = vec![];
+    for e in events {
+        let t = e["EventTime"].as_f64().unwrap_or(0.0);
+        match e["EventName"].as_str().unwrap_or("") {
+            "InhibKilled" => {
+                let n = e["InhibKilled"].as_str().unwrap_or("").to_string();
+                down.retain(|d| d.0 != n);
+                down.push((n, t, INHIB_BACK));
+            }
+            "TurretKilled" => {
+                let n = e["TurretKilled"].as_str().unwrap_or("");
+                if n.contains("_C_01_") || n.contains("_C_02_") {
+                    down.retain(|d| d.0 != n);
+                    down.push((n.to_string(), t, NEXUS_TURRET_BACK));
+                }
+            }
+            "InhibRespawned" => {
+                let n = e["InhibRespawned"].as_str().unwrap_or("");
+                down.retain(|d| d.0 != n);
+            }
+            _ => {}
+        }
+    }
+    let mut out: Vec<Value> = down
+        .into_iter()
+        .filter(|(_, at, back)| at + back > now)
+        .filter_map(|(n, at, back)| {
+            let (x, y) = spot_of(&n)?;
+            let team = if n.contains("_T1_") { 100 } else { 200 };
+            Some(
+                json!({ "team": team, "inhib": n.starts_with("Barracks"), "x": x / WORLD,
+                "y": 1.0 - y / WORLD, "until": at + back }),
+            )
+        })
+        .collect();
+    out.sort_by(|a, b| {
+        a["until"]
+            .as_f64()
+            .partial_cmp(&b["until"].as_f64())
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    out
+}
+
+/// Every inhibitor and nexus turret fallen 10 s before `now` (test copies only, RS_TIMERS_DEMO).
+fn demo_events(now: f64) -> Vec<Value> {
+    [
+        ("InhibKilled", "Barracks_T1_L1"),
+        ("InhibKilled", "Barracks_T1_C1"),
+        ("InhibKilled", "Barracks_T1_R1"),
+        ("InhibKilled", "Barracks_T2_L1"),
+        ("InhibKilled", "Barracks_T2_C1"),
+        ("InhibKilled", "Barracks_T2_R1"),
+        ("TurretKilled", "Turret_T1_C_01_A"),
+        ("TurretKilled", "Turret_T1_C_02_A"),
+        ("TurretKilled", "Turret_T2_C_01_A"),
+        ("TurretKilled", "Turret_T2_C_02_A"),
+    ]
+    .iter()
+    .map(|(kind, name)| json!({ "EventName": kind, "EventTime": now - 10.0, kind.to_string(): name }))
+    .collect()
+}
+
+/// The minimap's square for a game client area: (x, y, size), physical pixels.
+pub fn map_spot(
+    (left, top, w, h): (i32, i32, i32, i32),
+    mm_scale: f64,
+    flip: bool,
+) -> (i32, i32, u32) {
+    let u = overlay::board_unit(w, h);
+    // size 0..3: from a little over half to the full measured size (an estimate below 3)
+    let f = 0.55 + 0.15 * mm_scale.clamp(0.0, 3.0);
+    let (size, side, bottom) = (MAP * f * u, GAP_SIDE * f * u, GAP_BOTTOM * f * u);
+    let x = if flip {
+        f64::from(left) + side
+    } else {
+        f64::from(left + w) - side - size
+    };
+    (
+        x.round() as i32,
+        (f64::from(top + h) - bottom - size).round() as i32,
+        size.round().max(1.0) as u32,
+    )
+}
+
+/// "MinimapScale" and "FlipMiniMap" from Config\game.cfg (3 and false when they can't be read).
+pub fn minimap_cfg(cfg: &str) -> (f64, bool) {
+    let val = |k: &str| {
+        cfg.lines()
+            .find_map(|l| l.trim().strip_prefix(k))
+            .map(|v| v.trim().to_string())
+    };
+    let scale = val("MinimapScale=")
+        .and_then(|v| v.parse::<f64>().ok())
+        .unwrap_or(3.0);
+    let flip = val("FlipMiniMap=").is_some_and(|v| v == "1");
+    (scale, flip)
+}
+
+fn read_cfg() -> (f64, bool) {
+    std::fs::read_to_string(
+        std::path::Path::new(&riot::league_dir())
+            .join("Config")
+            .join("game.cfg"),
+    )
+    .map(|t| minimap_cfg(&t))
+    .unwrap_or((3.0, false))
+}
+
+/// The own team (100 or 200), read once a game.
+async fn my_team() -> Option<u64> {
+    let me = riot::live_client("/liveclientdata/activeplayer").await?;
+    let name = me["riotId"].as_str().or(me["summonerName"].as_str())?;
+    let players = riot::live_client("/liveclientdata/playerlist").await?;
+    let p = players
+        .as_array()?
+        .iter()
+        .find(|p| p["riotId"].as_str().or(p["summonerName"].as_str()) == Some(name))?;
+    Some(if p["team"] == "CHAOS" { 200 } else { 100 })
+}
+
+async fn run() {
+    let (mut tries, mut tried_at) = (0u32, 0i64);
+    let mut win: Option<WebviewWindow> = None;
+    let (mut cfg, mut cfg_at) = (read_cfg(), now_ms());
+    let mut team: Option<u64> = None;
+    // Summoner's Rift only (None: not known yet)
+    let mut rift: Option<bool> = None;
+    let mut list: Vec<Value> = vec![];
+    let (mut now, mut asked_at) = (0.0f64, 0i64);
+    // what the window shows now: (spot, list) – sent again only when it changes
+    let mut shown: Option<((i32, i32, u32), String)> = None;
+    let mut hidden = true;
+    while game_on() && wanted() {
+        if rift == Some(false) {
+            sleep(5000).await;
+            continue;
+        }
+        let front = overlay::front_is_game();
+        if now_ms() - cfg_at > 5000 {
+            cfg_at = now_ms();
+            cfg = read_cfg();
+        }
+        // the game is asked only while it is in front; every 2 s is plenty for a 5-minute timer
+        if front && now_ms() - asked_at > 2000 {
+            asked_at = now_ms();
+            if let Some(g) = riot::live_client("/liveclientdata/gamestats").await {
+                rift = Some(g["mapNumber"].as_i64() == Some(11));
+                now = g["gameTime"].as_f64().unwrap_or(0.0);
+                if let Some(ev) = riot::live_client("/liveclientdata/eventdata").await {
+                    list = timers_from(ev["Events"].as_array().map_or(&[][..], |v| v), now);
+                }
+                // test copies (RS_DATA) with RS_TIMERS_DEMO: every structure down, to see the spots
+                if test_mode() && std::env::var_os("RS_TIMERS_DEMO").is_some() {
+                    list = timers_from(&demo_events(now), now);
+                }
+                if team.is_none() && !list.is_empty() {
+                    team = my_team().await;
+                }
+            }
+        }
+        let want = match (front, list.is_empty()) {
+            (true, false) => overlay::game_rect().map(|r| map_spot(r, cfg.0, cfg.1)),
+            _ => None,
+        };
+        if want.is_some() && win.is_none() && tries < 3 && now_ms() - tried_at > 5000 {
+            tries += 1;
+            tried_at = now_ms();
+            win = open();
+        }
+        match (want, &win) {
+            (Some(spot), Some(w)) if READY.load(SeqCst) => {
+                let key = serde_json::to_string(&list).unwrap_or_default();
+                if shown.as_ref().map(|s| s.0) != Some(spot) {
+                    let _ = w.set_position(tauri::PhysicalPosition::new(spot.0, spot.1));
+                    let _ = w.set_size(tauri::PhysicalSize::new(spot.2, spot.2));
+                }
+                if shown.as_ref().map(|s| &s.1) != Some(&key) || hidden {
+                    let _ = app().emit_to(
+                        LABEL,
+                        "timers",
+                        json!({ "show": true, "now": now, "team": team.unwrap_or(100), "list": list }),
+                    );
+                    if hidden {
+                        overlay::show_quietly(w, true);
+                    }
+                    hidden = false;
+                }
+                shown = Some((spot, key));
+            }
+            (_, Some(w)) if !hidden => {
+                let _ = app().emit_to(LABEL, "timers", json!({ "show": false }));
+                overlay::show_quietly(w, false);
+                hidden = true;
+                shown = None;
+            }
+            _ => {}
+        }
+        sleep(250).await;
+    }
+    if let Some(w) = app().get_webview_window(LABEL) {
+        let _ = w.close();
+    }
+    RUNNING.store(false, SeqCst);
+}
+
+/// The window: see-through, clicks go through, no focus; moved over the minimap when a timer runs.
+fn open() -> Option<WebviewWindow> {
+    if let Some(w) = app().get_webview_window(LABEL) {
+        return Some(w);
+    }
+    READY.store(false, SeqCst);
+    let mut b = WebviewWindowBuilder::new(app(), LABEL, WebviewUrl::App("timers.html".into()))
+        .title("Rift Switch timers")
+        .additional_browser_args(&crate::tray::browser_args())
+        .inner_size(200.0, 200.0)
+        .position(-10000.0, -10000.0)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .focused(false)
+        .visible(false)
+        // what is sent before the page has loaded is lost: sent only once it has
+        .on_page_load(|_, p| {
+            if p.event() == tauri::webview::PageLoadEvent::Finished {
+                READY.store(true, SeqCst);
+            }
+        });
+    if test_mode() {
+        b = b.data_directory(data().join("webview"));
+    }
+    let w = b
+        .build()
+        .map_err(|e| log_error("timers", &e.to_string()))
+        .ok()?;
+    let _ = w.set_ignore_cursor_events(true);
+    Some(w)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fallen_structures_run_until_they_are_back() {
+        let ev = json!([
+            { "EventName": "GameStart", "EventTime": 0.0 },
+            { "EventName": "TurretKilled", "EventTime": 900.0, "TurretKilled": "Turret_T2_L_03_A" },
+            { "EventName": "InhibKilled", "EventTime": 1000.0, "InhibKilled": "Barracks_T2_C1" },
+            { "EventName": "TurretKilled", "EventTime": 1100.0, "TurretKilled": "Turret_T2_C_01_A" },
+            { "EventName": "InhibKilled", "EventTime": 1050.0, "InhibKilled": "Barracks_T1_L1" },
+            { "EventName": "InhibRespawned", "EventTime": 1200.0, "InhibRespawned": "Barracks_T1_L1" }
+        ]);
+        let ev = ev.as_array().unwrap();
+        // at 1200: the mid inhibitor (back at 1300) and the nexus turret (back at 1280); an outer
+        // turret has no timer, the top inhibitor came back
+        let l = timers_from(ev, 1200.0);
+        assert_eq!(l.len(), 2);
+        assert_eq!(l[0]["until"], json!(1280.0));
+        assert_eq!(l[0]["inhib"], json!(false));
+        assert_eq!(l[1]["until"], json!(1300.0));
+        assert_eq!(l[1]["team"], json!(200));
+        // on the map: red's mid inhibitor up right
+        assert!(l[1]["x"].as_f64().unwrap() > 0.7 && l[1]["y"].as_f64().unwrap() < 0.3);
+        // past its time: gone
+        assert_eq!(timers_from(ev, 1290.0).len(), 1);
+        assert!(timers_from(ev, 1300.0).is_empty());
+    }
+
+    #[test]
+    fn the_window_lies_on_the_minimap() {
+        // measured: 5120×1440, size 3: the square from x 4589, y 904, 510 big
+        assert_eq!(map_spot((0, 0, 5120, 1440), 3.0, false), (4589, 904, 510));
+        let (x, _, s) = map_spot((0, 0, 1920, 1080), 3.0, true);
+        assert_eq!((x, s), (16, 383));
+        // smaller sizes: smaller
+        assert!(map_spot((0, 0, 1920, 1080), 0.0, false).2 < 250);
+        assert_eq!(
+            minimap_cfg("[HUD]\r\nMinimapScale=1.5000\r\nFlipMiniMap=1\r\n"),
+            (1.5, true)
+        );
+        assert_eq!(minimap_cfg(""), (3.0, false));
+    }
+}

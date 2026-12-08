@@ -12,6 +12,8 @@ use super::*;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
+/// The window's page has loaded (events sent before are lost).
+static READY: AtomicBool = AtomicBool::new(false);
 const LABEL: &str = "skillhint";
 /// In units of the game's height (`overlay::board_unit`), at GlobalScale 0 and 1: the Q button's
 /// centre from the window's centre (x) and from its bottom (up), the step from one button to the
@@ -74,7 +76,7 @@ async fn run() {
             win = open();
         }
         match (want, &win) {
-            (Some((slot, spot)), Some(w)) => {
+            (Some((slot, spot)), Some(w)) if READY.load(SeqCst) => {
                 if shown.map(|s| s.1) != Some(spot) {
                     let _ = w.set_position(tauri::PhysicalPosition::new(spot.0, spot.1));
                     let _ = w.set_size(tauri::PhysicalSize::new(spot.2, spot.3));
@@ -153,8 +155,59 @@ async fn order_for_game(me: &Value) -> Option<String> {
         .and_then(|g| g["gameMode"].as_str().map(str::to_string))
         .unwrap_or_default();
     let role = role_of(&mode, p["position"].as_str().unwrap_or(""));
-    let seq = builds::of(data(), champ, role)["seq"].as_str()?.to_string();
-    Some(seq)
+    // no position (Practice Tool, custom games): the champion's most played one with an order
+    let roles: Vec<&str> = if role.is_empty() {
+        vec!["top", "jungle", "mid", "bot", "support"]
+    } else {
+        vec![role]
+    };
+    let cell = roles
+        .into_iter()
+        .map(|r| builds::of(data(), champ, r))
+        .filter(|c| {
+            c["skills"][0][0].is_string() || c["seq"].as_str().is_some_and(|x| !x.is_empty())
+        })
+        .max_by_key(|c| c["n"].as_u64().unwrap_or(0))?;
+    let max = cell["skills"][0][0].as_str().unwrap_or("");
+    Some(complete_seq(cell["seq"].as_str().unwrap_or(""), max))
+}
+
+/// The order 1-18: the official games' order as far as it goes, then on by the order the skills are
+/// maxed ("QEW"): one point in each basic skill by level 3, R at 6, 11 and 16, else the first skill
+/// in that order with a rank free (a skill's rank n needs level 2n-1). "" when there is neither.
+pub fn complete_seq(seq: &str, max: &str) -> String {
+    let order: Vec<usize> = max.chars().filter_map(|c| "QWE".find(c)).collect();
+    let mut out: String = seq
+        .chars()
+        .filter(|c| "QWER".contains(*c))
+        .take(18)
+        .collect();
+    if order.len() != 3 {
+        return out;
+    }
+    let mut rank = [0usize; 4];
+    for c in out.chars() {
+        rank["QWER".find(c).unwrap_or(0)] += 1;
+    }
+    for lvl in out.len() + 1..=18 {
+        let pick = if [6, 11, 16].contains(&lvl) && rank[3] < 3 {
+            Some(3)
+        } else if let Some(&s) = order.iter().find(|&&s| rank[s] == 0) {
+            Some(s)
+        } else {
+            order
+                .iter()
+                .copied()
+                .find(|&s| rank[s] < 5 && 2 * rank[s] < lvl)
+        };
+        let s = pick.unwrap_or(3);
+        if s == 3 && rank[3] >= 3 {
+            break;
+        }
+        rank[s] += 1;
+        out.push(['Q', 'W', 'E', 'R'][s]);
+    }
+    out
 }
 
 /// The builds column for the game: ARAM (and Mayhem) its own, Summoner's Rift by the position, "" for
@@ -226,6 +279,7 @@ fn open() -> Option<WebviewWindow> {
     if let Some(w) = app().get_webview_window(LABEL) {
         return Some(w);
     }
+    READY.store(false, SeqCst);
     let mut b = WebviewWindowBuilder::new(app(), LABEL, WebviewUrl::App("skillhint.html".into()))
         .title("Rift Switch skill hint")
         .additional_browser_args(&crate::tray::browser_args())
@@ -238,7 +292,13 @@ fn open() -> Option<WebviewWindow> {
         .skip_taskbar(true)
         .resizable(false)
         .focused(false)
-        .visible(false);
+        .visible(false)
+        // what is sent before the page has loaded is lost: sent only once it has
+        .on_page_load(|_, p| {
+            if p.event() == tauri::webview::PageLoadEvent::Finished {
+                READY.store(true, SeqCst);
+            }
+        });
     if test_mode() {
         b = b.data_directory(data().join("webview"));
     }
@@ -270,6 +330,19 @@ mod tests {
         // the order runs out (few games reached that level): nothing
         assert_eq!(pick_next("QWE", &me(4, 1, 1, 1, 0)), None);
         assert_eq!(pick_next("", &me(1, 0, 0, 0, 0)), None);
+    }
+
+    #[test]
+    fn the_order_is_completed_from_the_max_order() {
+        // nothing from the official games: Q, E, W first, R at 6, 11, 16, Q maxed (rank 5 at 9), then E, W
+        let s = complete_seq("", "QEW");
+        assert_eq!(s, "QEWQQRQEQEREEWWRWW");
+        assert_eq!(s.len(), 18);
+        // the official order as far as it goes, then on
+        assert_eq!(&complete_seq("QWEQ", "QEW")[..6], "QWEQQR");
+        // a full order stays as it is; without a max order nothing is made up
+        assert_eq!(complete_seq("QWEQQRQEQEERE", ""), "QWEQQRQEQEERE");
+        assert_eq!(complete_seq("", ""), "");
     }
 
     #[test]

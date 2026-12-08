@@ -1557,6 +1557,8 @@
     'is.perAccT': "取消勾选即可排除某个账号（例如共用账号）。仅在“自动放到每个账号”开启时生效。",
     'set.skillHint': "游戏内技能提示",
     'set.skillHintT': "有可用技能点时，箭头和金色边框标出下一个该加的技能（官方对局的 1–18 级加点顺序）。需要 League 处于无边框或窗口模式。",
+    'set.objTimers': "游戏内水晶计时",
+    'set.objTimersT': "在召唤师峡谷，小地图显示被摧毁的水晶（5:00）或基地塔（3:00）何时重生。需要英雄联盟使用无边框或窗口模式。",
     'bd.seq': "1–18 级加点顺序",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;

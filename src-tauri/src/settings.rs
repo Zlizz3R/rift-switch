@@ -12,7 +12,7 @@ pub fn defaults() -> Obj {
     json!({
         "autostart": false, "startMinimized": false, "askedStart": false, "updateCheck": true, "autoAccept": false, "matchNotify": false, "autoPlay": true, "confirmSwitch": true,
         "sort": "level", "lang": "en", "theme": "dark", "champPool": null, "lane": "top", "laneChosen": false, "tile": null,
-        "streamer": false, "streamerHide": null, "streamerGame": false, "tabOverlay": true, "skillHint": true, "streamerMe": "off", "uiScale": "100", "layout": "tiles", "seenVersion": "", "uiTabs": null,
+        "streamer": false, "streamerHide": null, "streamerGame": false, "tabOverlay": true, "skillHint": true, "objTimers": true, "streamerMe": "off", "uiScale": "100", "layout": "tiles", "seenVersion": "", "uiTabs": null,
         "othersLimit": "5000", "tagsLong": false, "tagTier": "2", "autoLoad": true, "ovLayout": null, "showcase": null, "highlights": null
     })
     .as_object()

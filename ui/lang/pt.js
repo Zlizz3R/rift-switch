@@ -1560,6 +1560,8 @@
     'is.perAccT': "Desmarque uma conta para deixá-la de fora (compartilhadas, por exemplo). Vale enquanto “Em cada conta automaticamente” estiver ligado.",
     'set.skillHint': "Dica de habilidade na partida",
     'set.skillHintT': "Com um ponto de habilidade livre, uma seta e uma moldura dourada marcam a habilidade a evoluir (a ordem 1–18 das partidas oficiais). O League precisa estar em modo sem bordas ou janela.",
+    'set.objTimers': "Temporizadores de inibidores na partida",
+    'set.objTimersT': "No Summoner's Rift, o minimapa mostra quando um inibidor (5:00) ou torre do Nexus (3:00) destruídos voltam. Requer o League em modo janela ou sem bordas.",
     'bd.seq': "Ordem de habilidades 1–18",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;

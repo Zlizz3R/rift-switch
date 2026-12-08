@@ -11,9 +11,11 @@
 //! doesn't follow the HUD scale). It is centred and grows with the game window's height (with the
 //! width on screens narrower than 16:9), so the strip follows the game window's client area.
 use super::*;
-use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicIsize, AtomicU32, Ordering::SeqCst};
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
+/// The window's page has loaded (events sent before are lost).
+static READY: AtomicBool = AtomicBool::new(false);
 const LABEL: &str = "overlay";
 const W: f64 = 120.0;
 const H: f64 = 250.0;
@@ -36,8 +38,123 @@ fn wanted() -> bool {
 pub(crate) fn on_phase(p: &str) {
     // the skill hint comes with the game the same way
     crate::skillhint::on_phase(p);
+    crate::timers::on_phase(p);
     if crate::watcher::IN_GAME.contains(&p) && wanted() && !RUNNING.swap(true, SeqCst) {
         tauri::async_runtime::spawn(run());
+    }
+}
+
+// ---------- Tab: seen by a keyboard hook, the window moved by it ----------
+//
+// The strip is drawn all the time (with the latest numbers) on a window lying off the screen; Tab
+// down moves that window onto the scoreboard, Tab up moves it off again – straight from the hook, no
+// page to draw first, no wait for a timer. While Tab is up nothing lies over the game.
+
+/// The overlay window's handle, where it goes on Tab (x, y), and whether it is on the screen now.
+static WIN: AtomicIsize = AtomicIsize::new(0);
+static SPOT_X: AtomicI32 = AtomicI32::new(0);
+static SPOT_Y: AtomicI32 = AtomicI32::new(0);
+static SPOT_OK: AtomicBool = AtomicBool::new(false);
+static ON_SCREEN: AtomicBool = AtomicBool::new(false);
+/// Tab as the hook saw it last; the hook's thread (to end it) and whether the hook is in place.
+static TAB: AtomicBool = AtomicBool::new(false);
+static HOOK_THREAD: AtomicU32 = AtomicU32::new(0);
+static HOOK_OK: AtomicBool = AtomicBool::new(false);
+/// Off the screen: far left and up (no screen reaches there).
+const AWAY: i32 = -20000;
+
+/// Moves the window onto the scoreboard (`on`, only while the game is in front and the spot is known)
+/// or off the screen. Asynchronous: the hook never waits for the window's thread.
+fn put(on: bool) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOSIZE,
+    };
+    let h = WIN.load(SeqCst);
+    let on = on && SPOT_OK.load(SeqCst) && front_is_game();
+    if h == 0 || ON_SCREEN.swap(on, SeqCst) == on {
+        return;
+    }
+    let (x, y) = if on {
+        (SPOT_X.load(SeqCst), SPOT_Y.load(SeqCst))
+    } else {
+        (AWAY, AWAY)
+    };
+    // SAFETY: the handle of the live overlay window; SetWindowPos copies its arguments
+    unsafe {
+        let _ = SetWindowPos(
+            HWND(h as _),
+            HWND_TOPMOST,
+            x,
+            y,
+            0,
+            0,
+            SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
+        );
+    }
+}
+
+/// The low-level keyboard hook: Tab down / up moves the window. Every key goes on to the game
+/// unchanged; nothing is held up (the call returns at once).
+unsafe extern "system" fn key_proc(
+    code: i32,
+    w: windows::Win32::Foundation::WPARAM,
+    l: windows::Win32::Foundation::LPARAM,
+) -> windows::Win32::Foundation::LRESULT {
+    use windows::Win32::UI::Input::KeyboardAndMouse::VK_TAB;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CallNextHookEx, KBDLLHOOKSTRUCT, WM_KEYDOWN, WM_SYSKEYDOWN,
+    };
+    if code >= 0 {
+        // SAFETY: for WH_KEYBOARD_LL, lParam points to a KBDLLHOOKSTRUCT for this call
+        let k = unsafe { &*(l.0 as *const KBDLLHOOKSTRUCT) };
+        if k.vkCode == u32::from(VK_TAB.0) {
+            let down = matches!(w.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
+            // held keys repeat "down": only the change counts
+            if TAB.swap(down, SeqCst) != down {
+                put(down);
+            }
+        }
+    }
+    // SAFETY: passing the call on, as the hook chain requires
+    unsafe { CallNextHookEx(None, code, w, l) }
+}
+
+/// The hook's own thread (a hook needs a thread that waits for messages). Ends on WM_QUIT.
+fn hook_thread() {
+    use windows::Win32::System::Threading::GetCurrentThreadId;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetMessageW, SetWindowsHookExW, UnhookWindowsHookEx, MSG, WH_KEYBOARD_LL,
+    };
+    // SAFETY: the hook procedure lives as long as the program; the message loop is this thread's
+    unsafe {
+        HOOK_THREAD.store(GetCurrentThreadId(), SeqCst);
+        let Ok(h) = SetWindowsHookExW(WH_KEYBOARD_LL, Some(key_proc), None, 0) else {
+            log_error(
+                "overlay",
+                "the keyboard hook could not be set; Tab is looked at instead",
+            );
+            HOOK_THREAD.store(0, SeqCst);
+            return;
+        };
+        HOOK_OK.store(true, SeqCst);
+        let mut msg = MSG::default();
+        while GetMessageW(&mut msg, None, 0, 0).as_bool() {}
+        let _ = UnhookWindowsHookEx(h);
+        HOOK_OK.store(false, SeqCst);
+        HOOK_THREAD.store(0, SeqCst);
+    }
+}
+
+fn end_hook() {
+    use windows::Win32::Foundation::{LPARAM, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{PostThreadMessageW, WM_QUIT};
+    let t = HOOK_THREAD.load(SeqCst);
+    if t != 0 {
+        // SAFETY: a plain message to the hook's thread
+        unsafe {
+            let _ = PostThreadMessageW(t, WM_QUIT, WPARAM(0), LPARAM(0));
+        }
     }
 }
 
@@ -46,15 +163,18 @@ async fn run() {
     // a window that can't be made is tried again a few times, 5 s apart – never in a loop
     let (mut tries, mut tried_at) = (1u32, now_ms());
     let mut win = open();
-    let (mut shown, mut fetched, mut data) = (false, 0i64, Value::Null);
+    let (mut fetched, mut data, mut sent) = (0i64, Value::Null, false);
     let (mut placed, mut placed_at): (Option<(i32, i32, u32, u32)>, i64) = (None, 0);
-    // the numbers are read by a task of their own: the key is never kept waiting for the game's
-    // answer (up to 2 × 800 ms when it is slow)
+    SPOT_OK.store(false, SeqCst);
+    ON_SCREEN.store(false, SeqCst);
+    TAB.store(false, SeqCst);
+    std::thread::spawn(hook_thread);
+    // the numbers are read by a task of their own: the loop never waits for the game's answer
     let (tx, rx) = std::sync::mpsc::channel::<Option<Value>>();
     let mut asking = false;
-    // instant on Tab: the numbers are fetched ahead (every 3 s while the game is in front, every
-    // second while shown) and the strip is placed ahead; the key is looked at every 15 ms. The window
-    // stays open (empty) while Tab is up: hidden, it would have to be drawn anew on Tab, which is late
+    // ahead of Tab: the numbers are read every 3 s while the game is in front (every second while
+    // shown) and drawn at once, the spot is worked out every second. Without the hook, Tab is looked
+    // at every 15 ms here instead.
     while game_on() && wanted() {
         if win.is_none() && tries < 4 && now_ms() - tried_at > 5000 {
             tries += 1;
@@ -62,28 +182,33 @@ async fn run() {
             win = open();
         }
         let front = front_is_game();
-        let held = front && tab_down();
+        let hook = HOOK_OK.load(SeqCst);
+        if !hook {
+            put(front && tab_down());
+        } else if !front && ON_SCREEN.load(SeqCst) {
+            // another window came to the front with Tab still down
+            put(false);
+        }
         // the strip goes where the scoreboard is (again when the game window moved or changed size)
-        if (held && !shown) || (front && now_ms() - placed_at > 1000) {
+        if front && now_ms() - placed_at > 1000 {
             placed_at = now_ms();
             if let (Some(w), Some(r)) = (&win, game_rect()) {
                 let spot = board_spot(r);
                 if placed != Some(spot) {
-                    let _ = w.set_position(tauri::PhysicalPosition::new(spot.0, spot.1));
                     let _ = w.set_size(tauri::PhysicalSize::new(spot.2, spot.3));
+                    SPOT_X.store(spot.0, SeqCst);
+                    SPOT_Y.store(spot.1, SeqCst);
+                    SPOT_OK.store(true, SeqCst);
+                    if ON_SCREEN.load(SeqCst) {
+                        let _ = w.set_position(tauri::PhysicalPosition::new(spot.0, spot.1));
+                    }
                     placed = Some(spot);
                 }
             }
         }
-        if held && !shown && !data.is_null() {
-            let _ = app().emit_to(LABEL, "overlay", json!({ "show": true, "d": data }));
-            shown = true;
-        } else if !held && shown {
-            let _ = app().emit_to(LABEL, "overlay", json!({ "show": false }));
-            shown = false;
-        }
         // the game is asked only while it is in front (its answers cost it time too)
-        if !asking && front && now_ms() - fetched > if held { 1000 } else { 3000 } {
+        let shown = ON_SCREEN.load(SeqCst);
+        if !asking && front && now_ms() - fetched > if shown { 1000 } else { 3000 } {
             fetched = now_ms();
             asking = true;
             let (tx, prices) = (tx.clone(), prices.clone());
@@ -94,51 +219,41 @@ async fn run() {
         if let Ok(got) = rx.try_recv() {
             asking = false;
             if let Some(d) = got {
-                let new = d != data;
-                data = d;
-                // shown: the new numbers at once (held with no numbers yet: they show now)
-                if held && (new || !shown) {
-                    let _ = app().emit_to(LABEL, "overlay", json!({ "show": true, "d": data }));
-                    shown = true;
+                if d != data {
+                    data = d;
+                    sent = false;
                 }
             }
         }
-        sleep(15).await;
+        // drawn now, off the screen: on Tab it only has to be moved
+        if !sent && !data.is_null() && READY.load(SeqCst) {
+            let _ = app().emit_to(LABEL, "overlay", json!({ "show": true, "d": data }));
+            sent = true;
+        }
+        sleep(if hook { 100 } else { 15 }).await;
     }
+    end_hook();
+    WIN.store(0, SeqCst);
     if let Some(w) = app().get_webview_window(LABEL) {
         let _ = w.close();
     }
     RUNNING.store(false, SeqCst);
 }
 
-/// The window: see-through, clicks go through, no focus; moved onto the scoreboard's middle
-/// (`board_spot`) as soon as the game is the window in front. Until then on the right of the main
-/// screen.
+/// The window: see-through, clicks go through, no focus; off the screen until Tab moves it onto the
+/// scoreboard's middle (`board_spot`).
 fn open() -> Option<WebviewWindow> {
     if let Some(w) = app().get_webview_window(LABEL) {
         return Some(w);
     }
-    let (x, y) = app()
-        .primary_monitor()
-        .ok()
-        .flatten()
-        .map(|m| {
-            let s = m.scale_factor();
-            let size = m.size();
-            let p = m.position();
-            (
-                f64::from(p.x) / s + f64::from(size.width) / s - W - 12.0,
-                f64::from(p.y) / s + (f64::from(size.height) / s - H) * 0.4,
-            )
-        })
-        .unwrap_or((1600.0, 300.0));
+    READY.store(false, SeqCst);
     // the same WebView2 start options as the main window: WebView2 refuses a second view with other
     // ones ("the group or resource is not in the correct state")
     let mut b = WebviewWindowBuilder::new(app(), LABEL, WebviewUrl::App("overlay.html".into()))
         .title("Rift Switch overlay")
         .additional_browser_args(&crate::tray::browser_args())
         .inner_size(W, H)
-        .position(x, y)
+        .position(f64::from(AWAY), f64::from(AWAY))
         .decorations(false)
         .transparent(true)
         .shadow(false)
@@ -146,7 +261,13 @@ fn open() -> Option<WebviewWindow> {
         .skip_taskbar(true)
         .resizable(false)
         .focused(false)
-        .visible(true);
+        .visible(true)
+        // what is sent before the page has loaded is lost: sent again once it has
+        .on_page_load(|_, p| {
+            if p.event() == tauri::webview::PageLoadEvent::Finished {
+                READY.store(true, SeqCst);
+            }
+        });
     if test_mode() {
         b = b.data_directory(data().join("webview"));
     }
@@ -155,6 +276,11 @@ fn open() -> Option<WebviewWindow> {
         .map_err(|e| log_error("overlay", &e.to_string()))
         .ok()?;
     let _ = w.set_ignore_cursor_events(true);
+    // Windows puts a new window on the screen whatever position it was given
+    let _ = w.set_position(tauri::PhysicalPosition::new(AWAY, AWAY));
+    if let Ok(h) = w.hwnd() {
+        WIN.store(h.0 as isize, SeqCst);
+    }
     Some(w)
 }
 
@@ -221,7 +347,6 @@ pub(crate) fn show_quietly(w: &WebviewWindow, on: bool) {
 /// The window in front is the game's. Asked often (every 15 ms while a game runs), so the answer is
 /// kept for the window it was found for and looked up again only when another window comes to front.
 pub(crate) fn front_is_game() -> bool {
-    use std::sync::atomic::AtomicIsize;
     use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
     static LAST: AtomicIsize = AtomicIsize::new(0);
     static GAME: AtomicBool = AtomicBool::new(false);

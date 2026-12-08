@@ -28,6 +28,7 @@ mod sessions;
 mod settings;
 mod skillhint;
 mod store;
+mod timers;
 mod tray;
 mod updater;
 mod watcher;

@@ -1561,6 +1561,8 @@
     'is.perAccT': "Desmarca una cuenta para excluirla (compartidas, por ejemplo). Cuenta mientras «En cada cuenta automáticamente» esté activo.",
     'set.skillHint': "Aviso de habilidad en partida",
     'set.skillHintT': "Con un punto de habilidad libre, una flecha y un marco dorado marcan la habilidad a subir (el orden 1–18 de las partidas oficiales). League debe estar en modo sin bordes o ventana.",
+    'set.objTimers': "Temporizadores de inhibidores en partida",
+    'set.objTimersT': "En la Grieta, el minimapa muestra cuándo vuelve un inhibidor (5:00) o una torre del nexo (3:00) destruidos. Requiere League en modo sin bordes o ventana.",
     'bd.seq': "Orden de habilidades 1–18",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;

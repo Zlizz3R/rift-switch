@@ -16,7 +16,7 @@ window.__TAURI__.event.listen('skillhint', e => {
     frame.style.height = pct(g.h * 1.08);
     // the arrow: a button size above the button's centre, a little narrower than it
     arrow.style.left = pct(x);
-    arrow.style.top = pct(g.y - g.h * 1.1);
+    arrow.style.top = pct(g.y - g.h * 0.92);
     arrow.style.width = pct(g.w * 0.7);
     arrow.style.height = pct(g.h * 0.42);
   }

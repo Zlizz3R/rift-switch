@@ -1561,6 +1561,8 @@
     'is.perAccT': "Décoche un compte pour l'exclure (comptes partagés, par exemple). Compte tant que « Sur chaque compte automatiquement » est activé.",
     'set.skillHint': "Conseil de compétence en partie",
     'set.skillHintT': "Quand un point de compétence est libre, une flèche et un cadre doré marquent la compétence à monter (l'ordre 1–18 des parties officielles). League doit être en mode sans bordure ou fenêtré.",
+    'set.objTimers': "Minuteurs d'inhibiteurs en partie",
+    'set.objTimersT': "Sur la Faille, la mini-carte indique quand un inhibiteur (5:00) ou une tourelle du Nexus (3:00) détruits reviennent. League doit être en mode fenêtré ou sans bordure.",
     'bd.seq': "Ordre des compétences 1–18",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;

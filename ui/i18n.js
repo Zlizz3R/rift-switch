@@ -1607,6 +1607,8 @@
     'is.perAccT': "Untick an account to leave it out (shared accounts, for example). Counts while “Put on every account automatically” is on.",
     'set.skillHint': "Skill hint in the game",
     'set.skillHintT': "When a skill point is free, an arrow and a gold frame mark the skill to take next (the order 1–18 of the official games). Needs League in borderless or windowed mode.",
+    'set.objTimers': "Inhibitor timers in the game",
+    'set.objTimersT': "On Summoner's Rift the minimap shows when a fallen inhibitor (5:00) or nexus turret (3:00) is back. Needs League in borderless or windowed mode.",
     'bd.seq': "Skill order 1–18",
   };
 
@@ -3198,6 +3200,8 @@
     'is.perAccT': "Nimm den Haken weg, um einen Account auszulassen (etwa geteilte). Gilt, solange „Automatisch auf jeden Account“ an ist.",
     'set.skillHint': "Skill-Hinweis im Spiel",
     'set.skillHintT': "Ist ein Skillpunkt frei, markieren ein Pfeil und ein goldener Rahmen die Fähigkeit, die als Nächstes dran ist (Reihenfolge 1–18 aus den offiziellen Spielen). Braucht League im randlosen oder Fenster-Modus.",
+    'set.objTimers': "Inhibitor-Timer im Spiel",
+    'set.objTimersT': "Auf der Kluft zeigt die Minimap, wann ein zerstörter Inhibitor (5:00) oder Nexusturm (3:00) wieder steht. Braucht League im randlosen oder Fenster-Modus.",
     'bd.seq': "Skill-Reihenfolge 1–18",
   };
 
