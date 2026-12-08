@@ -184,6 +184,11 @@ pub fn grab_rect(x: i32, y: i32, w: i32, h: i32) -> Option<Vec<u8>> {
 pub fn hide_from_capture(w: &WebviewWindow) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE};
+    // test copies with RS_CAPTURE_OK stay on screenshots (to check the overlays; a label may then
+    // hide a plus that came back early)
+    if test_mode() && std::env::var_os("RS_CAPTURE_OK").is_some() {
+        return;
+    }
     if let Ok(h) = w.hwnd() {
         unsafe {
             let _ = SetWindowDisplayAffinity(HWND(h.0 as _), WDA_EXCLUDEFROMCAPTURE);
