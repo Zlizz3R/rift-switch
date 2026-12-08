@@ -4,7 +4,7 @@
 //! Windows' text recognition – so no card size, count or layout is assumed – once a second while
 //! the loading screen is up (the game's clock not yet running). Nothing is sent to the game.
 use super::*;
-use crate::augcards::{norm, read_words, titles, Title};
+use crate::screen::{edits, grab_rect, norm, read_words, titles, Title};
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
@@ -77,7 +77,7 @@ pub fn place<'a>(read: &'a [Title], players: &[(String, Value)]) -> Vec<(&'a Tit
             .iter()
             .enumerate()
             .filter(|(i, _)| !used[*i])
-            .map(|(i, t)| (i, crate::augcards::edits(&norm(&t.text), name)))
+            .map(|(i, t)| (i, edits(&norm(&t.text), name)))
             .min_by_key(|x| x.1);
         if let Some((i, d)) = best {
             if d <= (name.chars().count() / 5).max(1) {
@@ -126,7 +126,7 @@ async fn run() {
         }
         let (left, top, w, h) = rect;
         let read = tauri::async_runtime::spawn_blocking(move || {
-            relics::grab_rect(left, top, w, h).and_then(|px| read_words(px, w, h))
+            grab_rect(left, top, w, h).and_then(|px| read_words(px, w, h))
         })
         .await
         .ok()
@@ -178,37 +178,16 @@ fn hide(win: &Option<WebviewWindow>, shown: &mut String) {
 }
 
 fn open() -> Option<WebviewWindow> {
-    if let Some(w) = app().get_webview_window(LABEL) {
-        return Some(w);
-    }
-    READY.store(false, SeqCst);
-    let mut b = WebviewWindowBuilder::new(app(), LABEL, WebviewUrl::App("loadranks.html".into()))
-        .title("Rift Switch loading screen ranks")
-        .additional_browser_args(&crate::tray::browser_args())
-        .inner_size(200.0, 40.0)
-        .position(-10000.0, -10000.0)
-        .decorations(false)
-        .transparent(true)
-        .shadow(false)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .resizable(false)
-        .focused(false)
-        .visible(false)
-        .on_page_load(|_, p| {
-            if p.event() == tauri::webview::PageLoadEvent::Finished {
-                READY.store(true, SeqCst);
-            }
-        });
-    if test_mode() {
-        b = b.data_directory(data().join("webview"));
-    }
-    let w = b
-        .build()
-        .map_err(|e| log_error("loadranks", &e.to_string()))
-        .ok()?;
-    let _ = w.set_ignore_cursor_events(true);
-    relics::hide_from_capture(&w);
+    let w = overlay::overlay_window(
+        LABEL,
+        "loadranks.html",
+        "Rift Switch loading screen ranks",
+        (200.0, 40.0),
+        &READY,
+        false,
+    )?;
+    // the labels stand by the names that are read: they must not read themselves
+    screen::hide_from_capture(&w);
     Some(w)
 }
 

@@ -139,11 +139,11 @@ pub async fn targets(champ: i64, pos: &str, mode: &str) -> Value {
 /// The own player in the game's "allgamedata" answer.
 pub fn me_in(all: &Value) -> Option<&Value> {
     let a = &all["activePlayer"];
-    let name = a["riotId"].as_str().or(a["summonerName"].as_str())?;
+    let name = riot::player_id(a)?;
     all["allPlayers"]
         .as_array()?
         .iter()
-        .find(|p| p["riotId"].as_str().or(p["summonerName"].as_str()) == Some(name))
+        .find(|p| riot::player_id(p) == Some(name))
 }
 
 /// The own pace now from "allgamedata": { cs, gold, kda } (per minute; KDA as it is). None in the

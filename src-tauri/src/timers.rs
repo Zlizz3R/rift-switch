@@ -222,13 +222,7 @@ fn read_cfg() -> (f64, bool) {
 
 /// The own team (100 or 200), read once a game.
 async fn my_team() -> Option<u64> {
-    let me = riot::live_client("/liveclientdata/activeplayer").await?;
-    let name = me["riotId"].as_str().or(me["summonerName"].as_str())?;
-    let players = riot::live_client("/liveclientdata/playerlist").await?;
-    let p = players
-        .as_array()?
-        .iter()
-        .find(|p| p["riotId"].as_str().or(p["summonerName"].as_str()) == Some(name))?;
+    let p = riot::live_me().await?;
     Some(if p["team"] == "CHAOS" { 200 } else { 100 })
 }
 
@@ -336,8 +330,8 @@ async fn run() {
                 );
                 let bx = left + w / 2 - bw / 2;
                 let words = tauri::async_runtime::spawn_blocking(move || {
-                    relics::grab_rect(bx, top, bw, bh)
-                        .and_then(|px| crate::augcards::read_words(px, bw, bh))
+                    crate::screen::grab_rect(bx, top, bw, bh)
+                        .and_then(|px| crate::screen::read_words(px, bw, bh))
                 })
                 .await
                 .ok()
@@ -421,38 +415,14 @@ async fn run() {
 
 /// The window: see-through, clicks go through, no focus; moved over the minimap when a timer runs.
 fn open() -> Option<WebviewWindow> {
-    if let Some(w) = app().get_webview_window(LABEL) {
-        return Some(w);
-    }
-    READY.store(false, SeqCst);
-    let mut b = WebviewWindowBuilder::new(app(), LABEL, WebviewUrl::App("timers.html".into()))
-        .title("Rift Switch timers")
-        .additional_browser_args(&crate::tray::browser_args())
-        .inner_size(200.0, 200.0)
-        .position(-10000.0, -10000.0)
-        .decorations(false)
-        .transparent(true)
-        .shadow(false)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .resizable(false)
-        .focused(false)
-        .visible(false)
-        // what is sent before the page has loaded is lost: sent only once it has
-        .on_page_load(|_, p| {
-            if p.event() == tauri::webview::PageLoadEvent::Finished {
-                READY.store(true, SeqCst);
-            }
-        });
-    if test_mode() {
-        b = b.data_directory(data().join("webview"));
-    }
-    let w = b
-        .build()
-        .map_err(|e| log_error("timers", &e.to_string()))
-        .ok()?;
-    let _ = w.set_ignore_cursor_events(true);
-    Some(w)
+    overlay::overlay_window(
+        LABEL,
+        "timers.html",
+        "Rift Switch timers",
+        (200.0, 200.0),
+        &READY,
+        false,
+    )
 }
 
 #[cfg(test)]

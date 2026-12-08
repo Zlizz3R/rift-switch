@@ -248,17 +248,46 @@ async fn run() {
 /// The window: see-through, clicks go through, no focus; off the screen until Tab moves it onto the
 /// scoreboard's middle (`board_spot`).
 fn open() -> Option<WebviewWindow> {
-    if let Some(w) = app().get_webview_window(LABEL) {
-        return Some(w);
+    // shown from the start, off the screen: Tab only moves it (see `put`)
+    let w = overlay_window(
+        LABEL,
+        "overlay.html",
+        "Rift Switch overlay",
+        (W, H),
+        &READY,
+        true,
+    )?;
+    if let Ok(h) = w.hwnd() {
+        WIN.store(h.0 as isize, SeqCst);
     }
-    READY.store(false, SeqCst);
-    // the same WebView2 start options as the main window: WebView2 refuses a second view with other
-    // ones ("the group or resource is not in the correct state")
-    let mut b = WebviewWindowBuilder::new(app(), LABEL, WebviewUrl::App("overlay.html".into()))
-        .title("Rift Switch overlay")
+    let _ = w.set_position(tauri::PhysicalPosition::new(AWAY, AWAY));
+    Some(w)
+}
+
+/// Where overlay windows wait while nothing shows (physical pixels, off every screen).
+const OFF: i32 = -10000;
+
+/// An overlay window over the game: no frame, transparent, always on top, not in the taskbar, never
+/// focused, clicks go through. Made off the screen, shown or not; `ready` turns true once its page has
+/// loaded (what is sent before is lost). The same WebView2 start options as the main window: WebView2
+/// refuses a second view with other ones ("the group or resource is not in the correct state").
+pub(crate) fn overlay_window(
+    label: &str,
+    page: &str,
+    title: &str,
+    (w, h): (f64, f64),
+    ready: &'static AtomicBool,
+    visible: bool,
+) -> Option<WebviewWindow> {
+    if let Some(win) = app().get_webview_window(label) {
+        return Some(win);
+    }
+    ready.store(false, SeqCst);
+    let mut b = WebviewWindowBuilder::new(app(), label, WebviewUrl::App(page.into()))
+        .title(title)
         .additional_browser_args(&crate::tray::browser_args())
-        .inner_size(W, H)
-        .position(f64::from(AWAY), f64::from(AWAY))
+        .inner_size(w, h)
+        .position(f64::from(OFF), f64::from(OFF))
         .decorations(false)
         .transparent(true)
         .shadow(false)
@@ -266,27 +295,23 @@ fn open() -> Option<WebviewWindow> {
         .skip_taskbar(true)
         .resizable(false)
         .focused(false)
-        .visible(true)
-        // what is sent before the page has loaded is lost: sent again once it has
-        .on_page_load(|_, p| {
+        .visible(visible)
+        .on_page_load(move |_, p| {
             if p.event() == tauri::webview::PageLoadEvent::Finished {
-                READY.store(true, SeqCst);
+                ready.store(true, SeqCst);
             }
         });
     if test_mode() {
         b = b.data_directory(data().join("webview"));
     }
-    let w = b
+    let win = b
         .build()
-        .map_err(|e| log_error("overlay", &e.to_string()))
+        .map_err(|e| log_error(label, &e.to_string()))
         .ok()?;
-    let _ = w.set_ignore_cursor_events(true);
+    let _ = win.set_ignore_cursor_events(true);
     // Windows puts a new window on the screen whatever position it was given
-    let _ = w.set_position(tauri::PhysicalPosition::new(AWAY, AWAY));
-    if let Ok(h) = w.hwnd() {
-        WIN.store(h.0 as isize, SeqCst);
-    }
-    Some(w)
+    let _ = win.set_position(tauri::PhysicalPosition::new(OFF, OFF));
+    Some(win)
 }
 
 /// The client area of the window in front on the screen in physical pixels: (left, top, width,
@@ -487,13 +512,7 @@ async fn read_game(prices: &HashMap<i64, i64>) -> Option<Value> {
 /// game's order. {total, rows: [{diff}]} – diff > 0: the own side has more.
 pub fn lane_gold(players: &Value, me: &str, prices: &HashMap<i64, i64>) -> Option<Value> {
     let list = players.as_array()?;
-    fn id_of(p: &Value) -> &str {
-        p["riotId"]
-            .as_str()
-            .or(p["summonerName"].as_str())
-            .unwrap_or("")
-    }
-    let mine = list.iter().find(|p| id_of(p) == me)?["team"].as_str()?;
+    let mine = list.iter().find(|p| riot::player_id(p) == Some(me))?["team"].as_str()?;
     let gold = |p: &Value| -> i64 {
         p["items"]
             .as_array()

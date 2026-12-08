@@ -1,0 +1,243 @@
+//! Reading the screen: its pixels (GDI) and the words on them (Windows' own text recognition,
+//! Windows.Media.Ocr). Used by the overlays that go by what the game shows: the augment cards, the
+//! loading screen's names, the relic times on the Tab screen. Nothing is sent to the game.
+use super::*;
+
+/// Letters and digits, lower case: "Mind to Matter" → "mindtomatter".
+pub fn norm(s: &str) -> String {
+    s.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+pub(crate) fn edits(a: &str, b: &str) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        let mut prev = row[0];
+        row[0] = i;
+        for j in 1..=b.len() {
+            let cur = row[j];
+            row[j] = (row[j] + 1)
+                .min(row[j - 1] + 1)
+                .min(prev + usize::from(a[i - 1] != b[j - 1]));
+            prev = cur;
+        }
+    }
+    row[b.len()]
+}
+
+/// A word read off the screen: its box in the picture (pixels) and its text.
+#[derive(Clone, Debug)]
+pub struct Word {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    pub text: String,
+    /// which line of the reader's answer it is in
+    pub line: usize,
+}
+
+/// The words in a picture (BGRA rows). Windows' reader takes pictures up to MaxImageDimension
+/// (2600 px) a side: a wider one (a 5120 px screen) is read in overlapping strips.
+pub(crate) fn read_words(mut px: Vec<u8>, w: i32, h: i32) -> Option<Vec<Word>> {
+    use windows::Media::Ocr::OcrEngine;
+    unsafe {
+        let _ = windows::Win32::System::WinRT::RoInitialize(
+            windows::Win32::System::WinRT::RO_INIT_MULTITHREADED,
+        );
+    }
+    // GDI leaves the alpha at 0: opaque, or the picture reads as empty
+    for a in px.iter_mut().skip(3).step_by(4) {
+        *a = 255;
+    }
+    let max = OcrEngine::MaxImageDimension().map_or(2600, |m| m as i32);
+    if h > max {
+        return None;
+    }
+    if w <= max {
+        return read_part(&px, w, h, 0);
+    }
+    let over = 300;
+    let step = max - over;
+    let mut out = vec![];
+    let mut x0 = 0;
+    let mut part = 0;
+    while x0 < w {
+        let pw = max.min(w - x0);
+        let mut strip = Vec::with_capacity((pw * h * 4) as usize);
+        for row in 0..h {
+            let s = ((row * w + x0) * 4) as usize;
+            strip.extend_from_slice(&px[s..s + (pw * 4) as usize]);
+        }
+        // a word in the overlap belongs to the strip its middle is in
+        let (own0, own1) = (
+            if x0 == 0 { 0 } else { over / 2 },
+            if x0 + pw >= w { pw } else { pw - over / 2 },
+        );
+        for mut word in read_part(&strip, pw, h, part * 100_000)? {
+            let mid = word.x + word.w / 2.0;
+            if mid >= f64::from(own0) && mid < f64::from(own1) {
+                word.x += f64::from(x0);
+                out.push(word);
+            }
+        }
+        if x0 + pw >= w {
+            break;
+        }
+        x0 += step;
+        part += 1;
+    }
+    Some(out)
+}
+
+thread_local! {
+    /// the reader, made once per thread (making one costs more than a read)
+    static ENGINE: Option<windows::Media::Ocr::OcrEngine> = {
+        use windows::core::HSTRING;
+        use windows::Media::Ocr::OcrEngine;
+        // the cards are in English when the game is: an English reader if Windows has one
+        windows::Globalization::Language::CreateLanguage(&HSTRING::from("en-US"))
+            .ok()
+            .and_then(|l| OcrEngine::TryCreateFromLanguage(&l).ok())
+            .or_else(|| OcrEngine::TryCreateFromUserProfileLanguages().ok())
+    };
+}
+
+/// One picture no bigger than the reader takes; `line0` keeps line numbers apart between strips.
+fn read_part(px: &[u8], w: i32, h: i32, line0: usize) -> Option<Vec<Word>> {
+    use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
+    use windows::Security::Cryptography::CryptographicBuffer;
+    let engine = ENGINE.with(Clone::clone)?;
+    let buf = CryptographicBuffer::CreateFromByteArray(px).ok()?;
+    let bmp = SoftwareBitmap::CreateCopyFromBuffer(&buf, BitmapPixelFormat::Bgra8, w, h).ok()?;
+    let res = engine.RecognizeAsync(&bmp).ok()?.get().ok()?;
+    let mut out = vec![];
+    for (line, l) in res.Lines().ok()?.into_iter().enumerate() {
+        for word in l.Words().ok()? {
+            let r = word.BoundingRect().ok()?;
+            out.push(Word {
+                x: f64::from(r.X),
+                y: f64::from(r.Y),
+                w: f64::from(r.Width),
+                h: f64::from(r.Height),
+                text: word.Text().ok()?.to_string(),
+                line: line0 + line,
+            });
+        }
+    }
+    Some(out)
+}
+/// A title: words of one line close together (cards side by side can share a line – a gap wider
+/// than the letters are high splits them). Its centre x, top y and letter height, in pixels.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Title {
+    pub cx: f64,
+    pub top: f64,
+    pub h: f64,
+    /// its width, first letter to last
+    pub w: f64,
+    pub text: String,
+}
+
+pub fn titles(words: &[Word]) -> Vec<Title> {
+    let mut ws: Vec<&Word> = words.iter().collect();
+    ws.sort_by(|a, b| (a.line, a.x as i64).cmp(&(b.line, b.x as i64)));
+    let mut out: Vec<Title> = vec![];
+    let mut cur: Vec<&Word> = vec![];
+    let flush = |cur: &mut Vec<&Word>, out: &mut Vec<Title>| {
+        if cur.is_empty() {
+            return;
+        }
+        let x0 = cur.iter().map(|w| w.x).fold(f64::MAX, f64::min);
+        let x1 = cur.iter().map(|w| w.x + w.w).fold(f64::MIN, f64::max);
+        out.push(Title {
+            cx: (x0 + x1) / 2.0,
+            top: cur.iter().map(|w| w.y).fold(f64::MAX, f64::min),
+            h: cur.iter().map(|w| w.h).fold(0.0, f64::max),
+            w: x1 - x0,
+            text: cur
+                .iter()
+                .map(|w| w.text.as_str())
+                .collect::<Vec<_>>()
+                .join(" "),
+        });
+        cur.clear();
+    };
+    for w in ws {
+        if let Some(last) = cur.last() {
+            if last.line != w.line || w.x - (last.x + last.w) > 1.2 * last.h.max(w.h) {
+                flush(&mut cur, &mut out);
+            }
+        }
+        cur.push(w);
+    }
+    flush(&mut cur, &mut out);
+    out
+}
+/// The screen's pixels in a rectangle (physical pixels): BGRA rows, None when it can't be read.
+pub fn grab_rect(x: i32, y: i32, w: i32, h: i32) -> Option<Vec<u8>> {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Gdi::*;
+    if w <= 0 || h <= 0 {
+        return None;
+    }
+    unsafe {
+        let screen = GetDC(HWND::default());
+        if screen.is_invalid() {
+            return None;
+        }
+        let mem = CreateCompatibleDC(screen);
+        let bmp = CreateCompatibleBitmap(screen, w, h);
+        let old = SelectObject(mem, bmp);
+        let ok = BitBlt(mem, 0, 0, w, h, screen, x, y, SRCCOPY).is_ok();
+        let mut bi = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w,
+                biHeight: -h,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut buf = vec![0u8; (w * h * 4) as usize];
+        SelectObject(mem, old);
+        let n = GetDIBits(
+            mem,
+            bmp,
+            0,
+            h as u32,
+            Some(buf.as_mut_ptr().cast()),
+            &mut bi,
+            DIB_RGB_COLORS,
+        );
+        let _ = DeleteObject(bmp);
+        let _ = DeleteDC(mem);
+        ReleaseDC(HWND::default(), screen);
+        (ok && n > 0).then_some(buf)
+    }
+}
+
+/// Keeps a window out of screen captures (Windows 10 2004 and later; else nothing happens): the
+/// windows whose spot is read off the screen (card letters, loading ranks) must not read themselves.
+/// This also keeps them out of the player's own screenshots and streams.
+pub fn hide_from_capture(w: &WebviewWindow) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE,
+    };
+    // test copies with RS_CAPTURE_OK stay on screenshots (to check the overlays)
+    if test_mode() && std::env::var_os("RS_CAPTURE_OK").is_some() {
+        return;
+    }
+    if let Ok(h) = w.hwnd() {
+        unsafe {
+            let _ = SetWindowDisplayAffinity(HWND(h.0 as _), WDA_EXCLUDEFROMCAPTURE);
+        }
+    }
+}

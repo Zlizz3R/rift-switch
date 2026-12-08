@@ -138,12 +138,12 @@ pub fn pick_next(seq: &str, me: &Value) -> Option<usize> {
 /// The order 1-18 for the own champion on the own position (ARAM: the ARAM column; no position: the
 /// champion's busiest one).
 async fn order_for_game(me: &Value) -> Option<String> {
-    let name = me["riotId"].as_str().or(me["summonerName"].as_str())?;
+    let name = riot::player_id(me)?;
     let players = riot::live_client("/liveclientdata/playerlist").await?;
     let p = players
         .as_array()?
         .iter()
-        .find(|p| p["riotId"].as_str().or(p["summonerName"].as_str()) == Some(name))?;
+        .find(|p| riot::player_id(p) == Some(name))?;
     let raw = p["rawChampionName"].as_str().unwrap_or("");
     let alias = raw.rsplit('_').next().unwrap_or("").to_lowercase();
     let champ =
@@ -277,38 +277,14 @@ pub fn hint_geo(scale: f64) -> Value {
 
 /// The window: see-through, clicks go through, no focus; moved over the ability bar when a hint shows.
 fn open() -> Option<WebviewWindow> {
-    if let Some(w) = app().get_webview_window(LABEL) {
-        return Some(w);
-    }
-    READY.store(false, SeqCst);
-    let mut b = WebviewWindowBuilder::new(app(), LABEL, WebviewUrl::App("skillhint.html".into()))
-        .title("Rift Switch skill hint")
-        .additional_browser_args(&crate::tray::browser_args())
-        .inner_size(200.0, 80.0)
-        .position(-10000.0, -10000.0)
-        .decorations(false)
-        .transparent(true)
-        .shadow(false)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .resizable(false)
-        .focused(false)
-        .visible(false)
-        // what is sent before the page has loaded is lost: sent only once it has
-        .on_page_load(|_, p| {
-            if p.event() == tauri::webview::PageLoadEvent::Finished {
-                READY.store(true, SeqCst);
-            }
-        });
-    if test_mode() {
-        b = b.data_directory(data().join("webview"));
-    }
-    let w = b
-        .build()
-        .map_err(|e| log_error("skillhint", &e.to_string()))
-        .ok()?;
-    let _ = w.set_ignore_cursor_events(true);
-    Some(w)
+    overlay::overlay_window(
+        LABEL,
+        "skillhint.html",
+        "Rift Switch skill hint",
+        (200.0, 80.0),
+        &READY,
+        false,
+    )
 }
 
 #[cfg(test)]

@@ -8,6 +8,7 @@ mod accounts;
 mod augtiers;
 mod bench;
 mod relics;
+mod screen;
 mod augcards;
 mod loadranks;
 mod backup;

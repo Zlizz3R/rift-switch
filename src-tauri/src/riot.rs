@@ -1759,6 +1759,24 @@ async fn live_client_now(path: &str) -> Option<Value> {
     }
     serde_json::from_str(&r.text().await.ok()?).ok()
 }
+/// A player's name in the game's answers: the Riot ID ("Name#TAG"), on older games the summoner name.
+pub fn player_id(p: &Value) -> Option<&str> {
+    p["riotId"].as_str().or(p["summonerName"].as_str())
+}
+
+/// The own player in the game's player list ("/liveclientdata/playerlist"): team, champion, items,
+/// whether dead.
+pub async fn live_me() -> Option<Value> {
+    let me = live_client("/liveclientdata/activeplayername").await?;
+    let me = me.as_str()?;
+    live_client("/liveclientdata/playerlist")
+        .await?
+        .as_array()?
+        .iter()
+        .find(|p| player_id(p) == Some(me))
+        .cloned()
+}
+
 /// The game has really started – past the loading screen: the game's own "GameStart" event (the
 /// loading screen already answers with a game time). Without the events: a game time past a minute.
 pub async fn live_game_started() -> bool {
