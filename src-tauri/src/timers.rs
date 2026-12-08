@@ -316,8 +316,8 @@ async fn run() {
                     // a grey minimap (the player dying) shows no relic: that look is left out
                     if relics::in_colour(&px, s as usize) {
                         let size = s as usize;
-                        relics.update(at, &relics::find_plus(&px, size), |p| relics::champ_near(&px, size, p));
-                        relics.update_plant(at, relics::plant_seen(&px, size), relics::champ_near(&px, size, relics::plant_spot()));
+                        relics.update(at, &relics::find_plus(&px, size), |p| (relics::green_at(&px, size, p), relics::champ_near(&px, size, p)));
+                        relics.update_plant(at, relics::plant_seen(&px, size), relics::champ_near(&px, size, relics::plant_spot()), relics::plant_hourglass(&px, size));
                     }
                     // Tab held: the game lists the relics' own timers at the top – they see the fog too
                     if overlay::tab_down() {

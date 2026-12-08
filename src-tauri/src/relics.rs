@@ -9,9 +9,11 @@ use super::*;
 
 /// Seconds from a relic taken to the next one on its spot.
 pub const RELIC_BACK: f64 = 90.0;
-/// Seconds from the plant in the middle (Butcher's Bridge) taken to the next one: measured 2026-12-08,
-/// taken at 1:40, back at 2:37; the game shows an hourglass for the last ~9 s.
-pub const PLANT_BACK: f64 = 57.0;
+/// Seconds from the plant in the middle (Butcher's Bridge) gone from the minimap to the next one:
+/// measured 2026-12-08 57–60 s; the game shows a yellow hourglass for the last 2–3 s, which sets
+/// the timer to PLANT_LAST.
+pub const PLANT_BACK: f64 = 60.0;
+const PLANT_LAST: f64 = 2.5;
 /// Gone this long (s) before it counts as taken: a champion running over the spot hides it briefly.
 const GONE_FOR: f64 = 2.0;
 /// Two plus signs closer than this (minimap sizes) are the same spot.
@@ -69,8 +71,10 @@ impl Relics {
     /// whether a champion's icon is by a spot. A relic only counts as taken when it vanishes with a
     /// champion by it: in the fog of war the game hides the relic and draws no enemy there, so a
     /// relic gone with nobody by it is unknown, not taken (measured 2026-12-08: 30–150 ring pixels
-    /// by every real pickup, 0 by every vanishing in the fog).
-    pub fn update(&mut self, now: f64, found: &[(f64, f64)], near: impl Fn((f64, f64)) -> bool) {
+    /// by every real pickup, 0 by every vanishing in the fog). `look` tells for a spot whether any of
+    /// the plus's green is there (a plus half under an icon fails the shape test but is still up) and
+    /// whether a champion is by it.
+    pub fn update(&mut self, now: f64, found: &[(f64, f64)], look: impl Fn((f64, f64)) -> (bool, bool)) {
         let mut seen = vec![false; self.spots.len()];
         for &(x, y) in found {
             match self
@@ -100,7 +104,10 @@ impl Relics {
         for (s, was_seen) in kept {
             let (spot, mut st, n) = s;
             if !was_seen {
-                st = Self::next(st, now, RELIC_BACK, near(spot));
+                st = match look(spot) {
+                    (true, _) if n >= CONFIRM => State::Up,
+                    (_, near) => Self::next(st, now, RELIC_BACK, near),
+                };
             }
             self.spots.push((spot, st, n));
         }
@@ -121,10 +128,16 @@ impl Relics {
         }
     }
 
-    /// One look at the plant's spot: its leaves seen or not, a champion's icon by it or not.
-    pub fn update_plant(&mut self, now: f64, seen: bool, near: bool) {
+    /// One look at the plant's spot: its leaves seen or not, a champion's icon by it or not, the
+    /// game's yellow hourglass there (the plant is back in a moment) or not.
+    pub fn update_plant(&mut self, now: f64, seen: bool, near: bool, hourglass: bool) {
         self.plant = if seen {
             Some(State::Up)
+        } else if hourglass && self.plant.is_some() {
+            match self.plant.take() {
+                Some(State::Down(back)) if back <= now + PLANT_LAST => Some(State::Down(back)),
+                _ => Some(State::Down(now + PLANT_LAST)),
+            }
         } else {
             self.plant.take().map(|st| Self::next(st, now, PLANT_BACK, near))
         };
@@ -201,8 +214,39 @@ pub fn champ_near(px: &[u8], size: usize, (fx, fy): (f64, f64)) -> bool {
             }
         }
     }
-    f64::from(n) >= (25.0 * (s / 510.0).powi(2)).max(6.0)
+    f64::from(n) >= (8.0 * (s / 510.0).powi(2)).max(3.0)
 }
+/// Any of the relic plus's green in a small square at a spot (0..1): `find_plus` wants its whole
+/// shape, which an icon lying half over it breaks.
+pub fn green_at(px: &[u8], size: usize, spot: (f64, f64)) -> bool {
+    count_at(px, size, spot, 0.016, |b, g, r| g > 150 && g > r + 25 && g > b + 50 && r > 90)
+        >= ((size as f64 / 510.0).powi(2) * 5.0).max(3.0) as u32
+}
+
+/// The game's yellow hourglass at the plant's spot: the plant is back in 2–3 s (measured ~ 100
+/// such pixels at 510 px, at least 31 half under a label; the timer label's own rim gives < 11).
+pub fn plant_hourglass(px: &[u8], size: usize) -> bool {
+    f64::from(count_at(px, size, PLANT, 0.035, |b, g, r| r > 200 && g > 170 && b < 110))
+        >= (20.0 * (size as f64 / 510.0).powi(2)).max(5.0)
+}
+
+/// Pixels in a square around a spot (half side `half` of the map) that pass `test(b, g, r)`.
+fn count_at(px: &[u8], size: usize, (fx, fy): (f64, f64), half: f64, test: impl Fn(i32, i32, i32) -> bool) -> u32 {
+    let s = size as f64;
+    let r = (half * s).ceil() as i64;
+    let (cx, cy) = ((fx * s) as i64, (fy * s) as i64);
+    let mut n = 0;
+    for y in (cy - r).max(0)..=(cy + r).min(size as i64 - 1) {
+        for x in (cx - r).max(0)..=(cx + r).min(size as i64 - 1) {
+            let i = (y as usize * size + x as usize) * 4;
+            if i + 2 < px.len() && test(i32::from(px[i]), i32::from(px[i + 1]), i32::from(px[i + 2])) {
+                n += 1;
+            }
+        }
+    }
+    n
+}
+
 /// The plant's spot on the minimap.
 pub fn plant_spot() -> (f64, f64) {
     PLANT
@@ -378,44 +422,44 @@ mod tests {
         let mut r = Relics::default();
         let a = (0.68, 0.37);
         // a green thing seen once and gone: forgotten, no timer
-        r.update(5.0, &[(0.5, 0.5)], |_| true);
-        r.update(6.0, &[], |_| true);
-        r.update(9.0, &[], |_| true);
+        r.update(5.0, &[(0.5, 0.5)], |_| (false, true));
+        r.update(6.0, &[], |_| (false, true));
+        r.update(9.0, &[], |_| (false, true));
         assert!(r.list(9.0).is_empty());
         // the relics: seen four looks in a row
         for t in [7.0, 8.0, 9.0, 10.0] {
-            r.update(t, &[a, (0.37, 0.68)], |_| true);
+            r.update(t, &[a, (0.37, 0.68)], |_| (false, true));
         }
         assert!(r.list(10.0).is_empty());
         // gone for a second: a champion over it, no timer yet
-        r.update(11.0, &[(0.37, 0.68)], |_| true);
+        r.update(11.0, &[(0.37, 0.68)], |_| (false, true));
         assert!(r.list(11.0).is_empty());
-        r.update(12.0, &[(0.371, 0.681)], |_| true);
+        r.update(12.0, &[(0.371, 0.681)], |_| (false, true));
         assert!(r.list(12.0).is_empty());
         // two seconds gone, the champion off it: taken (the time counts from the first look without it)
-        r.update(13.0, &[(0.371, 0.681)], |_| false);
+        r.update(13.0, &[(0.371, 0.681)], |_| (false, false));
         let l = r.list(13.0);
         assert_eq!(l.len(), 1);
         assert_eq!(l[0]["until"], json!(11.0 + RELIC_BACK));
         assert_eq!(l[0]["x"], json!(0.68));
         // seen again early: it was only hidden
-        r.update(20.0, &[a, (0.37, 0.68)], |_| true);
+        r.update(20.0, &[a, (0.37, 0.68)], |_| (false, true));
         assert!(r.list(20.0).is_empty());
         // taken, then back on time
-        r.update(30.0, &[(0.37, 0.68)], |_| true);
-        r.update(33.0, &[(0.37, 0.68)], |_| false);
+        r.update(30.0, &[(0.37, 0.68)], |_| (false, true));
+        r.update(33.0, &[(0.37, 0.68)], |_| (false, false));
         assert_eq!(r.list(100.0).len(), 1);
         assert!(r.list(121.0).is_empty());
-        r.update(121.0, &[a, (0.37, 0.68)], |_| true);
+        r.update(121.0, &[a, (0.37, 0.68)], |_| (false, true));
         assert!(r.list(121.0).is_empty());
         // a champion standing on it: no timer while it stays
-        r.update(130.0, &[(0.37, 0.68)], |_| true);
-        r.update(140.0, &[(0.37, 0.68)], |_| true);
+        r.update(130.0, &[(0.37, 0.68)], |_| (false, true));
+        r.update(140.0, &[(0.37, 0.68)], |_| (false, true));
         assert!(r.list(140.0).is_empty());
-        r.update(141.0, &[a, (0.37, 0.68)], |_| false);
+        r.update(141.0, &[a, (0.37, 0.68)], |_| (false, false));
         // gone with nobody by it (the fog hides it): unknown, no timer
-        r.update(150.0, &[(0.37, 0.68)], |_| false);
-        r.update(155.0, &[(0.37, 0.68)], |_| false);
+        r.update(150.0, &[(0.37, 0.68)], |_| (false, false));
+        r.update(155.0, &[(0.37, 0.68)], |_| (false, false));
         assert!(r.list(155.0).is_empty());
     }
 
@@ -440,30 +484,36 @@ mod tests {
     }
 
     #[test]
-    fn the_plant_runs_57_seconds() {
+    fn the_plant_runs_60_seconds_or_to_its_hourglass() {
         let mut r = Relics::default();
         // never seen (a map without it): no timer however long it is missing
-        r.update_plant(10.0, false, true);
-        r.update_plant(20.0, false, true);
+        r.update_plant(10.0, false, true, false);
+        r.update_plant(20.0, false, true, false);
         assert!(r.list(20.0).is_empty());
         // seen, taken at 100 (as in the game: 4:11 → 5:08)
-        r.update_plant(99.0, true, true);
-        r.update_plant(100.0, false, true);
-        r.update_plant(102.0, false, false);
+        r.update_plant(99.0, true, true, false);
+        r.update_plant(100.0, false, true, false);
+        r.update_plant(102.0, false, false, false);
         let l = r.list(102.0);
         assert_eq!(l.len(), 1);
         assert_eq!(l[0]["plant"], true);
-        assert_eq!(l[0]["until"], 157.0);
+        assert_eq!(l[0]["until"], 160.0);
         // seen again early (it lay under an icon): the timer ends
-        r.update_plant(110.0, true, true);
+        r.update_plant(110.0, true, true, false);
         assert!(r.list(110.0).is_empty());
+        // the hourglass shows: back in 2.5 s, whatever the timer said
+        r.update_plant(130.0, false, false, false);
+        r.update_plant(133.0, false, false, false);
+        r.update_plant(150.0, false, false, true);
+        assert_eq!(r.list(150.0)[0]["until"], 152.5);
+        r.update_plant(153.0, true, false, false);
         // gone with nobody by it (the fog hides it): unknown, no timer
-        r.update_plant(111.0, false, false);
-        r.update_plant(115.0, false, false);
+        r.update_plant(111.0, false, false, false);
+        r.update_plant(115.0, false, false, false);
         assert!(r.list(115.0).is_empty());
         // a champion by it later, still not there: still no timer (nobody saw when it was taken)
-        r.update_plant(118.0, false, true);
-        r.update_plant(121.0, false, true);
+        r.update_plant(118.0, false, true, false);
+        r.update_plant(121.0, false, true, false);
         assert!(r.list(121.0).is_empty());
         // a picture with leaves at its spot is seen, an empty one not
         let size = 100;
