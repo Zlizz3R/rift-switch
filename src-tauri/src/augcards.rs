@@ -181,6 +181,11 @@ pub fn titles(words: &[Word]) -> Vec<Title> {
     flush(&mut cur, &mut out);
     out
 }
+/// The player's level, 0 when it can't be read.
+async fn my_level() -> i64 {
+    riot::live_client("/liveclientdata/activeplayer").await.and_then(|p| p["level"].as_i64()).unwrap_or(0)
+}
+
 async fn me_dead() -> bool {
     let Some(name) = riot::live_client("/liveclientdata/activeplayername").await else {
         return false;
@@ -205,6 +210,8 @@ async fn run() {
     let mut misses = 0;
     // game time the player was last seen dead: a choice stays up after the respawn until taken
     let mut dead_at = f64::MIN;
+    // a choice also comes with some level-ups: read for a short while after each one
+    let (mut level, mut up_at) = (0, f64::MIN);
     while game_on() && wanted() {
         sleep(1000).await;
         if mayhem == Some(false) {
@@ -227,7 +234,12 @@ async fn run() {
         if me_dead().await {
             dead_at = now;
         }
-        let may = now < 150.0 || now - dead_at < 90.0 || shown.is_some();
+        let lv = my_level().await;
+        if lv > level {
+            level = lv;
+            up_at = now;
+        }
+        let may = now < 150.0 || now - dead_at < 90.0 || now - up_at < 20.0 || shown.is_some();
         let Some(rect) = overlay::game_rect().filter(|_| may) else {
             if shown.take().is_some() {
                 hide(&win);

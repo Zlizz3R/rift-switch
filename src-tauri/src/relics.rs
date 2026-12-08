@@ -98,7 +98,11 @@ impl Relics {
 
 /// The green plus signs in a picture of the minimap (BGRA rows, `size` × `size`): their centres as
 /// 0..1. The plus is ~ 1.7 % of the map wide, light green (about 137, 180, 92); the corner badge at
-/// the bottom left (a base's mark) is left out.
+/// the bottom left (a base's mark) and the plant below the lane's middle (it grows back on its own
+/// clock, not a relic's) are left out.
+/// Where the plant in the middle of the ARAM map sits on the minimap (measured on captures).
+const PLANT: (f64, f64) = (0.553, 0.565);
+
 pub fn find_plus(px: &[u8], size: usize) -> Vec<(f64, f64)> {
     let green = |i: usize| {
         let (b, g, r) = (px[i] as i32, px[i + 1] as i32, px[i + 2] as i32);
@@ -151,7 +155,8 @@ pub fn find_plus(px: &[u8], size: usize) -> Vec<(f64, f64)> {
             continue;
         }
         let (fx, fy) = (sx as f64 / n as f64 / size as f64, sy as f64 / n as f64 / size as f64);
-        if !(fx < 0.12 && fy > 0.8) {
+        let plant = (fx - PLANT.0).hypot(fy - PLANT.1) < 0.04;
+        if !(fx < 0.12 && fy > 0.8) && !plant {
             out.push((fx, fy));
         }
     }
