@@ -57,7 +57,7 @@ async fn run() {
             sleep(2000).await;
             continue;
         }
-        let front = overlay::front_is_game();
+        let front = overlay::game_shown();
         if now_ms() - scale_at > 5000 {
             scale_at = now_ms();
             scale = hud_scale();

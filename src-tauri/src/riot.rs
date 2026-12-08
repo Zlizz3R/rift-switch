@@ -1722,10 +1722,32 @@ pub async fn live_game_time() -> Option<f64> {
     serde_json::from_str::<Value>(&t).ok()?["gameTime"].as_f64()
 }
 /// One answer of the game's Live Client Data API (port 2999), None while no game answers.
+/// Answers are kept 400 ms: several overlays ask for the same within a moment, the game answers once.
 pub async fn live_client(path: &str) -> Option<Value> {
+    use std::sync::Mutex;
+    static KEPT: Mutex<Option<std::collections::HashMap<String, (i64, Value)>>> = Mutex::new(None);
     if offline_test() {
         return None;
     }
+    if let Some((at, v)) = KEPT
+        .lock()
+        .ok()?
+        .get_or_insert_with(Default::default)
+        .get(path)
+    {
+        if crate::now_ms() - at < 400 {
+            return Some(v.clone());
+        }
+    }
+    let v = live_client_now(path).await?;
+    KEPT.lock()
+        .ok()?
+        .get_or_insert_with(Default::default)
+        .insert(path.to_string(), (crate::now_ms(), v.clone()));
+    Some(v)
+}
+
+async fn live_client_now(path: &str) -> Option<Value> {
     let r = local_client()
         .get(format!("https://127.0.0.1:2999{path}"))
         .timeout(Duration::from_millis(800))

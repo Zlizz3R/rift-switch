@@ -339,8 +339,9 @@ them onto the signed-in account; with the box ticked that happens by itself when
   size and side. Needs League in borderless or windowed mode.
 - **Benchmarks in game** (Settings, on) – above the minimap, your CS and gold a minute and your KDA next to a
   target: the top quarter of the stored games on your champion and role.
-- **ARAM: Mayhem augment tiers** – in champ select, S to D for your champion by how often players take
-  each augment (the stored Mayhem games). No win rates: Riot's policy doesn't allow them for augments.
+- **ARAM: Mayhem augment tiers** – in champ select and on the cards in game, S to D for your champion by
+  how well each augment does (the stored Mayhem games). Letters only: Riot's policy doesn't allow win rates
+  for augments.
 - **Highlights** (Settings) – the replays of your best games are downloaded by themselves: after each game of your
   accounts your rules are checked – ready-made ones (Penta Kill, Quadra Kill or more, score 9 or more, MVP) and your
   own from conditions (kills, deaths, assists, KDA, damage, score, multikill, MVP, won, ranked only). The League client

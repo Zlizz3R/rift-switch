@@ -56,16 +56,24 @@ fn read(data: &Path, champ: i64, pos: &str, mode: &str) -> (Vec<[f64; 3]>, Vec<[
     let since = now_ms() - DAYS * 86_400_000;
     let (mut on_pos, mut any) = (vec![], vec![]);
     let mut seen = std::collections::HashSet::new();
-    let tag = format!("\"champ\":{champ},");
+    // the champion's key with its number, followed by another key or the end of its object
+    let (tag, tag_last) = (
+        format!("\"champ\":{champ},"),
+        format!("\"champ\":{champ}}}"),
+    );
     let mode_tag = format!("\"mode\":\"{mode}\"");
-    let min = if mode == "CLASSIC" { MIN_MINUTES } else { MIN_MINUTES_SHORT };
+    let min = if mode == "CLASSIC" {
+        MIN_MINUTES
+    } else {
+        MIN_MINUTES_SHORT
+    };
     for dir in ["matches", "matches-others"] {
         let Ok(f) = std::fs::File::open(data.join(dir).join("games.jsonl")) else {
             continue;
         };
         for line in std::io::BufReader::new(f).lines().map_while(Result::ok) {
             // most lines are other modes or champions: parsed only when they can matter
-            if !line.contains(&mode_tag) || !line.contains(&tag) {
+            if !line.contains(&mode_tag) || !(line.contains(&tag) || line.contains(&tag_last)) {
                 continue;
             }
             let Ok(g) = serde_json::from_str::<Value>(&line) else {
@@ -96,15 +104,18 @@ fn read(data: &Path, champ: i64, pos: &str, mode: &str) -> (Vec<[f64; 3]>, Vec<[
     (on_pos, any)
 }
 
-static CACHE: Mutex<Option<HashMap<(i64, String, String), Value>>> = Mutex::new(None);
+/// targets read, with when: read again after half an hour (games played since then count)
+static CACHE: Mutex<Option<HashMap<(i64, String, String), (i64, Value)>>> = Mutex::new(None);
 
 /// The targets for a champion on a position ("top" … "support", "" = any): the position's games
 /// when there are enough, else all of the champion's; games of the same mode only (ARAM gold is
-/// no measure on the Rift). Read once per champion, position and mode a run.
+/// no measure on the Rift). Read once per champion, position and mode every half hour.
 pub async fn targets(champ: i64, pos: &str, mode: &str) -> Value {
     let key = (champ, pos.to_string(), mode.to_string());
-    if let Some(v) = CACHE.lock().unwrap().as_ref().and_then(|m| m.get(&key)) {
-        return v.clone();
+    if let Some((at, v)) = CACHE.lock().unwrap().as_ref().and_then(|m| m.get(&key)) {
+        if now_ms() - at < 1_800_000 {
+            return v.clone();
+        }
     }
     let dir = data().to_path_buf();
     let (p, m) = (pos.to_string(), mode.to_string());
@@ -121,7 +132,7 @@ pub async fn targets(champ: i64, pos: &str, mode: &str) -> Value {
         .lock()
         .unwrap()
         .get_or_insert_with(HashMap::new)
-        .insert(key, v.clone());
+        .insert(key, (now_ms(), v.clone()));
     v
 }
 
@@ -172,13 +183,11 @@ pub async fn champ_and_pos(all: &Value) -> Option<(i64, String, String)> {
     let p = me_in(all)?;
     let raw = p["rawChampionName"].as_str().unwrap_or("");
     let alias = raw.rsplit('_').next().unwrap_or("").to_lowercase();
-    let champ = live::champions(data())
-        .await
-        .as_array()?
-        .iter()
-        .find(|c| c["alias"].as_str().map(str::to_lowercase).as_deref() == Some(alias.as_str()))?
-        ["id"]
-        .as_i64()?;
+    let champ =
+        live::champions(data()).await.as_array()?.iter().find(|c| {
+            c["alias"].as_str().map(str::to_lowercase).as_deref() == Some(alias.as_str())
+        })?["id"]
+            .as_i64()?;
     let mode = all["gameData"]["gameMode"].as_str().unwrap_or("");
     let pos = crate::skillhint::role_of(mode, p["position"].as_str().unwrap_or(""));
     Some((champ, pos.to_string(), mode.to_string()))
@@ -192,7 +201,14 @@ mod tests {
     fn targets_are_the_top_quarter() {
         // 20-minute games: cs 100..=139 → 5.0..6.95 a minute
         let rows: Vec<[f64; 3]> = (0..40)
-            .map(|i| pace(&json!({ "cs": 100 + i, "gold": 8000, "k": 2, "d": 0, "a": 4 }), 20.0, MIN_MINUTES).unwrap())
+            .map(|i| {
+                pace(
+                    &json!({ "cs": 100 + i, "gold": 8000, "k": 2, "d": 0, "a": 4 }),
+                    20.0,
+                    MIN_MINUTES,
+                )
+                .unwrap()
+            })
             .collect();
         let t = targets_of(&rows);
         assert_eq!(t["n"], 40);
@@ -233,11 +249,24 @@ mod tests {
     #[test]
     #[ignore]
     fn bench_real() {
-        let Some(dir) = std::env::var_os("RS_REAL_DATA") else { return };
+        let Some(dir) = std::env::var_os("RS_REAL_DATA") else {
+            return;
+        };
         let dir = std::path::PathBuf::from(dir);
-        for (c, pos) in [(86, "top"), (222, "bot"), (64, "jungle"), (103, "mid"), (412, "support")] {
+        for (c, pos) in [
+            (86, "top"),
+            (222, "bot"),
+            (64, "jungle"),
+            (103, "mid"),
+            (412, "support"),
+        ] {
             let (on_pos, any) = read(&dir, c, pos, "CLASSIC");
-            println!("{c} {pos}: {} on position, {} any -> {}", on_pos.len(), any.len(), targets_of(&on_pos));
+            println!(
+                "{c} {pos}: {} on position, {} any -> {}",
+                on_pos.len(),
+                any.len(),
+                targets_of(&on_pos)
+            );
         }
     }
 }

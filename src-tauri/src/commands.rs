@@ -917,6 +917,10 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
             let k = s(0);
             if let Some(v) = settings::clean_setting(&k, &a(1)) {
                 with(|c| c.st.settings.insert(k.clone(), v));
+                // an overlay switched on during a game comes at once (each one starts only on a phase)
+                if let Some(p) = with(|c| c.live.phase.clone()) {
+                    crate::overlay::on_phase(&p);
+                }
                 if k == "uiScale" {
                     apply_scale();
                 }

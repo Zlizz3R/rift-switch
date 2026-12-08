@@ -11,7 +11,7 @@
 //! doesn't follow the HUD scale). It is centred and grows with the game window's height (with the
 //! width on screens narrower than 16:9), so the strip follows the game window's client area.
 use super::*;
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicIsize, AtomicU32, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicIsize, Ordering::SeqCst};
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
 /// The window's page has loaded (events sent before are lost).
@@ -60,7 +60,6 @@ static SPOT_OK: AtomicBool = AtomicBool::new(false);
 static ON_SCREEN: AtomicBool = AtomicBool::new(false);
 /// Tab as the hook saw it last; the hook's thread (to end it) and whether the hook is in place.
 static TAB: AtomicBool = AtomicBool::new(false);
-static HOOK_THREAD: AtomicU32 = AtomicU32::new(0);
 static HOOK_OK: AtomicBool = AtomicBool::new(false);
 /// Off the screen: far left and up (no screen reaches there).
 const AWAY: i32 = -20000;
@@ -122,36 +121,36 @@ unsafe extern "system" fn key_proc(
     unsafe { CallNextHookEx(None, code, w, l) }
 }
 
-/// The hook's own thread (a hook needs a thread that waits for messages). Ends on WM_QUIT.
-fn hook_thread() {
+/// The hook's own thread (a hook needs a thread that waits for messages). Ends on WM_QUIT. Sends
+/// its thread id once the hook is set (0 when it can't be): the caller keeps it, so a game ending
+/// early can never leave a hook behind.
+fn hook_thread(id: std::sync::mpsc::Sender<u32>) {
     use windows::Win32::System::Threading::GetCurrentThreadId;
     use windows::Win32::UI::WindowsAndMessaging::{
         GetMessageW, SetWindowsHookExW, UnhookWindowsHookEx, MSG, WH_KEYBOARD_LL,
     };
     // SAFETY: the hook procedure lives as long as the program; the message loop is this thread's
     unsafe {
-        HOOK_THREAD.store(GetCurrentThreadId(), SeqCst);
         let Ok(h) = SetWindowsHookExW(WH_KEYBOARD_LL, Some(key_proc), None, 0) else {
             log_error(
                 "overlay",
                 "the keyboard hook could not be set; Tab is looked at instead",
             );
-            HOOK_THREAD.store(0, SeqCst);
+            let _ = id.send(0);
             return;
         };
         HOOK_OK.store(true, SeqCst);
+        let _ = id.send(GetCurrentThreadId());
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {}
         let _ = UnhookWindowsHookEx(h);
         HOOK_OK.store(false, SeqCst);
-        HOOK_THREAD.store(0, SeqCst);
     }
 }
 
-fn end_hook() {
+fn end_hook(t: u32) {
     use windows::Win32::Foundation::{LPARAM, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{PostThreadMessageW, WM_QUIT};
-    let t = HOOK_THREAD.load(SeqCst);
     if t != 0 {
         // SAFETY: a plain message to the hook's thread
         unsafe {
@@ -170,13 +169,17 @@ async fn run() {
     SPOT_OK.store(false, SeqCst);
     ON_SCREEN.store(false, SeqCst);
     TAB.store(false, SeqCst);
-    std::thread::spawn(hook_thread);
+    let (id_tx, id_rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || hook_thread(id_tx));
+    let hook_id = id_rx
+        .recv_timeout(std::time::Duration::from_secs(2))
+        .unwrap_or(0);
     // the numbers are read by a task of their own: the loop never waits for the game's answer
     let (tx, rx) = std::sync::mpsc::channel::<Option<Value>>();
     let mut asking = false;
     // ahead of Tab: the numbers are read every 3 s while the game is in front (every second while
     // shown) and drawn at once, the spot is worked out every second. Without the hook, Tab is looked
-    // at every 15 ms here instead.
+    // at every 15 ms here instead (with it, the loop runs every 100 ms).
     while game_on() && wanted() {
         if win.is_none() && tries < 4 && now_ms() - tried_at > 5000 {
             tries += 1;
@@ -234,7 +237,7 @@ async fn run() {
         }
         sleep(if hook { 100 } else { 15 }).await;
     }
-    end_hook();
+    end_hook(hook_id);
     WIN.store(0, SeqCst);
     if let Some(w) = app().get_webview_window(LABEL) {
         let _ = w.close();
@@ -294,7 +297,7 @@ pub(crate) fn game_rect() -> Option<(i32, i32, i32, i32)> {
     use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, GetForegroundWindow};
     // SAFETY: plain Win32 calls with stack values
     unsafe {
-        let hwnd = GetForegroundWindow();
+        let hwnd = game_window().unwrap_or_else(|| GetForegroundWindow());
         let mut r = RECT::default();
         GetClientRect(hwnd, &mut r).ok()?;
         let mut p = POINT { x: 0, y: 0 };
@@ -371,7 +374,7 @@ pub(crate) fn keep_on_top(w: &WebviewWindow) {
     }
 }
 
-/// The window in front is the game's. Asked often (every 15 ms while a game runs), so the answer is
+/// The window in front is the game's. Asked often (several loops, 100 ms apart), so the answer is
 /// kept for the window it was found for and looked up again only when another window comes to front.
 pub(crate) fn front_is_game() -> bool {
     use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
@@ -382,23 +385,68 @@ pub(crate) fn front_is_game() -> bool {
     if hwnd != 0 && hwnd == LAST.load(SeqCst) {
         return GAME.load(SeqCst);
     }
-    let game = window_is_game();
+    let game = is_game(windows::Win32::Foundation::HWND(hwnd as _));
     LAST.store(hwnd, SeqCst);
     GAME.store(game, SeqCst);
     game
 }
 
-fn window_is_game() -> bool {
+/// The game's window, wherever it is (found by League's window class and checked by its program).
+pub(crate) fn game_window() -> Option<windows::Win32::Foundation::HWND> {
+    use windows::core::w;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, IsWindow};
+    static KNOWN: AtomicIsize = AtomicIsize::new(0);
+    // SAFETY: plain Win32 calls
+    unsafe {
+        let k = HWND(KNOWN.load(SeqCst) as _);
+        if !k.0.is_null() && IsWindow(k).as_bool() {
+            return Some(k);
+        }
+        let h = FindWindowW(w!("RiotWindowClass"), None).ok()?;
+        is_game(h).then(|| {
+            KNOWN.store(h.0 as isize, SeqCst);
+            h
+        })
+    }
+}
+
+/// The game can be seen: it is in front, or it is on a screen of its own while another window is in
+/// front on another screen (the overlays then stay up: people look at a second screen while playing).
+/// Minimised, or covered by the window in front on its screen: not seen.
+pub(crate) fn game_shown() -> bool {
+    use windows::Win32::Graphics::Gdi::{MonitorFromWindow, MONITOR_DEFAULTTONULL};
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsIconic};
+    if front_is_game() {
+        return true;
+    }
+    let Some(game) = game_window() else {
+        return false;
+    };
+    // SAFETY: plain Win32 calls
+    unsafe {
+        if IsIconic(game).as_bool() {
+            return false;
+        }
+        let front = GetForegroundWindow();
+        let (gm, fm) = (
+            MonitorFromWindow(game, MONITOR_DEFAULTTONULL),
+            MonitorFromWindow(front, MONITOR_DEFAULTTONULL),
+        );
+        !gm.is_invalid() && gm != fm
+    }
+}
+
+fn is_game(hwnd: windows::Win32::Foundation::HWND) -> bool {
     use windows::core::PWSTR;
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{
         OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
         PROCESS_QUERY_LIMITED_INFORMATION,
     };
-    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    use windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
     // SAFETY: the buffer outlives the call, the handle is closed
     unsafe {
-        let hwnd = GetForegroundWindow();
         let mut pid = 0u32;
         GetWindowThreadProcessId(hwnd, Some(&mut pid));
         if pid == 0 {

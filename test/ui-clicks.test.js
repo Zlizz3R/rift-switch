@@ -1609,7 +1609,7 @@ test('champ select: the builds of the own champion in the right column – three
     // ARAM: Mayhem: no rune pages there
     app.w.eval('liveData.champSelect.noRunes = true; renderLive(true)');
     assert.ok(!app.$('.bd-runes') && app.$('.bd-order'), 'items yes, runes no');
-    // ...the augment tiers instead (how often taken – no win rates): S and A, the rest behind a button
+    // ...the augment tiers instead (how well each does – letters only): S and A, the rest behind a button
     await app.settle();
     assert.ok(app.called('aug-tiers').length, 'asked for the tiers');
     app.w.eval(`bld.assets = Object.assign({}, bld.assets, { augments: { 7: ['a.png', 'Seven', 'prismatic'],

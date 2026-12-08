@@ -218,14 +218,24 @@ mod tests {
             );
         }
         // other modes and remakes don't count
-        add_game(&mut t, &json!({ "mode": "CLASSIC", "players": [{ "champ": 1, "aug": [99] }] }));
-        add_game(&mut t, &json!({ "mode": "KIWI", "remake": true, "players": [{ "champ": 1, "aug": [99] }] }));
+        add_game(
+            &mut t,
+            &json!({ "mode": "CLASSIC", "players": [{ "champ": 1, "aug": [99] }] }),
+        );
+        add_game(
+            &mut t,
+            &json!({ "mode": "KIWI", "remake": true, "players": [{ "champ": 1, "aug": [99] }] }),
+        );
         assert_eq!((t.games, t.players), (40, 160));
         assert_eq!(t.picks[&10], (40, 40));
         let known = json!({ "10": ["", "A", "gold"], "11": ["", "B", "gold"], "20": ["", "C", "gold"],
             "21": ["", "D", "silver"] });
         let ids = |v: &Value, r: &str| -> Vec<i64> {
-            v[r].as_array().unwrap().iter().map(|x| x[0].as_i64().unwrap()).collect()
+            v[r].as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x[0].as_i64().unwrap())
+                .collect()
         };
         // all players: 10 (always won) before 20 (3 in 4) before 11 (half)
         assert_eq!(ids(&tiers_of(&t, 77, &known), "gold"), vec![10, 20, 11]);
@@ -237,30 +247,56 @@ mod tests {
         assert!(one.to_string().chars().filter(|c| *c == '.').count() == 0);
         assert_eq!(tier_at(0, 10), "S");
         assert_eq!(tier_at(9, 10), "D");
-    }    /// Real data, read only: RS_REAL_DATA=<data folder> cargo test real_data -- --ignored --nocapture
+    }
+    /// Real data, read only: RS_REAL_DATA=<data folder> cargo test real_data -- --ignored --nocapture
     #[test]
     #[ignore]
     fn real_data() {
-        let Some(dir) = std::env::var_os("RS_REAL_DATA") else { return };
+        let Some(dir) = std::env::var_os("RS_REAL_DATA") else {
+            return;
+        };
         let dir = std::path::PathBuf::from(dir);
         let t = tally(&dir);
-        let assets: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("assets.json")).unwrap()).unwrap();
+        let assets: Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("assets.json")).unwrap())
+                .unwrap();
         // RS_CHAMP=<id> for another champion, RS_AUG_FIND=<name>,<name> to print those augments' tiers
-        let champ = std::env::var("RS_CHAMP").ok().and_then(|c| c.parse().ok()).unwrap_or(86);
+        let champ = std::env::var("RS_CHAMP")
+            .ok()
+            .and_then(|c| c.parse().ok())
+            .unwrap_or(86);
         let tiers = tiers_of(&t, champ, &assets["augments"]);
-        let find = std::env::var("RS_AUG_FIND").unwrap_or_default().to_lowercase();
+        let find = std::env::var("RS_AUG_FIND")
+            .unwrap_or_default()
+            .to_lowercase();
         for r in ["prismatic", "gold", "silver"] {
             let row = tiers[r].as_array().cloned().unwrap_or_default();
             for x in &row {
-                let name = assets["augments"][x[0].to_string()][1].as_str().unwrap_or("?");
+                let name = assets["augments"][x[0].to_string()][1]
+                    .as_str()
+                    .unwrap_or("?");
                 if !find.is_empty() && find.split(',').any(|f| f == name.to_lowercase()) {
                     println!("{name}: {} ({r})", x[1]);
                 }
             }
-            let s: Vec<String> = row.iter().filter(|x| x[1] == "S").map(|x| assets["augments"][x[0].to_string()][1].as_str().unwrap_or("?").to_string()).collect();
+            let s: Vec<String> = row
+                .iter()
+                .filter(|x| x[1] == "S")
+                .map(|x| {
+                    assets["augments"][x[0].to_string()][1]
+                        .as_str()
+                        .unwrap_or("?")
+                        .to_string()
+                })
+                .collect();
             println!("{r}: {} augments, S = {:?}", row.len(), s);
         }
-        println!("games {} days {} garen {}", t.games, t.days, t.champs.get(&86).map_or(0, |c| c.0));
+        println!(
+            "games {} days {} garen {}",
+            t.games,
+            t.days,
+            t.champs.get(&86).map_or(0, |c| c.0)
+        );
         assert!(t.games > 0);
     }
 }

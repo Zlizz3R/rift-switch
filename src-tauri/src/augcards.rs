@@ -101,12 +101,10 @@ pub struct Word {
     pub line: usize,
 }
 
-/// The words in a picture (BGRA rows).
+/// The words in a picture (BGRA rows). Windows' reader takes pictures up to MaxImageDimension
+/// (2600 px) a side: a wider one (a 5120 px screen) is read in overlapping strips.
 pub(crate) fn read_words(mut px: Vec<u8>, w: i32, h: i32) -> Option<Vec<Word>> {
-    use windows::core::HSTRING;
-    use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
     use windows::Media::Ocr::OcrEngine;
-    use windows::Security::Cryptography::CryptographicBuffer;
     unsafe {
         let _ = windows::Win32::System::WinRT::RoInitialize(
             windows::Win32::System::WinRT::RO_INIT_MULTITHREADED,
@@ -116,12 +114,65 @@ pub(crate) fn read_words(mut px: Vec<u8>, w: i32, h: i32) -> Option<Vec<Word>> {
     for a in px.iter_mut().skip(3).step_by(4) {
         *a = 255;
     }
-    // the cards are in English when the game is: an English reader if Windows has one
-    let engine = windows::Globalization::Language::CreateLanguage(&HSTRING::from("en-US"))
-        .ok()
-        .and_then(|l| OcrEngine::TryCreateFromLanguage(&l).ok())
-        .or_else(|| OcrEngine::TryCreateFromUserProfileLanguages().ok())?;
-    let buf = CryptographicBuffer::CreateFromByteArray(&px).ok()?;
+    let max = OcrEngine::MaxImageDimension().map_or(2600, |m| m as i32);
+    if h > max {
+        return None;
+    }
+    if w <= max {
+        return read_part(&px, w, h, 0);
+    }
+    let over = 300;
+    let step = max - over;
+    let mut out = vec![];
+    let mut x0 = 0;
+    let mut part = 0;
+    while x0 < w {
+        let pw = max.min(w - x0);
+        let mut strip = Vec::with_capacity((pw * h * 4) as usize);
+        for row in 0..h {
+            let s = ((row * w + x0) * 4) as usize;
+            strip.extend_from_slice(&px[s..s + (pw * 4) as usize]);
+        }
+        // a word in the overlap belongs to the strip its middle is in
+        let (own0, own1) = (
+            if x0 == 0 { 0 } else { over / 2 },
+            if x0 + pw >= w { pw } else { pw - over / 2 },
+        );
+        for mut word in read_part(&strip, pw, h, part * 100_000)? {
+            let mid = word.x + word.w / 2.0;
+            if mid >= f64::from(own0) && mid < f64::from(own1) {
+                word.x += f64::from(x0);
+                out.push(word);
+            }
+        }
+        if x0 + pw >= w {
+            break;
+        }
+        x0 += step;
+        part += 1;
+    }
+    Some(out)
+}
+
+thread_local! {
+    /// the reader, made once per thread (making one costs more than a read)
+    static ENGINE: Option<windows::Media::Ocr::OcrEngine> = {
+        use windows::core::HSTRING;
+        use windows::Media::Ocr::OcrEngine;
+        // the cards are in English when the game is: an English reader if Windows has one
+        windows::Globalization::Language::CreateLanguage(&HSTRING::from("en-US"))
+            .ok()
+            .and_then(|l| OcrEngine::TryCreateFromLanguage(&l).ok())
+            .or_else(|| OcrEngine::TryCreateFromUserProfileLanguages().ok())
+    };
+}
+
+/// One picture no bigger than the reader takes; `line0` keeps line numbers apart between strips.
+fn read_part(px: &[u8], w: i32, h: i32, line0: usize) -> Option<Vec<Word>> {
+    use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
+    use windows::Security::Cryptography::CryptographicBuffer;
+    let engine = ENGINE.with(Clone::clone)?;
+    let buf = CryptographicBuffer::CreateFromByteArray(px).ok()?;
     let bmp = SoftwareBitmap::CreateCopyFromBuffer(&buf, BitmapPixelFormat::Bgra8, w, h).ok()?;
     let res = engine.RecognizeAsync(&bmp).ok()?.get().ok()?;
     let mut out = vec![];
@@ -134,13 +185,12 @@ pub(crate) fn read_words(mut px: Vec<u8>, w: i32, h: i32) -> Option<Vec<Word>> {
                 w: f64::from(r.Width),
                 h: f64::from(r.Height),
                 text: word.Text().ok()?.to_string(),
-                line,
+                line: line0 + line,
             });
         }
     }
     Some(out)
 }
-
 /// A title: words of one line close together (cards side by side can share a line – a gap wider
 /// than the letters are high splits them). Its centre x, top y and letter height, in pixels.
 #[derive(Clone, Debug, PartialEq)]
@@ -148,6 +198,8 @@ pub struct Title {
     pub cx: f64,
     pub top: f64,
     pub h: f64,
+    /// its width, first letter to last
+    pub w: f64,
     pub text: String,
 }
 
@@ -166,7 +218,12 @@ pub fn titles(words: &[Word]) -> Vec<Title> {
             cx: (x0 + x1) / 2.0,
             top: cur.iter().map(|w| w.y).fold(f64::MAX, f64::min),
             h: cur.iter().map(|w| w.h).fold(0.0, f64::max),
-            text: cur.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join(" "),
+            w: x1 - x0,
+            text: cur
+                .iter()
+                .map(|w| w.text.as_str())
+                .collect::<Vec<_>>()
+                .join(" "),
         });
         cur.clear();
     };
@@ -181,9 +238,26 @@ pub fn titles(words: &[Word]) -> Vec<Title> {
     flush(&mut cur, &mut out);
     out
 }
+/// Test copies only: what the loop did when, to data/augcards.log.
+fn trace(line: &str) {
+    if test_mode() {
+        use std::io::Write;
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(data().join("augcards.log"))
+        {
+            let _ = writeln!(f, "{} {line}", now_ms());
+        }
+    }
+}
+
 /// The player's level, 0 when it can't be read.
 async fn my_level() -> i64 {
-    riot::live_client("/liveclientdata/activeplayer").await.and_then(|p| p["level"].as_i64()).unwrap_or(0)
+    riot::live_client("/liveclientdata/activeplayer")
+        .await
+        .and_then(|p| p["level"].as_i64())
+        .unwrap_or(0)
 }
 
 async fn me_dead() -> bool {
@@ -196,7 +270,9 @@ async fn me_dead() -> bool {
         .and_then(|l| {
             l.as_array()?
                 .iter()
-                .find(|p| p["riotId"].as_str().or(p["summonerName"].as_str()) == Some(name.as_str()))
+                .find(|p| {
+                    p["riotId"].as_str().or(p["summonerName"].as_str()) == Some(name.as_str())
+                })
                 .map(|p| p["isDead"] == true)
         })
         .unwrap_or(false)
@@ -208,19 +284,24 @@ async fn run() {
     let mut mayhem: Option<bool> = None;
     let mut shown: Option<String> = None;
     let mut misses = 0;
+    // the window is made once; when that fails, three more tries five seconds apart
+    let (mut tries, mut tried_at) = (0, 0);
     // game time the player was last seen dead: a choice stays up after the respawn until taken
     let mut dead_at = f64::MIN;
     // a choice also comes with some level-ups: read for a short while after each one
     let (mut level, mut up_at) = (0, f64::MIN);
-    // while a choice can be up: two looks a second, so the letters come and go with the cards
+    // while a choice can be up: a look every 450 ms, so the letters come and go with the cards
     let mut fast = false;
     while game_on() && wanted() {
         sleep(if fast { 450 } else { 1000 }).await;
         if mayhem == Some(false) {
-            sleep(4000).await;
-            continue;
+            break;
         }
-        if !overlay::front_is_game() {
+        // the game out of sight (minimised, or covered on its screen): the letters with it
+        if !overlay::game_shown() {
+            if shown.take().is_some() {
+                hide(&win);
+            }
             continue;
         }
         let Some(stats) = riot::live_client("/liveclientdata/gamestats").await else {
@@ -238,10 +319,16 @@ async fn run() {
                     let t = augtiers::of(data(), champ).await;
                     let known = crate::live::game_assets(data()).await["augments"].clone();
                     tiers = Some(name_tiers(&t["tiers"], &known));
+                    trace(&format!(
+                        "{now:.1} tiers ready: {} names",
+                        tiers.as_ref().map_or(0, HashMap::len)
+                    ));
                 }
             }
         }
-        if win.is_none() {
+        if win.is_none() && tries < 4 && now_ms() - tried_at > 5000 {
+            tries += 1;
+            tried_at = now_ms();
             win = open();
         }
         // a choice comes at the start and while dead, and stays up until taken: read then, while one
@@ -263,6 +350,7 @@ async fn run() {
             continue;
         };
         let Some(names) = tiers.as_ref() else {
+            trace(&format!("{now:.1} no tiers yet"));
             continue;
         };
         // the band the titles can be in: wide and high enough for any card count and interface size
@@ -270,8 +358,15 @@ async fn run() {
         let u = overlay::board_unit(w, h);
         let cx = f64::from(left) + f64::from(w) / 2.0;
         let half = (BAND_HALF * u).min(f64::from(w) / 2.0);
-        let (bx, by) = ((cx - half).round() as i32, (f64::from(top) + BAND.0 * u).round() as i32);
-        let (bw, bh) = ((2.0 * half).round() as i32, ((BAND.1 - BAND.0) * u).round() as i32);
+        let (bx, by) = (
+            (cx - half).round() as i32,
+            (f64::from(top) + BAND.0 * u).round() as i32,
+        );
+        let (bw, bh) = (
+            (2.0 * half).round() as i32,
+            ((BAND.1 - BAND.0) * u).round() as i32,
+        );
+        let read_at = now_ms();
         let words = tauri::async_runtime::spawn_blocking(move || {
             relics::grab_rect(bx, by, bw, bh).and_then(|px| read_words(px, bw, bh))
         })
@@ -289,10 +384,18 @@ async fn run() {
                     "y": (t.top - 1.3 * t.h) / f64::from(bh), "size": size / f64::from(bh) }))
             })
             .collect();
-        // two cards known at least: the choice is up (one could be any text on screen)
+        trace(&format!(
+            "{now:.1} may={may} read {} words in {} ms, {} titles, {} badges",
+            words.len(),
+            now_ms() - read_at,
+            titles(&words).len(),
+            badges.len()
+        ));
+        // two cards known at least: the choice is up (one could be any text on screen). Gone after
+        // two reads in a row without (one bad read, a card growing under the mouse, is no choice taken)
         if badges.len() < 2 {
             misses += 1;
-            if misses >= 1 && shown.take().is_some() {
+            if misses >= 2 && shown.take().is_some() {
                 hide(&win);
             }
             continue;
@@ -305,9 +408,6 @@ async fn run() {
             }
             continue;
         }
-        if win.is_none() {
-            win = open();
-        }
         let Some(w) = win.as_ref().filter(|_| READY.load(SeqCst)) else {
             continue;
         };
@@ -316,7 +416,8 @@ async fn run() {
         let _ = app().emit_to(LABEL, "augcards", json!({ "show": true, "badges": badges }));
         overlay::show_quietly(w, true);
         shown = Some(key);
-    }    if let Some(w) = app().get_webview_window(LABEL) {
+    }
+    if let Some(w) = app().get_webview_window(LABEL) {
         let _ = w.close();
     }
     RUNNING.store(false, SeqCst);
@@ -369,7 +470,14 @@ mod tests {
     use super::*;
 
     fn word(x: f64, y: f64, text: &str, line: usize) -> Word {
-        Word { x, y, w: 12.0 * text.len() as f64, h: 26.0, text: text.into(), line }
+        Word {
+            x,
+            y,
+            w: 12.0 * text.len() as f64,
+            h: 26.0,
+            text: text.into(),
+            line,
+        }
     }
 
     /// Windows' text recognition on a strip of titles (raw BGRA, 1958×50):
@@ -377,7 +485,9 @@ mod tests {
     #[test]
     #[ignore]
     fn ocr_strip() {
-        let Some(f) = std::env::var_os("RS_OCR_FILE") else { return };
+        let Some(f) = std::env::var_os("RS_OCR_FILE") else {
+            return;
+        };
         let px = std::fs::read(f).unwrap();
         let words = read_words(px, 1958, 50).expect("no text recognition");
         let t = titles(&words);
@@ -391,16 +501,40 @@ mod tests {
     #[test]
     #[ignore]
     fn ocr_any() {
-        let (Some(f), Some(w), Some(h)) = (std::env::var_os("RS_OCR_FILE"), std::env::var("RS_OCR_W").ok(), std::env::var("RS_OCR_H").ok()) else { return };
+        if let Ok(r) = std::env::var("RS_OCR_GRAB") {
+            let v: Vec<i32> = r.split(',').map(|s| s.parse().unwrap()).collect();
+            let px = crate::relics::grab_rect(v[0], v[1], v[2], v[3]).unwrap();
+            let words = read_words(px, v[2], v[3]).expect("no text recognition");
+            println!(
+                "{} words, max x {:.0}",
+                words.len(),
+                words.iter().map(|w| w.x).fold(0.0, f64::max)
+            );
+            for t in titles(&words) {
+                println!("TITLE {:?} cx={:.0} top={:.0}", t.text, t.cx, t.top);
+            }
+            return;
+        }
+        let (Some(f), Some(w), Some(h)) = (
+            std::env::var_os("RS_OCR_FILE"),
+            std::env::var("RS_OCR_W").ok(),
+            std::env::var("RS_OCR_H").ok(),
+        ) else {
+            return;
+        };
         let (w, h): (i32, i32) = (w.parse().unwrap(), h.parse().unwrap());
         let words = read_words(std::fs::read(f).unwrap(), w, h).expect("no text recognition");
         for t in titles(&words) {
-            println!("TITLE {:?} cx={:.0} top={:.0} h={:.0}", t.text, t.cx, t.top, t.h);
+            println!(
+                "TITLE {:?} cx={:.0} top={:.0} h={:.0}",
+                t.text, t.cx, t.top, t.h
+            );
         }
     }
 
     #[test]
-    fn card_titles_find_their_tier() {        let known = json!({ "1181": ["", "Heavy Hitter", "silver"], "181": ["", "Heavy Hitter", "silver"],
+    fn card_titles_find_their_tier() {
+        let known = json!({ "1181": ["", "Heavy Hitter", "silver"], "181": ["", "Heavy Hitter", "silver"],
             "1056": ["", "Mind to Matter", "silver"], "1319": ["", "Upgrade Immolate", "silver"] });
         let tiers = json!({ "silver": [[1181, "S"], [181, "C"], [1056, "B"], [1319, "A"]] });
         let names = name_tiers(&tiers, &known);

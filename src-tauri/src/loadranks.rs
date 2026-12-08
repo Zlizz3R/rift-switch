@@ -60,9 +60,7 @@ pub fn players_of(game: &Value) -> Vec<(String, Value)> {
             if p["hidden"] == true || name.len() < 2 {
                 continue;
             }
-            let rank = |q: &str| {
-                json!({ "text": short(&p[q]), "tier": p[q]["tier"].as_str().unwrap_or("").to_lowercase() })
-            };
+            let rank = |q: &str| json!({ "text": short(&p[q]), "tier": p[q]["tier"].as_str().unwrap_or("").to_lowercase() });
             out.push((name, json!({ "solo": rank("solo"), "flex": rank("flex") })));
         }
     }
@@ -95,15 +93,14 @@ async fn run() {
     let mut win: Option<WebviewWindow> = None;
     let mut players: Vec<(String, Value)> = vec![];
     let mut shown = String::new();
+    // reads in a row that gave the same labels: three, and the screen is read no more
+    let mut same = 0;
     let started = now_ms();
     // the loading screen lasts a minute or two; the game's clock running ends it
     while game_on() && wanted() && now_ms() - started < 600_000 {
-        sleep(1000).await;
-        let clock = riot::live_client("/liveclientdata/gamestats")
-            .await
-            .and_then(|g| g["gameTime"].as_f64())
-            .unwrap_or(0.0);
-        if clock > 1.0 {
+        sleep(500).await;
+        // the game's own GameStart event: the loading screen is gone (its clock already runs before)
+        if riot::live_game_started().await {
             break;
         }
         if players.is_empty() {
@@ -117,9 +114,16 @@ async fn run() {
         if win.is_none() {
             win = open();
         }
-        let Some(rect) = overlay::game_rect().filter(|_| overlay::front_is_game()) else {
+        let Some(rect) = overlay::game_rect().filter(|_| overlay::game_shown()) else {
+            hide(&win, &mut shown);
             continue;
         };
+        if same >= 3 && !shown.is_empty() {
+            if let Some(wv) = win.as_ref() {
+                overlay::keep_on_top(wv);
+            }
+            continue;
+        }
         let (left, top, w, h) = rect;
         let read = tauri::async_runtime::spawn_blocking(move || {
             relics::grab_rect(left, top, w, h).and_then(|px| read_words(px, w, h))
@@ -132,23 +136,28 @@ async fn run() {
         let labels: Vec<Value> = place(&lines, &players)
             .into_iter()
             .map(|(t, r)| {
-                // the name's half width, from its letters (the reader gives the line's middle)
-                let half = 0.3 * t.h * t.text.chars().count() as f64;
+                let half = t.w / 2.0;
                 json!({ "x": t.cx / f64::from(w), "y": (t.top + t.h / 2.0) / f64::from(h),
                     "half": half / f64::from(w), "h": t.h / f64::from(h), "solo": r["solo"], "flex": r["flex"] })
             })
             .collect();
         if labels.is_empty() {
+            hide(&win, &mut shown);
             continue;
         }
         let key = format!("{rect:?}{labels:?}");
         let Some(wv) = win.as_ref().filter(|_| READY.load(SeqCst)) else {
             continue;
         };
+        same = if key == shown { same + 1 } else { 0 };
         if key != shown {
             let _ = wv.set_position(tauri::PhysicalPosition::new(left, top));
             let _ = wv.set_size(tauri::PhysicalSize::new(w as u32, h as u32));
-            let _ = app().emit_to(LABEL, "loadranks", json!({ "show": true, "labels": labels }));
+            let _ = app().emit_to(
+                LABEL,
+                "loadranks",
+                json!({ "show": true, "labels": labels }),
+            );
             overlay::show_quietly(wv, true);
             shown = key;
         }
@@ -158,6 +167,14 @@ async fn run() {
         let _ = w.close();
     }
     RUNNING.store(false, SeqCst);
+}
+
+/// Off the screen (another window in front, or no name read any more).
+fn hide(win: &Option<WebviewWindow>, shown: &mut String) {
+    if let Some(w) = win.as_ref().filter(|_| !shown.is_empty()) {
+        let _ = w.hide();
+        shown.clear();
+    }
 }
 
 fn open() -> Option<WebviewWindow> {
@@ -201,9 +218,18 @@ mod tests {
 
     #[test]
     fn ranks_are_short() {
-        assert_eq!(short(&json!({ "tier": "GOLD", "division": "II" })).as_deref(), Some("G2"));
-        assert_eq!(short(&json!({ "tier": "EMERALD", "division": "IV" })).as_deref(), Some("E4"));
-        assert_eq!(short(&json!({ "tier": "MASTER", "division": "I", "lp": 120 })).as_deref(), Some("M 120"));
+        assert_eq!(
+            short(&json!({ "tier": "GOLD", "division": "II" })).as_deref(),
+            Some("G2")
+        );
+        assert_eq!(
+            short(&json!({ "tier": "EMERALD", "division": "IV" })).as_deref(),
+            Some("E4")
+        );
+        assert_eq!(
+            short(&json!({ "tier": "MASTER", "division": "I", "lp": 120 })).as_deref(),
+            Some("M 120")
+        );
         assert_eq!(short(&Value::Null), None);
     }
 
@@ -216,9 +242,20 @@ mod tests {
         });
         let players = players_of(&game);
         assert_eq!(players.len(), 2);
-        let t = |cx: f64, text: &str| Title { cx, top: 650.0, h: 20.0, text: text.into() };
+        let t = |cx: f64, text: &str| Title {
+            cx,
+            top: 650.0,
+            h: 20.0,
+            w: 100.0,
+            text: text.into(),
+        };
         // read a little wrong, among other text on the cards
-        let read = vec![t(2550.0, "Graves"), t(2553.0, "Zlizz3R"), t(900.0, "Broccoli Fan"), t(910.0, "Broccoli Baron")];
+        let read = vec![
+            t(2550.0, "Graves"),
+            t(2553.0, "Zlizz3R"),
+            t(900.0, "Broccoli Fan"),
+            t(910.0, "Broccoli Baron"),
+        ];
         let placed = place(&read, &players);
         assert_eq!(placed.len(), 2);
         assert_eq!(placed[0].0.cx, 2553.0);
