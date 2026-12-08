@@ -32,7 +32,7 @@ window.__TAURI__.event.listen('timers', e => {
   if (p.show && Array.isArray(p.list)) {
     const items = p.list.map(x => {
       const el = document.createElement('div');
-      el.className = x.heal ? 't heal' : 't' + (x.team !== p.team ? ' foe' : '') + (x.inhib ? '' : ' nt');
+      el.className = x.heal ? 't heal' + (x.plant ? ' plant' : '') : 't' + (x.team !== p.team ? ' foe' : '') + (x.inhib ? '' : ' nt');
       el.style.left = pct(x.x);
       el.style.top = pct(x.y);
       map.appendChild(el);

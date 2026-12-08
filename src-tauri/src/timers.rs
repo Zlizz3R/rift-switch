@@ -69,21 +69,30 @@ fn spot_of(name: &str) -> Option<(f64, f64)> {
 /// structure belongs to), "inhib": bool, "x", "y" (0..1 on the minimap, y from the top), "until"
 /// (game time it is back) }], soonest first.
 pub fn timers_from(events: &[Value], now: f64) -> Vec<Value> {
-    // name → (fell at, back after)
-    let mut down: Vec<(String, f64, f64)> = vec![];
+    // name → (fell at, back after, minimap spot, inhibitor, team)
+    let mut down: Vec<(String, f64, f64, (f64, f64), bool, i64)> = vec![];
     for e in events {
         let t = e["EventTime"].as_f64().unwrap_or(0.0);
         match e["EventName"].as_str().unwrap_or("") {
             "InhibKilled" => {
                 let n = e["InhibKilled"].as_str().unwrap_or("").to_string();
                 down.retain(|d| d.0 != n);
-                down.push((n, t, INHIB_BACK));
+                if let Some((spot, team)) = rift_spot(&n).or_else(|| aram_spot(&n, 0)) {
+                    down.push((n, t, INHIB_BACK, spot, true, team));
+                }
             }
             "TurretKilled" => {
-                let n = e["TurretKilled"].as_str().unwrap_or("");
-                if n.contains("_C_01_") || n.contains("_C_02_") {
-                    down.retain(|d| d.0 != n);
-                    down.push((n.to_string(), t, NEXUS_TURRET_BACK));
+                let n = e["TurretKilled"].as_str().unwrap_or("").to_string();
+                down.retain(|d| d.0 != n);
+                let rift = if n.contains("_C_01_") || n.contains("_C_02_") { rift_spot(&n) } else { None };
+                // ARAM: the nexus turrets by the order they fall in (their names don't say which)
+                let aram = || {
+                    let team = aram_team(&n)?;
+                    let taken = down.iter().filter(|d| !d.4 && d.5 == team && d.1 + d.2 > t).count();
+                    aram_spot(&n, taken)
+                };
+                if let Some((spot, team)) = rift.or_else(aram) {
+                    down.push((n, t, NEXUS_TURRET_BACK, spot, false, team));
                 }
             }
             "InhibRespawned" => {
@@ -95,14 +104,9 @@ pub fn timers_from(events: &[Value], now: f64) -> Vec<Value> {
     }
     let mut out: Vec<Value> = down
         .into_iter()
-        .filter(|(_, at, back)| at + back > now)
-        .filter_map(|(n, at, back)| {
-            let (x, y) = spot_of(&n)?;
-            let team = if n.contains("_T1_") { 100 } else { 200 };
-            Some(
-                json!({ "team": team, "inhib": n.starts_with("Barracks"), "x": x / WORLD,
-                "y": 1.0 - y / WORLD, "until": at + back }),
-            )
+        .filter(|d| d.1 + d.2 > now)
+        .map(|(_, at, back, (x, y), inhib, team)| {
+            json!({ "team": team, "inhib": inhib, "x": x, "y": y, "until": at + back })
         })
         .collect();
     out.sort_by(|a, b| {
@@ -114,6 +118,43 @@ pub fn timers_from(events: &[Value], now: f64) -> Vec<Value> {
     out
 }
 
+/// A Summoner's Rift structure: its spot on the minimap (0..1, y from the top) and team.
+fn rift_spot(name: &str) -> Option<((f64, f64), i64)> {
+    let (x, y) = spot_of(name)?;
+    Some(((x / WORLD, 1.0 - y / WORLD), if name.contains("_T1_") { 100 } else { 200 }))
+}
+
+/// The side an ARAM structure belongs to ("Inhib_TOrder_…", "Turret_TChaos_…").
+fn aram_team(name: &str) -> Option<i64> {
+    if name.contains("_TOrder_") {
+        Some(100)
+    } else if name.contains("_TChaos_") {
+        Some(200)
+    } else {
+        None
+    }
+}
+
+/// An ARAM inhibitor or nexus turret (the `nth` of its side down): its spot on the minimap,
+/// measured on captures 2026-12-08 (a 510 px minimap). The lane turrets (P3 outer, P2 inner)
+/// don't come back: None.
+fn aram_spot(name: &str, nth: usize) -> Option<((f64, f64), i64)> {
+    let team = aram_team(name)?;
+    let blue = team == 100;
+    let spot = if name.starts_with("Inhib_") {
+        if blue { (0.243, 0.753) } else { (0.751, 0.261) }
+    } else if name.starts_with("Turret_") && !name.contains("_P3_") && !name.contains("_P2_") {
+        match (blue, nth) {
+            (true, 0) => (0.161, 0.788),
+            (true, _) => (0.196, 0.833),
+            (false, 0) => (0.806, 0.175),
+            (false, _) => (0.839, 0.212),
+        }
+    } else {
+        return None;
+    };
+    Some((spot, team))
+}
 /// Every inhibitor and nexus turret fallen 10 s before `now` (test copies only, RS_TIMERS_DEMO).
 fn demo_events(now: f64) -> Vec<Value> {
     [
@@ -258,7 +299,7 @@ async fn run() {
                 rift = Some(g["mapNumber"].as_i64() == Some(11));
                 aram = g["mapNumber"].as_i64() == Some(12);
                 now = g["gameTime"].as_f64().unwrap_or(0.0);
-                list = match (&events, timers_on() && rift == Some(true)) {
+                list = match (&events, timers_on() && (rift == Some(true) || aram)) {
                     (Some(ev), true) => {
                         timers_from(ev["Events"].as_array().map_or(&[][..], |v| v), now)
                     }
@@ -287,7 +328,12 @@ async fn run() {
                     .ok()
                     .flatten()
                 {
-                    relics.update(at, &relics::find_plus(&px, s as usize));
+                    // a grey minimap (the player dying) shows no relic: that look is left out
+                    if relics::in_colour(&px, s as usize) {
+                        let size = s as usize;
+                        relics.update(at, &relics::find_plus(&px, size), |p| relics::light_at(&px, size, p));
+                        relics.update_plant(at, relics::plant_seen(&px, size), relics::light_at(&px, size, relics::plant_spot()));
+                    }
                     list.retain(|t| t["heal"] != true);
                     list.extend(relics.list(at));
                 }
