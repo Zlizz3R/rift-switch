@@ -235,4 +235,21 @@ mod tests {
         assert_eq!(tier_at(0, 10), "S");
         assert_eq!(tier_at(9, 10), "D");
     }
+    /// Real data, read only: RS_REAL_DATA=<data folder> cargo test real_data -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn real_data() {
+        let Some(dir) = std::env::var_os("RS_REAL_DATA") else { return };
+        let dir = std::path::PathBuf::from(dir);
+        let t = tally(&dir);
+        let assets: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("assets.json")).unwrap()).unwrap();
+        let tiers = tiers_of(&t, 86, &assets["augments"]);
+        for r in ["prismatic", "gold", "silver"] {
+            let row = tiers[r].as_array().cloned().unwrap_or_default();
+            let s: Vec<String> = row.iter().filter(|x| x[1] == "S").map(|x| assets["augments"][x[0].to_string()][1].as_str().unwrap_or("?").to_string()).collect();
+            println!("{r}: {} augments, S = {:?}", row.len(), s);
+        }
+        println!("games {} days {} garen {}", t.games, t.days, t.champs.get(&86).map_or(0, |c| c.0));
+        assert!(t.games > 0);
+    }
 }
