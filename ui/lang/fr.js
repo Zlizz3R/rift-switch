@@ -1568,6 +1568,8 @@
     'set.benchT': "Au-dessus de la minicarte : tes CS, ton or par minute et ton KDA à côté d'un objectif (le meilleur quart des parties enregistrées sur ton champion et ton rôle).",
     'set.augCards': "Tiers des augments sur les cartes",
     'set.augCardsT': "ARAM : Chaos : de S à D sur chaque carte d'augment pendant ton choix.",
+    'set.loadRanks': "Rangs sur l'écran de chargement",
+    'set.loadRanksT': "Solo/Duo et Flex à côté de chaque nom.",
     'bd.seq': "Ordre des compétences 1–18",
     'bd.augs': "Augments",
     'bd.augsT': "Tiers selon la fréquence à laquelle les joueurs prennent chaque augment avec {name} en ARAM : Chaos ({n} sur {games} parties enregistrées, {days} derniers jours). Pas de taux de victoire : Riot ne les autorise pas pour les augments.",

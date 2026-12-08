@@ -399,7 +399,7 @@ pub fn map_kind(s: &Value) -> Option<&'static str> {
 }
 
 /// Both teams of the running game (names are visible once the game has started).
-async fn in_game() -> Option<Value> {
+pub(crate) async fn in_game() -> Option<Value> {
     let s = lcu("/lol-gameflow/v1/session", 3000, "GET").await?;
     let gd = &s["gameData"];
     let team = |t: &Value| -> Vec<Ref> {

@@ -9,6 +9,7 @@ mod augtiers;
 mod bench;
 mod relics;
 mod augcards;
+mod loadranks;
 mod backup;
 mod builds;
 mod clip;

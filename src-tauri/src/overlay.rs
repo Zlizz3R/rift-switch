@@ -40,6 +40,7 @@ pub(crate) fn on_phase(p: &str) {
     crate::skillhint::on_phase(p);
     crate::timers::on_phase(p);
     crate::augcards::on_phase(p);
+    crate::loadranks::on_phase(p);
     if crate::watcher::IN_GAME.contains(&p) && wanted() && !RUNNING.swap(true, SeqCst) {
         tauri::async_runtime::spawn(run());
     }

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Rift Switch loading screen ranks</title>
+<style>
+  /* see-through: beside each name on the loading screen cards, Solo/Duo left and Flex right
+     (loadranks.rs lays the window over the game, loadranks.js each label by its name). Flat: no GPU. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  #all { display: none; position: relative; width: 100%; height: 100%; }
+  #all.on { display: block; }
+  .r { position: absolute; transform: translateY(-50%); display: flex; flex-direction: column;
+    align-items: center; line-height: 1; padding: .12em .3em; border-radius: .25em;
+    background: rgba(8, 12, 18, .82); font-family: "Segoe UI", system-ui, sans-serif;
+    text-shadow: 0 0 .15em #000; white-space: nowrap; }
+  .r.solo { transform: translate(-100%, -50%); }
+  .r small { font-size: .5em; font-weight: 600; letter-spacing: .06em; color: #9aa3b2; }
+  .r b { font-weight: 800; color: #c3c9d4; }
+  .iron b { color: #8c7b74; } .bronze b { color: #c08a5a; } .silver b { color: #b7c3cc; }
+  .gold b { color: #e8c45c; } .platinum b { color: #4fc8c0; } .emerald b { color: #3fd07a; }
+  .diamond b { color: #7aa8ff; } .master b { color: #c27cff; } .grandmaster b { color: #ff6b6b; }
+  .challenger b { color: #ffd76a; }
+</style>
+</head>
+<body>
+<div id="all"></div>
+<script src="loadranks.js"></script>
+</body>
+</html>
