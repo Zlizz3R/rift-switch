@@ -6,7 +6,8 @@
     "main",
     "overlay",
     "skillhint",
-    "timers"
+    "timers",
+    "augcards"
   ],
   "permissions": [
     "core:event:allow-listen",

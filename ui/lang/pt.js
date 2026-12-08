@@ -1564,6 +1564,8 @@
     'set.objTimersT': "No Summoner's Rift, o minimapa mostra quando um inibidor (5:00) ou torre do Nexus (3:00) destruídos voltam. Requer o League em modo janela ou sem bordas.",
     'set.bench': "Referências na partida",
     'set.benchT': "Acima do minimapa: seu CS, ouro por minuto e KDA ao lado de uma meta (o quarto superior das partidas salvas com seu campeão e função).",
+    'set.augCards': "Tiers de aprimoramentos nas cartas",
+    'set.augCardsT': "ARAM: Caos: de S a D em cada carta de aprimoramento enquanto você escolhe.",
     'bd.seq': "Ordem de habilidades 1–18",
     'bd.augs': "Aprimoramentos",
     'bd.augsT': "Tiers pela frequência com que os jogadores escolhem cada aprimoramento com {name} no ARAM: Caos ({n} de {games} partidas salvas, últimos {days} dias). Sem taxas de vitória: a Riot não as permite para aprimoramentos.",

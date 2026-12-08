@@ -8,6 +8,7 @@ mod accounts;
 mod augtiers;
 mod bench;
 mod relics;
+mod augcards;
 mod backup;
 mod builds;
 mod clip;

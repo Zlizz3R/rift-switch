@@ -50,6 +50,12 @@ windows = { version = "0.58", features = [
   "Win32_System_WinRT",
   "Foundation",
   "Security_Credentials_UI",
+  "Media_Ocr",
+  "Storage_Streams",
+  "Graphics_Imaging",
+  "Security_Cryptography",
+  "Globalization",
+  "Foundation_Collections",
 ] }
 sha2 = "0.11.1"
 

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Rift Switch augment tiers</title>
+<style>
+  /* see-through: a tier badge on the top edge of each augment card (augcards.rs places the window
+     along the cards' top edges, augcards.js the badges at the cards' centres). Flat boxes: no GPU. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  #row { display: none; position: relative; width: 100%; height: 100%; }
+  #row.on { display: block; }
+  .b { position: absolute; top: 50%; transform: translate(-50%, -50%); height: 64%; aspect-ratio: 1;
+    display: grid; place-items: center; border-radius: 22%; box-sizing: border-box;
+    background: rgba(8, 12, 18, .9); border: .12em solid currentColor;
+    font: 800 42vh/1 "Segoe UI", system-ui, sans-serif; text-shadow: 0 0 .15em #000; }
+  .S { color: #ffcf4a; } .A { color: #6fdc8c; } .B { color: #5ab8ff; } .C { color: #c3c9d4; } .D { color: #8b8f99; }
+</style>
+</head>
+<body>
+<div id="row"></div>
+<script src="augcards.js"></script>
+</body>
+</html>

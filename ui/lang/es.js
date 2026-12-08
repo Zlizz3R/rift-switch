@@ -1565,6 +1565,8 @@
     'set.objTimersT': "En la Grieta, el minimapa muestra cuándo vuelve un inhibidor (5:00) o una torre del nexo (3:00) destruidos. Requiere League en modo sin bordes o ventana.",
     'set.bench': "Referencias en la partida",
     'set.benchT': "Sobre el minimapa: tu CS, oro por minuto y KDA junto a un objetivo (el cuarto superior de las partidas guardadas con tu campeón y rol).",
+    'set.augCards': "Tiers de aumentos en las cartas",
+    'set.augCardsT': "ARAM: Caos: de S a D en cada carta de aumento mientras eliges.",
     'bd.seq': "Orden de habilidades 1–18",
     'bd.augs': "Aumentos",
     'bd.augsT': "Niveles según la frecuencia con que los jugadores eligen cada aumento con {name} en ARAM: Caos ({n} de {games} partidas guardadas, últimos {days} días). Sin tasas de victoria: Riot no las permite para aumentos.",

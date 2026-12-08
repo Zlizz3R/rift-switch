@@ -131,9 +131,14 @@ pub fn find_plus(px: &[u8], size: usize) -> Vec<(f64, f64)> {
 }
 /// The screen's pixels in a square (physical pixels): BGRA rows, None when it can't be read.
 pub fn grab(x: i32, y: i32, size: i32) -> Option<Vec<u8>> {
+    grab_rect(x, y, size, size)
+}
+
+/// The screen's pixels in a rectangle (physical pixels): BGRA rows, None when it can't be read.
+pub fn grab_rect(x: i32, y: i32, w: i32, h: i32) -> Option<Vec<u8>> {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Graphics::Gdi::*;
-    if size <= 0 {
+    if w <= 0 || h <= 0 {
         return None;
     }
     unsafe {
@@ -142,14 +147,14 @@ pub fn grab(x: i32, y: i32, size: i32) -> Option<Vec<u8>> {
             return None;
         }
         let mem = CreateCompatibleDC(screen);
-        let bmp = CreateCompatibleBitmap(screen, size, size);
+        let bmp = CreateCompatibleBitmap(screen, w, h);
         let old = SelectObject(mem, bmp);
-        let ok = BitBlt(mem, 0, 0, size, size, screen, x, y, SRCCOPY).is_ok();
+        let ok = BitBlt(mem, 0, 0, w, h, screen, x, y, SRCCOPY).is_ok();
         let mut bi = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
                 biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
-                biWidth: size,
-                biHeight: -size,
+                biWidth: w,
+                biHeight: -h,
                 biPlanes: 1,
                 biBitCount: 32,
                 biCompression: BI_RGB.0,
@@ -157,13 +162,13 @@ pub fn grab(x: i32, y: i32, size: i32) -> Option<Vec<u8>> {
             },
             ..Default::default()
         };
-        let mut buf = vec![0u8; (size * size * 4) as usize];
+        let mut buf = vec![0u8; (w * h * 4) as usize];
         SelectObject(mem, old);
         let n = GetDIBits(
             mem,
             bmp,
             0,
-            size as u32,
+            h as u32,
             Some(buf.as_mut_ptr().cast()),
             &mut bi,
             DIB_RGB_COLORS,

@@ -1565,6 +1565,8 @@
     'set.objTimersT': "Sur la Faille, la mini-carte indique quand un inhibiteur (5:00) ou une tourelle du Nexus (3:00) détruits reviennent. League doit être en mode fenêtré ou sans bordure.",
     'set.bench': "Repères en jeu",
     'set.benchT': "Au-dessus de la minicarte : tes CS, ton or par minute et ton KDA à côté d'un objectif (le meilleur quart des parties enregistrées sur ton champion et ton rôle).",
+    'set.augCards': "Tiers des augments sur les cartes",
+    'set.augCardsT': "ARAM : Chaos : de S à D sur chaque carte d'augment pendant ton choix.",
     'bd.seq': "Ordre des compétences 1–18",
     'bd.augs': "Augments",
     'bd.augsT': "Tiers selon la fréquence à laquelle les joueurs prennent chaque augment avec {name} en ARAM : Chaos ({n} sur {games} parties enregistrées, {days} derniers jours). Pas de taux de victoire : Riot ne les autorise pas pour les augments.",
