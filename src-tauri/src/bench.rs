@@ -4,7 +4,8 @@
 //! (timers.rs asks the game; this module turns its answer into the numbers).
 //!
 //! The game's Live Client Data API has no gold earned: it is the gold in the pocket plus what the
-//! items bought are worth (potions drunk and items sold are missing – close enough for a pace).
+//! items bought are worth – their whole price from League's item list, as the Tab overlay counts
+//! (potions drunk and items sold are missing – close enough for a pace).
 use super::*;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -131,7 +132,7 @@ pub fn me_in(all: &Value) -> Option<&Value> {
 
 /// The own pace now from "allgamedata": { cs, gold, kda } (per minute; KDA as it is). None in the
 /// first two minutes (minions come at 1:05 – a pace says nothing yet).
-pub fn live(all: &Value) -> Option<Value> {
+pub fn live(all: &Value, prices: &HashMap<i64, i64>) -> Option<Value> {
     let minutes = all["gameData"]["gameTime"].as_f64()? / 60.0;
     if minutes < 2.0 {
         return None;
@@ -143,7 +144,15 @@ pub fn live(all: &Value) -> Option<Value> {
         .as_array()
         .into_iter()
         .flatten()
-        .map(|i| i["price"].as_f64().unwrap_or(0.0) * i["count"].as_f64().unwrap_or(1.0))
+        .map(|i| {
+            // the whole price; the game's own "price" only when the list doesn't know the item
+            let whole = i["itemID"]
+                .as_i64()
+                .and_then(|id| prices.get(&id).copied())
+                .map(|p| p as f64);
+            whole.unwrap_or_else(|| i["price"].as_f64().unwrap_or(0.0))
+                * i["count"].as_f64().unwrap_or(1.0)
+        })
         .sum();
     let gold = all["activePlayer"]["currentGold"].as_f64().unwrap_or(0.0) + items;
     Some(json!({
@@ -200,18 +209,20 @@ mod tests {
                 { "riotId": "Other#EUW", "scores": { "creepScore": 999 } },
                 { "riotId": "Me#EUW", "rawChampionName": "game_character_displayname_Garen", "position": "TOP",
                   "scores": { "creepScore": 70, "kills": 2, "deaths": 1, "assists": 3 },
-                  "items": [{ "price": 1100, "count": 1 }, { "price": 50, "count": 2 }] }
+                  "items": [{ "itemID": 3006, "price": 300, "count": 1 }, { "itemID": 2003, "price": 50, "count": 2 }] }
             ],
             "gameData": { "gameTime": 600.0, "gameMode": "CLASSIC" }
         });
-        let l = live(&all).unwrap();
+        // boots at their whole price from the list (the game may say less); potions by the game's
+        let prices: HashMap<i64, i64> = [(3006, 1100)].into();
+        let l = live(&all, &prices).unwrap();
         assert_eq!(l["cs"], json!(7.0));
         assert_eq!(l["gold"], json!(150.0));
         assert_eq!(l["kda"], json!(5.0));
         // the first two minutes: nothing yet
         let mut early = all.clone();
         early["gameData"]["gameTime"] = json!(100.0);
-        assert!(live(&early).is_none());
+        assert!(live(&early, &prices).is_none());
     }
     /// Real data, read only: RS_REAL_DATA=<data folder> cargo test bench_real -- --ignored --nocapture
     #[test]

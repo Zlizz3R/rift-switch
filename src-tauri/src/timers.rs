@@ -203,6 +203,7 @@ async fn run() {
     // the benchmarks: the own pace now and the targets (read once a game)
     let mut bench_now: Option<Value> = None;
     let mut targets: Option<Value> = None;
+    let mut prices: Option<std::collections::HashMap<i64, i64>> = None;
     // what the window shows now: (spot, list) – sent again only when it changes
     let mut shown: Option<((i32, i32, u32, u32), String)> = None;
     let mut hidden = true;
@@ -229,7 +230,10 @@ async fn run() {
                                 targets = Some(bench::targets(champ, &pos).await);
                             }
                         }
-                        bench_now = bench::live(&all).map(|mut b| {
+                        if prices.is_none() {
+                            prices = Some(overlay::item_prices().await);
+                        }
+                        bench_now = bench::live(&all, prices.as_ref().unwrap()).map(|mut b| {
                             b["t"] = targets.clone().unwrap_or(Value::Null);
                             b
                         });

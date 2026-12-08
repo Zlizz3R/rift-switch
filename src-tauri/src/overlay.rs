@@ -393,7 +393,7 @@ fn window_is_game() -> bool {
 }
 
 /// Item id -> its whole price (League's item list, cached in assets.json).
-async fn item_prices() -> HashMap<i64, i64> {
+pub(crate) async fn item_prices() -> HashMap<i64, i64> {
     live::game_assets(data()).await["items"]
         .as_object()
         .into_iter()
