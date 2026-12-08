@@ -212,8 +212,10 @@ async fn run() {
     let mut dead_at = f64::MIN;
     // a choice also comes with some level-ups: read for a short while after each one
     let (mut level, mut up_at) = (0, f64::MIN);
+    // while a choice can be up: two looks a second, so the letters come and go with the cards
+    let mut fast = false;
     while game_on() && wanted() {
-        sleep(1000).await;
+        sleep(if fast { 450 } else { 1000 }).await;
         if mayhem == Some(false) {
             sleep(4000).await;
             continue;
@@ -229,6 +231,19 @@ async fn run() {
             continue;
         }
         let now = stats["gameTime"].as_f64().unwrap_or(0.0);
+        // the tiers and the window ready before the first choice: the first cards show at once
+        if tiers.is_none() {
+            if let Some(all) = riot::live_client("/liveclientdata/allgamedata").await {
+                if let Some((champ, _, _)) = bench::champ_and_pos(&all).await {
+                    let t = augtiers::of(data(), champ).await;
+                    let known = crate::live::game_assets(data()).await["augments"].clone();
+                    tiers = Some(name_tiers(&t["tiers"], &known));
+                }
+            }
+        }
+        if win.is_none() {
+            win = open();
+        }
         // a choice comes at the start and while dead, and stays up until taken: read then, while one
         // is seen, and for a while after a respawn; else nothing is read
         if me_dead().await {
@@ -240,21 +255,13 @@ async fn run() {
             up_at = now;
         }
         let may = now < 150.0 || now - dead_at < 90.0 || now - up_at < 20.0 || shown.is_some();
+        fast = may;
         let Some(rect) = overlay::game_rect().filter(|_| may) else {
             if shown.take().is_some() {
                 hide(&win);
             }
             continue;
         };
-        if tiers.is_none() {
-            if let Some(all) = riot::live_client("/liveclientdata/allgamedata").await {
-                if let Some((champ, _, _)) = bench::champ_and_pos(&all).await {
-                    let t = augtiers::of(data(), champ).await;
-                    let known = crate::live::game_assets(data()).await["augments"].clone();
-                    tiers = Some(name_tiers(&t["tiers"], &known));
-                }
-            }
-        }
         let Some(names) = tiers.as_ref() else {
             continue;
         };
@@ -285,7 +292,7 @@ async fn run() {
         // two cards known at least: the choice is up (one could be any text on screen)
         if badges.len() < 2 {
             misses += 1;
-            if misses >= 2 && shown.take().is_some() {
+            if misses >= 1 && shown.take().is_some() {
                 hide(&win);
             }
             continue;
