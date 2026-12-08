@@ -380,9 +380,20 @@ mod tests {
         assert!((t[3].cx - 1958.0 * 0.875).abs() < 40.0);
     }
 
+    /// Any picture: RS_OCR_FILE (BGRA), RS_OCR_W × RS_OCR_H; prints the titles found.
     #[test]
-    fn card_titles_find_their_tier() {
-        let known = json!({ "1181": ["", "Heavy Hitter", "silver"], "181": ["", "Heavy Hitter", "silver"],
+    #[ignore]
+    fn ocr_any() {
+        let (Some(f), Some(w), Some(h)) = (std::env::var_os("RS_OCR_FILE"), std::env::var("RS_OCR_W").ok(), std::env::var("RS_OCR_H").ok()) else { return };
+        let (w, h): (i32, i32) = (w.parse().unwrap(), h.parse().unwrap());
+        let words = read_words(std::fs::read(f).unwrap(), w, h).expect("no text recognition");
+        for t in titles(&words) {
+            println!("TITLE {:?} cx={:.0} top={:.0} h={:.0}", t.text, t.cx, t.top, t.h);
+        }
+    }
+
+    #[test]
+    fn card_titles_find_their_tier() {        let known = json!({ "1181": ["", "Heavy Hitter", "silver"], "181": ["", "Heavy Hitter", "silver"],
             "1056": ["", "Mind to Matter", "silver"], "1319": ["", "Upgrade Immolate", "silver"] });
         let tiers = json!({ "silver": [[1181, "S"], [181, "C"], [1056, "B"], [1319, "A"]] });
         let names = name_tiers(&tiers, &known);
