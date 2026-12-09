@@ -212,7 +212,7 @@ function bldCardHtml() {
     <p class="fine">${riot ? t('bd.subRiot', { n: d.n, lane: lanes, patches: bldPatches(d.patches) }) : t('bd.sub', { n: d.n, lane: lanes, patches: bldPatches(d.patches), days: d.days || 90 })}</p>
     ${runes ? `<div class="bd-runes">${runes}</div>` : ''}
     ${augs}
-    ${spells.length ? `<div class="h-sub" title="${esc(t('bd.spellsT'))}">${t('bd.spells')}</div><div class="bd-starts bd-spells">${spells.map(([ids, n, w]) => `<span class="bd-start">${ids.map(id => bldIcon(as.spells, id, 'bd-ic') || '<i class="bd-ic"></i>').join('')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(n, w), n })}</span></span>`).join('')}</div>` : ''}
+    ${spells.length ? `<div class="h-sub" title="${esc(t('bd.spellsT'))}">${t('bd.spells')}<button class="btn small bd-swap" data-bdswap title="${esc(t('bd.swapT'))}">⇄</button></div><div class="bd-starts bd-spells">${spells.map(([ids, n, w]) => `<button type="button" class="bd-start" data-bdspells="${ids.join(',')}" title="${esc(t('bd.spellsPutT'))}">${ids.map(id => bldIcon(as.spells, id, 'bd-ic') || '<i class="bd-ic"></i>').join('')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(n, w), n })}</span></button>`).join('')}</div>` : ''}
     ${purchase}
     ${skillHtml}
     ${bldSeqHtml(d.seq)}
@@ -256,6 +256,18 @@ $('liveBody').addEventListener('click', async e => {
       const r = await api.runesImport(page, ed.ps, [...ed.prim, ...sec, ...ed.shards], ed.sub);
       if (r && r.ok) toast(r.replaced ? t('bd.replaced', { name: r.replaced }) : t('bd.imported'));
       else toast(t(r && r.why ? 'bd.why.' + r.why : 'bd.failed'), true);
+    } finally { bld.busy = false; }
+    return;
+  }
+  // summoner spells: a pair onto the keys (Flash keeps its key), or the two keys swapped
+  const sp = e.target.closest('[data-bdspells], [data-bdswap]');
+  if (sp && !bld.busy) {
+    bld.busy = true;
+    try {
+      const ids = sp.dataset.bdspells ? sp.dataset.bdspells.split(',').map(Number) : [];
+      const r = await api.is('spells', ...ids);
+      if (r && r.ok) toast(t(ids.length ? 'bd.autoSpells' : 'bd.swapped'));
+      else toast(t(r && r.why === 'noChampSelect' ? 'bd.noCs' : 'bd.failed'), true);
     } finally { bld.busy = false; }
     return;
   }

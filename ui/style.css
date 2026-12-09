@@ -754,6 +754,9 @@ button.gs-x:hover { color: var(--red); }
 .bd-starts { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .bd-start { display: flex; align-items: flex-start; gap: 4px; }
 .bd-start > .bd-wr { padding-top: 8px; }
+button.bd-start { background: none; border: 1px solid transparent; border-radius: 6px; padding: 2px 4px; color: inherit; font: inherit; cursor: pointer; }
+button.bd-start:hover { border-color: var(--gold, #c8aa6e); }
+.bd-swap { margin-left: 8px; padding: 0 6px; line-height: 1.4; }
 .bd-spells .bd-ic { border-radius: 6px; }
 .bd-skills { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
 .bd-skills kbd { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: #0d1119; border: 1px solid var(--gold); color: var(--gold); font: 700 13px/1 inherit; }

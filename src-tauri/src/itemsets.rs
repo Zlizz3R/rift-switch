@@ -406,6 +406,43 @@ async fn put_stats(champ: i64, role: &str) -> Result<(), &'static str> {
     }
 }
 
+/// Puts summoner spells on in champ select: `pair` on the keys (Flash keeps its key), or None: the
+/// current two swapped. {ok} or {ok: false, why: "noChampSelect" | "failed"}.
+async fn set_spells(pair: Option<[i64; 2]>) -> Value {
+    let fail = |w: &str| json!({ "ok": false, "why": w });
+    let Some(s) = riot::get("/lol-champ-select/v1/session").await else {
+        return fail("noChampSelect");
+    };
+    let cell = s["localPlayerCellId"].as_i64();
+    let Some(me) = s["myTeam"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|p| p["cellId"].as_i64() == cell)
+    else {
+        return fail("noChampSelect");
+    };
+    let cur = [
+        me["spell1Id"].as_i64().unwrap_or(0),
+        me["spell2Id"].as_i64().unwrap_or(0),
+    ];
+    let [d, f] = match pair {
+        Some(p) => builds::spell_slots(p, cur),
+        None => [cur[1], cur[0]],
+    };
+    let r = riot::lcu_json(
+        "/lol-champ-select/v1/session/my-selection",
+        "PATCH",
+        &json!({ "spell1Id": d, "spell2Id": f }),
+    )
+    .await;
+    if r.is_some() {
+        json!({ "ok": true })
+    } else {
+        fail("failed")
+    }
+}
+
 /// The list with `set` in place of the stats set(s) there: where the first one was, else at the end.
 fn with_stats(list: Vec<Value>, set: Value) -> Vec<Value> {
     let at = list.iter().position(|s| is_stats(uid(s)));
@@ -676,6 +713,15 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
                 Ok(()) => json!({ "ok": true }),
                 Err(w) => fail(w),
             }
+        }
+        // summoner spells in champ select: a pair from Builds (args [a, b] – a spell the player has
+        // keeps its key), or no args: the two keys swapped
+        "spells" => {
+            let pair = match (args.first().and_then(Value::as_i64), args.get(1).and_then(Value::as_i64)) {
+                (Some(a), Some(b)) if a > 0 && b > 0 => Some([a, b]),
+                _ => None,
+            };
+            set_spells(pair).await
         }
         // that set by itself in champion select (on / off)
         "statsAuto" => {

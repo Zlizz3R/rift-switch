@@ -1566,7 +1566,7 @@
     'set.augCards': "卡片上的强化符文等级",
     'set.augCardsT': "ARAM：大乱斗：选择时每张强化卡片上显示 S 到 D。",
     'set.loadRanks': "加载界面显示段位",
-    'set.loadRanksT': "每个名字旁显示单双排和灵活组排。", 'set.runesAuto': "自动导入符文", 'set.runesAutoT': "英雄选择时，你的英雄最常用的符文页会以“RS: …”放进 League。", 'set.spellsAuto': "自动设置召唤师技能", 'set.spellsAutoT': "胜率最高的组合；闪现保持原来的按键。", 'set.statsAuto': "自动装备方案", 'set.statsAutoT': "你的英雄的装备方案会放到已登录的账号上。", 'set.gsOpen': "游戏设置", 'set.gsOpenT': "所有账号的按键、画面和界面（工具）。", 'set.isOpen': "装备方案", 'set.isOpenT': "所有账号共享的装备方案（工具）。", 'bd.autoRunes': "符文页已导入", 'bd.autoSpells': "召唤师技能已设置",
+    'set.loadRanksT': "每个名字旁显示单双排和灵活组排。", 'set.runesAuto': "自动导入符文", 'set.runesAutoT': "英雄选择时，你的英雄最常用的符文页会以“RS: …”放进 League。", 'set.spellsAuto': "自动设置召唤师技能", 'set.spellsAutoT': "胜率最高的组合；闪现保持原来的按键。", 'set.statsAuto': "自动装备方案", 'set.statsAutoT': "你的英雄的装备方案会放到已登录的账号上。", 'set.gsOpen': "游戏设置", 'set.gsOpenT': "所有账号的按键、画面和界面（工具）。", 'set.isOpen': "装备方案", 'set.isOpenT': "所有账号共享的装备方案（工具）。", 'bd.autoRunes': "符文页已导入", 'bd.autoSpells': "召唤师技能已设置", 'bd.swapT': "交换两个召唤师技能的按键（D ⇄ F）", 'bd.spellsPutT': "点击：使用这一对——已有的技能保留按键", 'bd.swapped': "召唤师技能已交换", 'bd.noCs': "仅在英雄选择中",
     'bd.seq': "1–18 级加点顺序",
     'bd.augs': "强化符文",
     'bd.augsT': "按各强化符文在 ARAM：混乱 中搭配 {name} 的表现分级（{games} 场已存对局中的 {n} 场，最近 {days} 天）。只显示字母：Riot 不允许显示强化符文的胜率。",
