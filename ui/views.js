@@ -97,6 +97,11 @@ $('navLive').onclick = () => showView('live');
 $('navDash').onclick = () => showView('dash');
 $('navColl').onclick = () => showView('coll');
 $('navTools').onclick = () => showView('tools');
+// Settings → In game: the game settings and item sets of the Tools page
+document.querySelectorAll('[data-ingame]').forEach(btn => btn.onclick = () => {
+  showView('tools');
+  $(btn.dataset.ingame).scrollIntoView({ block: 'start', behavior: 'smooth' });
+});
 
 // ---------- several accounts at once ----------
 let picked = new Set(), lastPick = null;

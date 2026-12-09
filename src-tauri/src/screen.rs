@@ -144,7 +144,7 @@ pub struct Title {
 
 pub fn titles(words: &[Word]) -> Vec<Title> {
     let mut ws: Vec<&Word> = words.iter().collect();
-    ws.sort_by(|a, b| (a.line, a.x as i64).cmp(&(b.line, b.x as i64)));
+    ws.sort_by_key(|w| (w.line, w.x as i64));
     let mut out: Vec<Title> = vec![];
     let mut cur: Vec<&Word> = vec![];
     let flush = |cur: &mut Vec<&Word>, out: &mut Vec<Title>| {

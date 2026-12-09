@@ -1,14 +1,16 @@
 #!/usr/bin/env node
-// The stats job (.github/workflows/stats.yml): ranked solo games from Riot's official API (match-v5
-// with timelines – the purchase order the League client doesn't hand out) counted per champion and
-// position, published as builds.json.gz for every Rift Switch to read. The API key stays in the job
-// (a GitHub secret); the file holds counts only – no names, no PUUIDs.
+// The stats job (.github/workflows/stats.yml): ranked solo and ARAM games from Riot's official API
+// (match-v5 with timelines – the purchase order the League client doesn't hand out) counted per
+// champion and position, published as builds.json.gz for every Rift Switch to read. The API key stays
+// in the job (a GitHub secret); the file holds counts only – no names, no PUUIDs (the players met in
+// ARAM games are asked for their next games, kept in memory during the run only).
 //
 //   RIOT_API_KEY=… node tools/stats/collect.js [--state state.json.gz] [--out out/]
 //
 // Env: PLATFORMS (euw1,kr,na1), PLAYERS per platform (300), MAX_MATCHES per run (2500),
 // RATE requests per second at most (15), TIERS (CHALLENGER,GRANDMASTER,MASTER,DIAMOND,EMERALD),
-// BUDGET_MIN minutes of collecting (45; the job is stopped after 60, the file must be out by then).
+// BUDGET_MIN minutes of collecting (45; the job is stopped after 60, the file must be out by then),
+// ARAM_SHARE of the time and games for ARAM (0.3).
 // The pace follows the key's own limits (X-App-Rate-Limit): a development or personal key allows
 // 100 requests in 2 minutes, so one run counts some hundred games; a production key many more.
 'use strict';
@@ -29,6 +31,8 @@ const TIERS = (process.env.TIERS || 'CHALLENGER,GRANDMASTER,MASTER,DIAMOND,EMERA
 const REGION = { euw1: 'europe', eun1: 'europe', tr1: 'europe', ru: 'europe', me1: 'europe', na1: 'americas', br1: 'americas', la1: 'americas', la2: 'americas', kr: 'asia', jp1: 'asia', oc1: 'sea', sg2: 'sea', tw2: 'sea', vn2: 'sea' };
 const DAYS = 3;
 const BUDGET_MS = +(process.env.BUDGET_MIN || 45) * 60000;
+const ARAM_SHARE = Math.max(0, Math.min(1, +(process.env.ARAM_SHARE || 0.3)));
+const ARAM_QUEUE = 450;
 const T0 = Date.now();
 const timeLeft = () => BUDGET_MS - (Date.now() - T0);
 
@@ -88,34 +92,60 @@ async function main() {
   const kinds = itemKinds(await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${ver}/data/en_US/item.json`)).json());
   const since = Math.floor((now - DAYS * 86400000) / 1000);
   let added = 0;
+  let aramAdded = 0;
   const perPf = Math.ceil(MAX_MATCHES / PLATFORMS.length);
+  const perRanked = Math.ceil(perPf * (1 - ARAM_SHARE));
+  const perAram = perPf - perRanked;
+  // one game: match and timeline into the tallies; false when it isn't of the queue
+  const take = async (region, id, queue) => {
+    const m = await riot(region, `/lol/match/v5/matches/${id}`);
+    if (!m || !m.info || m.info.queueId !== queue) { state.seen[id] = now; return null; }
+    const tl = await riot(region, `/lol/match/v5/matches/${id}/timeline`);
+    state.seen[id] = now;
+    return tl && addGame(state.tallies, m, tl, kinds) ? m : null;
+  };
   const pfs = PLATFORMS.filter(pf => REGION[pf] || console.warn('unknown platform', pf));
   // every platform gets its share of the time; games are read right after each player's list
   for (const [i, pf] of pfs.entries()) {
     const region = REGION[pf];
-    const until = Date.now() + timeLeft() / (pfs.length - i);
+    const slot = timeLeft() / (pfs.length - i);
+    const rankedUntil = Date.now() + slot * (1 - ARAM_SHARE);
+    const until = Date.now() + slot;
+    const pool = await players(pf);
     let n = 0;
-    for (const puuid of await players(pf)) {
-      if (n >= perPf || Date.now() > until) break;
+    for (const puuid of pool) {
+      if (n >= perRanked || Date.now() > rankedUntil) break;
       const list = await riot(region, `/lol/match/v5/matches/by-puuid/${puuid}/ids?queue=420&type=ranked&startTime=${since}&count=20`);
       for (const id of list || []) {
-        if (state.seen[id] || n >= perPf || Date.now() > until) continue;
-        const m = await riot(region, `/lol/match/v5/matches/${id}`);
-        if (!m || !m.info || m.info.queueId !== 420) { state.seen[id] = now; continue; }
-        const tl = await riot(region, `/lol/match/v5/matches/${id}/timeline`);
-        state.seen[id] = now;
-        if (!tl) continue;
-        if (addGame(state.tallies, m, tl, kinds)) { n++; added++; }
+        if (state.seen[id] || n >= perRanked || Date.now() > rankedUntil) continue;
+        if (await take(region, id, 420)) { n++; added++; }
       }
     }
-    console.log(`${pf}: ${n} games`);
+    // ARAM: the same players' ARAM games, then the players met there first (they play ARAM)
+    let a = 0;
+    const queue = [...pool];
+    const asked = new Set();
+    while (queue.length && a < perAram && Date.now() < until) {
+      const puuid = queue.shift();
+      if (asked.has(puuid)) continue;
+      asked.add(puuid);
+      const list = await riot(region, `/lol/match/v5/matches/by-puuid/${puuid}/ids?queue=${ARAM_QUEUE}&startTime=${since}&count=10`);
+      for (const id of list || []) {
+        if (state.seen[id] || a >= perAram || Date.now() > until) continue;
+        const m = await take(region, id, ARAM_QUEUE);
+        if (!m) continue;
+        a++; aramAdded++;
+        for (const p of m.info.participants || []) if (p.puuid && !asked.has(p.puuid) && queue.length < 3000) queue.unshift(p.puuid);
+      }
+    }
+    console.log(`${pf}: ${n} ranked games, ${a} ARAM games`);
   }
   prune(state.tallies, 3);
   fs.mkdirSync(OUT, { recursive: true });
   const file = finish(state.tallies, { keep: 2, at: now });
   fs.writeFileSync(path.join(OUT, 'builds.json.gz'), zlib.gzipSync(JSON.stringify(file)));
   fs.writeFileSync(path.join(OUT, 'state.json.gz'), zlib.gzipSync(JSON.stringify(state)));
-  console.log(`added ${added} games, ${calls} requests; file: ${file.n.toFixed(0)} games, patches ${file.patches.join(', ')}, ${Object.keys(file.champs).length} champions`);
+  console.log(`added ${added} ranked and ${aramAdded} ARAM games, ${calls} requests; file: ${file.n.toFixed(0)} ranked games, patches ${file.patches.join(', ')}, ${Object.keys(file.champs).length} champions`);
 }
 
 main().catch(e => { console.error(e.message); process.exit(1); });

@@ -110,3 +110,15 @@ test('stats job: five items after the boots, six for marksmen; up to 8 choices a
   }
   assert.equal(A.finish(t).champs['104'].bot.order[0].length, 8);
 });
+
+test('stats job: ARAM games go into the column "aram", not into the lanes', () => {
+  const kinds = A.itemKinds(items);
+  const t = {};
+  A.addGame(t, ...game(true), kinds);
+  A.addGame(t, ...game(false, { queueId: A.ARAM_QUEUE, gameDuration: 1100 }), kinds);
+  const f = A.finish(t, { at: 1 });
+  assert.deepEqual([f.champs['122'].top.n, f.champs['122'].aram.n, f.champs['122'].aram.w], [1, 1, 0]);
+  assert.equal(f.champs['204'].bot.n, 1);
+  assert.equal(f.champs['204'].aram.n, 1);
+  assert.equal(f.n, 1, 'n counts ranked games only');
+});

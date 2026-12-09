@@ -22,6 +22,9 @@ const MIN_SEEN: u64 = 5;
 /// Read again after this long.
 const STALE_MS: i64 = 30 * 60 * 1000;
 
+/// augment → (games taken, games won)
+pub type Picks = HashMap<i64, (u64, u64)>;
+
 /// The tallies of the window: all players' picks, every champion's games and picks.
 #[derive(Default, Clone)]
 pub struct Tally {
@@ -31,7 +34,7 @@ pub struct Tally {
     /// augment → (games taken, games won)
     pub picks: HashMap<i64, (u64, u64)>,
     /// champion → (games, augment → (games taken, games won))
-    pub champs: HashMap<i64, (u64, HashMap<i64, (u64, u64)>)>,
+    pub champs: HashMap<i64, (u64, Picks)>,
 }
 
 static CACHE: Mutex<Option<(i64, Tally)>> = Mutex::new(None);

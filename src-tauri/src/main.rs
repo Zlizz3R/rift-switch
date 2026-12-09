@@ -5,13 +5,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod accounts;
-mod augtiers;
-mod bench;
-mod relics;
-mod screen;
 mod augcards;
-mod loadranks;
+mod augtiers;
 mod backup;
+mod bench;
 mod builds;
 mod clip;
 mod commands;
@@ -20,6 +17,7 @@ mod gamecfg;
 mod itemsets;
 mod lanes;
 mod live;
+mod loadranks;
 mod login;
 mod matches;
 mod menu;
@@ -27,8 +25,10 @@ mod ops;
 mod overlay;
 mod pnotes;
 mod regions;
+mod relics;
 mod riot;
 mod scout;
+mod screen;
 mod secrets;
 mod sessions;
 mod settings;

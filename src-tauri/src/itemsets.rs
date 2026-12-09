@@ -387,14 +387,7 @@ fn stats_json(champ: i64, title: &str, aram: bool, blocks: Vec<Value>) -> Value 
 /// (any champion's), everything else stays. Err: why not.
 async fn put_stats(champ: i64, role: &str) -> Result<(), &'static str> {
     let (_, sid) = ready_account().await?;
-    let name = live::champions(data())
-        .await
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|c| c["id"].as_i64() == Some(champ))
-        .and_then(|c| c["name"].as_str().map(String::from))
-        .unwrap_or_else(|| champ.to_string());
+    let name = champ_name(champ).await;
     let de = with(|c| c.st.lang() == "de");
     let aram = role == "aram";
     let title: String = format!("Rift Switch{}: {name}", if aram { " ARAM" } else { "" })
@@ -421,9 +414,35 @@ fn with_stats(list: Vec<Value>, set: Value) -> Vec<Value> {
     out
 }
 
-/// Stats sets made by themselves in champ select (the option in Live)?
+/// Stats sets made by themselves in champ select (the option in Live and in Settings → In game)?
+/// The switch is a setting ("statsAuto"); older versions kept it with the sets – moved over once.
 pub(crate) fn stats_auto() -> bool {
-    with_store(|st| st.stats_auto)
+    if with_store(|st| std::mem::take(&mut st.stats_auto)) {
+        with(|c| c.st.settings.insert("statsAuto".into(), json!(true)));
+        persist();
+        crate::save();
+    }
+    with(|c| c.st.set_bool("statsAuto"))
+}
+/// The switch set (Live's box or Settings): the old place forgotten, the window told.
+pub(crate) fn set_stats_auto(on: bool) {
+    with_store(|st| st.stats_auto = false);
+    persist();
+    with(|c| c.st.settings.insert("statsAuto".into(), json!(on)));
+    crate::save();
+    crate::push();
+}
+
+/// A champion's name from the game assets (its id when unknown).
+async fn champ_name(champ: i64) -> String {
+    live::champions(data())
+        .await
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|c| c["id"].as_i64() == Some(champ))
+        .and_then(|c| c["name"].as_str().map(String::from))
+        .unwrap_or_else(|| champ.to_string())
 }
 
 /// Riot's position in champion select -> the position of the builds ("" in blind pick).
@@ -438,12 +457,26 @@ fn cs_role(p: &str) -> &'static str {
     }
 }
 
-/// Champion select began: with the option on, the own champion's set goes on as soon as it is picked
-/// (and again for another pick) – asked every 3 seconds while champion select lasts, 10 minutes at most.
+/// Champion select began: with an option on (Settings → In game: item set, rune page, summoner
+/// spells), the own champion's builds go on as soon as it is picked (and again for another pick) –
+/// asked every 3 seconds while champion select lasts, 10 minutes at most.
 pub(crate) async fn champ_select_watch() {
-    if !with_store(|st| st.stats_auto) {
+    let on = |k: &str| with(|c| c.st.set_bool(k));
+    if !stats_auto() && !on("runesAuto") && !on("spellsAuto") {
         return;
     }
+    // one watch at a time (a switch turned on in champion select starts one too)
+    static RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if RUNNING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    struct Done;
+    impl Drop for Done {
+        fn drop(&mut self) {
+            RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+    let _done = Done;
     let mut done = 0i64;
     for _ in 0..200 {
         if with(|c| c.live.phase.as_deref() != Some("ChampSelect")) {
@@ -460,7 +493,8 @@ pub(crate) async fn champ_select_watch() {
                 let champ = me["championId"].as_i64().unwrap_or(0);
                 if champ > 0 && champ != done {
                     // Summoner's Rift by position, ARAM its own; Arena and other modes: none
-                    let role = match crate::live::game_mode().await.as_deref() {
+                    let (mode, no_runes) = crate::live::game_kind().await;
+                    let role = match mode.as_deref() {
                         Some("aram") => "aram".to_string(),
                         Some("sr") | None => {
                             match cs_role(me["assignedPosition"].as_str().unwrap_or("")) {
@@ -473,8 +507,43 @@ pub(crate) async fn champ_select_watch() {
                         Some(_) => return,
                     };
                     done = champ;
-                    if put_stats(champ, &role).await.is_ok() {
+                    if stats_auto() && put_stats(champ, &role).await.is_ok() {
                         emit("toast", json!({ "key": "is.statsPut" }));
+                    }
+                    let b = builds::of(data(), champ, &role);
+                    // ARAM: Mayhem has no rune pages
+                    if on("runesAuto") && !no_runes {
+                        if let Some((ps, rp, sub)) = builds::best_page(&b) {
+                            let name = format!(
+                                "{} {}",
+                                champ_name(champ).await,
+                                builds::role_label(&role)
+                            );
+                            let r = builds::import_page(name.trim(), ps, &rp, sub).await;
+                            if r["ok"] == true {
+                                emit("toast", json!({ "key": "bd.autoRunes" }));
+                            }
+                        }
+                    }
+                    if on("spellsAuto") {
+                        if let Some(pair) = builds::best_spells(&b) {
+                            let cur = [
+                                me["spell1Id"].as_i64().unwrap_or(0),
+                                me["spell2Id"].as_i64().unwrap_or(0),
+                            ];
+                            let [d, f] = builds::spell_slots(pair, cur);
+                            if [d, f] != cur
+                                && riot::lcu_json(
+                                    "/lol-champ-select/v1/session/my-selection",
+                                    "PATCH",
+                                    &json!({ "spell1Id": d, "spell2Id": f }),
+                                )
+                                .await
+                                .is_some()
+                            {
+                                emit("toast", json!({ "key": "bd.autoSpells" }));
+                            }
+                        }
                     }
                 }
             }
@@ -516,6 +585,7 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
                 Err(_) => None,
             };
             let mine: HashSet<String> = own.iter().flatten().map(|x| uid(x).to_string()).collect();
+            let auto = stats_auto();
             with_store(|st| {
                 let shared: HashSet<&str> = st.sets.iter().map(uid).collect();
                 let extra: Vec<Value> = own
@@ -531,7 +601,7 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
                     "own": own.as_ref().map(|_| extra),
                     "all": st.all, "off": st.off.iter().collect::<Vec<_>>(),
                     "original": id.as_ref().is_some_and(|i| st.original.contains_key(i)),
-                    "statsAuto": st.stats_auto,
+                    "statsAuto": auto,
                     "originals": st.original.keys().collect::<Vec<_>>(),
                 })
             })
@@ -610,8 +680,7 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
         // that set by itself in champion select (on / off)
         "statsAuto" => {
             let on = args.first().and_then(Value::as_bool).unwrap_or(false);
-            with_store(|st| st.stats_auto = on);
-            persist();
+            set_stats_auto(on);
             json!({ "ok": true })
         }
         // every account gets them at sign-in (on / off)

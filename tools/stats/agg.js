@@ -1,9 +1,11 @@
-// The counting of the stats job (collect.js), without any network: one ranked game (match-v5 match
-// and timeline) goes into per-patch tallies, the tallies become the file the app reads
+// The counting of the stats job (collect.js), without any network: one ranked or ARAM game (match-v5
+// match and timeline) goes into per-patch tallies, the tallies become the file the app reads
 // (builds.json.gz, see builds.rs `of`). No names and no PUUIDs end up in either.
 'use strict';
 
 const POS = { TOP: 'top', JUNGLE: 'jungle', MIDDLE: 'mid', BOTTOM: 'bot', UTILITY: 'support' };
+// ARAM games count as the position "aram" (no lanes there – the app's own ARAM column)
+const ARAM_QUEUE = 450;
 // a purchase in the first 90 s counts as the start
 const START_MS = 90000;
 // up to 8 choices for every step of the build (start, each item, boots)
@@ -91,10 +93,11 @@ function skillSeq(lv, n) {
 function addGame(tallies, match, timeline, kinds) {
   const info = match.info || {};
   if ((info.gameDuration || 0) < 300) return false; // a remake
+  const aram = info.queueId === ARAM_QUEUE;
   const patch = patchOf(info.gameVersion);
   const byPatch = tallies[patch] || (tallies[patch] = {});
   for (const p of info.participants || []) {
-    const pos = POS[p.teamPosition];
+    const pos = aram ? 'aram' : POS[p.teamPosition];
     if (!pos || !p.championId) continue;
     const c = byPatch[`${p.championId}|${pos}`] || (byPatch[`${p.championId}|${pos}`] = { n: 0, w: 0, pages: {}, ks: {}, boots: {}, items: {}, start: {}, order: [], skills: {}, spells: {} });
     const win = !!p.win;
@@ -157,7 +160,8 @@ function finish(tallies, { keep = 2, at = Date.now() } = {}) {
   let n = 0;
   for (const [key, s] of Object.entries(sum)) {
     const [champ, pos] = key.split('|');
-    n += s.n;
+    // n: ranked games (ARAM ones are counted in their cells only)
+    if (pos !== 'aram') n += s.n;
     // five items after the boots; six where the boots usually go (marksmen, champions without boots)
     const withBoots = Object.values(s.boots).reduce((a, v) => a + v[0], 0);
     const slots = pos === 'bot' || withBoots < s.n / 2 ? SLOTS : SLOTS - 1;
@@ -192,4 +196,4 @@ function prune(tallies, keep = 3) {
   return tallies;
 }
 
-module.exports = { itemKinds, patchOf, purchases, levelUps, skillOrder, skillSeq, addGame, finish, prune, POS };
+module.exports = { itemKinds, patchOf, purchases, levelUps, skillOrder, skillSeq, addGame, finish, prune, POS, ARAM_QUEUE };

@@ -359,6 +359,17 @@ test('settings: switches send their setting', () => withApp({}, async (app) => {
   }
 }));
 
+test('settings: "In game" holds the auto-imports and opens the game settings and item sets', () => withApp({}, async (app) => {
+  await app.click('#navSettings');
+  for (const k of ['runesAuto', 'spellsAuto', 'statsAuto']) assert.ok(app.$(`[data-setting="${k}"]`), k);
+  await app.click('[data-ingame="isBox"]');
+  assert.ok(app.visible('#viewTools'));
+  assert.ok(app.visible('#isBox'));
+  await app.click('#navSettings');
+  await app.click('[data-ingame="gsBox"]');
+  assert.ok(app.visible('#gsBox'));
+}));
+
 test('settings: the seal switch only with an app lock, and asks the app password', () => withApp({}, async (app) => {
   assert.ok(!app.visible('#sealBtn'));
   await app.push(sampleState({ hasLock: true }));

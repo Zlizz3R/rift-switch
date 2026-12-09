@@ -916,6 +916,7 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
         "set-setting" => {
             let k = s(0);
             if let Some(v) = settings::clean_setting(&k, &a(1)) {
+                let v_on = v == json!(true);
                 with(|c| c.st.settings.insert(k.clone(), v));
                 // an overlay switched on during a game comes at once (each one starts only on a phase)
                 if let Some(p) = with(|c| c.live.phase.clone()) {
@@ -923,6 +924,15 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
                 }
                 if k == "uiScale" {
                     apply_scale();
+                }
+                if k == "statsAuto" {
+                    crate::itemsets::set_stats_auto(v_on);
+                }
+                // an auto-import switched on in champion select starts at once
+                if matches!(k.as_str(), "runesAuto" | "spellsAuto" | "statsAuto")
+                    && with(|c| c.live.phase.as_deref() == Some("ChampSelect"))
+                {
+                    tauri::async_runtime::spawn(crate::itemsets::champ_select_watch());
                 }
                 if k == "autostart" {
                     apply_autostart();

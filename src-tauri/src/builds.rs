@@ -14,7 +14,7 @@
 //!   and finished items, never a starter, "first" or "second" item.
 //!
 //! First choice since 07.12.2026: the counts from Riot's official API (match-v5 with timelines –
-//! start, item order, skill order, whole pages with shards), made every 6 hours by the job
+//! start, item order, skill order, whole pages with shards), made every hour by the job
 //! `.github/workflows/stats.yml` (tools/stats/collect.js) and put on the release "stats-data".
 //! Downloaded as `riot-builds.json`; a champion with too few games there falls back to the own
 //! stored games.
@@ -216,8 +216,8 @@ const REMOTE_URL: &str =
 pub const REMOTE_FILE: &str = "riot-builds.json";
 /// Fewer games of a champion on a position there: the own stored games instead – when they are more.
 const REMOTE_MIN: u64 = 20;
-/// Downloaded again after 6 hours (the job runs every 6 hours), tried at most every 30 minutes.
-const REMOTE_AGE_MS: i64 = 6 * 3600 * 1000;
+/// Downloaded again after an hour (the job runs every hour), tried at most every 30 minutes.
+const REMOTE_AGE_MS: i64 = 3600 * 1000;
 static REMOTE_TRIED: std::sync::Mutex<i64> = std::sync::Mutex::new(0);
 type Cached = Option<(std::time::SystemTime, std::sync::Arc<Value>)>;
 static REMOTE: std::sync::Mutex<Cached> = std::sync::Mutex::new(None);
@@ -243,7 +243,7 @@ pub fn remote_ok(v: &Value) -> bool {
     v["v"] == 1 && v["source"] == "riot-api" && v["champs"].is_object()
 }
 
-/// Fetches the stats job's file when the one here is older than 6 hours (in the background; until
+/// Fetches the stats job's file when the one here is older than an hour (in the background; until
 /// then the old one or the own games answer).
 pub async fn refresh_remote(data: std::path::PathBuf) {
     let f = data.join(REMOTE_FILE);
@@ -375,6 +375,57 @@ pub fn rate(n: u32, w: u32) -> f64 {
     (f64::from(w) + 2.5) / (f64::from(n) + 5.0)
 }
 
+/// The rune page to import by itself (Settings → In game): the most played whole page of the builds
+/// (`of`) – (primary style, six or nine runes, secondary style).
+pub fn best_page(b: &Value) -> Option<(i64, Vec<i64>, i64)> {
+    let p = b["pages"].as_array()?.first()?;
+    let rp: Vec<i64> = p[1].as_array()?.iter().filter_map(Value::as_i64).collect();
+    let (ps, sub) = (p[0].as_i64()?, p[2].as_i64()?);
+    (ps > 0 && sub > 0 && (rp.len() == 6 || rp.len() == 9)).then_some((ps, rp, sub))
+}
+
+/// The summoner spells to set by themselves: like the window's first choice – among the pairs
+/// played in at least 5 % of the games, the best win rate (pulled towards 50 % while there are few).
+pub fn best_spells(b: &Value) -> Option<[i64; 2]> {
+    let n = b["n"].as_f64().unwrap_or(0.0);
+    let floor = (n * 0.05).max(1.0);
+    b["spells"]
+        .as_array()?
+        .iter()
+        .filter_map(|s| {
+            let ids = s[0].as_array()?;
+            let (a, c) = (ids.first()?.as_i64()?, ids.get(1)?.as_i64()?);
+            let (g, w) = (s[1].as_f64()?, s[2].as_f64().unwrap_or(0.0));
+            (g >= floor && a > 0 && c > 0).then_some(([a, c], (w + 2.5) / (g + 5.0), g))
+        })
+        .max_by(|x, y| x.1.total_cmp(&y.1).then(x.2.total_cmp(&y.2)))
+        .map(|x| x.0)
+}
+
+/// The pair on the keys D and F: a spell the player has already keeps its key (Flash stays where it
+/// was), the other one takes the other key.
+pub fn spell_slots(pair: [i64; 2], cur: [i64; 2]) -> [i64; 2] {
+    let [a, b] = pair;
+    if cur[0] == b || cur[1] == a {
+        [b, a]
+    } else {
+        [a, b]
+    }
+}
+
+/// The position's name in a rune page's name ("Darius Top", "Jinx ADC", "Lux ARAM").
+pub fn role_label(role: &str) -> &'static str {
+    match role {
+        "top" => "Top",
+        "jungle" => "Jungle",
+        "mid" => "Mid",
+        "bot" => "ADC",
+        "support" => "Support",
+        "aram" => "ARAM",
+        _ => "",
+    }
+}
+
 /// The position a champion is played on most in the table (blind pick: Riot names none).
 pub fn main_role(data: &Path, champ: i64) -> Option<String> {
     let v: Value = match remote(data).filter(|r| remote_ok(r)) {
@@ -484,6 +535,22 @@ pub async fn import_page(name: &str, ps: i64, rp: &[i64], sub: i64) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_page_and_spells_put_on_by_themselves() {
+        let b = json!({ "n": 40, "pages": [[8000, [8010, 9111, 9104, 8299, 8473, 8242, 5008, 5008, 5011], 8400, 30, 16]],
+            "spells": [[[4, 14], 30, 15], [[4, 12], 8, 6], [[3, 4], 1, 1]] });
+        let (ps, rp, sub) = best_page(&b).unwrap();
+        assert_eq!((ps, rp.len(), sub), (8000, 9, 8400));
+        // Teleport wins on its rate; the pair with one game is under 5 %
+        assert_eq!(best_spells(&b), Some([4, 12]));
+        assert_eq!(best_page(&json!({ "pages": [] })), None);
+        assert_eq!(best_spells(&json!({ "n": 0 })), None);
+        // Flash stays on F when it was there
+        assert_eq!(spell_slots([4, 12], [14, 4]), [12, 4]);
+        assert_eq!(spell_slots([4, 12], [4, 14]), [4, 12]);
+        assert_eq!(spell_slots([4, 12], [6, 7]), [4, 12]);
+    }
 
     #[test]
     fn the_page_keeps_the_shards_of_the_page_selected_now() {

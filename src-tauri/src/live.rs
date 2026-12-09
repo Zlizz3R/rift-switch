@@ -367,11 +367,7 @@ async fn champ_select() -> Option<Value> {
 
 /// Where the game being set up or played is, for the builds: "sr" (Summoner's Rift – normal, ranked,
 /// Swiftplay, Practice Tool, custom), "aram" (Howling Abyss), "other" (Arena and the rest); None when
-/// League doesn't say.
-pub async fn game_mode() -> Option<String> {
-    game_kind().await.0
-}
-/// The map kind (see `game_mode`) and whether the mode has no rune pages (ARAM: Mayhem).
+/// League doesn't say – and whether the mode has no rune pages (ARAM: Mayhem).
 pub async fn game_kind() -> (Option<String>, bool) {
     let Some(s) = lcu("/lol-gameflow/v1/session", 3000, "GET").await else {
         return (None, false);

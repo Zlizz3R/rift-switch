@@ -71,7 +71,8 @@ fn spot_of(name: &str) -> Option<(f64, f64)> {
 /// (game time it is back) }], soonest first.
 pub fn timers_from(events: &[Value], now: f64, aram: bool) -> Vec<Value> {
     // name → (fell at, back after, minimap spot, inhibitor, team)
-    let mut down: Vec<(String, f64, f64, (f64, f64), bool, i64)> = vec![];
+    type Down = (String, f64, f64, (f64, f64), bool, i64);
+    let mut down: Vec<Down> = vec![];
     for e in events {
         let t = e["EventTime"].as_f64().unwrap_or(0.0);
         match e["EventName"].as_str().unwrap_or("") {

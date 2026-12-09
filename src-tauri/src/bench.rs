@@ -104,8 +104,10 @@ fn read(data: &Path, champ: i64, pos: &str, mode: &str) -> (Vec<[f64; 3]>, Vec<[
     (on_pos, any)
 }
 
-/// targets read, with when: read again after half an hour (games played since then count)
-static CACHE: Mutex<Option<HashMap<(i64, String, String), (i64, Value)>>> = Mutex::new(None);
+/// targets read per (champion, position, mode), with when: read again after half an hour (games
+/// played since then count)
+type Targets = HashMap<(i64, String, String), (i64, Value)>;
+static CACHE: Mutex<Option<Targets>> = Mutex::new(None);
 
 /// The targets for a champion on a position ("top" … "support", "" = any): the position's games
 /// when there are enough, else all of the champion's; games of the same mode only (ARAM gold is
