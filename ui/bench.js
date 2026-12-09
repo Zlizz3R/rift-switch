@@ -1,11 +1,11 @@
-// The benchmarks (timers.rs, bench.rs): CS and gold a minute, KDA and kill participation next to the
-// lane opponent's (without one: the target from the stored games). Every cell is always there with a
+// The benchmarks (timers.rs, bench.rs), a slim column: CS and gold a minute, KDA and kill participation,
+// "yours v the lane opponent's" (without one: the target from the stored games). Every cell is always there with a
 // fixed width – a value turned off in the gear's menu leaves its cell out for good, never in passing.
 // Clicks: the game keeps the mouse, so timers.rs sends a press over the window as "bench-click".
 const T = window.__TAURI__;
-const row = document.getElementById('row');
+const row = document.getElementById('col');
 const menu = document.getElementById('menu');
-const CELLS = [['benchCs', 'cs', 'CS', 1], ['benchGold', 'gold', 'Gold', 0], ['benchKda', 'kda', 'KDA', 1], ['benchKp', 'kp', 'KP', 0]];
+const CELLS = [['benchCs', 'cs', 'CS/M', 1], ['benchGold', 'gold', 'G/M', 0], ['benchKda', 'kda', 'KDA', 1], ['benchKp', 'kp', 'KP', 0]];
 const SWITCHES = [['benchCs', 'CS'], ['benchGold', 'Gold'], ['benchKda', 'KDA'], ['benchKp', 'KP'], null,
   ['objTimers', 'Timer'], ['benchAlerts', 'Alerts'], ['benchTrinket', 'Trinket']];
 let opts = {};
@@ -23,9 +23,14 @@ function build() {
     c.className = 'c ' + k;
     const b = document.createElement('b');
     b.textContent = label;
+    const n = document.createElement('div');
+    n.className = 'n';
     const v = document.createElement('span');
-    const o = document.createElement('i');
-    c.append(b, v, o);
+    const vs = document.createElement('i');
+    vs.textContent = 'v';
+    const o = document.createElement('em');
+    n.append(v, vs, o);
+    c.append(b, n);
     row.appendChild(c);
     cells[k] = { v, o };
   }
@@ -93,7 +98,7 @@ T.event.listen('bench', e => {
       c.o.textContent = goal.toFixed(digits);
     } else {
       c.v.className = '';
-      c.o.textContent = '';
+      c.o.textContent = '–';
     }
   }
 });

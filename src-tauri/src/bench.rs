@@ -224,22 +224,6 @@ pub fn live(all: &Value, prices: &HashMap<i64, i64>) -> Option<Value> {
     Some(out)
 }
 
-/// The Stealth Ward trinket (it gathers charges; Oracle Lens and Farsight don't).
-const STEALTH_WARD: i64 = 3340;
-/// Its most charges.
-const WARD_CHARGES: f64 = 2.0;
-
-/// The trinket's charges are full – no more come while it is not used (Blitz's trinket reminder).
-/// The game's item list counts the charges as the item's "count".
-pub fn trinket_full(all: &Value) -> bool {
-    let Some(me) = me_in(all) else { return false };
-    me["items"].as_array().into_iter().flatten().any(|i| {
-        i["slot"].as_i64() == Some(6)
-            && i["itemID"].as_i64() == Some(STEALTH_WARD)
-            && i["count"].as_f64().unwrap_or(0.0) >= WARD_CHARGES
-    })
-}
-
 /// The own champion's id and position ("top" … "support", "" when none) from "allgamedata".
 pub async fn champ_and_pos(all: &Value) -> Option<(i64, String, String)> {
     let p = me_in(all)?;
@@ -336,19 +320,6 @@ mod tests {
         // kill participation: 1 of the team's 1 kill (Mate has none) – 100 %; red: 2 of 1 + 0 → capped
         assert_eq!(l["kp"], json!(100.0));
         assert_eq!(l["vs"]["kp"], json!(100.0));
-    }
-
-    #[test]
-    fn a_full_trinket_is_noticed() {
-        let mut all = json!({
-            "activePlayer": { "riotId": "Me#EUW" },
-            "allPlayers": [{ "riotId": "Me#EUW", "items": [{ "itemID": 3340, "slot": 6, "count": 1 }] }]
-        });
-        assert!(!trinket_full(&all));
-        all["allPlayers"][0]["items"][0]["count"] = json!(2);
-        assert!(trinket_full(&all));
-        all["allPlayers"][0]["items"][0]["itemID"] = json!(3364);
-        assert!(!trinket_full(&all));
     }
 
     /// Real data, read only: RS_REAL_DATA=<data folder> cargo test bench_real -- --ignored --nocapture

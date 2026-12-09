@@ -93,7 +93,10 @@ async fn run() {
         // the trinket's charges, once a second: full now and not before – its frame for 3 seconds
         if front && trinket_on() && now_ms() - trinket_at > 1000 {
             trinket_at = now_ms();
-            let full = trinket_full().await;
+            let full = match overlay::game_rect() {
+                Some(r) => trinket_full(r, scale).await,
+                None => false,
+            };
             if full && !full_was {
                 trinket_until = now_ms() + TRINKET_MS;
             }
@@ -182,15 +185,108 @@ pub fn rank_caps(level: usize, udyr: bool) -> [usize; 4] {
     [basic(5), basic(5), basic(5), r]
 }
 
-/// The own Stealth Ward trinket has all its charges (bench.rs `trinket_full`).
-async fn trinket_full() -> bool {
+/// A trinket's most charges: the yellow (Stealth Ward) and the red (Oracle Lens) 2, the blue
+/// (Farsight) 1; others none.
+pub fn trinket_max(item: i64) -> Option<u32> {
+    match item {
+        3340 | 3364 => Some(2),
+        3363 => Some(1),
+        _ => None,
+    }
+}
+
+/// The charges the game draws on the trinket's slot, from the words read there (x, y: their middle
+/// from the slot's middle, in steps). The count stands at the bottom right (the key, bottom left); a
+/// cooldown, big in the middle. None: no count and a cooldown running (or nothing readable).
+pub fn charges_from(words: &[(f64, f64, String)], max: u32) -> Option<u32> {
+    let digits = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit());
+    let count = words
+        .iter()
+        .filter(|(x, y, t)| *x > 0.05 && *y > 0.05 && digits(t))
+        .find_map(|(_, _, t)| t.parse::<u32>().ok().filter(|n| *n <= max));
+    if count.is_some() {
+        return count;
+    }
+    // one charge at most: no count drawn – full when no cooldown runs in the middle
+    let cooling = words
+        .iter()
+        .any(|(x, y, t)| x.abs() < 0.25 && y.abs() < 0.15 && t.chars().any(|c| c.is_ascii_digit()));
+    (max == 1 && !cooling).then_some(1)
+}
+
+/// The own trinket has all its charges: its kind from the game's item list (slot 6), the count read
+/// off its slot on the screen – the game's item list doesn't tell charges.
+async fn trinket_full(rect: (i32, i32, i32, i32), scale: f64) -> bool {
     let Some(me) = riot::live_client("/liveclientdata/activeplayer").await else {
         return false;
     };
     let Some(players) = riot::live_client("/liveclientdata/playerlist").await else {
         return false;
     };
-    crate::bench::trinket_full(&json!({ "activePlayer": me, "allPlayers": players }))
+    let name = riot::player_id(&me).unwrap_or_default().to_string();
+    let item = players
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|p| riot::player_id(p) == Some(name.as_str()))
+        .and_then(|p| {
+            p["items"]
+                .as_array()?
+                .iter()
+                .find(|i| i["slot"].as_i64() == Some(6))?["itemID"]
+                .as_i64()
+        });
+    let Some(max) = item.and_then(trinket_max) else {
+        return false;
+    };
+    // the slot's middle and a step, physical pixels
+    let (left, top, w, h) = rect;
+    let u = overlay::board_unit(w, h);
+    let step = lerp(STEP, scale) * u;
+    let tx = f64::from(left) + f64::from(w) / 2.0 + lerp(Q_DX, scale) * u + TRINKET_STEPS * step;
+    let ty = f64::from(top + h) - lerp(Q_UP, scale) * u;
+    let (x0, y0) = (
+        (tx - 0.6 * step).round() as i32,
+        (ty - 0.5 * step).round() as i32,
+    );
+    let (gw, gh) = ((1.2 * step).round() as i32, (1.0 * step).round() as i32);
+    // small: three times bigger for the reader
+    const K: i32 = 3;
+    let words = tauri::async_runtime::spawn_blocking(move || {
+        let px = crate::screen::grab_rect(x0, y0, gw, gh)?;
+        crate::screen::read_words(upscale(&px, gw, gh, K), gw * K, gh * K)
+    })
+    .await
+    .ok()
+    .flatten()
+    .unwrap_or_default();
+    let words: Vec<(f64, f64, String)> = words
+        .iter()
+        .map(|wd| {
+            let cx = f64::from(x0) + (wd.x + wd.w / 2.0) / f64::from(K);
+            let cy = f64::from(y0) + (wd.y + wd.h / 2.0) / f64::from(K);
+            (
+                (cx - tx) / step,
+                (cy - ty) / step,
+                wd.text.trim().to_string(),
+            )
+        })
+        .collect();
+    charges_from(&words, max).is_some_and(|n| n >= max)
+}
+
+/// A BGRA picture `k` times bigger (each pixel a k×k block).
+fn upscale(px: &[u8], w: i32, h: i32, k: i32) -> Vec<u8> {
+    let (w, h, k) = (w as usize, h as usize, k as usize);
+    let mut out = vec![0u8; w * k * h * k * 4];
+    for y in 0..h * k {
+        for x in 0..w * k {
+            let s = ((y / k) * w + x / k) * 4;
+            let d = (y * w * k + x) * 4;
+            out[d..d + 4].copy_from_slice(&px[s..s + 4]);
+        }
+    }
+    out
 }
 
 /// The skill to take next while a point is free (else None), from the order and the active player
@@ -467,6 +563,29 @@ mod tests {
         // a full order stays as it is; without a max order nothing is made up
         assert_eq!(complete_seq("QWEQQRQEQEERE", ""), "QWEQQRQEQEERE");
         assert_eq!(complete_seq("", ""), "");
+    }
+
+    #[test]
+    fn trinket_charges_are_read_off_the_slot() {
+        let w = |x: f64, y: f64, t: &str| (x, y, t.to_string());
+        // the key "4" bottom left, the count "2" bottom right: full for the yellow one
+        assert_eq!(
+            charges_from(&[w(-0.2, 0.25, "4"), w(0.2, 0.2, "2")], 2),
+            Some(2)
+        );
+        assert_eq!(
+            charges_from(&[w(-0.2, 0.25, "4"), w(0.2, 0.2, "1")], 2),
+            Some(1)
+        );
+        // the blue one: no count; a cooldown in the middle – not full, none – full
+        assert_eq!(
+            charges_from(&[w(-0.2, 0.25, "4"), w(0.0, 0.0, "57")], 1),
+            None
+        );
+        assert_eq!(charges_from(&[w(-0.2, 0.25, "4")], 1), Some(1));
+        assert_eq!(trinket_max(3340), Some(2));
+        assert_eq!(trinket_max(3363), Some(1));
+        assert_eq!(upscale(&[1, 2, 3, 4], 1, 1, 2), [1, 2, 3, 4].repeat(4));
     }
 
     #[test]

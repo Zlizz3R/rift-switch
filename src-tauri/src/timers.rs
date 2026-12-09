@@ -22,9 +22,10 @@ const LABEL: &str = "timers";
 const BENCH_LABEL: &str = "bench";
 static BENCH_READY: AtomicBool = AtomicBool::new(false);
 /// Its place in interface units (measured 2026-12-09, 5120×1440: the ping line ends 60 px down at
-/// the right edge): width, height (the row and room for the gear's menu below it), top, right gap.
-const BENCH_W: f64 = 0.36;
-const BENCH_H: f64 = 0.17;
+/// the right edge): width (the column at the right, room for the gear's menu left of it), height,
+/// top, right gap.
+const BENCH_W: f64 = 0.24;
+const BENCH_H: f64 = 0.24;
 const BENCH_TOP: f64 = 0.05;
 const BENCH_RIGHT: f64 = 0.006;
 /// Seconds until a structure is back.
@@ -107,14 +108,10 @@ pub fn bench_spot((left, top, w, h): (i32, i32, i32, i32)) -> (i32, i32, u32, u3
     )
 }
 
-/// Where the mouse is in the window, as shares of its width and height (None: elsewhere).
-fn mouse_at(spot: (i32, i32, u32, u32)) -> Option<(f64, f64)> {
-    use windows::Win32::Foundation::POINT;
-    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
-    let mut p = POINT::default();
-    // SAFETY: plain Win32 call
-    unsafe { GetCursorPos(&mut p) }.ok()?;
-    let (x, y) = (f64::from(p.x - spot.0), f64::from(p.y - spot.1));
+/// Where a point (physical pixels) lies in the window, as shares of its width and height (None:
+/// elsewhere).
+fn share_in(spot: (i32, i32, u32, u32), (px, py): (i32, i32)) -> Option<(f64, f64)> {
+    let (x, y) = (f64::from(px - spot.0), f64::from(py - spot.1));
     let (w, h) = (f64::from(spot.2), f64::from(spot.3));
     (x >= 0.0 && y >= 0.0 && x < w && y < h).then_some((x / w, y / h))
 }
@@ -544,8 +541,6 @@ async fn run() {
     let mut relics = relics::Relics::aram();
     // the Rift's buffs: when each is back (game time), read from the Tab strip
     let mut buffs: [Option<f64>; 4] = [None; 4];
-    // the left mouse button at the last look (a click on the strip: pressed now, not then)
-    let mut button_was = false;
     // the objective alert above the minimap (a big monster within a minute), Null without one
     let mut alert = Value::Null;
     // the benchmarks' window and what it shows
@@ -699,9 +694,7 @@ async fn run() {
         }
         // a click: the game keeps the mouse while it is in front, so a click never reaches the
         // windows – a press seen here over one goes to its page as a click there
-        let down = overlay::left_button_down();
-        let pressed = down && !button_was;
-        button_was = down;
+        let click = overlay::take_click();
         // the window: the minimap's square, with the alert strip on top (kept while alerts are on,
         // so the timers never move)
         let strip = alerts_on() && rift == Some(true);
@@ -747,8 +740,10 @@ async fn run() {
                 }
                 // a click on the strip (the alert's ×)
                 let b = f64::from(spot.3.saturating_sub(spot.2)) / f64::from(spot.3.max(1));
-                if pressed && strip {
-                    if let Some((fx, fy)) = mouse_at(spot).filter(|p| p.1 < b) {
+                if strip {
+                    if let Some((fx, fy)) =
+                        click.and_then(|c| share_in(spot, c)).filter(|p| p.1 < b)
+                    {
                         let _ = app().emit_to(LABEL, "timers-click", json!({ "x": fx, "y": fy }));
                     }
                 }
@@ -792,8 +787,8 @@ async fn run() {
                         overlay::show_quietly(w, true);
                     }
                 }
-                if pressed {
-                    if let Some((fx, fy)) = mouse_at(spot) {
+                {
+                    if let Some((fx, fy)) = click.and_then(|c| share_in(spot, c)) {
                         let _ =
                             app().emit_to(BENCH_LABEL, "bench-click", json!({ "x": fx, "y": fy }));
                     }

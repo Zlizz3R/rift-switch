@@ -381,6 +381,37 @@ pub(crate) fn left_button_down() -> bool {
     unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON.0)) as u16 & 0x8000 != 0 }
 }
 
+/// The last left click not taken yet: where the mouse was when the button went down (physical
+/// pixels). A thread of its own looks every 15 ms – the overlays' loops look only every 250 ms, and a
+/// quick click fell between two looks (the alert's × never closed, 2026-12-09).
+pub(crate) fn take_click() -> Option<(i32, i32)> {
+    use std::sync::atomic::AtomicI64;
+    static STARTED: AtomicBool = AtomicBool::new(false);
+    // x << 32 | y, or i64::MIN for none
+    static CLICK: AtomicI64 = AtomicI64::new(i64::MIN);
+    if !STARTED.swap(true, SeqCst) {
+        std::thread::spawn(|| {
+            use windows::Win32::Foundation::POINT;
+            use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+            let mut was = false;
+            loop {
+                let down = left_button_down();
+                if down && !was {
+                    let mut p = POINT::default();
+                    // SAFETY: plain Win32 call
+                    if unsafe { GetCursorPos(&mut p) }.is_ok() {
+                        CLICK.store((i64::from(p.x) << 32) | i64::from(p.y as u32), SeqCst);
+                    }
+                }
+                was = down;
+                std::thread::sleep(std::time::Duration::from_millis(15));
+            }
+        });
+    }
+    let v = CLICK.swap(i64::MIN, SeqCst);
+    (v != i64::MIN).then_some(((v >> 32) as i32, v as u32 as i32))
+}
+
 /// Keeps a shown overlay right over the game without moving or activating it. The game in front:
 /// always on top (the game, borderless, can come over an always-on-top window when it takes the front
 /// back – seen with the minimap timers). Another window in front: just above the game in the order of

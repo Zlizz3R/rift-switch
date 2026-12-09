@@ -55,7 +55,8 @@ let alertKey = null;
 T.event.listen('timers-click', e => {
   const p = e.payload || {};
   const el = document.elementFromPoint(p.x * innerWidth, p.y * innerHeight);
-  if (el && el.closest('#x') && alertKey) {
+  // anywhere on the alert closes it (the × alone is a small target)
+  if (el && el.closest('.alert') && alertKey) {
     closed.add(alertKey);
     paintAlert(null);
   }
