@@ -34,6 +34,8 @@ const TRINKET_DY: f64 = 0.76;
 const TRINKET_MS: i64 = 3000;
 /// Still full: the frame again after this long.
 const TRINKET_AGAIN_MS: i64 = 60_000;
+/// A charge more counts when the count before held this long (a charge takes far longer).
+const TRINKET_HELD_MS: i64 = 3000;
 /// The slot number the page takes for the trinket.
 const TRINKET_SLOT: usize = 4;
 
@@ -81,6 +83,8 @@ async fn run() {
     let (mut charges_was, mut trinket_until, mut trinket_at) = (None::<u32>, 0i64, 0i64);
     let mut trinket_shown_at = 0i64;
     let mut last_read = None::<(u32, u32)>;
+    // since when the count reads as it does, and how long the one before held
+    let (mut charges_since, mut held) = (now_ms(), 0i64);
     while game_on() && wanted() {
         // no order for this champion (no official games yet): no level-up hint, the trinket still
         let no_order = ask.seq.as_deref() == Some("");
@@ -106,14 +110,20 @@ async fn run() {
             let steady = read.filter(|r| last_read == Some(*r));
             last_read = read;
             if let Some((n, max)) = steady {
-                // a charge more (0 → 1, 1 → 2), or still full a minute after the last frame
-                let more = charges_was.is_some_and(|was| n > was);
+                // a charge more (0 → 1, 1 → 2) after the lower count held a while – right after a use
+                // the slot flashes and reads as none for a moment (2026-12-09) – or still full a
+                // minute after the last frame
+                if charges_was != Some(n) {
+                    charges_since = now_ms();
+                }
+                let more = charges_was.is_some_and(|was| n > was) && held >= TRINKET_HELD_MS;
                 if more || (n >= max && now_ms() - trinket_shown_at > TRINKET_AGAIN_MS) {
                     trinket_until = now_ms() + TRINKET_MS;
                     trinket_shown_at = now_ms();
                 }
                 charges_was = Some(n);
             }
+            held = now_ms() - charges_since;
         }
         let next = if now_ms() < trinket_until {
             Some(TRINKET_SLOT)
