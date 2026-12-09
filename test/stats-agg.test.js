@@ -122,3 +122,12 @@ test('stats job: ARAM games go into the column "aram", not into the lanes', () =
   assert.equal(f.champs['204'].aram.n, 1);
   assert.equal(f.n, 1, 'n counts ranked games only');
 });
+
+test('a cell from an older state (without spells) takes a new game', () => {
+  const A = require('../tools/stats/agg.js');
+  const t = { '16.1': { '1|mid': { n: 3, w: 1, pages: {}, ks: {}, boots: {}, items: {}, start: {}, order: [], skills: {} } } };
+  const m = { info: { gameDuration: 1500, queueId: 420, gameVersion: '16.1.5', participants: [{ championId: 1, teamPosition: 'MIDDLE', participantId: 1, win: true, summoner1Id: 4, summoner2Id: 12 }] } };
+  A.addGame(t, m, { info: { frames: [] } }, {});
+  assert.equal(t['16.1']['1|mid'].n, 4);
+  assert.deepEqual(Object.keys(t['16.1']['1|mid'].spells), ['4,12']);
+});

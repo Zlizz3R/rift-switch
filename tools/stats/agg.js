@@ -89,6 +89,8 @@ function skillSeq(lv, n) {
   return out;
 }
 
+// a fresh cell's fields
+const EMPTY = { n: 0, w: 0, pages: {}, ks: {}, boots: {}, items: {}, start: {}, order: [], skills: {}, spells: {} };
 // one game into the tallies: tallies[patch]["champ|pos"] = cell
 function addGame(tallies, match, timeline, kinds) {
   const info = match.info || {};
@@ -99,7 +101,9 @@ function addGame(tallies, match, timeline, kinds) {
   for (const p of info.participants || []) {
     const pos = aram ? 'aram' : POS[p.teamPosition];
     if (!pos || !p.championId) continue;
-    const c = byPatch[`${p.championId}|${pos}`] || (byPatch[`${p.championId}|${pos}`] = { n: 0, w: 0, pages: {}, ks: {}, boots: {}, items: {}, start: {}, order: [], skills: {}, spells: {} });
+    const c = byPatch[`${p.championId}|${pos}`] || (byPatch[`${p.championId}|${pos}`] = {});
+    // a cell from an older state lacks the newer fields (spells came later): fill them in
+    for (const [k, v] of Object.entries(EMPTY)) if (c[k] == null) c[k] = Array.isArray(v) ? [] : typeof v === 'object' ? {} : v;
     const win = !!p.win;
     c.n++; if (win) c.w++;
     const [prim, sub] = (p.perks && p.perks.styles) || [];
