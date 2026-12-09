@@ -21,6 +21,14 @@ const LABEL: &str = "timers";
 /// Seconds until a structure is back.
 const INHIB_BACK: f64 = 300.0;
 const NEXUS_TURRET_BACK: f64 = 180.0;
+/// First spawns in the top river pit, from the user's stored games (2026-12-09, ranked and normal,
+/// earliest kills over ~300 games: voidgrubs 8:07, herald 15:17): voidgrubs at 8:00, the herald at
+/// 15:00 – a countdown from `EARLY` before each. Swiftplay has neither.
+const GRUBS_AT: f64 = 480.0;
+const HERALD_AT: f64 = 900.0;
+const EARLY: f64 = 120.0;
+/// The top river pit on the minimap (0..1, y from the top).
+const PIT: (f64, f64) = (4950.0 / WORLD, 1.0 - 10400.0 / WORLD);
 /// The map's square in units of the game's height at MinimapScale 3, and its gaps to the screen's
 /// edge (right or left, bottom).
 const MAP: f64 = 0.3542;
@@ -69,7 +77,7 @@ fn spot_of(name: &str) -> Option<(f64, f64)> {
 /// The game's newer names ("Inhib_TChaos_L1_P1_…", "Turret_TOrder_L1_P5_…", seen 2026-12-09 in the
 /// Practice Tool) in the older ones `spot_of` knows: L0 bottom, L1 mid, L2 top (checked there: the top
 /// inhibitor is L2); the inhibitor is P1,
-/// the turrets P1–P3 from the inhibitor out, the nexus turrets P4 and P5 (mid lane only). Older names
+/// the turrets P1–P3 from the inhibitor out, the nexus turrets P4 and P5 (mid lane only, see below). Older names
 /// stay as they are.
 fn old_name(name: &str) -> String {
     let parts: Vec<&str> = name.split('_').collect();
@@ -90,8 +98,12 @@ fn old_name(name: &str) -> String {
     };
     match (kind, pos) {
         ("Inhib", "P1") => format!("Barracks_{t}_{l}1"),
-        ("Turret", "P4") if l == "C" => format!("Turret_{t}_C_01_A"),
-        ("Turret", "P5") if l == "C" => format!("Turret_{t}_C_02_A"),
+        // the two nexus turrets are numbered from each side's own view: blue's P4 is the old C_02,
+        // red's the old C_01 (checked in the Practice Tool on 2026-12-09: blue's P4 sat the other way)
+        ("Turret", "P4" | "P5") if l == "C" => {
+            let first = (pos == "P4") == (t == "T2");
+            format!("Turret_{t}_C_0{}_A", if first { 1 } else { 2 })
+        }
         _ => name.to_string(),
     }
 }
@@ -153,6 +165,23 @@ pub fn timers_from(events: &[Value], now: f64, aram: bool) -> Vec<Value> {
             .unwrap_or(std::cmp::Ordering::Equal)
     });
     out
+}
+
+/// The countdowns to the first voidgrubs and the herald on the Rift at game time `now`, in the
+/// shape of `timers_from` ("obj": "grubs" | "herald"). Only in games that have them (`mode`:
+/// CLASSIC, PRACTICETOOL); the voidgrubs from the start, the herald from `EARLY` before.
+pub fn first_spawns(now: f64, mode: &str) -> Vec<Value> {
+    if !matches!(mode, "CLASSIC" | "PRACTICETOOL") {
+        return vec![];
+    }
+    [
+        ("grubs", GRUBS_AT, 0.0),
+        ("herald", HERALD_AT, HERALD_AT - EARLY),
+    ]
+    .into_iter()
+    .filter(|&(_, at, from)| now >= from && now < at)
+    .map(|(obj, at, _)| json!({ "obj": obj, "x": PIT.0, "y": PIT.1, "until": at }))
+    .collect()
 }
 
 /// A Summoner's Rift structure: its spot on the minimap (0..1, y from the top) and team.
@@ -341,6 +370,9 @@ async fn run() {
                     }
                     _ => vec![],
                 };
+                if rift == Some(true) && timers_on() {
+                    list.extend(first_spawns(now, g["gameMode"].as_str().unwrap_or("")));
+                }
                 // test copies (RS_DATA) with RS_TIMERS_DEMO: every structure down, to see the spots
                 if test_mode() && std::env::var_os("RS_TIMERS_DEMO").is_some() && timers_on() {
                     list = timers_from(&demo_events(now), now, false);
@@ -536,6 +568,26 @@ mod tests {
         assert_eq!(old_name("Inhib_TOrder_L2_P1_9"), "Barracks_T1_L1");
         assert_eq!(old_name("Inhib_TOrder_L0_P1_9"), "Barracks_T1_R1");
         assert_eq!(old_name("Barracks_T1_L1"), "Barracks_T1_L1");
+        assert_eq!(old_name("Turret_TOrder_L1_P4_3"), "Turret_T1_C_02_A");
+        assert_eq!(old_name("Turret_TChaos_L1_P4_3"), "Turret_T2_C_01_A");
+    }
+
+    #[test]
+    fn grubs_and_herald_count_down_to_their_first_spawn() {
+        let l = first_spawns(60.0, "CLASSIC");
+        assert_eq!(l.len(), 1);
+        assert_eq!(
+            (l[0]["obj"].clone(), l[0]["until"].clone()),
+            (json!("grubs"), json!(480.0))
+        );
+        assert!(first_spawns(500.0, "CLASSIC").is_empty());
+        assert_eq!(
+            first_spawns(800.0, "PRACTICETOOL")[0]["obj"],
+            json!("herald")
+        );
+        assert!(first_spawns(901.0, "CLASSIC").is_empty());
+        assert!(first_spawns(60.0, "SWIFTPLAY").is_empty());
+        assert!(first_spawns(60.0, "ARAM").is_empty());
     }
 
     #[test]

@@ -6,23 +6,25 @@
 <style>
   /* see-through: the window lies on the minimap (timers.rs); each fallen inhibitor or nexus turret
      gets its time until it is back, on its spot. Blue: the own side's, red: the enemy's – the
-     minimap's colours. Plain flat boxes: the views paint without a GPU. */
+     minimap's colours. */
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
   /* the minimap's square at the bottom; the benchmark strip (bench.rs) above it fills the rest */
   #map { display: none; position: absolute; left: 0; bottom: 0; width: 100vw; height: 100vw; }
   #map.on { display: block; }
-  .t { position: absolute; transform: translate(-50%, -50%); padding: .08em .32em; border-radius: .3em;
-    background: rgba(8, 12, 18, .86); border: .1em solid #3aa0ff; color: #fff;
-    font: 700 3.9vw/1.1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums;
-    white-space: nowrap; text-shadow: 0 0 .15em #000; }
-  .t.foe { border-color: #ff4a4a; }
+  /* no box (less in the way on the map): coloured digits with a dark outline */
+  .t { position: absolute; transform: translate(-50%, -50%); color: #6cc0ff;
+    font: 800 3.9vw/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
+    text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 .25em #000; }
+  .t.foe { color: #ff6464; }
   /* nexus turrets: a little smaller, their two spots lie close together */
   .t.nt { font-size: 3.2vw; }
   .t.soon { color: #ffd36b; }
   /* health relics (ARAM): mint, near the plus sign's green but never read as one (relics.rs) */
-  .t.heal { border-color: #6fcf9f; font-size: 3.2vw; }
+  .t.heal { color: #6fcf9f; font-size: 3.2vw; }
   /* the plant (Butcher's Bridge): warm yellow – never read as its pale-green leaves (relics.rs) */
-  .t.heal.plant { border-color: #e6c34a; }
+  .t.heal.plant { color: #e6c34a; }
+  /* first voidgrubs / herald in the top river pit: violet, the pit's colour */
+  .t.obj { color: #c9a2ff; font-size: 3.2vw; }
   /* benchmarks: the own pace and, small, the target – green at or over it, gold close, red under */
   #bench { display: none; position: absolute; top: 0; left: 0; right: 0; height: calc(100vh - 100vw);
     justify-content: flex-end; align-items: center; gap: .6em; padding: 0 .3em; box-sizing: border-box;
