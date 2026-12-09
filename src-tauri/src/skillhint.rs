@@ -269,10 +269,11 @@ async fn trinket_charges(rect: (i32, i32, i32, i32), scale: f64) -> Option<(u32,
         (0.3 * step).round() as i32,
         (0.36 * step).round() as i32,
     );
+    // the middle's left half only: the count sits right of the middle and would read as a cooldown
     let middle = (
-        (tx - 0.2 * step).round() as i32,
+        (tx - 0.3 * step).round() as i32,
         (ty - 0.2 * step).round() as i32,
-        (0.4 * step).round() as i32,
+        (0.28 * step).round() as i32,
         (0.3 * step).round() as i32,
     );
     let read = tauri::async_runtime::spawn_blocking(move || {
