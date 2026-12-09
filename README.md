@@ -299,14 +299,19 @@ against him and your win rate on each champion. Nothing is fetched from websites
 against him, the last 30 days, the enemy on your lane) and *counterstats.net ↗* open those sites in your browser if you
 want a second opinion. On a wide window the helper sits right of the players.
 
-**Builds** (the card under the helper): first from Riot's official API – ranked games (Emerald and up) counted every
-6 hours on GitHub, with the starts, every item in buying order (item 1, boots, item 2 … up to 8 choices each), the skill order and whole rune pages with
+**Builds** (the card under the helper): first from Riot's official API – ranked games (Emerald and up) counted
+around the clock on GitHub (one run after the other), with the starts, every item in buying order (item 1, boots, item 2 … up to 8 choices each), the skill order and whole rune pages with
 shards; where a champion has fewer than 20 games there, from your champion on your lane in every stored game of the last 90 days –
 champion values, not the matchup; ARAM has its own numbers, Arena none (Riot allows no win rates of Arena items). The three most played keystones, each with its most played whole rune page, in an editor like League's
 own page (click a rune or shard to change it); *Import ingame* puts the page into League as "RS: …" (only on your
 click). Boots and items come from the inventory at the end of each game, best win rate
 first – League's client hands out no purchase order, so there is no starter or first item. *Create as item set* puts
 them onto the signed-in account; with the box ticked that happens by itself when you lock in a champion.
+- **Build styles** – where a champion is played in more than one way on a position (AP, AD, Lethality, Bruiser,
+  Tank, Hybrid – read from each game's finished items), tabs above the runes, most played first with their win
+  rate. The pick is kept per champion; runes, items, skills, spells and the automatic item set follow it.
+- **Summoner spells** – click a pair to put it on (a spell you have keeps its key); ⇄ swaps D and F.
+- **Skill order** – the level 1 skill before the max order (many start with another skill than they max).
 </details>
 
 ### 🔧 Tools & settings
@@ -316,6 +321,8 @@ them onto the signed-in account; with the box ticked that happens by itself when
   folder are taken out). **Reload League's window** (also *Stuck? Reload* in Live's lobby and champ select) rebuilds
   League's window from the client's state – for a lobby out of step, a missing accept button or "Something went
   wrong" in champ select; lobby, queue and champ select go on.
+- **In-game import** (Settings) – runes, summoner spells and the build as an item set by themselves in champ select;
+  new item sets into the shared pool at sign-in; every account's game settings from one main account.
 - **Game settings for every account** (Tools) – mouse speed, minimap, interface, sound and hotkeys of one
   account saved as a profile and put on any other. Three lines: always apply at sign-in (a profile or another
   account's latest settings; per account *off* for shared accounts, or another one), apply by hand, save the current
@@ -334,11 +341,16 @@ them onto the signed-in account; with the box ticked that happens by itself when
   `overlay.html`).
 - **Skill hint** (Settings, on) – in a game, when a skill point is free, an arrow and a gold frame mark the
   skill to take next (the order 1–18 of the official games; League in borderless or windowed mode).
-- **Inhibitor timers** (Settings, on) – on Summoner's Rift, the minimap shows when a fallen inhibitor
-  (5:00) or nexus turret (3:00) is back, on its spot. From the game's own events; follows League's minimap
-  size and side. Needs League in borderless or windowed mode.
-- **Benchmarks in game** (Settings, on) – above the minimap, your CS and gold a minute and your KDA next to a
-  target: the top quarter of the stored games on your champion and role.
+- **Minimap timers** (Settings, on) – on Summoner's Rift, on their spots on the minimap: fallen inhibitors (5:00)
+  and nexus turrets (3:00); dragon, baron, voidgrubs and herald until the game shows its own (the baron's runs to
+  the spawn while the herald is up, the herald's while voidgrubs are); red and blue buffs, read when you hold Tab.
+  From the game's own events; follows League's minimap size and side. Needs League in borderless or windowed mode.
+- **Objective alerts** – above the minimap a minute before a spawn ("Dragon 0:42"); a click closes it.
+- **Benchmarks in game** (Settings, on) – a slim column top right under the ping: CS and gold a minute, KDA and
+  kill participation, yours next to your lane opponent's (values from minute 2). The gear below switches each part;
+  hovering an entry lights up what it switches.
+- **Trinket reminder** – a frame on your trinket for each new charge and every minute while it is full (the count
+  read off the slot – the game's API doesn't tell charges).
 - **ARAM: Mayhem augment tiers** – in champ select and on the cards in game, S to D for your champion by
   how well each augment does (the stored Mayhem games). Letters only: Riot's policy doesn't allow win rates
   for augments.
@@ -383,7 +395,7 @@ them onto the signed-in account; with the box ticked that happens by itself when
   anywhere:
   - **CommunityDragon** – icons, rank emblems, champion, skin and item pictures.
   - **GitHub** – every 6 hours: is there a newer version? The installer is checked (size, SHA-256) and only runs when
-    you say so. Also every 6 hours the build statistics for champ select (`builds.json.gz` on the prerelease
+    you say so (a popup asks, never in champ select or a game). Every hour the build statistics for champ select (`builds.json.gz` on the prerelease
     *stats-data*): counts of ranked games from Riot's official API (match-v5 with timelines), made by the job
     `.github/workflows/stats.yml` (`tools/stats/collect.js`) with the project's API key, which never leaves that job.
     Nothing is sent.
