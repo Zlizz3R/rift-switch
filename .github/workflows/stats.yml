@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 55
     permissions:
       contents: write
+      actions: write
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -43,3 +44,8 @@ jobs:
         run: node tools/stats/collect.js --state state.json.gz --out out
       - name: Publish
         run: gh release upload stats-data out/builds.json.gz out/state.json.gz --clobber
+      # the next run right away: GitHub's hourly schedule skips runs on quiet repositories (on 8 Dec
+      # two of 24 ran), and the key's limit, not the time, caps a run – so the job keeps going
+      - name: The next run
+        if: github.event_name != 'pull_request'
+        run: gh workflow run stats.yml --ref main
