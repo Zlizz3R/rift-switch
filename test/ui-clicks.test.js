@@ -458,7 +458,7 @@ test('live page: in the lobby each penalty sits on its player\'s row – own acc
   });
 });
 
-test('live page after a game: the last game with both teams, MVP, the best loser numbered in colour, a score each, bars with the best = 100 %; opens in the match history', () => {
+test('live page after a game: the last game with both teams, MVP, the best loser numbered in colour, a score each, bars with the best = 100 %; the match tabs; opens in the match history', () => {
   const pl = (i) => ({ puuid: i === 0 ? P(1) : 'x' + i, name: 'N' + i, tag: 'EUW', team: i < 5 ? 100 : 200, win: i < 5, champ: i + 1, lvl: 12, k: i === 4 ? 16 : i, d: 2, a: 3, cs: 150 + i,
     gold: 9000 + i * 100, dmg: 10000 + i * 1000, vis: 20, spells: [4, 14], keystone: 8112, sub: 8300, items: [3031, 0, 0, 0, 0, 0, 3340], x: { taken: 20000 + i * 500 } });
   const game = { id: '77', t: Date.now() - 40 * 60000, dur: 1800, q: 420, players: Array.from({ length: 10 }, (_, i) => pl(i)),
@@ -490,9 +490,13 @@ test('live page after a game: the last game with both teams, MVP, the best loser
     // the best damage (the last player) fills its bar
     const widths = app.$$('.pg-bar.red i').map((i) => i.style.width);
     assert.equal(widths[widths.length - 1], '100%');
-    // the short form: no lane against lane, gold lead or replay here – those are in the match history
-    assert.ok(!app.$('#liveBody .pg-card .mh-det'));
-    assert.ok(!app.$('#liveBody [data-dtab]'));
+    // the match tabs, like the match history: Overview is this table, Stats switches over and back
+    assert.ok(app.$('#liveBody .pg-card .mh-det .pg-bar'));
+    await app.click('#liveBody [data-dtab="stats"]');
+    assert.ok(app.$('#liveBody [data-dtab="stats"]').classList.contains('on'));
+    assert.ok(!app.$('#liveBody .pg-card .pg-bar'));
+    await app.click('#liveBody [data-dtab="over"]');
+    assert.ok(app.$('#liveBody .pg-card .pg-bar'));
     await app.click('#pgOpen');
     assert.equal(app.w.eval('view'), 'dash'); assert.equal(app.w.eval('dashTab()'), 'matches');
   });

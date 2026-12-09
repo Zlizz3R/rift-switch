@@ -363,7 +363,7 @@ function postgameHtml() {
   const open = g.eog ? `<span class="chip pg-soon" title="${esc(t('pg.eogT'))}">${t('pg.eog')}</span>` : `<button class="chip" id="pgOpen">${t('pg.open')}</button>`;
   return `<div class="live-card pg-card"><div class="lc-head"><h3>${t('pg.title')} · ${esc(queueLabel(g))} · ${dur(g.dur)} · ${esc(ago(ended))}</h3>${open}</div>
     ${!g.eog && typeof pgTagsHtml === 'function' ? pgTagsHtml(g) : ''}
-    ${pgTableHtml(g, assets, mine)}</div>`;
+    ${g.eog || g.lite || typeof detailsHtml !== 'function' ? pgTableHtml(g, assets, mine) : detailsHtml(g, assets, mine, () => pgTableHtml(g, assets, mine))}</div>`;
 }
 
 document.addEventListener('click', e => {

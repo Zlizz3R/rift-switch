@@ -171,13 +171,14 @@ document.addEventListener('mousemove', e => {
   tip.innerHTML = `${i}′ <b class="${d[i] > 0 ? 'up' : d[i] < 0 ? 'down' : ''}">${sign(d[i])}</b>`;
   tip.style.left = Math.min(92, Math.max(8, left)) + '%';
 });
-function detailsHtml(g, as, mine) {
+// over: the Overview tab's content instead of the usual (the Live page's last game: its placements table)
+function detailsHtml(g, as, mine, over) {
   const { a, b, roles } = lineUp(g, mine);
   const id = String(g.id);
   const old = !g.v || g.v < 3;
   // tabs, like the client's own match page: only those this game has the data for
   const tabs = [
-    ['over', t('det.tOver'), () => overviewHtml(g, as, mine, a, b, roles)],
+    ['over', t('det.tOver'), over || (() => overviewHtml(g, as, mine, a, b, roles))],
     ['stats', t('det.tStats'), () => statsTableHtml(g, mine, a, b) + `<div class="det-h">${t('det.compare')}</div>` + compareHtml(g, a, b, roles, mine)],
     ['tl', t('det.tTl'), Stats.hasKills(g) ? () => timelineHtml(g, mine) : null],
     ['graphs', t('det.tGraphs'), Stats.mins(g.gold) > 2 ? () => graphsHtml(g, mine) : null],
