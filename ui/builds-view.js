@@ -210,8 +210,15 @@ function bldCardHtml() {
   // the first point (level 1): many start with another skill than they max (Illaoi: W or Q, then E)
   const first = typeof d.seq === 'string' ? d.seq.replace(/[^QWE]/g, '')[0] : '';
   const skillHtml = skills ? `<div class="h-sub">${t('bd.skills')}</div><div class="bd-skills">${first ? `<span class="bd-lv1">Lv 1</span><kbd>${esc(first)}</kbd><i>·</i>` : ''}${String(skills[0]).split('').map(k => `<kbd>${esc(k)}</kbd>`).join('<i>›</i>')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(skills[1], skills[2]), n: skills[1] })}</span></div>` : '';
+  // the build styles this champion is played with here (AP, tank …, from the official counts): tabs
+  // above the runes – the picked one is kept per champion (setting "buildStyle") and runes, items,
+  // skills and the automatic item set follow it (builds.rs `with_style`)
+  const styleList = Array.isArray(d.styles) ? d.styles : [];
+  const styleTabs = styleList.length > 1 ? `<div class="bd-styles" title="${esc(t('bd.styleT'))}">${[['', d.n], ...styleList].map(([k, n]) =>
+    `<button class="bd-style${(d.style || '') === k ? ' on' : ''}" data-bdstyle="${esc(k)}">${esc(t('bd.style.' + (k || 'all')))}${k ? `<small>${Math.round(100 * n / styleList.reduce((a, x) => a + x[1], 0))}%</small>` : ''}</button>`).join('')}</div>` : '';
   return `<div class="live-card builds">${head}
     <p class="fine">${riot ? t('bd.subRiot', { n: d.n, lane: lanes, patches: bldPatches(d.patches) }) : t('bd.sub', { n: d.n, lane: lanes, patches: bldPatches(d.patches), days: d.days || 90 })}</p>
+    ${styleTabs}
     ${runes ? `<div class="bd-runes">${runes}</div>` : ''}
     ${augs}
     ${spells.length ? `<div class="h-sub" title="${esc(t('bd.spellsT'))}">${t('bd.spells')}<button class="btn small bd-swap" data-bdswap title="${esc(t('bd.swapT'))}">⇄</button></div><div class="bd-starts bd-spells">${spells.map(([ids, n, w]) => `<button type="button" class="bd-start" data-bdspells="${ids.join(',')}" title="${esc(t('bd.spellsPutT'))}">${ids.map(id => bldIcon(as.spells, id, 'bd-ic') || '<i class="bd-ic"></i>').join('')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(n, w), n })}</span></button>`).join('')}</div>` : ''}
@@ -228,6 +235,21 @@ function bldCardHtml() {
 
 $('liveBody').addEventListener('click', async e => {
   if (e.target.closest('[data-bdaugall]')) { bldAug.all = !bldAug.all; return renderLive(true); }
+  // another build style: kept per champion, the builds asked again (runes and items follow it)
+  const sb = e.target.closest('[data-bdstyle]');
+  if (sb) {
+    const champ = String((bld.key || '').split('|')[0]);
+    const m = { ...((S.settings && S.settings.buildStyle) || {}) };
+    if (sb.dataset.bdstyle) m[champ] = sb.dataset.bdstyle; else delete m[champ];
+    S.settings = { ...S.settings, buildStyle: m };
+    await api.setSetting('buildStyle', m);
+    bld.asked = 0; bld.edKey = '';
+    const [c, role] = bld.key.split('|');
+    bld.key = ''; bldLoad(+c, role);
+    // the automatic item set: put on again with the new style
+    if (bld.data && bld.data.statsAuto) api.is('statsSet', csMine(), role).catch(() => {});
+    return;
+  }
   // the editor: another offered page, another tree, another rune
   const rb = e.target.closest('[data-bdr]');
   if (rb && bld.ed && bld.data) {

@@ -30,6 +30,8 @@ pub fn defaults() -> Obj {
     ] {
         d.insert(k.into(), json!(on));
     }
+    // the build style picked per champion in Live › Builds: { "77": "ap" } (builds.rs)
+    d.insert("buildStyle".into(), Value::Null);
     d
 }
 
@@ -291,6 +293,21 @@ pub fn clean_setting(key: &str, value: &Value) -> Option<Value> {
     Some(match key {
         "tile" | "streamerHide" => switches(value),
         // the last chosen sub-tab per page ({ "dash": "mast" }) and similar small choices
+        "buildStyle" => match value.as_object() {
+            Some(o) => Value::Object(
+                o.iter()
+                    .filter(|(k, x)| {
+                        (1..=6).contains(&k.len())
+                            && k.chars().all(|c| c.is_ascii_digit())
+                            && x.as_str()
+                                .is_some_and(|s| crate::builds::STYLES.contains(&s))
+                    })
+                    .take(400)
+                    .map(|(k, x)| (k.clone(), x.clone()))
+                    .collect(),
+            ),
+            None => Value::Null,
+        },
         "uiTabs" => match value.as_object() {
             Some(o) => Value::Object(
                 o.iter()
@@ -435,6 +452,13 @@ mod tests {
         assert_eq!(l(&["nl-NL"]), "en");
         assert_eq!(l(&[]), "en");
         assert_eq!(clean_setting("theme", &json!("pink")), Some(json!("dark")));
+        assert_eq!(
+            clean_setting(
+                "buildStyle",
+                &json!({ "77": "ap", "x": "ap", "5": "magic" })
+            ),
+            Some(json!({ "77": "ap" }))
+        );
         assert_eq!(clean_setting("lockHash", &json!("x")), None);
         assert_eq!(clean_setting("__proto__", &json!({})), None);
         assert_eq!(

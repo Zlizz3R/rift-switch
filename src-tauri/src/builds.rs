@@ -290,6 +290,54 @@ pub async fn refresh_remote(data: std::path::PathBuf) {
     }
 }
 
+/// The build styles the stats job tells apart (tools/stats/agg.js `itemStyles`).
+pub const STYLES: [&str; 5] = ["ap", "ad", "leth", "bruiser", "tank"];
+
+/// The style picked for a champion in Live › Builds (setting "buildStyle"), if any.
+fn picked_style(champ: i64) -> Option<String> {
+    // none without the app's core (the tests)
+    crate::CORE.get()?;
+    crate::with(|c| {
+        c.st.settings
+            .get("buildStyle")
+            .and_then(|m| m[champ.to_string()].as_str().map(String::from))
+    })
+}
+
+/// A cell with build styles (the official counts): the picked one's counts in place of the whole
+/// position's – "style" names it, "styles" lists them all with their games ([style, n, w], most first).
+pub fn with_style(mut cell: Value, pick: Option<&str>) -> Value {
+    let Some(all) = cell["styles"].as_object().cloned() else {
+        return cell;
+    };
+    let mut list: Vec<(String, u64, u64)> = all
+        .iter()
+        .map(|(k, c)| {
+            (
+                k.clone(),
+                c["n"].as_u64().unwrap_or(0),
+                c["w"].as_u64().unwrap_or(0),
+            )
+        })
+        .collect();
+    list.sort_by_key(|x| std::cmp::Reverse(x.1));
+    if let Some((s, c)) = pick.and_then(|p| all.get(p).map(|c| (p, c))) {
+        for k in [
+            "n", "w", "ks", "pages", "boots", "items", "start", "order", "skills", "seq", "spells",
+        ] {
+            if !c[k].is_null() {
+                cell[k] = c[k].clone();
+            }
+        }
+        cell["style"] = json!(s);
+    }
+    cell["styles"] = json!(list
+        .iter()
+        .map(|(k, n, w)| json!([k, n, w]))
+        .collect::<Vec<_>>());
+    cell
+}
+
 /// One champion on one position: the official API's counts when there are enough (or more than the
 /// own games), else the stored games' table (with its "at", "days" and whether items were counted).
 /// "source": "riot" | "local". Whatever there is shows, also from a few games.
@@ -302,7 +350,7 @@ pub fn of(data: &Path, champ: i64, role: &str) -> Value {
         let cell = &r["champs"][champ.to_string()][role];
         let n = cell["n"].as_u64().unwrap_or(0);
         if n >= REMOTE_MIN || n > own {
-            out = cell.clone();
+            out = with_style(cell.clone(), picked_style(champ).as_deref());
             out["source"] = json!("riot");
             out["at"] = r["at"].clone();
             out["hasItems"] = json!(true);
@@ -535,6 +583,28 @@ pub async fn import_page(name: &str, ps: i64, rp: &[i64], sub: i64) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picked_build_style_takes_the_cell() {
+        let cell = json!({ "n": 50, "w": 25, "items": [[1, 50, 25]], "seq": "QWE", "styles": {
+            "ap": { "n": 20, "w": 12, "items": [[3089, 20, 12]], "seq": "" },
+            "bruiser": { "n": 30, "w": 13, "items": [[3071, 30, 13]] } } });
+        // nothing picked: the whole position, the styles listed most played first
+        let all = with_style(cell.clone(), None);
+        assert_eq!(all["n"], 50);
+        assert_eq!(all["styles"], json!([["bruiser", 30, 13], ["ap", 20, 12]]));
+        assert!(all["style"].is_null());
+        let ap = with_style(cell.clone(), Some("ap"));
+        assert_eq!(
+            (ap["n"].clone(), ap["style"].clone()),
+            (json!(20), json!("ap"))
+        );
+        assert_eq!(ap["items"], json!([[3089, 20, 12]]));
+        // a style gone from the counts: the whole position
+        assert_eq!(with_style(cell, Some("tank"))["n"], 50);
+        // no styles: as it was
+        assert_eq!(with_style(json!({ "n": 3 }), Some("ap")), json!({ "n": 3 }));
+    }
 
     #[test]
     fn the_page_and_spells_put_on_by_themselves() {
