@@ -10,17 +10,23 @@ window.__TAURI__.event.listen('skillhint', e => {
   const p = e.payload || {};
   if (p.show && p.geo) {
     const g = p.geo;
-    const x = g.x + p.slot * g.step;
+    // slot 4: the trinket (its charges are full), smaller and further right
+    const trinket = p.slot === 4;
+    const x = trinket ? g.tx : g.x + p.slot * g.step;
+    const w = trinket ? g.tw : g.w;
+    const h = trinket ? g.th : g.h;
     frame.style.left = pct(x);
     frame.style.top = pct(g.y);
-    frame.style.width = pct(g.w * 1.08);
-    frame.style.height = pct(g.h * 1.08);
+    frame.style.width = pct(w * 1.08);
+    frame.style.height = pct(h * 1.08);
     // the arrow: a button size above the button's centre, a little narrower than it
     arrow.style.left = pct(x);
-    arrow.style.top = pct(g.y - g.h * 0.92);
-    arrow.style.width = pct(g.w * 0.7);
-    arrow.style.height = pct(g.h * 0.42);
-    prio.textContent = (p.prio || '').split('').join(' › ');
+    arrow.style.top = pct(g.y - h * 0.92);
+    arrow.style.width = pct(w * 0.7);
+    arrow.style.height = pct(h * 0.42);
+    // the priority above R (not with the trinket)
+    prio.textContent = trinket ? '' : (p.prio || '').split('').join(' › ');
+    prio.style.left = pct(g.x + 3 * g.step);
   }
   box.classList.toggle('on', !!p.show);
 });

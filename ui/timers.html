@@ -27,37 +27,21 @@
   .t.obj { color: #d2d7df; font-size: 3.2vw; }
   /* buffs (read from the Tab strip): a little smaller, the camps lie close to the lanes */
   .t.obj.buff { font-size: 2.9vw; }
-  /* benchmarks: the own pace and, small, the target – green at or over it, gold close, red under */
-  #bench { display: none; position: absolute; top: 0; left: 0; right: 0; height: calc(100vh - 100vw);
-    justify-content: flex-end; align-items: center; gap: .6em; padding: 0 .3em; box-sizing: border-box;
-    /* the smallest minimap: still readable */
+  /* the alert strip above the map: a big monster within a minute, right-aligned (left with a
+     flipped minimap); a fixed width, so the counting never moves it */
+  #strip { display: none; position: absolute; top: 0; left: 0; right: 0; height: calc(100vh - 100vw);
+    justify-content: flex-end; align-items: center; padding: 0 .3em; box-sizing: border-box;
     font: 700 max(3.6vw, 11px)/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #fff;
-    text-shadow: 0 0 .15em #000, 0 0 .3em #000; white-space: nowrap; }
-  #bench.on { display: flex; }
-  #bench.flip { justify-content: flex-start; }
-  #bench > span { background: rgba(8, 12, 18, .82); border-radius: .3em; padding: .22em .45em; }
-  #bench b { font-weight: 600; color: #9aa6b8; font-size: .78em; margin-right: .3em; }
-  #bench i { font-style: normal; font-weight: 600; color: #8b96a8; font-size: .78em; margin-left: .25em; }
-  /* the gear: shows while the mouse is over the strip (timers.rs lets the window take it then) */
-  #gear { display: none; background: none; border: 0; padding: 0 .2em; color: #c8d2e0; cursor: pointer;
-    font: 700 1.1em/1 "Segoe UI Symbol", "Segoe UI", sans-serif; text-shadow: inherit; }
-  body.hover #gear { display: block; }
-  #menu { display: none; position: absolute; right: .3em; z-index: 2; background: rgba(8, 12, 18, .94);
-    border: 1px solid #2c3646; border-radius: .4em; padding: .35em .55em; color: #e6ebf2;
-    font: 600 max(3.2vw, 11px)/1.5 "Segoe UI", system-ui, sans-serif; }
-  #menu.on { display: block; }
-  #menu.flip { right: auto; left: .3em; }
-  #menu label { display: flex; align-items: center; gap: .4em; cursor: pointer; white-space: nowrap; }
-  #menu hr { border: 0; border-top: 1px solid #2c3646; margin: .25em 0; }
-  /* objective alerts (a big monster within a minute) and the full-trinket reminder */
-  #bench .alert { color: #fff; background: rgba(120, 90, 20, .88); }
-  #bench .trinket { color: #ffd36b; }
-  #bench .up { color: #6fdc8c; } #bench .near { color: #ffd36b; } #bench .down { color: #ff7a7a; }
+    text-shadow: 0 0 .15em #000; white-space: nowrap; }
+  #strip.on { display: flex; }
+  #strip.flip { justify-content: flex-start; }
+  #strip .alert { display: inline-flex; justify-content: space-between; align-items: center; gap: .5em;
+    min-width: 9.5em; background: rgba(120, 90, 20, .9); border-radius: .3em; padding: .22em .45em; }
+  #strip #x { font-weight: 700; color: #f3e2b5; padding: 0 .15em; cursor: pointer; }
 </style>
 </head>
 <body>
-<div id="bench"></div>
-<div id="menu"></div>
+<div id="strip"></div>
 <div id="map"></div>
 <script src="timers.js"></script>
 </body>

@@ -23,6 +23,19 @@ const Q_DX: (f64, f64) = (-0.1246, -0.1878);
 const Q_UP: (f64, f64) = (0.1005, 0.1479);
 const STEP: (f64, f64) = (0.0405, 0.0614);
 const SIZE: (f64, f64) = (0.0297, 0.0453);
+/// The trinket's slot from Q's centre in steps, and its size in steps (measured 2026-12-09,
+/// 5120×1440, scale ≈ 0.5: Q at x 2340, the trinket at 2931, 38 px, a step 72.7 px).
+const TRINKET_STEPS: f64 = 8.13;
+const TRINKET_SIZE: f64 = 0.52;
+/// How long the trinket's frame shows once its charges are full.
+const TRINKET_MS: i64 = 3000;
+/// The slot number the page takes for the trinket.
+const TRINKET_SLOT: usize = 4;
+
+/// The trinket reminder (setting "benchTrinket", in the benchmarks' gear menu).
+fn trinket_on() -> bool {
+    with(|c| c.st.set_bool("benchTrinket"))
+}
 
 fn wanted() -> bool {
     with(|c| c.st.set_bool("skillHint"))
@@ -59,6 +72,8 @@ async fn run() {
     // what the window shows now: (slot, spot) – sent again only when it changes
     let mut shown: Option<(usize, (i32, i32, u32, u32))> = None;
     let mut hidden = true;
+    // the trinket: its charges full at the last look, and until when its frame shows
+    let (mut full_was, mut trinket_until, mut trinket_at) = (false, 0i64, 0i64);
     while game_on() && wanted() {
         // no order for this champion (no official games yet): nothing to ask the game for
         if ask.seq.as_deref() == Some("") {
@@ -75,6 +90,20 @@ async fn run() {
             asked_at = now_ms();
             next = next_skill(&mut ask).await;
         }
+        // the trinket's charges, once a second: full now and not before – its frame for 3 seconds
+        if front && trinket_on() && now_ms() - trinket_at > 1000 {
+            trinket_at = now_ms();
+            let full = trinket_full().await;
+            if full && !full_was {
+                trinket_until = now_ms() + TRINKET_MS;
+            }
+            full_was = full;
+        }
+        let next = if now_ms() < trinket_until {
+            Some(TRINKET_SLOT)
+        } else {
+            next
+        };
         let want = match (next, front) {
             (Some(slot), true) => overlay::game_rect().map(|r| (slot, hint_spot(r, scale))),
             _ => None,
@@ -151,6 +180,17 @@ pub fn rank_caps(level: usize, udyr: bool) -> [usize; 4] {
     }
     let r = [6, 11, 16].iter().filter(|&&l| level >= l).count();
     [basic(5), basic(5), basic(5), r]
+}
+
+/// The own Stealth Ward trinket has all its charges (bench.rs `trinket_full`).
+async fn trinket_full() -> bool {
+    let Some(me) = riot::live_client("/liveclientdata/activeplayer").await else {
+        return false;
+    };
+    let Some(players) = riot::live_client("/liveclientdata/playerlist").await else {
+        return false;
+    };
+    crate::bench::trinket_full(&json!({ "activePlayer": me, "allPlayers": players }))
 }
 
 /// The skill to take next while a point is free (else None), from the order and the active player
@@ -339,17 +379,24 @@ pub fn hint_spot((left, top, w, h): (i32, i32, i32, i32), scale: f64) -> (i32, i
     (
         (qx - size).round() as i32,
         (y - 2.0 * size).round() as i32,
-        (3.0 * step + 2.0 * size).round().max(1.0) as u32,
+        hint_width(step, size).round().max(1.0) as u32,
         (2.5 * size).round().max(1.0) as u32,
     )
+}
+
+/// The window's width: from Q's left edge to past the trinket's slot.
+fn hint_width(step: f64, size: f64) -> f64 {
+    size + (TRINKET_STEPS + TRINKET_SIZE) * step
 }
 
 /// Where the buttons are inside that window, as fractions for skillhint.js: the first centre (x, y),
 /// the step and the size – x and step of the width, y and size of the height (size also of the width).
 pub fn hint_geo(scale: f64) -> Value {
     let (step, size) = (lerp(STEP, scale), lerp(SIZE, scale));
-    let (ww, wh) = (3.0 * step + 2.0 * size, 2.5 * size);
-    json!({ "x": size / ww, "y": 2.0 * size / wh, "step": step / ww, "w": size / ww, "h": size / wh })
+    let (ww, wh) = (hint_width(step, size), 2.5 * size);
+    let t = TRINKET_SIZE * step;
+    json!({ "x": size / ww, "y": 2.0 * size / wh, "step": step / ww, "w": size / ww, "h": size / wh,
+        "tx": (size + TRINKET_STEPS * step) / ww, "tw": t / ww, "th": t / wh })
 }
 
 /// The window: see-through, clicks go through, no focus; moved over the ability bar when a hint shows.
@@ -437,7 +484,7 @@ mod tests {
         assert_eq!(
             (w, h),
             (
-                (3.0 * 0.0405 * u + 2.0 * 0.0297 * u).round() as u32,
+                (0.0297 * u + (TRINKET_STEPS + TRINKET_SIZE) * 0.0405 * u).round() as u32,
                 (2.5 * 0.0297 * u).round() as u32
             )
         );

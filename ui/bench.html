@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Rift Switch benchmarks</title>
+<style>
+  /* see-through, top right under the game's FPS/ping line (timers.rs): CS and gold a minute, KDA and
+     kill participation – yours and, small, your lane opponent's (or a target). Fixed cells and
+     tabular digits, the gear in a cell of its own: nothing moves. The gear's menu opens below. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  #row { display: none; position: absolute; top: 0; right: 0; height: 7.5vw; align-items: stretch; gap: .3em;
+    font: 700 3.1vw/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #fff;
+    text-shadow: 0 0 .15em #000; white-space: nowrap; }
+  #row.on { display: flex; }
+  .c { display: flex; align-items: center; justify-content: flex-end; gap: .25em; background: rgba(8, 12, 18, .78);
+    border-radius: .3em; padding: 0 .4em; }
+  .c b { font-weight: 600; color: #9aa6b8; font-size: .74em; }
+  .c span { display: inline-block; text-align: right; }
+  .c i { display: inline-block; text-align: right; font-style: normal; font-weight: 600; color: #8b96a8; font-size: .74em; }
+  .cs span { width: 1.9em; } .cs i { width: 1.9em; }
+  .gold span { width: 2.1em; } .gold i { width: 2.1em; }
+  .kda span { width: 1.9em; } .kda i { width: 1.9em; }
+  .kp span { width: 1.6em; } .kp i { width: 1.6em; }
+  .up { color: #6fdc8c; } .near { color: #ffd36b; } .down { color: #ff7a7a; }
+  #gear { display: flex; align-items: center; justify-content: center; width: 1.3em; background: rgba(8, 12, 18, .78);
+    border-radius: .3em; color: #c8d2e0; opacity: .7; font: 700 1em/1 "Segoe UI Symbol", "Segoe UI", sans-serif; }
+  #menu { display: none; position: absolute; right: 0; top: calc(7.5vw + .3em); background: rgba(8, 12, 18, .95);
+    border: 1px solid #2c3646; border-radius: .4em; padding: .3em .55em; color: #e6ebf2;
+    font: 600 3vw/1.55 "Segoe UI", system-ui, sans-serif; }
+  #menu.on { display: block; }
+  #menu label { display: flex; align-items: center; gap: .45em; white-space: nowrap; }
+  #menu hr { border: 0; border-top: 1px solid #2c3646; margin: .2em 0; }
+</style>
+</head>
+<body>
+<div id="row"></div>
+<div id="menu"></div>
+<script src="bench.js"></script>
+</body>
+</html>

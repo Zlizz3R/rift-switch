@@ -18,6 +18,15 @@ static RUNNING: AtomicBool = AtomicBool::new(false);
 /// The window's page has loaded (events sent before are lost).
 static READY: AtomicBool = AtomicBool::new(false);
 const LABEL: &str = "timers";
+/// The benchmarks' own window: top right, under the game's FPS/ping line (bench.rs).
+const BENCH_LABEL: &str = "bench";
+static BENCH_READY: AtomicBool = AtomicBool::new(false);
+/// Its place in interface units (measured 2026-12-09, 5120×1440: the ping line ends 60 px down at
+/// the right edge): width, height (the row and room for the gear's menu below it), top, right gap.
+const BENCH_W: f64 = 0.36;
+const BENCH_H: f64 = 0.17;
+const BENCH_TOP: f64 = 0.05;
+const BENCH_RIGHT: f64 = 0.006;
 /// Seconds until a structure is back.
 const INHIB_BACK: f64 = 300.0;
 const NEXUS_TURRET_BACK: f64 = 180.0;
@@ -71,7 +80,6 @@ fn bench_opts() -> Value {
             "benchGold",
             "benchKda",
             "benchKp",
-            "benchLvl",
             "benchAlerts",
             "benchTrinket",
             "objTimers",
@@ -82,16 +90,21 @@ fn bench_opts() -> Value {
     })
 }
 
-/// The mouse over the window (physical pixels, (x, y, w, h)): None when it is elsewhere, else
-/// whether it is over the top `strip` pixels.
-fn mouse_in(spot: (i32, i32, u32, u32), strip: u32) -> Option<bool> {
-    use windows::Win32::Foundation::POINT;
-    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
-    let mut p = POINT::default();
-    // SAFETY: plain Win32 call
-    unsafe { GetCursorPos(&mut p) }.ok()?;
-    let (x, y) = (p.x - spot.0, p.y - spot.1);
-    (x >= 0 && y >= 0 && x < spot.2 as i32 && y < spot.3 as i32).then_some(y < strip as i32)
+/// The objective alerts above the minimap (setting "benchAlerts", switched in the gear's menu).
+fn alerts_on() -> bool {
+    with(|c| c.st.set_bool("benchAlerts"))
+}
+
+/// The benchmarks' window for the game's client area: (x, y, width, height), physical pixels.
+pub fn bench_spot((left, top, w, h): (i32, i32, i32, i32)) -> (i32, i32, u32, u32) {
+    let u = overlay::board_unit(w, h);
+    let (bw, bh) = ((BENCH_W * u).round(), (BENCH_H * u).round());
+    (
+        (f64::from(left + w) - bw - BENCH_RIGHT * u).round() as i32,
+        (f64::from(top) + BENCH_TOP * u).round() as i32,
+        bw as u32,
+        bh as u32,
+    )
 }
 
 /// Where the mouse is in the window, as shares of its width and height (None: elsewhere).
@@ -281,7 +294,7 @@ pub fn spawn_alert(
         _ => "Baron",
     };
     let left = (at - now).ceil() as i64;
-    json!({ "text": format!("{name} {}:{:02}", left / 60, left % 60) })
+    json!({ "text": format!("{name} {}:{:02}", left / 60, left % 60), "key": format!("{obj}{at}") })
 }
 
 /// The next spawn of each pit: (what, game time, minimap spot) – the top pit one at a time, the
@@ -533,13 +546,17 @@ async fn run() {
     let mut buffs: [Option<f64>; 4] = [None; 4];
     // the left mouse button at the last look (a click on the strip: pressed now, not then)
     let mut button_was = false;
+    // the objective alert above the minimap (a big monster within a minute), Null without one
+    let mut alert = Value::Null;
+    // the benchmarks' window and what it shows
+    let mut bench_win: Option<WebviewWindow> = None;
+    let mut bench_shown: Option<((i32, i32, u32, u32), String)> = None;
+    let mut bench_raised_at = 0i64;
     let mut grabbed_at = 0i64;
     let mut raised_at = 0i64;
     // what the window shows now: (spot, list) – sent again only when it changes
     let mut shown: Option<((i32, i32, u32, u32), String)> = None;
     let mut hidden = true;
-    // the mouse can use the window (its gear): from the strip on, until it leaves the window
-    let mut grab = false;
     while game_on() && wanted() {
         // off the Rift there are no structure timers: only the benchmarks (or nothing to ask)
         if rift == Some(false) && !aram && !bench_on() {
@@ -574,7 +591,6 @@ async fn run() {
                                 b["vs"].clone()
                             };
                             b["opts"] = bench_opts();
-                            b["trinket"] = json!(bench::trinket_full(&all));
                             b
                         });
                         (Some(all["gameData"].clone()), Some(all["events"].clone()))
@@ -613,10 +629,12 @@ async fn run() {
                         .map_or(&[][..], |v| v);
                     let mode = g["gameMode"].as_str().unwrap_or("");
                     list.extend(objectives(ev, now, mode, &team_of));
-                    if let Some(b) = bench_now.as_mut() {
+                    alert = if alerts_on() {
                         let de = with(|c| c.st.lang()) == "de";
-                        b["alert"] = spawn_alert(ev, now, mode, &team_of, de);
-                    }
+                        spawn_alert(ev, now, mode, &team_of, de)
+                    } else {
+                        Value::Null
+                    };
                 }
                 // test copies (RS_DATA) with RS_TIMERS_DEMO: every structure down, to see the spots
                 if test_mode() && std::env::var_os("RS_TIMERS_DEMO").is_some() && timers_on() {
@@ -679,9 +697,15 @@ async fn run() {
                 }
             }
         }
-        // the window: the minimap's square, with the benchmark strip on top while that is on
-        let strip = bench_on();
-        let want = match (front, list.is_empty() && bench_now.is_none()) {
+        // a click: the game keeps the mouse while it is in front, so a click never reaches the
+        // windows – a press seen here over one goes to its page as a click there
+        let down = overlay::left_button_down();
+        let pressed = down && !button_was;
+        button_was = down;
+        // the window: the minimap's square, with the alert strip on top (kept while alerts are on,
+        // so the timers never move)
+        let strip = alerts_on() && rift == Some(true);
+        let want = match (front, list.is_empty() && alert.is_null()) {
             (true, false) => overlay::game_rect().map(|r| {
                 let (x, y, s) = map_spot(r, cfg.0, cfg.1);
                 let b = if strip {
@@ -703,7 +727,7 @@ async fn run() {
                 let key = format!(
                     "{}{}",
                     serde_json::to_string(&list).unwrap_or_default(),
-                    bench_now.as_ref().map(Value::to_string).unwrap_or_default()
+                    alert
                 );
                 if shown.as_ref().map(|s| s.0) != Some(spot) {
                     let _ = w.set_position(tauri::PhysicalPosition::new(spot.0, spot.1));
@@ -714,31 +738,20 @@ async fn run() {
                         LABEL,
                         "timers",
                         json!({ "show": true, "now": now + (now_ms() - clock_at) as f64 / 1000.0, "team": team.unwrap_or(100), "list": list,
-                            "bench": bench_now, "flip": cfg.1 }),
+                            "alert": alert, "flip": cfg.1 }),
                     );
                     if hidden {
                         overlay::show_quietly(w, true);
                     }
                     hidden = false;
                 }
-                // the strip's gear: the window takes the mouse while it is over the strip (and on
-                // from there, into the open menu), and lets it through again once it leaves
-                let b = spot.3.saturating_sub(spot.2);
-                let over = if strip { mouse_in(spot, b) } else { None };
-                let want_grab = matches!(over, Some(true)) || (grab && over.is_some());
-                if want_grab != grab {
-                    grab = want_grab;
-                    let _ = app().emit_to(LABEL, "timers-hover", json!(grab));
-                }
-                // the game keeps the mouse while it is in front, so a click never reaches the
-                // window: a press seen here over the window goes to the page as a click there
-                let down = overlay::left_button_down();
-                if grab && down && !button_was {
-                    if let Some((fx, fy)) = mouse_at(spot) {
+                // a click on the strip (the alert's ×)
+                let b = f64::from(spot.3.saturating_sub(spot.2)) / f64::from(spot.3.max(1));
+                if pressed && strip {
+                    if let Some((fx, fy)) = mouse_at(spot).filter(|p| p.1 < b) {
                         let _ = app().emit_to(LABEL, "timers-click", json!({ "x": fx, "y": fy }));
                     }
                 }
-                button_was = down;
                 // back on top now and then: the game can come over it
                 if now_ms() - raised_at > 300 {
                     raised_at = now_ms();
@@ -754,12 +767,71 @@ async fn run() {
             }
             _ => {}
         }
+        // the benchmarks: their own window top right, under the ping
+        let bench_want = match (front, &bench_now) {
+            (true, Some(_)) => overlay::game_rect().map(bench_spot),
+            _ => None,
+        };
+        if bench_want.is_some() && bench_win.is_none() {
+            bench_win = open_bench();
+        }
+        match (bench_want, &bench_win) {
+            (Some(spot), Some(w)) if BENCH_READY.load(SeqCst) => {
+                let key = bench_now.as_ref().map(Value::to_string).unwrap_or_default();
+                if bench_shown.as_ref().map(|s| s.0) != Some(spot) {
+                    let _ = w.set_position(tauri::PhysicalPosition::new(spot.0, spot.1));
+                    let _ = w.set_size(tauri::PhysicalSize::new(spot.2, spot.3));
+                }
+                if bench_shown.as_ref().map(|s| &s.1) != Some(&key) {
+                    let _ = app().emit_to(
+                        BENCH_LABEL,
+                        "bench",
+                        json!({ "show": true, "b": bench_now }),
+                    );
+                    if bench_shown.is_none() {
+                        overlay::show_quietly(w, true);
+                    }
+                }
+                if pressed {
+                    if let Some((fx, fy)) = mouse_at(spot) {
+                        let _ =
+                            app().emit_to(BENCH_LABEL, "bench-click", json!({ "x": fx, "y": fy }));
+                    }
+                }
+                if now_ms() - bench_raised_at > 300 {
+                    bench_raised_at = now_ms();
+                    overlay::keep_on_top(w);
+                }
+                bench_shown = Some((spot, key));
+            }
+            (_, Some(w)) if bench_shown.is_some() => {
+                let _ = app().emit_to(BENCH_LABEL, "bench", json!({ "show": false }));
+                overlay::show_quietly(w, false);
+                bench_shown = None;
+            }
+            _ => {}
+        }
         sleep(250).await;
     }
     if let Some(w) = app().get_webview_window(LABEL) {
         let _ = w.close();
     }
+    if let Some(w) = app().get_webview_window(BENCH_LABEL) {
+        let _ = w.close();
+    }
     RUNNING.store(false, SeqCst);
+}
+
+/// The benchmarks' window: see-through, clicks go through (seen here instead), no focus.
+fn open_bench() -> Option<WebviewWindow> {
+    overlay::overlay_window(
+        BENCH_LABEL,
+        "bench.html",
+        "Rift Switch benchmarks",
+        (300.0, 160.0),
+        &BENCH_READY,
+        false,
+    )
 }
 
 /// The window: see-through, clicks go through, no focus; moved over the minimap when a timer runs.
@@ -910,17 +982,17 @@ mod tests {
         );
         // an alert in the minute before a spawn
         assert_eq!(
-            spawn_alert(&[], 250.0, "CLASSIC", &none, true),
-            json!({ "text": "Drache 0:50" })
+            spawn_alert(&[], 250.0, "CLASSIC", &none, true)["text"],
+            json!("Drache 0:50")
         );
         assert_eq!(
-            spawn_alert(&[], 430.0, "CLASSIC", &none, false),
-            json!({ "text": "Voidgrubs 0:50" })
+            spawn_alert(&[], 430.0, "CLASSIC", &none, false)["text"],
+            json!("Voidgrubs 0:50")
         );
         assert!(spawn_alert(&[], 200.0, "CLASSIC", &none, true).is_null());
         assert_eq!(
-            spawn_alert(&ev, 1610.0, "CLASSIC", &mine, true),
-            json!({ "text": "Elder 0:50" })
+            spawn_alert(&ev, 1610.0, "CLASSIC", &mine, true)["text"],
+            json!("Elder 0:50")
         );
         assert!(objectives(&[], 60.0, "SWIFTPLAY", &none).is_empty());
         assert!(objectives(&[], 60.0, "ARAM", &none).is_empty());

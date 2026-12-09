@@ -7,7 +7,7 @@
     "overlay",
     "skillhint",
     "timers",
-    "augcards", "loadranks"
+    "augcards", "loadranks", "bench"
   ],
   "permissions": [
     "core:event:allow-listen",
