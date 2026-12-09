@@ -8,8 +8,8 @@ const menu = document.getElementById('menu');
 const CELLS = [['benchCs', 'cs', 'CS/M', 1], ['benchGold', 'gold', 'G/M', 0], ['benchKda', 'kda', 'KDA', 1], ['benchKp', 'kp', 'KP', 0]];
 // the menu written out (the column has the short labels); German when the app is set to it (opts.de)
 const SWITCHES = [['benchCs', 'CS per minute', 'CS pro Minute'], ['benchGold', 'Gold per minute', 'Gold pro Minute'],
-  ['benchKda', 'KDA (kills + assists per death)', 'KDA (Kills + Assists pro Tod)'], ['benchKp', 'Kill participation', 'Kill-Beteiligung'], null,
-  ['objTimers', 'Respawn timers on the minimap', 'Respawn-Timer auf der Minimap'], ['benchAlerts', 'Objective alerts', 'Objective-Alerts'],
+  ['benchKda', 'KDA (kills + assists per death)', 'KDA (Kills + Assists pro Tod)'], ['benchKp', 'Kill participation in %', 'Kill-Beteiligung in %'], null,
+  ['objTimers', 'Minimap timers', 'Minimap-Timer'], ['benchAlerts', 'Objective alerts', 'Objective-Alerts'],
   ['benchTrinket', 'Trinket reminder', 'Trinket-Erinnerung']];
 let opts = {};
 let built = '';
