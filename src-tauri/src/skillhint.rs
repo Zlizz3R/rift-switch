@@ -100,7 +100,11 @@ async fn run() {
         }
         // the trinket's charges, once a second: a charge more – its frame for 3 seconds; still full a
         // minute later – again (a reminder to use it)
-        if front && trinket_on() && now_ms() - trinket_at > 1000 {
+        // not while a frame is up (or just gone): its light over the slot read as a cooldown, and the
+        // count coming back after it as a charge more (2026-12-09)
+        let frame_up =
+            (!hidden && shown.map(|s| s.0) == Some(TRINKET_SLOT)) || now_ms() < trinket_until + 600;
+        if front && trinket_on() && !frame_up && now_ms() - trinket_at > 1000 {
             trinket_at = now_ms();
             let read = match overlay::game_rect() {
                 Some(r) => trinket_charges(r, scale).await,
@@ -153,6 +157,9 @@ async fn run() {
                             "prio": prio(ask.seq.as_deref().unwrap_or(""), ask.udyr) }),
                     );
                     if hidden {
+                        // a moment for the page to draw the new frame: the window showed its last
+                        // picture first (the frame of a skill sliding over to the trinket)
+                        sleep(60).await;
                         overlay::show_quietly(w, true);
                     }
                     shown = Some((slot, spot));
@@ -163,6 +170,8 @@ async fn run() {
             }
             (_, Some(w)) if !hidden => {
                 let _ = app().emit_to(LABEL, "skillhint", json!({ "show": false }));
+                // the page clears its frame before the window goes, so it doesn't come back with it
+                sleep(80).await;
                 overlay::show_quietly(w, false);
                 hidden = true;
             }
