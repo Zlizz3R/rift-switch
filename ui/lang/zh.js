@@ -1560,7 +1560,7 @@
     'set.skillHintT': "有可用技能点时，箭头和金色边框标出下一个该加的技能（官方对局的 1–18 级加点顺序）。需要 League 处于无边框或窗口模式。",
     'set.objTimers': "小地图计时",
     'set.objTimersT': "召唤师峡谷：水晶和基地塔。ARAM：水晶，按住 Tab 后还有回血道具。需要无边框或窗口模式。",
-    'set.gOverlay': "游戏内",
+    'set.gOverlay': "游戏内覆盖层", 'set.gImport': "导入游戏",
     'set.bench': "游戏内基准",
     'set.benchT': "小地图上方：你的补刀、每分钟金币和 KDA，旁边是目标（你的英雄和位置已存对局的前四分之一）。",
     'set.augCards': "卡片上的强化符文等级",

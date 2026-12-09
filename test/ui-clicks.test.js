@@ -329,24 +329,27 @@ test('settings: one page per category – a click on the left shows that one alo
   assert.ok(heads.length >= 5);
   assert.equal(jumps.length, heads.length);
   const shown = () => app.$$('.set-sec').filter((s) => !s.hidden).map((s) => s.id);
-  assert.ok(app.$('#setSec3 [data-setting="streamer"]'));
+  assert.ok(app.$('#setSec4 [data-setting="streamer"]'));
   assert.ok(app.$('#setSec2 [data-setting="augCards"]'));
-  assert.match(jumps[3].textContent, /Privacy & Security/);
+  // overlays and the in-game imports: two pages
+  assert.ok(app.$('#setSec3 [data-setting="runesAuto"]') && !app.$('#setSec2 [data-setting="runesAuto"]'));
+  assert.match(jumps[3].textContent, /In-game import/);
+  assert.match(jumps[4].textContent, /Privacy & Security/);
   assert.ok(jumps[0].classList.contains('on'));
   assert.deepEqual(shown(), ['setSec0']);
-  await app.click(jumps[3]);
-  assert.deepEqual(shown(), ['setSec3']);
-  assert.deepEqual(jumps.filter((b) => b.classList.contains('on')), [jumps[3]]);
+  await app.click(jumps[4]);
+  assert.deepEqual(shown(), ['setSec4']);
+  assert.deepEqual(jumps.filter((b) => b.classList.contains('on')), [jumps[4]]);
   // the legal note is on "About" only
   assert.ok(app.$(`#setSec${heads.length - 1} .legal`));
   // closed and opened again: the same page
   await app.click('#settingsClose');
   await app.click('#navSettings');
-  assert.deepEqual(shown(), ['setSec3']);
+  assert.deepEqual(shown(), ['setSec4']);
   // a language change: chapters and headings both
   await app.push({ ...app.S.state, settings: { ...app.S.state.settings, lang: 'de' } });
-  assert.match(app.$$('.set-nav [data-setjump]')[3].textContent, /Privatsphäre & Sicherheit/);
-  assert.match(app.$$('.set-g')[3].textContent, /Privatsphäre & Sicherheit/);
+  assert.match(app.$$('.set-nav [data-setjump]')[4].textContent, /Privatsphäre & Sicherheit/);
+  assert.match(app.$$('.set-g')[4].textContent, /Privatsphäre & Sicherheit/);
 }));
 
 test('settings: switches send their setting', () => withApp({}, async (app) => {
@@ -359,7 +362,7 @@ test('settings: switches send their setting', () => withApp({}, async (app) => {
   }
 }));
 
-test('settings: "In game" holds the auto-imports and opens the game settings and item sets', () => withApp({}, async (app) => {
+test('settings: "In-game import" holds the auto-imports and opens the game settings and item sets', () => withApp({}, async (app) => {
   await app.click('#navSettings');
   for (const k of ['runesAuto', 'spellsAuto', 'statsAuto']) assert.ok(app.$(`[data-setting="${k}"]`), k);
   await app.click('[data-ingame="isBox"]');

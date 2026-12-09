@@ -1564,7 +1564,7 @@
     'set.skillHintT': "Quand un point de compétence est libre, une flèche et un cadre doré marquent la compétence à monter (l'ordre 1–18 des parties officielles). League doit être en mode sans bordure ou fenêtré.",
     'set.objTimers': "Minuteurs sur la mini-carte",
     'set.objTimersT': "Faille : inhibiteurs et tourelles du Nexus. ARAM : inhibiteurs, et reliques de soin en maintenant Tab. Mode fenêtré ou sans bordure requis.",
-    'set.gOverlay': "En jeu",
+    'set.gOverlay': "Overlay en jeu", 'set.gImport': "Import en jeu",
     'set.bench': "Repères en jeu",
     'set.benchT': "Au-dessus de la minicarte : tes CS, ton or par minute et ton KDA à côté d'un objectif (le meilleur quart des parties enregistrées sur ton champion et ton rôle).",
     'set.augCards': "Tiers des augments sur les cartes",

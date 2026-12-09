@@ -1563,7 +1563,7 @@
     'set.skillHintT': "Com um ponto de habilidade livre, uma seta e uma moldura dourada marcam a habilidade a evoluir (a ordem 1–18 das partidas oficiais). O League precisa estar em modo sem bordas ou janela.",
     'set.objTimers': "Temporizadores no minimapa",
     'set.objTimersT': "Summoner's Rift: inibidores e torres do Nexus. ARAM: inibidores, e relíquias de cura ao segurar Tab. Requer modo janela ou sem bordas.",
-    'set.gOverlay': "No jogo",
+    'set.gOverlay': "Overlay na partida", 'set.gImport': "Importar para o jogo",
     'set.bench': "Referências na partida",
     'set.benchT': "Acima do minimapa: seu CS, ouro por minuto e KDA ao lado de uma meta (o quarto superior das partidas salvas com seu campeão e função).",
     'set.augCards': "Tiers de aprimoramentos nas cartas",
