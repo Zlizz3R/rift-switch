@@ -25,6 +25,8 @@ pub fn defaults() -> Obj {
         ("benchKda", true),
         ("benchLvl", false),
         ("benchKp", false),
+        ("benchAlerts", true),
+        ("benchTrinket", true),
     ] {
         d.insert(k.into(), json!(on));
     }

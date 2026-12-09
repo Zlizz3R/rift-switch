@@ -59,6 +59,8 @@ fn bench_opts() -> Value {
             "benchKda",
             "benchKp",
             "benchLvl",
+            "benchAlerts",
+            "benchTrinket",
             "objTimers",
         ] {
             o.insert(k.into(), json!(c.st.set_bool(k)));
@@ -451,6 +453,10 @@ async fn run() {
                                 b["vs"].clone()
                             };
                             b["opts"] = bench_opts();
+                            let now = all["gameData"]["gameTime"].as_f64().unwrap_or(0.0);
+                            let de = with(|c| c.st.lang()) == "de";
+                            b["alert"] = bench::alert(&all, now, de);
+                            b["trinket"] = json!(bench::no_trinket(&all));
                             b
                         });
                         (Some(all["gameData"].clone()), Some(all["events"].clone()))
@@ -586,7 +592,7 @@ async fn run() {
                 let want_grab = matches!(over, Some(true)) || (grab && over.is_some());
                 if want_grab != grab {
                     grab = want_grab;
-                    let _ = w.set_ignore_cursor_events(!grab);
+                    overlay::click_through(w, !grab);
                     let _ = app().emit_to(LABEL, "timers-hover", json!(grab));
                 }
                 // back on top now and then: the game can come over it
