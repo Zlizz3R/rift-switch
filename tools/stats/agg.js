@@ -28,6 +28,31 @@ function itemKinds(itemJson) {
   return out;
 }
 
+// Data Dragon's item.json -> id -> the build style a finished item stands for, from its tags:
+// 'ap' ability power · 'tank' health or resistances without damage · 'bruiser' damage with health ·
+// 'leth' damage with armour penetration (lethality) · 'ad' other damage (crit, attack speed, on-hit)
+function itemStyles(itemJson) {
+  const out = {};
+  for (const [id, x] of Object.entries((itemJson && itemJson.data) || {})) {
+    const t = new Set(x.tags || []);
+    const tough = t.has('Health') || t.has('Armor') || t.has('SpellBlock');
+    if (t.has('SpellDamage')) out[id] = 'ap';
+    else if (t.has('Damage') || t.has('CriticalStrike') || t.has('AttackSpeed')) {
+      out[id] = tough ? 'bruiser' : t.has('ArmorPenetration') ? 'leth' : 'ad';
+    } else if (tough) out[id] = 'tank';
+  }
+  return out;
+}
+
+// the style of one build: the one most of its finished items stand for, at least two of them and more
+// than any other – else '' (too few items, or mixed)
+function styleOf(ids, styles) {
+  const votes = {};
+  for (const id of ids) { const st = styles[id]; if (st) votes[st] = (votes[st] || 0) + 1; }
+  const [a, b] = Object.entries(votes).sort((x, y) => y[1] - x[1]);
+  return a && a[1] >= 2 && (!b || a[1] > b[1]) ? a[0] : '';
+}
+
 const patchOf = v => String(v || '').split('.').slice(0, 2).join('.');
 const bump = (m, k, win) => { const e = m[k] || (m[k] = [0, 0]); e[0]++; if (win) e[1]++; };
 
@@ -91,8 +116,9 @@ function skillSeq(lv, n) {
 
 // a fresh cell's fields
 const EMPTY = { n: 0, w: 0, pages: {}, ks: {}, boots: {}, items: {}, start: {}, order: [], skills: {}, spells: {} };
-// one game into the tallies: tallies[patch]["champ|pos"] = cell
-function addGame(tallies, match, timeline, kinds) {
+// one game into the tallies: tallies[patch]["champ|pos"] = cell – and, with the items' styles, once
+// more in the cell of its build style: "champ|pos|style"
+function addGame(tallies, match, timeline, kinds, styles = {}) {
   const info = match.info || {};
   if ((info.gameDuration || 0) < 300) return false; // a remake
   const aram = info.queueId === ARAM_QUEUE;
@@ -101,7 +127,18 @@ function addGame(tallies, match, timeline, kinds) {
   for (const p of info.participants || []) {
     const pos = aram ? 'aram' : POS[p.teamPosition];
     if (!pos || !p.championId) continue;
-    const c = byPatch[`${p.championId}|${pos}`] || (byPatch[`${p.championId}|${pos}`] = {});
+    const end = new Set([p.item0, p.item1, p.item2, p.item3, p.item4, p.item5].filter(Boolean));
+    const style = styleOf([...end].filter(id => kinds[id] === 'l'), styles);
+    const keys = [`${p.championId}|${pos}`];
+    if (style) keys.push(`${p.championId}|${pos}|${style}`);
+    for (const key of keys) addPlayer(byPatch[key] || (byPatch[key] = {}), p, end, timeline, kinds);
+  }
+  return true;
+}
+
+// one player's game into one cell
+function addPlayer(c, p, end, timeline, kinds) {
+  {
     // a cell from an older state lacks the newer fields (spells came later): fill them in
     for (const [k, v] of Object.entries(EMPTY)) if (c[k] == null) c[k] = Array.isArray(v) ? [] : typeof v === 'object' ? {} : v;
     const win = !!p.win;
@@ -114,7 +151,6 @@ function addGame(tallies, match, timeline, kinds) {
       if (rp.length === 9 && rp.every(x => x > 0)) bump(c.pages, `${prim.style}|${sub.style}|${rp.join(',')}`, win);
     }
     // the inventory at the end: finished items, each once
-    const end = new Set([p.item0, p.item1, p.item2, p.item3, p.item4, p.item5].filter(Boolean));
     for (const id of end) if (kinds[id] === 'l') bump(c.items, id, win);
     // the purchase order: the start, the first boots (also when sold later), the finished items
     const buys = purchases(timeline, p.participantId);
@@ -133,7 +169,6 @@ function addGame(tallies, match, timeline, kinds) {
     // the two summoner spells, the smaller id first (Flash on D or F is the same pair)
     if (p.summoner1Id > 0 && p.summoner2Id > 0) bump(c.spells, [p.summoner1Id, p.summoner2Id].sort((a, b) => a - b).join(','), win);
   }
-  return true;
 }
 
 const cmpPatch = (a, b) => { const [x1, y1] = a.split('.').map(Number), [x2, y2] = b.split('.').map(Number); return x1 - x2 || y1 - y2; };
@@ -162,10 +197,7 @@ function finish(tallies, { keep = 2, at = Date.now() } = {}) {
   const ids = k => k.split(',').map(Number);
   const champs = {};
   let n = 0;
-  for (const [key, s] of Object.entries(sum)) {
-    const [champ, pos] = key.split('|');
-    // n: ranked games (ARAM ones are counted in their cells only)
-    if (pos !== 'aram') n += s.n;
+  const cellOf = (s, pos) => {
     // five items after the boots; six where the boots usually go (marksmen, champions without boots)
     const withBoots = Object.values(s.boots).reduce((a, v) => a + v[0], 0);
     const slots = pos === 'bot' || withBoots < s.n / 2 ? SLOTS : SLOTS - 1;
@@ -177,8 +209,8 @@ function finish(tallies, { keep = 2, at = Date.now() } = {}) {
       if (games < Math.max(2, s.n * 0.05)) break;
       order.push(list(m, CHOICES, k => [+k]));
     }
-    (champs[champ] || (champs[champ] = {}))[pos] = {
-      n: s.n, w: s.w, patches: pat[key],
+    return {
+      n: s.n, w: s.w,
       ks: list(s.ks, TOP.ks, k => k.split('|').map(Number)),
       pages: list(s.pages, TOP.pages, k => { const [ps, sub, rp] = k.split('|'); return [+ps, ids(rp), +sub]; }),
       boots: list(s.boots, TOP.boots, k => [+k]),
@@ -189,9 +221,31 @@ function finish(tallies, { keep = 2, at = Date.now() } = {}) {
       seq: skillSeq(s.lv, s.n),
       spells: list(s.spells, TOP.spells, k => [ids(k)]),
     };
+  };
+  for (const [key, s] of Object.entries(sum)) {
+    const [champ, pos, style] = key.split('|');
+    if (style) continue;
+    // n: ranked games (ARAM ones are counted in their cells only)
+    if (pos !== 'aram') n += s.n;
+    (champs[champ] || (champs[champ] = {}))[pos] = { ...cellOf(s, pos), patches: pat[key] };
+  }
+  // the build styles a champion is played with on a position (AP, tank …): each its own cell, when
+  // enough games and a fair share of them – most played first; none when only one style is
+  for (const [key, s] of Object.entries(sum)) {
+    const [champ, pos, style] = key.split('|');
+    const base = style && champs[champ] && champs[champ][pos];
+    if (!base || s.n < STYLE_MIN || s.n < base.n * STYLE_SHARE) continue;
+    (base.styles || (base.styles = {}))[style] = cellOf(s, pos);
+  }
+  for (const pos of Object.values(champs).flatMap(Object.values)) {
+    if (pos.styles && Object.keys(pos.styles).length < 2) delete pos.styles;
   }
   return { v: 1, source: 'riot-api', at, patches, n: n / 10, champs };
 }
+
+// a build style shows with at least this many games and this share of the position's games
+const STYLE_MIN = 20;
+const STYLE_SHARE = 0.15;
 
 // tallies older than the newest `keep` patches are dropped from the state
 function prune(tallies, keep = 3) {
@@ -200,4 +254,4 @@ function prune(tallies, keep = 3) {
   return tallies;
 }
 
-module.exports = { itemKinds, patchOf, purchases, levelUps, skillOrder, skillSeq, addGame, finish, prune, POS, ARAM_QUEUE };
+module.exports = { itemKinds, itemStyles, styleOf, patchOf, purchases, levelUps, skillOrder, skillSeq, addGame, finish, prune, POS, ARAM_QUEUE };

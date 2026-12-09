@@ -131,3 +131,35 @@ test('a cell from an older state (without spells) takes a new game', () => {
   assert.equal(t['16.1']['1|mid'].n, 4);
   assert.deepEqual(Object.keys(t['16.1']['1|mid'].spells), ['4,12']);
 });
+
+test('stats job: build styles – each game also in its style cell; a style shows with enough games and a fair share', () => {
+  const tagged = { data: {
+    3071: { tags: ['Damage', 'Health'] }, 3053: { tags: ['Health', 'Damage'] },
+    3089: { tags: ['SpellDamage'] }, 3157: { tags: ['SpellDamage', 'Armor'] },
+    3075: { tags: ['Armor', 'Health'] }, 3142: { tags: ['Damage', 'ArmorPenetration'] },
+  } };
+  const st = A.itemStyles(tagged);
+  assert.deepEqual([st[3071], st[3089], st[3157], st[3075], st[3142]], ['bruiser', 'ap', 'ap', 'tank', 'leth']);
+  assert.equal(A.styleOf([3071, 3053, 3089], st), 'bruiser');
+  // a tie or a single item: no style
+  assert.equal(A.styleOf([3071, 3089], st), '');
+  assert.equal(A.styleOf([3089], st), '');
+  const kinds = { ...A.itemKinds(items), 3089: 'l', 3157: 'l' };
+  const t = {};
+  // 30 bruiser games, 25 AP games, 2 tank-ish ones with too few items
+  for (let i = 0; i < 30; i++) { const [m, tl] = game(true); A.addGame(t, m, tl, kinds, st); }
+  for (let i = 0; i < 25; i++) {
+    const [m, tl] = game(false);
+    Object.assign(m.info.participants[0], { item0: 3089, item2: 3157 });
+    A.addGame(t, m, tl, kinds, st);
+  }
+  const cell = A.finish(t).champs[122].top;
+  assert.equal(cell.n, 55);
+  assert.deepEqual(Object.keys(cell.styles).sort(), ['ap', 'bruiser']);
+  assert.equal(cell.styles.bruiser.n, 30);
+  assert.equal(cell.styles.ap.n, 25);
+  assert.equal(cell.styles.ap.w, 0);
+  assert.deepEqual(cell.styles.ap.items.map(x => x[0]).sort(), [3089, 3157]);
+  // the other champions: one style only – no styles
+  assert.equal(A.finish(t).champs[202].jungle.styles, undefined);
+});

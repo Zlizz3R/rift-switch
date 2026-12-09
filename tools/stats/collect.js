@@ -17,7 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-const { itemKinds, addGame, finish, prune } = require('./agg');
+const { itemKinds, itemStyles, addGame, finish, prune } = require('./agg');
 
 const KEY = process.env.RIOT_API_KEY;
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
@@ -89,7 +89,9 @@ async function main() {
   // match ids are remembered two weeks (a game is counted once)
   for (const [id, t] of Object.entries(state.seen)) if (now - t > 14 * 86400000) delete state.seen[id];
   const ver = (await (await fetch('https://ddragon.leagueoflegends.com/api/versions.json')).json())[0];
-  const kinds = itemKinds(await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${ver}/data/en_US/item.json`)).json());
+  const itemJson = await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${ver}/data/en_US/item.json`)).json();
+  const kinds = itemKinds(itemJson);
+  const styles = itemStyles(itemJson);
   const since = Math.floor((now - DAYS * 86400000) / 1000);
   let added = 0;
   let aramAdded = 0;
@@ -102,7 +104,7 @@ async function main() {
     if (!m || !m.info || m.info.queueId !== queue) { state.seen[id] = now; return null; }
     const tl = await riot(region, `/lol/match/v5/matches/${id}/timeline`);
     state.seen[id] = now;
-    return tl && addGame(state.tallies, m, tl, kinds) ? m : null;
+    return tl && addGame(state.tallies, m, tl, kinds, styles) ? m : null;
   };
   const pfs = PLATFORMS.filter(pf => REGION[pf] || console.warn('unknown platform', pf));
   // every platform gets its share of the time; games are read right after each player's list
