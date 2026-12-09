@@ -53,7 +53,14 @@ fn timers_on() -> bool {
 fn bench_opts() -> Value {
     with(|c| {
         let mut o = serde_json::Map::new();
-        for k in ["benchCs", "benchGold", "benchKda", "benchLvl", "objTimers"] {
+        for k in [
+            "benchCs",
+            "benchGold",
+            "benchKda",
+            "benchKp",
+            "benchLvl",
+            "objTimers",
+        ] {
             o.insert(k.into(), json!(c.st.set_bool(k)));
         }
         Value::Object(o)

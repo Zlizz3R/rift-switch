@@ -50,7 +50,7 @@ window.__TAURI__.event.listen('timers', e => {
 // The benchmark strip: CS and gold a minute, KDA and level, each next to the lane opponent's (or,
 // without one, a target: the top quarter of the stored games on the champion and position). The gear
 // switches them (and the minimap timers) on and off – settings benchCs … benchLvl, objTimers.
-const SWITCHES = [['benchCs', 'CS'], ['benchGold', 'Gold'], ['benchKda', 'KDA'], ['benchLvl', 'LVL'], null, ['objTimers', 'Timer']];
+const SWITCHES = [['benchCs', 'CS'], ['benchGold', 'Gold'], ['benchKda', 'KDA'], ['benchKp', 'KP'], ['benchLvl', 'LVL'], null, ['objTimers', 'Timer']];
 let opts = {};
 
 T.event.listen('timers-hover', e => {
@@ -94,7 +94,7 @@ function paintBench(b, flip) {
   });
   if (flip) bench.appendChild(gear);
   const t = b.t || {};
-  for (const [label, k, digits, key] of [['CS', 'cs', 1, 'benchCs'], ['Gold', 'gold', 0, 'benchGold'], ['KDA', 'kda', 1, 'benchKda'], ['LVL', 'lvl', 0, 'benchLvl']]) {
+  for (const [label, k, digits, key] of [['CS', 'cs', 1, 'benchCs'], ['Gold', 'gold', 0, 'benchGold'], ['KDA', 'kda', 1, 'benchKda'], ['KP', 'kp', 0, 'benchKp'], ['LVL', 'lvl', 0, 'benchLvl']]) {
     const v = b[k];
     if (typeof v !== 'number' || opts[key] === false) continue;
     const box = document.createElement('span');

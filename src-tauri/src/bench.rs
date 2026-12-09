@@ -177,15 +177,29 @@ pub fn opponent<'a>(all: &'a Value, me: &Value) -> Option<&'a Value> {
         .find(|p| p["team"] != me["team"] && p["position"].as_str() == Some(pos))
 }
 
-/// A player's numbers: CS and gold a minute, KDA, level.
-fn numbers(p: &Value, gold: f64, minutes: f64) -> Value {
+/// A player's numbers: CS and gold a minute, KDA, level, kill participation (% of the team's kills
+/// with a kill or assist; 0 while the team has none).
+fn numbers(all: &Value, p: &Value, gold: f64, minutes: f64) -> Value {
     let s = &p["scores"];
     let n = |k: &str| s[k].as_f64().unwrap_or(0.0);
+    let team_kills: f64 = all["allPlayers"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|o| o["team"] == p["team"])
+        .map(|o| o["scores"]["kills"].as_f64().unwrap_or(0.0))
+        .sum();
+    let kp = if team_kills > 0.0 {
+        ((n("kills") + n("assists")) / team_kills * 100.0).min(100.0)
+    } else {
+        0.0
+    };
     json!({
         "cs": n("creepScore") / minutes,
         "gold": gold / minutes,
         "kda": (n("kills") + n("assists")) / n("deaths").max(1.0),
         "lvl": p["level"].as_f64().unwrap_or(0.0),
+        "kp": kp,
     })
 }
 
@@ -205,8 +219,8 @@ pub fn live(all: &Value, prices: &HashMap<i64, i64>) -> Option<Value> {
     } else {
         all["activePlayer"]["currentGold"].as_f64().unwrap_or(0.0)
     };
-    let mut out = numbers(p, pocket + worth(p, prices), minutes);
-    out["vs"] = foe.map_or(Value::Null, |f| numbers(f, worth(f, prices), minutes));
+    let mut out = numbers(all, p, pocket + worth(p, prices), minutes);
+    out["vs"] = foe.map_or(Value::Null, |f| numbers(all, f, worth(f, prices), minutes));
     Some(out)
 }
 
@@ -303,6 +317,9 @@ mod tests {
         assert_eq!(l["vs"]["gold"], json!(30.0));
         assert_eq!(l["vs"]["kda"], json!(1.0));
         assert_eq!(l["vs"]["lvl"], json!(8.0));
+        // kill participation: 1 of the team's 1 kill (Mate has none) – 100 %; red: 2 of 1 + 0 → capped
+        assert_eq!(l["kp"], json!(100.0));
+        assert_eq!(l["vs"]["kp"], json!(100.0));
     }
 
     /// Real data, read only: RS_REAL_DATA=<data folder> cargo test bench_real -- --ignored --nocapture
