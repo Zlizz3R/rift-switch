@@ -32,8 +32,9 @@ const DRAGON_BACK: f64 = 300.0;
 const ELDER_BACK: f64 = 360.0;
 const BARON_AT: f64 = 1200.0;
 const BARON_BACK: f64 = 360.0;
-/// The game shows its own timer in the last minute before a spawn: Rift Switch's stops there.
-const GAME_SHOWS: f64 = 60.0;
+/// The game shows its own timer from three minutes before a spawn on ("2m+", seen 2026-12-09):
+/// Rift Switch's stops there.
+const GAME_SHOWS: f64 = 180.0;
 /// The top river pit (voidgrubs, herald, baron) and the dragon pit on the minimap (0..1, y from the top).
 const PIT: (f64, f64) = (4950.0 / WORLD, 1.0 - 10400.0 / WORLD);
 const DRAGON_PIT: (f64, f64) = (9866.0 / WORLD, 1.0 - 4414.0 / WORLD);
@@ -708,17 +709,18 @@ mod tests {
             (at(&l, "grubs"), at(&l, "dragon")),
             (Some(480.0), Some(300.0))
         );
-        // the last minute before the dragon: the game's own timer, none here
+        // the last three minutes before the dragon: the game's own timer, none here
         assert_eq!(
             at(&objectives(&[], 250.0, "CLASSIC", &none), "dragon"),
             None
         );
-        // 9:50: the herald in the top pit; a dragon taken at 6:00 is back at 11:00
+        // 7:50 … 9:00: the herald in the top pit from 9:00; a dragon taken at 6:00 is back at 11:00
         let ev = json!([{ "EventName": "DragonKill", "EventTime": 360.0, "DragonType": "Fire", "KillerName": "A" }]);
-        let l = objectives(ev.as_array().unwrap(), 590.0, "PRACTICETOOL", &none);
+        let l = objectives(ev.as_array().unwrap(), 470.0, "PRACTICETOOL", &none);
+        assert_eq!((at(&l, "grubs"), at(&l, "dragon")), (None, Some(660.0)));
         assert_eq!(
-            (at(&l, "herald"), at(&l, "dragon")),
-            (Some(900.0), Some(660.0))
+            at(&objectives(&[], 600.0, "CLASSIC", &none), "herald"),
+            Some(900.0)
         );
         // the herald taken: the baron at 20:00; a baron taken at 25:00 is back at 31:00
         let ev = json!([{ "EventName": "HeraldKill", "EventTime": 960.0 }, { "EventName": "BaronKill", "EventTime": 1500.0 }]);
