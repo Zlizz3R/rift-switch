@@ -3,6 +3,21 @@
 (function (root) {
   const CHANGELOG = [
     {
+      v: '1.4.4',
+      en: [
+        "Builds: tabs for the build styles above the runes (AP, AD, Lethality, Bruiser, Tank, Hybrid), most played first with their win rate – runes, items, skills and the item set follow the one you pick.",
+        "A popup when a new version is ready (never in champ select or a game).",
+        "Settings open smoothly again.",
+        "Benchmarks' gear menu: \"Kill participation in %\", \"Minimap timers\".",
+      ],
+      de: [
+        "Builds: Tabs für die Build-Stile über den Runen (AP, AD, Lethality, Bruiser, Tank, Hybrid), meistgespielt zuerst mit ihrer Winrate – Runen, Items, Skills und das Item-Set folgen dem gewählten.",
+        "Ein Popup, wenn eine neue Version bereit ist (nie in der Champ-Auswahl oder im Spiel).",
+        "Die Einstellungen laufen wieder flüssig.",
+        "Zahnrad-Menü der Benchmarks: „Kill-Beteiligung in %“, „Minimap-Timer“.",
+      ],
+    },
+    {
       v: '1.4.3',
       en: [
         "Trinket reminder counts the charges: a frame on each new charge, and every minute while it is full – never when you use it.",
