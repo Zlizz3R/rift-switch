@@ -67,13 +67,19 @@ const hides = k => streaming() && !!({ ...STREAM_DEFAULTS, ...((S.settings && S.
 // shown instead of the Riot name: the note (if visible), else "Account 3"
 // Settings › In-game import: every account takes its game settings from one main account (gamecfg.rs
 // "autoAll" = "acc:<puuid>"); the switch and the account beside it
-let gsMainBusy = false;
-async function renderGsMain() {
+// render() runs often (every live update): the game settings are asked only while the switch is on
+// screen and at most every 30 s (asking goes through League's client), the list rebuilt only when the
+// accounts change
+let gsMainBusy = false, gsMainAt = 0, gsMainList = '';
+async function renderGsMain(force) {
   const on = $('gsMainOn'), sel = $('gsMainAcc');
-  if (!on || !sel || gsMainBusy) return;
+  if (!on || !sel || gsMainBusy || !$('settingsDrawer').classList.contains('open')) return;
   const accs = (S.accounts || []).filter(a => a.puuid);
+  const list = accs.map(a => `<option value="${esc(a.puuid)}">${esc(dispName(a))}</option>`).join('');
   const cur = sel.value;
-  sel.innerHTML = accs.map(a => `<option value="${esc(a.puuid)}">${esc(dispName(a))}</option>`).join('');
+  if (list !== gsMainList) { gsMainList = list; sel.innerHTML = list; sel.value = cur; }
+  if (!force && Date.now() - gsMainAt < 30000) return;
+  gsMainAt = Date.now();
   gsMainBusy = true;
   try {
     const r = await api.gs('get');
@@ -84,7 +90,7 @@ async function renderGsMain() {
 }
 function gsMainSave() {
   const on = $('gsMainOn'), sel = $('gsMainAcc');
-  api.gs('auto', 'all', on.checked && sel.value ? 'acc:' + sel.value : '').then(() => renderGsMain());
+  api.gs('auto', 'all', on.checked && sel.value ? 'acc:' + sel.value : '').then(() => renderGsMain(true));
 }
 document.addEventListener('change', e => { if (e.target.id === 'gsMainOn' || e.target.id === 'gsMainAcc') gsMainSave(); });
 
@@ -621,7 +627,7 @@ $('streamPill').onclick = () => { S.settings = { ...S.settings, streamer: false 
 function openSettings(open) {
   $('settingsDrawer').classList.toggle('open', open);
   $('navSettings').classList.toggle('active', open);
-  if (open) { openDrawer(false); checkToasts(); }
+  if (open) { openDrawer(false); checkToasts(); renderGsMain(true); }
   syncPush();
 }
 // an open side panel pushes the overview to the right instead of covering it
