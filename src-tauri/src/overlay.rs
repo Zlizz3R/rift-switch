@@ -574,7 +574,8 @@ async fn read_game(prices: &HashMap<i64, i64>) -> Option<Value> {
 }
 
 /// The lane pairs of the own team against the other: by position (draft and ranked), else in the
-/// game's order. {total, rows: [{diff}]} – diff > 0: the own side has more.
+/// game's order. {total, rows: [{diff}], right} – diff > 0: the own side has more; right: the own team
+/// is the scoreboard's right column (red side – the scoreboard keeps blue left).
 pub fn lane_gold(players: &Value, me: &str, prices: &HashMap<i64, i64>) -> Option<Value> {
     let list = players.as_array()?;
     let mine = list.iter().find(|p| riot::player_id(p) == Some(me))?["team"].as_str()?;
@@ -616,7 +617,7 @@ pub fn lane_gold(players: &Value, me: &str, prices: &HashMap<i64, i64>) -> Optio
         .zip(&b)
         .map(|(x, y)| json!({ "diff": gold(x) - gold(y) }))
         .collect();
-    Some(json!({ "total": total, "rows": rows }))
+    Some(json!({ "total": total, "rows": rows, "right": mine == "CHAOS" }))
 }
 
 #[cfg(test)]
@@ -671,6 +672,9 @@ mod tests {
         // top first: Garen 450 against Darius 3300; mid: Ahri 3400 against Zed 450
         assert_eq!(v["rows"], json!([{ "diff": -2850 }, { "diff": 2950 }]));
         assert_eq!(v["total"], 100);
+        // blue side: the own team is the left column; Zed (red) sees it on the right
+        assert_eq!(v["right"], false);
+        assert_eq!(lane_gold(&list, "Zed#1", &prices).unwrap()["right"], true);
         // not in the game: nothing
         assert!(lane_gold(&list, "Other#1", &prices).is_none());
     }
