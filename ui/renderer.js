@@ -716,6 +716,17 @@ function renderUpdate() {
   $('updBtn').hidden = !['ready', 'current', 'error', 'idle'].includes(u.status);
   $('updBtn').textContent = u.status === 'ready' ? t('upd.install') : t('upd.check');
   $('updBtn').classList.toggle('gold', u.status === 'ready');
+  updPopup(u);
+}
+// a new version downloaded: a popup asks once per version and start – never in champ select or a
+// game (it would restart the app), then at the next render after it
+let updAsked = '';
+function updPopup(u) {
+  if (u.status !== 'ready' || !u.version || updAsked === u.version) return;
+  if (LIVE_GAME_PHASES.includes((S.live || {}).phase) || !$('confirm').hidden) return;
+  updAsked = u.version;
+  confirmBox(t('upd.popTitle', { v: u.version }), t('upd.popText'), t('upd.install'))
+    .then(yes => { if (yes) api.update('install'); });
 }
 $('updBtn').onclick = () => api.update(S.update && S.update.status === 'ready' ? 'install' : 'check');
 
