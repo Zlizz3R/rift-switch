@@ -77,7 +77,7 @@ test('tags: strengths on top, every tag by group, a click shows the numbers; per
   } finally { app.close(); }
 });
 
-test('tags: "All roles" – the role tags carry their role and its share of the games', async () => {
+test('tags: "All roles" – the role tags say "When playing <role>" before their numbers', async () => {
   const app = await boot({ replies });
   try {
     await app.click('#navDash');
@@ -88,9 +88,9 @@ test('tags: "All roles" – the role tags carry their role and its share of the 
     assert.match(app.$('#tagSub').textContent, /12 ranked games this season · Mid 100 %/);
     const farm = app.$$('.tag-group .tchip').find(c => /Great farmer/.test(c.textContent));
     assert.ok(farm.querySelector('img.tc-role'));
-    assert.match(farm.title, /Mid: 100 % of the games/);
+    assert.match(farm.title, /^When playing Mid\n/);
     await app.click(farm);
-    assert.match(app.$('.tdetail').textContent, /Mid: 100 % of the games/);
+    assert.match(app.$('.tdetail').textContent, /When playing Mid·Ø 10\.0 CS\/min in 12 games/);
     // tags without a role: no icon
     const otp = app.$$('.tag-group .tchip').find(c => /Ahri OTP/.test(c.textContent));
     assert.ok(!otp.querySelector('img.tc-role'));

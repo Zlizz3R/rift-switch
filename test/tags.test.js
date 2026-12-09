@@ -221,11 +221,13 @@ test('pool: flexible = no champion over 40 %; small = three champions over 90 % 
   assert.ok(!T.isWeakness({ state: 'met', color: 'bad', group: 'form' }));
 });
 
-test('roles: generalist = no role over 66 %; one role only = one role over 90 % of the games', () => {
+test('roles: generalist = three roles in 15 % or more and none over 66 %; one role only = one role over 90 % of the games', () => {
   // "me" at index 2 (mid) or 0 (top)
   const on = list => run(list.map((at, i) => game({ ago: i + 1, at })));
-  const spread = on([...Array(9).fill(2), ...Array(6).fill(0), 1, 1, 3, 3, 4]);   // mid 45 %
+  const spread = on([...Array(9).fill(2), ...Array(5).fill(0), 1, 1, 1, 3, 4, 4]);   // mid 45 %, top 25, jungle 15
   assert.equal(get(spread, 'generalist')[0].state, 'met');
+  // two roles only: no generalist
+  assert.equal(get(on([...Array(11).fill(2), ...Array(9).fill(0)]), 'generalist')[0].state, 'not');
   assert.equal(get(spread, 'oneRole')[0].state, 'not');
   const one = get(on([...Array(19).fill(2), 0]), 'oneRole')[0];                  // mid 95 %
   assert.equal(one.state, 'met');

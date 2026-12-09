@@ -302,7 +302,9 @@
         const list = sorted.map(([ro, n]) => [ro, Math.round((100 * n) / mr.total)]);
         const share = sorted[0][1] / mr.total;
         // maxShare: no role above it (generalist); minShare: one role above it (one role only)
-        const ok = r.minShare != null ? share > r.minShare : share <= r.maxShare;
+        // roles: that many roles each in roleShare of the games or more (generalist: three, not two)
+        const many = sorted.filter(([, n]) => n / mr.total >= (r.roleShare || 0)).length;
+        const ok = r.minShare != null ? share > r.minShare : share <= r.maxShare && many >= (r.roles || 0);
         return [out(ok ? 'met' : 'not', { value: share, th: r.minShare != null ? r.minShare : r.maxShare, n: mr.total,
           vars: { list, role: sorted[0][0], pct: list[0][1], n: mr.total } })];
       }

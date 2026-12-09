@@ -223,7 +223,7 @@ function perfTraitsHtml(tr) {
   const order = x => (Tags.isStrength(x) ? 0 : Tags.isWeakness(x) ? 1 : 2);
   const sorted = [...picked].sort((a, b) => order(a) - order(b));
   const MAX = 7;
-  const chip = x => `<span class="tchip tc-${tagColor(x)}" title="${esc([tagText(x), tagRoleText(x)].filter(Boolean).join('\n'))}">${esc(tagName(x))}</span>`;
+  const chip = x => `<span class="tchip tc-${tagColor(x)}" title="${esc([tagRoleText(x), tagText(x)].filter(Boolean).join('\n'))}">${esc(tagName(x))}</span>`;
   const more = sorted.length > MAX ? `<button class="tchip tc-more" data-ovgo="tags">+${sorted.length - MAX}</button>` : '';
   const empty = `<span class="muted">${esc(t(tr.scope === 'aram' ? 'ov.noAramTraits' : tr.scope === 'arena' ? 'ov.noArenaTraits' : res ? 'tags.nothing' : 'tags.none'))}</span>`;
   const where = tr.scope === 'aram' ? 'ARAM' : tr.scope === 'arena' ? 'Arena'

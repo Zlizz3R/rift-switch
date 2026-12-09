@@ -37,7 +37,8 @@ function tagName(x) {
 }
 // "All roles": which role a tag is about, and that role's share of the games
 const tagRoleIcon = x => (x.role ? `<img class="tc-role" src="${posIcon(x.role)}" alt="">` : '');
-const tagRoleText = x => (x.role ? t('tags.inRole', { role: t('pos.' + x.role), pct: Math.round(x.roleShare * 100) }) : '');
+// only for the role it is about: "When playing Jungle" before the numbers – no second percentage
+const tagRoleText = x => (x.role ? t('tags.inRole', { role: t('pos.' + x.role) }) : '');
 // a value as the tag's text shows it
 function tagFmt(x, v) {
   const r = tagRule(x.id);
@@ -66,7 +67,7 @@ function tagBaseName(r) {
 // pre: 'all|' for the chips of "All possible tags" (their own open detail); title: the hover text
 function tagChip(x, i, pre = '', title = null) {
   const key = `${pre}${x.id}:${x.champ || ''}:${i}`;
-  if (x.state === 'met') return `<button class="tchip tc-${tagColor(x)}${tagv.open === key ? ' on' : ''}" data-tag="${esc(key)}" title="${esc(title || [tagText(x), tagRoleText(x)].filter(Boolean).join('\n'))}">${tagRoleIcon(x)}${esc(tagName(x))}</button>`;
+  if (x.state === 'met') return `<button class="tchip tc-${tagColor(x)}${tagv.open === key ? ' on' : ''}" data-tag="${esc(key)}" title="${esc(title || [tagRoleText(x), tagText(x)].filter(Boolean).join('\n'))}">${tagRoleIcon(x)}${esc(tagName(x))}</button>`;
   const why = x.state === 'few' ? (x.unread ? t('tags.unread') : t('tags.few', { n: x.n, need: x.need })) : t('tags.not');
   return `<button class="tchip tc-${x.state}${tagv.open === key ? ' on' : ''}" data-tag="${esc(key)}" title="${esc(title || why)}">${tagRoleIcon(x)}${esc(tagBaseName(tagRule(x.id)))}${x.state === 'few' && !x.unread ? ` <i>${x.n}/${x.need}</i>` : ''}</button>`;
 }
@@ -120,9 +121,9 @@ function tagAllHtml(list, role, openX, cat = 'sr') {
 // the numbers behind one tag
 function tagDetail(x) {
   const cells = [];
-  if (x.state === 'met') cells.push(`<b>${esc(tagText(x))}</b>`);
   if (x.role) cells.push(esc(tagRoleText(x)));
-  else cells.push(`<b>${esc(x.state === 'few' ? (x.unread ? t('tags.unread') : t('tags.few', { n: x.n, need: x.need })) : t('tags.not'))}</b>`);
+  if (x.state === 'met') cells.push(`<b>${esc(tagText(x))}</b>`);
+  if (!x.role) cells.push(`<b>${esc(x.state === 'few' ? (x.unread ? t('tags.unread') : t('tags.few', { n: x.n, need: x.need })) : t('tags.not'))}</b>`);
   if (x.value != null && x.th != null) cells.push(`${t('tags.value')}: ${esc(tagFmt(x, x.value))}`, `${t('tags.th')}: ${esc(tagFmt(x, x.th))}`);
   if (x.n != null && x.id !== 'mastery') cells.push(`${t('perf.games')}: ${num(x.n)}`);
   if (tagPeriod(x)) cells.push(esc(tagPeriod(x)));

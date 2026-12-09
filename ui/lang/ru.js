@@ -316,7 +316,7 @@
     'scout.less': "Показать меньше",
     'tags.mainRole': "Основная роль",
     'tags.allRoles': "Все роли",
-    'tags.inRole': "{role}: {pct} % игр",
+    'tags.inRole': "Играя на {role}",
     'tags.sub': "{n} рейтинговых игр в этом сезоне",
     'tags.roleMain': "{role} (основная роль)",
     'tags.roleMost': "{role} (чаще всего – основной роли нет)",

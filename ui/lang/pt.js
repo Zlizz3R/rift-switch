@@ -316,7 +316,7 @@
     'scout.less': "Mostrar menos",
     'tags.mainRole': "Função principal",
     'tags.allRoles': "Todas as funções",
-    'tags.inRole': "{role}: {pct} % das partidas",
+    'tags.inRole': "Jogando de {role}",
     'tags.sub': "{n} partidas ranqueadas nesta temporada",
     'tags.roleMain': "{role} (função principal)",
     'tags.roleMost': "{role} (mais jogada – sem função principal)",

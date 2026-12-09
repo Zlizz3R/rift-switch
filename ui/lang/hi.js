@@ -315,7 +315,7 @@
     'scout.less': "कम दिखाएँ",
     'tags.mainRole': "मुख्य रोल",
     'tags.allRoles': "सभी रोल",
-    'tags.inRole': "{role}: {pct} % मैच",
+    'tags.inRole': "{role} खेलते समय",
     'tags.sub': "इस सीज़न {n} रैंक्ड गेम",
     'tags.roleMain': "{role} (मुख्य रोल)",
     'tags.roleMost': "{role} (सबसे ज़्यादा खेला – कोई मुख्य रोल नहीं)",

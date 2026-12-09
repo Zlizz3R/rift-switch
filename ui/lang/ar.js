@@ -314,7 +314,7 @@
     'scout.less': "عرض أقل",
     'tags.mainRole': "الدور الرئيسي",
     'tags.allRoles': "كل الأدوار",
-    'tags.inRole': "{role}: {pct} % من المباريات",
+    'tags.inRole': "عند لعب {role}",
     'tags.sub': "{n} مباراة مصنفة هذا الموسم",
     'tags.roleMain': "{role} (الدور الرئيسي)",
     'tags.roleMost': "{role} (الأكثر لعبًا – بلا دور رئيسي)",

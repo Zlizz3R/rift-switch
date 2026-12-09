@@ -23,7 +23,7 @@
     { id: 'flexPool', group: 'pool', type: 'pool', champs: 5, maxShare: 0.4, min: 10, stage: 'A', color: 'info', period: 'season' },
     // the other way round: three champions take more than 90 % of the games
     { id: 'smallPool', group: 'pool', type: 'poolTop', champs: 3, share: 0.9, pct: true, min: 10, stage: 'A', color: 'bad', period: 'season' },
-    { id: 'generalist', group: 'pool', type: 'roleSpread', pct: true, maxShare: 0.66, min: 10, stage: 'A', color: 'info', period: 'season' },
+    { id: 'generalist', group: 'pool', type: 'roleSpread', pct: true, maxShare: 0.66, roles: 3, roleShare: 0.15, min: 10, stage: 'A', color: 'info', period: 'season' },
     // the other way round: more than 90 % of the games on one role
     { id: 'oneRole', group: 'pool', type: 'roleSpread', pct: true, minShare: 0.9, min: 10, stage: 'A', color: 'bad', period: 'season' },
     { id: 'mainTaken', group: 'pool', type: 'live', live: true, stage: 'A+L', color: 'warn' },
