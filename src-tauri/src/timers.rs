@@ -241,7 +241,7 @@ pub fn objectives(
     let baron_at = baron.map_or(BARON_AT, |t| t + BARON_BACK);
     let top = if now < GRUBS_AT {
         Some(("grubs", GRUBS_AT))
-    } else if now >= 540.0 && now < HERALD_AT && !herald_taken {
+    } else if (540.0..HERALD_AT).contains(&now) && !herald_taken {
         Some(("herald", HERALD_AT))
     } else if baron.is_some() || herald_taken || now >= 1080.0 {
         Some(("baron", baron_at))
