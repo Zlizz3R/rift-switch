@@ -20,6 +20,9 @@ static READY: AtomicBool = AtomicBool::new(false);
 const LABEL: &str = "timers";
 /// The benchmarks' own window: top right, under the game's FPS/ping line (bench.rs).
 const BENCH_LABEL: &str = "bench";
+/// The HUD's top right strip (score, K/D/A, CS, clock) in heights: width from the right edge, height.
+const HUD_TOP_W: f64 = 0.36;
+const HUD_TOP_H: f64 = 0.032;
 static BENCH_READY: AtomicBool = AtomicBool::new(false);
 /// Its place in interface units (measured 2026-12-09, 5120×1440: the ping line ends 60 px down at
 /// the right edge): width (the column at the right, room for the gear's menu left of it), height,
@@ -536,6 +539,8 @@ async fn run() {
     let mut bench_now: Option<Value> = None;
     let mut targets: Option<Value> = None;
     let mut prices: Option<std::collections::HashMap<i64, i64>> = None;
+    // the own CS read off the HUD's top right (the game's API counts it in tens), and when it was read
+    let (mut hud_cs, mut hud_cs_at): (Option<f64>, i64) = (None, 0);
     // the Howling Abyss' health relics (relics.rs): their first spawns, then what Tab shows
     let mut aram = false;
     let mut relics = relics::Relics::aram();
@@ -588,6 +593,22 @@ async fn run() {
                             b["opts"] = bench_opts();
                             b
                         });
+                        // the own CS exactly: off the HUD every 3 seconds, used when it fits the API's
+                        // (that one is the HUD's rounded down to tens)
+                        if bench_now.is_some() && now_ms() - hud_cs_at > 3000 {
+                            hud_cs_at = now_ms();
+                            if let Some(r) = overlay::game_rect() {
+                                hud_cs = read_hud_cs(r).await;
+                            }
+                        }
+                        if let (Some(b), Some(cs)) = (bench_now.as_mut(), hud_cs) {
+                            let minutes =
+                                all["gameData"]["gameTime"].as_f64().unwrap_or(0.0) / 60.0;
+                            let api = b["cs"].as_f64().unwrap_or(0.0) * minutes;
+                            if minutes > 0.0 && cs >= api - 0.5 && cs < api + 10.5 {
+                                b["cs"] = json!(cs / minutes);
+                            }
+                        }
                         (Some(all["gameData"].clone()), Some(all["events"].clone()))
                     }
                     None => (None, None),
@@ -817,6 +838,49 @@ async fn run() {
     RUNNING.store(false, SeqCst);
 }
 
+/// The own CS off the HUD's top right: "K/D/A  CS  mm:ss" – the number between the score and the clock.
+async fn read_hud_cs((left, top, w, h): (i32, i32, i32, i32)) -> Option<f64> {
+    let u = overlay::board_unit(w, h);
+    let (bw, bh) = (
+        (HUD_TOP_W * u).round() as i32,
+        (HUD_TOP_H * u).round() as i32,
+    );
+    let bx = left + w - bw;
+    let words = tauri::async_runtime::spawn_blocking(move || {
+        crate::screen::grab_rect(bx, top, bw, bh)
+            .and_then(|px| crate::screen::read_words(px, bw, bh))
+    })
+    .await
+    .ok()
+    .flatten()?;
+    let mut words: Vec<(f64, String)> = words.iter().map(|w| (w.x, w.text.clone())).collect();
+    words.sort_by(|a, b| a.0.total_cmp(&b.0));
+    hud_cs(&words)
+}
+
+/// The HUD's top right strip read: the own CS is the number just before the clock, after the K/D/A.
+pub fn hud_cs(words: &[(f64, String)]) -> Option<f64> {
+    let t: Vec<&str> = words
+        .iter()
+        .map(|w| w.1.trim())
+        .filter(|t| !t.is_empty())
+        .collect();
+    let clock = t.iter().position(|x| {
+        let mut p = x.split(':');
+        matches!((p.next(), p.next(), p.next()), (Some(m), Some(s), None) if !m.is_empty() && m.chars().all(|c| c.is_ascii_digit()) && s.len() == 2 && s.chars().all(|c| c.is_ascii_digit()))
+    })?;
+    // the icons between them are read as stray letters ("e" for the clock's): the K/D/A last before the
+    // clock, the CS the first plain number after it
+    let kda = t[..clock]
+        .iter()
+        .rposition(|x| x.matches('/').count() == 2)?;
+    t[kda + 1..clock]
+        .iter()
+        .find(|x| !x.is_empty() && x.chars().all(|c| c.is_ascii_digit()))?
+        .parse()
+        .ok()
+}
+
 /// The benchmarks' window: see-through, clicks go through (seen here instead), no focus.
 fn open_bench() -> Option<WebviewWindow> {
     overlay::overlay_window(
@@ -892,6 +956,52 @@ mod tests {
             (l[0]["x"].clone(), l[0]["team"].clone()),
             (json!(11598.0 / WORLD), json!(200))
         );
+    }
+
+    /// Live, read only: the own CS off the running game's HUD (cargo test hud_live -- --ignored).
+    #[test]
+    #[ignore]
+    fn hud_live() {
+        let r = overlay::game_rect().expect("no game");
+        let (left, top, w, h) = r;
+        let u = overlay::board_unit(w, h);
+        let (bw, bh) = (
+            (HUD_TOP_W * u).round() as i32,
+            (HUD_TOP_H * u).round() as i32,
+        );
+        let words = crate::screen::grab_rect(left + w - bw, top, bw, bh)
+            .and_then(|px| crate::screen::read_words(px, bw, bh))
+            .unwrap_or_default();
+        println!(
+            "{:?}",
+            words
+                .iter()
+                .map(|w| (w.x as i32, w.text.clone()))
+                .collect::<Vec<_>>()
+        );
+        let cs = tauri::async_runtime::block_on(read_hud_cs(r));
+        println!("hud cs: {cs:?}");
+    }
+
+    #[test]
+    fn the_own_cs_is_read_off_the_hud() {
+        let w = |t: &[&str]| {
+            t.iter()
+                .enumerate()
+                .map(|(i, s)| (i as f64, s.to_string()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            hud_cs(&w(&["1", "vs", "2", "1/0/0", "7", "02:17"])),
+            Some(7.0)
+        );
+        assert_eq!(
+            hud_cs(&w(&["0", "vs", "0", "12/3/9", "214", "31:05"])),
+            Some(214.0)
+        );
+        // the clock or the score missing: nothing
+        assert_eq!(hud_cs(&w(&["1/0/0", "7"])), None);
+        assert_eq!(hud_cs(&w(&["vs", "7", "02:17"])), None);
     }
 
     #[test]
