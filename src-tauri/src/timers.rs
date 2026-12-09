@@ -67,7 +67,8 @@ fn spot_of(name: &str) -> Option<(f64, f64)> {
 }
 
 /// The game's newer names ("Inhib_TChaos_L1_P1_…", "Turret_TOrder_L1_P5_…", seen 2026-12-09 in the
-/// Practice Tool) in the older ones `spot_of` knows: L0 top, L1 mid, L2 bottom; the inhibitor is P1,
+/// Practice Tool) in the older ones `spot_of` knows: L0 bottom, L1 mid, L2 top (checked there: the top
+/// inhibitor is L2); the inhibitor is P1,
 /// the turrets P1–P3 from the inhibitor out, the nexus turrets P4 and P5 (mid lane only). Older names
 /// stay as they are.
 fn old_name(name: &str) -> String {
@@ -82,9 +83,9 @@ fn old_name(name: &str) -> String {
         _ => return name.to_string(),
     };
     let l = match lane {
-        "L0" => "L",
+        "L0" => "R",
         "L1" => "C",
-        "L2" => "R",
+        "L2" => "L",
         _ => return name.to_string(),
     };
     match (kind, pos) {
@@ -427,7 +428,7 @@ async fn run() {
                     hidden = false;
                 }
                 // back on top now and then: the game can come over it
-                if now_ms() - raised_at > 2000 {
+                if now_ms() - raised_at > 300 {
                     raised_at = now_ms();
                     overlay::keep_on_top(w);
                 }
@@ -532,7 +533,8 @@ mod tests {
         assert_eq!(l[1]["inhib"], json!(false));
         assert_eq!(l[1]["until"], json!(259.0 + NEXUS_TURRET_BACK));
         assert_eq!(l[2]["team"], json!(100));
-        assert_eq!(old_name("Inhib_TOrder_L2_P1_9"), "Barracks_T1_R1");
+        assert_eq!(old_name("Inhib_TOrder_L2_P1_9"), "Barracks_T1_L1");
+        assert_eq!(old_name("Inhib_TOrder_L0_P1_9"), "Barracks_T1_R1");
         assert_eq!(old_name("Barracks_T1_L1"), "Barracks_T1_L1");
     }
 

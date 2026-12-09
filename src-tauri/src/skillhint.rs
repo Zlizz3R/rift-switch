@@ -94,6 +94,8 @@ async fn run() {
                     shown = Some((slot, spot));
                     hidden = false;
                 }
+                // over the game, under a window that covers it (overlay.rs)
+                overlay::keep_on_top(w);
             }
             (_, Some(w)) if !hidden => {
                 let _ = app().emit_to(LABEL, "skillhint", json!({ "show": false }));

@@ -112,7 +112,7 @@ async fn run() {
         if mayhem == Some(false) {
             break;
         }
-        // the game out of sight (minimised, or covered on its screen): the letters with it
+        // the game out of sight (minimised): the letters with it
         if !overlay::game_shown() {
             if shown.take().is_some() {
                 hide(&win);

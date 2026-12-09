@@ -374,28 +374,66 @@ pub(crate) fn show_quietly(w: &WebviewWindow, on: bool) {
     }
 }
 
-/// Puts a shown window on top again without moving or activating it: the game, borderless, can
-/// come over an always-on-top window when it takes the front back (seen with the minimap timers).
+/// Keeps a shown overlay right over the game without moving or activating it. The game in front:
+/// always on top (the game, borderless, can come over an always-on-top window when it takes the front
+/// back – seen with the minimap timers). Another window in front: just above the game in the order of
+/// windows, so that window covers the overlay as it covers the game, and what of the game can be seen
+/// keeps its overlay (like Blitz's). Call it often: a click elsewhere changes the order at once.
 pub(crate) fn keep_on_top(w: &WebviewWindow) {
     use windows::Win32::{
         Foundation::HWND,
         UI::WindowsAndMessaging::{
-            SetWindowPos, HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+            SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE,
+            SWP_NOMOVE, SWP_NOSIZE,
         },
     };
-    if let Ok(h) = w.hwnd() {
-        // SAFETY: the window handle of a live Tauri window
-        unsafe {
-            let _ = SetWindowPos(
-                HWND(h.0 as _),
-                HWND_TOPMOST,
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
-            );
+    let Ok(h) = w.hwnd() else { return };
+    let after = if front_is_game() {
+        HWND_TOPMOST
+    } else {
+        // directly under the first other window above the game (a topmost window there leaves the
+        // overlay topmost; none: the top of the windows that aren't topmost)
+        window_above_game().unwrap_or(HWND_NOTOPMOST)
+    };
+    // SAFETY: the window handle of a live Tauri window
+    unsafe {
+        let _ = SetWindowPos(
+            HWND(h.0 as _),
+            after,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
+        );
+    }
+}
+
+/// The nearest window above the game in the order of windows that isn't Rift Switch's own and isn't
+/// always on top. None: the game is the top window that isn't always on top.
+fn window_above_game() -> Option<windows::Win32::Foundation::HWND> {
+    use windows::Win32::System::Threading::GetCurrentProcessId;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindow, GetWindowLongW, GetWindowThreadProcessId, IsWindowVisible, GWL_EXSTYLE,
+        GW_HWNDPREV, WS_EX_TOPMOST,
+    };
+    let game = game_window()?;
+    // SAFETY: plain Win32 calls on window handles
+    unsafe {
+        let me = GetCurrentProcessId();
+        let mut h = GetWindow(game, GW_HWNDPREV).ok();
+        // (a few hundred windows at most; the walk stops at the top)
+        for _ in 0..2000 {
+            let w = h?;
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(w, Some(&mut pid));
+            let topmost = (GetWindowLongW(w, GWL_EXSTYLE) as u32) & WS_EX_TOPMOST.0 != 0;
+            if pid != me && !topmost && IsWindowVisible(w).as_bool() {
+                return Some(w);
+            }
+            h = GetWindow(w, GW_HWNDPREV).ok();
         }
+        None
     }
 }
 
@@ -436,30 +474,19 @@ pub(crate) fn game_window() -> Option<windows::Win32::Foundation::HWND> {
     }
 }
 
-/// The game can be seen: it is in front, or it is on a screen of its own while another window is in
-/// front on another screen (the overlays then stay up: people look at a second screen while playing).
-/// Minimised, or covered by the window in front on its screen: not seen.
+/// The game can be seen: it is in front, or its window is up (not minimised) while another window is
+/// in front – on another screen, or on its own screen covering part of it. The overlays then stay up
+/// and `keep_on_top` keeps them just above the game, so a window over the game covers them too.
 pub(crate) fn game_shown() -> bool {
-    use windows::Win32::Graphics::Gdi::{MonitorFromWindow, MONITOR_DEFAULTTONULL};
-    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsIconic};
+    use windows::Win32::UI::WindowsAndMessaging::IsIconic;
     if front_is_game() {
         return true;
     }
     let Some(game) = game_window() else {
         return false;
     };
-    // SAFETY: plain Win32 calls
-    unsafe {
-        if IsIconic(game).as_bool() {
-            return false;
-        }
-        let front = GetForegroundWindow();
-        let (gm, fm) = (
-            MonitorFromWindow(game, MONITOR_DEFAULTTONULL),
-            MonitorFromWindow(front, MONITOR_DEFAULTTONULL),
-        );
-        !gm.is_invalid() && gm != fm
-    }
+    // SAFETY: plain Win32 call
+    !unsafe { IsIconic(game) }.as_bool()
 }
 
 fn is_game(hwnd: windows::Win32::Foundation::HWND) -> bool {
