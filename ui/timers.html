@@ -11,8 +11,8 @@
   /* the minimap's square at the bottom; the benchmark strip (bench.rs) above it fills the rest */
   #map { display: none; position: absolute; left: 0; bottom: 0; width: 100vw; height: 100vw; }
   #map.on { display: block; }
-  /* no box (less in the way on the map): coloured digits with a dark outline */
-  .t { position: absolute; transform: translate(-50%, -50%); color: #6cc0ff;
+  /* no box (less in the way on the map): white digits (own side; blue got lost on the blue base) or red (enemy) with a dark outline */
+  .t { position: absolute; transform: translate(-50%, -50%); color: #fff;
     font: 800 3.9vw/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
     text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 .25em #000; }
   .t.foe { color: #ff6464; }
