@@ -554,6 +554,9 @@ async fn run() {
     let mut bench_win: Option<WebviewWindow> = None;
     let mut bench_shown: Option<((i32, i32, u32, u32), String)> = None;
     let mut bench_raised_at = 0i64;
+    // where the mouse was over each window at the last look (sent to the page when it changes)
+    let mut timers_hov: Option<(f64, f64)> = None;
+    let mut bench_hov: Option<(f64, f64)> = None;
     let mut grabbed_at = 0i64;
     let mut raised_at = 0i64;
     // what the window shows now: (spot, list) – sent again only when it changes
@@ -718,6 +721,9 @@ async fn run() {
         // a click: the game keeps the mouse while it is in front, so a click never reaches the
         // windows – a press seen here over one goes to its page as a click there
         let click = overlay::take_click();
+        let mouse = overlay::cursor();
+        // over one of the windows: the loop runs faster so the hover follows the mouse
+        let mut over = false;
         // the window: the minimap's square, with the alert strip on top (kept while alerts are on,
         // so the timers never move)
         let strip = alerts_on() && rift == Some(true);
@@ -763,6 +769,19 @@ async fn run() {
                 }
                 // a click on the strip (the alert's ×)
                 let b = f64::from(spot.3.saturating_sub(spot.2)) / f64::from(spot.3.max(1));
+                // the mouse over the strip: the page lights up what is under it
+                let hov = mouse
+                    .and_then(|c| share_in(spot, c))
+                    .filter(|p| strip && p.1 < b);
+                over |= hov.is_some();
+                if hov != timers_hov {
+                    timers_hov = hov;
+                    let _ = app().emit_to(
+                        LABEL,
+                        "timers-hover",
+                        hov.map(|(x, y)| json!({ "x": x, "y": y })),
+                    );
+                }
                 if strip {
                     if let Some((fx, fy)) =
                         click.and_then(|c| share_in(spot, c)).filter(|p| p.1 < b)
@@ -810,6 +829,16 @@ async fn run() {
                         overlay::show_quietly(w, true);
                     }
                 }
+                let hov = mouse.and_then(|c| share_in(spot, c));
+                over |= hov.is_some();
+                if hov != bench_hov {
+                    bench_hov = hov;
+                    let _ = app().emit_to(
+                        BENCH_LABEL,
+                        "bench-hover",
+                        hov.map(|(x, y)| json!({ "x": x, "y": y })),
+                    );
+                }
                 {
                     if let Some((fx, fy)) = click.and_then(|c| share_in(spot, c)) {
                         let _ =
@@ -829,7 +858,7 @@ async fn run() {
             }
             _ => {}
         }
-        sleep(250).await;
+        sleep(if over { 60 } else { 250 }).await;
     }
     if let Some(w) = app().get_webview_window(LABEL) {
         let _ = w.close();

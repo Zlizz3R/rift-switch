@@ -37,7 +37,13 @@
   #strip.flip { justify-content: flex-start; }
   #strip .alert { display: inline-flex; justify-content: space-between; align-items: center; gap: .5em;
     min-width: 9.5em; background: rgba(120, 90, 20, .9); border-radius: .3em; padding: .22em .45em; }
-  #strip #x { font-weight: 700; color: #f3e2b5; padding: 0 .15em; cursor: pointer; }
+  #strip #x { font-weight: 700; color: #f3e2b5; padding: 0 .3em; border-radius: 50%; transition: background .1s, box-shadow .1s; }
+  /* the mouse on the alert: the × in a ring, like a button on a web page */
+  #strip .alert.hov #x { background: rgba(255, 240, 200, .22); box-shadow: 0 0 0 .1em #f3e2b5; }
+  /* the gear menu's entry under the mouse: what it switches, framed in gold and pulsing */
+  @keyframes hint { from { box-shadow: 0 0 0 .1em rgba(232, 198, 106, .45); } to { box-shadow: 0 0 0 .18em #e8c66a; } }
+  #strip.hint .alert { animation: hint .6s ease-in-out infinite alternate; }
+  #map.hint .t { animation: hint .6s ease-in-out infinite alternate; border-radius: .2em; padding: 0 .1em; }
 </style>
 </head>
 <body>

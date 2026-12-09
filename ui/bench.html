@@ -26,6 +26,13 @@
     border: 1px solid #2c3646; border-radius: .4em; padding: .3em .55em; color: #e6ebf2;
     font: 600 4.6vw/1.55 "Segoe UI", system-ui, sans-serif; }
   #menu.on { display: block; }
+  /* hover, like on a web page: the gear and the menu's entries light up */
+  #gear.hov { opacity: 1; color: #fff; box-shadow: 0 0 0 .08em #e8c66a; }
+  #menu label { border-radius: .25em; padding: 0 .25em; margin: 0 -.25em; }
+  #menu label.hov { background: rgba(232, 198, 106, .2); }
+  /* the entry under the mouse shows its cell: framed in gold, pulsing */
+  @keyframes hint { from { box-shadow: 0 0 0 .08em rgba(232, 198, 106, .45); } to { box-shadow: 0 0 0 .16em #e8c66a; } }
+  .c.hint { animation: hint .6s ease-in-out infinite alternate; }
   #menu label { display: flex; align-items: center; gap: .45em; white-space: nowrap; }
   #menu hr { border: 0; border-top: 1px solid #2c3646; margin: .2em 0; }
 </style>

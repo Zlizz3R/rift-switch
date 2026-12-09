@@ -62,14 +62,38 @@ T.event.listen('timers-click', e => {
   }
 });
 
+// hover (timers.rs sends where the mouse is – the game keeps it): the alert's × lights up
+let hovering = false;
+T.event.listen('timers-hover', e => {
+  const p = e.payload;
+  const el = p ? document.elementFromPoint(p.x * innerWidth, p.y * innerHeight) : null;
+  hovering = !!(el && el.closest('.alert'));
+  const box = strip.querySelector('.alert');
+  if (box) box.classList.toggle('hov', hovering);
+});
+// the benchmarks' gear menu: the entry under the mouse shows what it switches – the timers or the alert
+// framed in gold (with an example alert when none is up)
+let hint = null, hintDe = false;
+T.event.listen('bench-hint', e => {
+  hint = (e.payload || {}).k || null;
+  hintDe = !!(e.payload || {}).de;
+  map.classList.toggle('hint', hint === 'objTimers');
+  strip.classList.toggle('hint', hint === 'benchAlerts');
+  paintAlert(lastAlert);
+});
+let lastAlert = null;
+
 function paintAlert(a) {
+  lastAlert = a;
+  // an example while its menu entry is under the mouse
+  if (!a && hint === 'benchAlerts') a = { text: hintDe ? 'Drache 1:00' : 'Dragon 1:00', key: '' };
   strip.textContent = '';
   alertKey = a ? a.key : null;
   const on = !!a && !closed.has(a.key);
   strip.classList.toggle('on', on);
   if (!on) return;
   const box = document.createElement('span');
-  box.className = 'alert';
+  box.className = 'alert' + (hovering ? ' hov' : '');
   box.textContent = a.text;
   const x = document.createElement('b');
   x.id = 'x';

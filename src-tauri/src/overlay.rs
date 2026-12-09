@@ -381,6 +381,17 @@ pub(crate) fn left_button_down() -> bool {
     unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON.0)) as u16 & 0x8000 != 0 }
 }
 
+/// Where the mouse is now (physical pixels) – for the overlays' hover: the game keeps the mouse, so
+/// their pages see no mouse at all.
+pub(crate) fn cursor() -> Option<(i32, i32)> {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    let mut p = POINT::default();
+    // SAFETY: plain Win32 call
+    unsafe { GetCursorPos(&mut p) }.ok()?;
+    Some((p.x, p.y))
+}
+
 /// The last left click not taken yet: where the mouse was when the button went down (physical
 /// pixels). A thread of its own looks every 15 ms – the overlays' loops look only every 250 ms, and a
 /// quick click fell between two looks (the alert's × never closed, 2026-12-09).

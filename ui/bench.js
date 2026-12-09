@@ -35,7 +35,7 @@ function build() {
     n.append(v, vs, o);
     c.append(b, n);
     row.appendChild(c);
-    cells[k] = { v, o };
+    cells[k] = { v, o, c, key };
   }
   const gear = document.createElement('div');
   gear.id = 'gear';
@@ -58,6 +58,24 @@ function paintMenu() {
     menu.appendChild(line);
   }
 }
+
+// hover (timers.rs sends where the mouse is – the game keeps it): the gear and the menu's entries light
+// up; an entry shows what it switches – its cell here framed in gold, the timers and the alert in their
+// window (timers.js, "bench-hint")
+let hintKey = null;
+T.event.listen('bench-hover', e => {
+  const p = e.payload;
+  const el = p ? document.elementFromPoint(p.x * innerWidth, p.y * innerHeight) : null;
+  const gear = document.getElementById('gear');
+  if (gear) gear.classList.toggle('hov', !!(el && el.closest('#gear')));
+  const line = el && menu.classList.contains('on') ? el.closest('#menu label') : null;
+  menu.querySelectorAll('label').forEach(l => l.classList.toggle('hov', l === line));
+  const k = line ? line.dataset.k : null;
+  if (k === hintKey) return;
+  hintKey = k;
+  for (const c of Object.values(cells)) c.c.classList.toggle('hint', c.key === k);
+  T.event.emit('bench-hint', { k, de: !!opts.de }).catch(() => {});
+});
 
 T.event.listen('bench-click', e => {
   const p = e.payload || {};
