@@ -87,7 +87,8 @@ T.event.listen('bench', e => {
     const v = b[k];
     c.v.textContent = typeof v === 'number' ? v.toFixed(digits) : '–';
     const goal = t[k];
-    if (typeof v === 'number' && typeof goal === 'number' && goal > 0) {
+    // next to an opponent every value counts (a KDA of 0 too); a target only when there is one
+    if (typeof v === 'number' && typeof goal === 'number' && (b.vs || goal > 0)) {
       c.v.className = v >= goal ? 'up' : v >= goal * 0.85 ? 'near' : 'down';
       c.o.textContent = goal.toFixed(digits);
     } else {
