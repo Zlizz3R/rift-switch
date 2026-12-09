@@ -27,6 +27,9 @@ const SIZE: (f64, f64) = (0.0297, 0.0453);
 /// 5120×1440, scale ≈ 0.5: Q at x 2340, the trinket at 2931, 38 px, a step 72.7 px).
 const TRINKET_STEPS: f64 = 8.13;
 const TRINKET_SIZE: f64 = 0.52;
+/// The trinket's middle below the level-up buttons' middle, in steps (it sits on the ability bar's row,
+/// the level-up buttons above it: 56 px at 5120×1440, scale 0.5, read in a game 2026-12-09).
+const TRINKET_DY: f64 = 0.76;
 /// How long the trinket's frame shows once its charges are full.
 const TRINKET_MS: i64 = 3000;
 /// The slot number the page takes for the trinket.
@@ -195,22 +198,27 @@ pub fn trinket_max(item: i64) -> Option<u32> {
     }
 }
 
-/// The charges the game draws on the trinket's slot, from the words read there (x, y: their middle
-/// from the slot's middle, in steps). The count stands at the bottom right (the key, bottom left); a
-/// cooldown, big in the middle. None: no count and a cooldown running (or nothing readable).
-pub fn charges_from(words: &[(f64, f64, String)], max: u32) -> Option<u32> {
-    let digits = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit());
-    let count = words
-        .iter()
-        .filter(|(x, y, t)| *x > 0.05 && *y > 0.05 && digits(t))
-        .find_map(|(_, _, t)| t.parse::<u32>().ok().filter(|n| *n <= max));
-    if count.is_some() {
-        return count;
+/// The charges from the white pixels on the slot: the count's box in the bottom right corner – a "1" is
+/// narrow, a "2" about two thirds as wide as tall (read in a game 2026-12-09: 9 × 13 px) – and whether a
+/// cooldown's number is in the middle. None: nothing readable.
+pub fn charges_from(
+    count: Option<(i32, i32, usize)>,
+    cooling: Option<(i32, i32, usize)>,
+    max: u32,
+) -> Option<u32> {
+    let digit = count.filter(|(w, h, n)| *n >= 6 && *h >= 5 && *w >= 1);
+    if let Some((w, h, _)) = digit {
+        return Some(
+            if f64::from(w) / f64::from(h) < 0.45 {
+                1
+            } else {
+                2
+            }
+            .min(max),
+        );
     }
     // one charge at most: no count drawn – full when no cooldown runs in the middle
-    let cooling = words
-        .iter()
-        .any(|(x, y, t)| x.abs() < 0.25 && y.abs() < 0.15 && t.chars().any(|c| c.is_ascii_digit()));
+    let cooling = cooling.is_some_and(|(_, h, n)| n >= 6 && h >= 5);
     (max == 1 && !cooling).then_some(1)
 }
 
@@ -244,49 +252,49 @@ async fn trinket_full(rect: (i32, i32, i32, i32), scale: f64) -> bool {
     let u = overlay::board_unit(w, h);
     let step = lerp(STEP, scale) * u;
     let tx = f64::from(left) + f64::from(w) / 2.0 + lerp(Q_DX, scale) * u + TRINKET_STEPS * step;
-    let ty = f64::from(top + h) - lerp(Q_UP, scale) * u;
-    let (x0, y0) = (
-        (tx - 0.6 * step).round() as i32,
-        (ty - 0.5 * step).round() as i32,
+    let ty = f64::from(top + h) - lerp(Q_UP, scale) * u + TRINKET_DY * step;
+    // the count's corner (bottom right) and the middle (a cooldown's number), physical pixels
+    let corner = (
+        (tx + 0.02 * step).round() as i32,
+        (ty - 0.02 * step).round() as i32,
+        (0.3 * step).round() as i32,
+        (0.36 * step).round() as i32,
     );
-    let (gw, gh) = ((1.2 * step).round() as i32, (1.0 * step).round() as i32);
-    // small: three times bigger for the reader
-    const K: i32 = 3;
-    let words = tauri::async_runtime::spawn_blocking(move || {
-        let px = crate::screen::grab_rect(x0, y0, gw, gh)?;
-        crate::screen::read_words(upscale(&px, gw, gh, K), gw * K, gh * K)
+    let middle = (
+        (tx - 0.2 * step).round() as i32,
+        (ty - 0.2 * step).round() as i32,
+        (0.4 * step).round() as i32,
+        (0.3 * step).round() as i32,
+    );
+    let read = tauri::async_runtime::spawn_blocking(move || {
+        let grab = |(x, y, w, h): (i32, i32, i32, i32)| {
+            crate::screen::grab_rect(x, y, w, h).map(|px| bright_box(&px, w, h))
+        };
+        Some((grab(corner)?, grab(middle)?))
     })
     .await
     .ok()
-    .flatten()
-    .unwrap_or_default();
-    let words: Vec<(f64, f64, String)> = words
-        .iter()
-        .map(|wd| {
-            let cx = f64::from(x0) + (wd.x + wd.w / 2.0) / f64::from(K);
-            let cy = f64::from(y0) + (wd.y + wd.h / 2.0) / f64::from(K);
-            (
-                (cx - tx) / step,
-                (cy - ty) / step,
-                wd.text.trim().to_string(),
-            )
-        })
-        .collect();
-    charges_from(&words, max).is_some_and(|n| n >= max)
+    .flatten();
+    let Some((count, cooling)) = read else {
+        return false;
+    };
+    charges_from(count, cooling, max).is_some_and(|n| n >= max)
 }
 
-/// A BGRA picture `k` times bigger (each pixel a k×k block).
-fn upscale(px: &[u8], w: i32, h: i32, k: i32) -> Vec<u8> {
-    let (w, h, k) = (w as usize, h as usize, k as usize);
-    let mut out = vec![0u8; w * k * h * k * 4];
-    for y in 0..h * k {
-        for x in 0..w * k {
-            let s = ((y / k) * w + x / k) * 4;
-            let d = (y * w * k + x) * 4;
-            out[d..d + 4].copy_from_slice(&px[s..s + 4]);
+/// The white digits' box in a BGRA picture: (width, height, pixels) – None without any. The game draws
+/// its numbers white; the icons under them are darker or coloured.
+fn bright_box(px: &[u8], w: i32, h: i32) -> Option<(i32, i32, usize)> {
+    let (mut x0, mut y0, mut x1, mut y1, mut n) = (i32::MAX, i32::MAX, -1, -1, 0usize);
+    for y in 0..h {
+        for x in 0..w {
+            let i = ((y * w + x) * 4) as usize;
+            if px.get(i..i + 3).is_some_and(|p| p.iter().all(|c| *c > 190)) {
+                (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+                n += 1;
+            }
         }
     }
-    out
+    (n > 0).then_some((x1 - x0 + 1, y1 - y0 + 1, n))
 }
 
 /// The skill to take next while a point is free (else None), from the order and the active player
@@ -476,8 +484,13 @@ pub fn hint_spot((left, top, w, h): (i32, i32, i32, i32), scale: f64) -> (i32, i
         (qx - size).round() as i32,
         (y - 2.0 * size).round() as i32,
         hint_width(step, size).round().max(1.0) as u32,
-        (2.5 * size).round().max(1.0) as u32,
+        hint_height(step, size).round().max(1.0) as u32,
     )
+}
+
+/// The window's height: two sizes above the buttons' middle (the arrow) down past the trinket.
+fn hint_height(step: f64, size: f64) -> f64 {
+    (2.0 * size + (TRINKET_DY + TRINKET_SIZE / 2.0 + 0.08) * step).max(2.5 * size)
 }
 
 /// The window's width: from Q's left edge to past the trinket's slot.
@@ -489,10 +502,10 @@ fn hint_width(step: f64, size: f64) -> f64 {
 /// the step and the size – x and step of the width, y and size of the height (size also of the width).
 pub fn hint_geo(scale: f64) -> Value {
     let (step, size) = (lerp(STEP, scale), lerp(SIZE, scale));
-    let (ww, wh) = (hint_width(step, size), 2.5 * size);
+    let (ww, wh) = (hint_width(step, size), hint_height(step, size));
     let t = TRINKET_SIZE * step;
     json!({ "x": size / ww, "y": 2.0 * size / wh, "step": step / ww, "w": size / ww, "h": size / wh,
-        "tx": (size + TRINKET_STEPS * step) / ww, "tw": t / ww, "th": t / wh })
+        "tx": (size + TRINKET_STEPS * step) / ww, "ty": (2.0 * size + TRINKET_DY * step) / wh, "tw": t / ww, "th": t / wh })
 }
 
 /// The window: see-through, clicks go through, no focus; moved over the ability bar when a hint shows.
@@ -565,27 +578,61 @@ mod tests {
         assert_eq!(complete_seq("", ""), "");
     }
 
+    /// Live, read only: what is read on the trinket's slot (cargo test trinket_live -- --ignored).
+    #[test]
+    #[ignore]
+    fn trinket_live() {
+        let (left, top, w, h) = overlay::game_rect().expect("no game");
+        let scale = hud_scale();
+        let u = overlay::board_unit(w, h);
+        let step = lerp(STEP, scale) * u;
+        let tx =
+            f64::from(left) + f64::from(w) / 2.0 + lerp(Q_DX, scale) * u + TRINKET_STEPS * step;
+        let ty = f64::from(top + h) - lerp(Q_UP, scale) * u + TRINKET_DY * step;
+        println!("scale {scale} step {step:.1} trinket at {tx:.0},{ty:.0}");
+        // the count's corner: bright pixels' box
+        let (cx0, cy0) = (
+            (tx + 0.02 * step).round() as i32,
+            (ty - 0.02 * step).round() as i32,
+        );
+        let cw = (0.3 * step).round() as i32;
+        let px = crate::screen::grab_rect(cx0, cy0, cw, cw).unwrap();
+        for y in 0..cw {
+            let row: String = (0..cw)
+                .map(|x| {
+                    let i = ((y * cw + x) * 4) as usize;
+                    let (b, g, r) = (px[i], px[i + 1], px[i + 2]);
+                    if r > 190 && g > 190 && b > 190 {
+                        '#'
+                    } else if r > 120 && g > 120 && b > 120 {
+                        '+'
+                    } else {
+                        '.'
+                    }
+                })
+                .collect();
+            println!("{row}");
+        }
+        let full = tauri::async_runtime::block_on(trinket_full((left, top, w, h), scale));
+        println!("full: {full}");
+    }
+
     #[test]
     fn trinket_charges_are_read_off_the_slot() {
-        let w = |x: f64, y: f64, t: &str| (x, y, t.to_string());
-        // the key "4" bottom left, the count "2" bottom right: full for the yellow one
-        assert_eq!(
-            charges_from(&[w(-0.2, 0.25, "4"), w(0.2, 0.2, "2")], 2),
-            Some(2)
-        );
-        assert_eq!(
-            charges_from(&[w(-0.2, 0.25, "4"), w(0.2, 0.2, "1")], 2),
-            Some(1)
-        );
+        // the "2" read in a game: 9 wide, 13 tall – full for the yellow one; a "1": narrow
+        assert_eq!(charges_from(Some((9, 13, 60)), None, 2), Some(2));
+        assert_eq!(charges_from(Some((4, 13, 20)), None, 2), Some(1));
         // the blue one: no count; a cooldown in the middle – not full, none – full
-        assert_eq!(
-            charges_from(&[w(-0.2, 0.25, "4"), w(0.0, 0.0, "57")], 1),
-            None
-        );
-        assert_eq!(charges_from(&[w(-0.2, 0.25, "4")], 1), Some(1));
+        assert_eq!(charges_from(None, Some((14, 12, 40)), 1), None);
+        assert_eq!(charges_from(None, None, 1), Some(1));
+        assert_eq!(charges_from(None, None, 2), None);
         assert_eq!(trinket_max(3340), Some(2));
         assert_eq!(trinket_max(3363), Some(1));
-        assert_eq!(upscale(&[1, 2, 3, 4], 1, 1, 2), [1, 2, 3, 4].repeat(4));
+        let mut px = vec![0u8; 4 * 4 * 4];
+        for (x, y) in [(1, 1), (2, 3)] {
+            px[(y * 4 + x) * 4..(y * 4 + x) * 4 + 3].copy_from_slice(&[255, 255, 255]);
+        }
+        assert_eq!(bright_box(&px, 4, 4), Some((2, 3, 2)));
     }
 
     #[test]
@@ -604,12 +651,14 @@ mod tests {
             (w, h),
             (
                 (0.0297 * u + (TRINKET_STEPS + TRINKET_SIZE) * 0.0405 * u).round() as u32,
-                (2.5 * 0.0297 * u).round() as u32
+                ((2.0 * 0.0297 + (TRINKET_DY + TRINKET_SIZE / 2.0 + 0.08) * 0.0405) * u).round()
+                    as u32
             )
         );
         // the geometry for the page: Q's centre one size in, two sizes down
         let g = hint_geo(1.0);
-        assert!((g["y"].as_f64().unwrap() - 0.8).abs() < 1e-9);
+        let (s, st) = (lerp(SIZE, 1.0), lerp(STEP, 1.0));
+        assert!((g["y"].as_f64().unwrap() - 2.0 * s / hint_height(st, s)).abs() < 1e-9);
         assert_eq!(role_of("KIWI", "TOP"), "aram");
         assert_eq!(role_of("CLASSIC", "UTILITY"), "support");
     }

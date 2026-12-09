@@ -15,13 +15,14 @@ window.__TAURI__.event.listen('skillhint', e => {
     const x = trinket ? g.tx : g.x + p.slot * g.step;
     const w = trinket ? g.tw : g.w;
     const h = trinket ? g.th : g.h;
+    const y = trinket ? g.ty : g.y;
     frame.style.left = pct(x);
-    frame.style.top = pct(g.y);
+    frame.style.top = pct(y);
     frame.style.width = pct(w * 1.08);
     frame.style.height = pct(h * 1.08);
     // the arrow: a button size above the button's centre, a little narrower than it
     arrow.style.left = pct(x);
-    arrow.style.top = pct(g.y - h * 0.92);
+    arrow.style.top = pct(y - h * 0.92);
     arrow.style.width = pct(w * 0.7);
     arrow.style.height = pct(h * 0.42);
     // the priority above R (not with the trinket)
