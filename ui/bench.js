@@ -6,8 +6,11 @@ const T = window.__TAURI__;
 const row = document.getElementById('col');
 const menu = document.getElementById('menu');
 const CELLS = [['benchCs', 'cs', 'CS/M', 1], ['benchGold', 'gold', 'G/M', 0], ['benchKda', 'kda', 'KDA', 1], ['benchKp', 'kp', 'KP', 0]];
-const SWITCHES = [['benchCs', 'CS'], ['benchGold', 'Gold'], ['benchKda', 'KDA'], ['benchKp', 'KP'], null,
-  ['objTimers', 'Timer'], ['benchAlerts', 'Alerts'], ['benchTrinket', 'Trinket']];
+// the menu written out (the column has the short labels); German when the app is set to it (opts.de)
+const SWITCHES = [['benchCs', 'CS per minute', 'CS pro Minute'], ['benchGold', 'Gold per minute', 'Gold pro Minute'],
+  ['benchKda', 'KDA (kills + assists per death)', 'KDA (Kills + Assists pro Tod)'], ['benchKp', 'Kill participation', 'Kill-Beteiligung'], null,
+  ['objTimers', 'Respawn timers on the minimap', 'Respawn-Timer auf der Minimap'], ['benchAlerts', 'Objective alerts', 'Objective-Alerts'],
+  ['benchTrinket', 'Trinket reminder', 'Trinket-Erinnerung']];
 let opts = {};
 let built = '';
 const cells = {};
@@ -44,7 +47,8 @@ function paintMenu() {
   menu.textContent = '';
   for (const s of SWITCHES) {
     if (!s) { menu.appendChild(document.createElement('hr')); continue; }
-    const [k, label] = s;
+    const [k, en, de] = s;
+    const label = opts.de ? de : en;
     const line = document.createElement('label');
     line.dataset.k = k;
     const box = document.createElement('input');

@@ -90,6 +90,8 @@ fn bench_opts() -> Value {
         ] {
             o.insert(k.into(), json!(c.st.set_bool(k)));
         }
+        // the menu in German when the app is
+        o.insert("de".into(), json!(c.st.lang() == "de"));
         Value::Object(o)
     })
 }
