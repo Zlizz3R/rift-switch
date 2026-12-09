@@ -21,14 +21,22 @@ const LABEL: &str = "timers";
 /// Seconds until a structure is back.
 const INHIB_BACK: f64 = 300.0;
 const NEXUS_TURRET_BACK: f64 = 180.0;
-/// First spawns in the top river pit, from the user's stored games (2026-12-09, ranked and normal,
-/// earliest kills over ~300 games: voidgrubs 8:07, herald 15:17): voidgrubs at 8:00, the herald at
-/// 15:00 – a countdown from `EARLY` before each. Swiftplay has neither.
+/// The big monsters' spawns, from the user's stored games (2026-12-09, ranked and normal, earliest
+/// kills over ~300 games: voidgrubs 8:07, herald 15:17, dragon 5:23, baron 20:13): voidgrubs 8:00,
+/// herald 15:00 (both once, the top pit), dragon 5:00 and 5:00 after each kill (6:00 once a team
+/// holds four – the elder), baron 20:00 and 6:00 after each kill (the top pit too).
 const GRUBS_AT: f64 = 480.0;
 const HERALD_AT: f64 = 900.0;
-const EARLY: f64 = 120.0;
-/// The top river pit on the minimap (0..1, y from the top).
+const DRAGON_AT: f64 = 300.0;
+const DRAGON_BACK: f64 = 300.0;
+const ELDER_BACK: f64 = 360.0;
+const BARON_AT: f64 = 1200.0;
+const BARON_BACK: f64 = 360.0;
+/// The game shows its own timer in the last minute before a spawn: Rift Switch's stops there.
+const GAME_SHOWS: f64 = 60.0;
+/// The top river pit (voidgrubs, herald, baron) and the dragon pit on the minimap (0..1, y from the top).
 const PIT: (f64, f64) = (4950.0 / WORLD, 1.0 - 10400.0 / WORLD);
+const DRAGON_PIT: (f64, f64) = (9866.0 / WORLD, 1.0 - 4414.0 / WORLD);
 /// The map's square in units of the game's height at MinimapScale 3, and its gaps to the screen's
 /// edge (right or left, bottom).
 const MAP: f64 = 0.3542;
@@ -190,21 +198,63 @@ pub fn timers_from(events: &[Value], now: f64, aram: bool) -> Vec<Value> {
     out
 }
 
-/// The countdowns to the first voidgrubs and the herald on the Rift at game time `now`, in the
-/// shape of `timers_from` ("obj": "grubs" | "herald"). Only in games that have them (`mode`:
-/// CLASSIC, PRACTICETOOL); the voidgrubs from the start, the herald from `EARLY` before.
-pub fn first_spawns(now: f64, mode: &str) -> Vec<Value> {
+/// The countdowns to the big monsters on the Rift at game time `now`, in the shape of `timers_from`
+/// ("obj": "grubs" | "herald" | "dragon" | "baron"), each until the game's own timer takes over a
+/// minute before the spawn. Only in games that have them (`mode`: CLASSIC, PRACTICETOOL). The top
+/// pit shows one at a time: the voidgrubs, then the herald (from 9:00), then the baron (once the
+/// herald is taken, or from 18:00). `team_of`: a killer's team (100 / 200) – four dragons to one
+/// team make the next the elder.
+pub fn objectives(
+    events: &[Value],
+    now: f64,
+    mode: &str,
+    team_of: &dyn Fn(&str) -> Option<i64>,
+) -> Vec<Value> {
     if !matches!(mode, "CLASSIC" | "PRACTICETOOL") {
         return vec![];
     }
-    [
-        ("grubs", GRUBS_AT, 0.0),
-        ("herald", HERALD_AT, HERALD_AT - EARLY),
-    ]
-    .into_iter()
-    .filter(|&(_, at, from)| now >= from && now < at)
-    .map(|(obj, at, _)| json!({ "obj": obj, "x": PIT.0, "y": PIT.1, "until": at }))
-    .collect()
+    let (mut dragon, mut baron, mut herald_taken) = (None::<f64>, None::<f64>, false);
+    let mut drakes = std::collections::HashMap::<i64, u32>::new();
+    let mut soul = false;
+    for e in events {
+        let t = e["EventTime"].as_f64().unwrap_or(0.0);
+        match e["EventName"].as_str().unwrap_or("") {
+            "DragonKill" => {
+                if e["DragonType"] != "Elder" {
+                    if let Some(team) = team_of(e["KillerName"].as_str().unwrap_or("")) {
+                        let n = drakes.entry(team).or_default();
+                        *n += 1;
+                        soul |= *n >= 4;
+                    }
+                }
+                dragon = Some(t);
+            }
+            "BaronKill" => baron = Some(t),
+            "HeraldKill" => herald_taken = true,
+            _ => {}
+        }
+    }
+    let dragon_at = match dragon {
+        None => DRAGON_AT,
+        Some(t) => t + if soul { ELDER_BACK } else { DRAGON_BACK },
+    };
+    let baron_at = baron.map_or(BARON_AT, |t| t + BARON_BACK);
+    let top = if now < GRUBS_AT {
+        Some(("grubs", GRUBS_AT))
+    } else if now >= 540.0 && now < HERALD_AT && !herald_taken {
+        Some(("herald", HERALD_AT))
+    } else if baron.is_some() || herald_taken || now >= 1080.0 {
+        Some(("baron", baron_at))
+    } else {
+        None
+    };
+    let dragon = Some(("dragon", dragon_at));
+    [(top, PIT), (dragon, DRAGON_PIT)]
+        .into_iter()
+        .filter_map(|(o, spot)| o.map(|(obj, at)| (obj, at, spot)))
+        .filter(|&(_, at, _)| now < at - GAME_SHOWS)
+        .map(|(obj, at, (x, y))| json!({ "obj": obj, "x": x, "y": y, "until": at }))
+        .collect()
 }
 
 /// A Summoner's Rift structure: its spot on the minimap (0..1, y from the top) and team.
@@ -310,6 +360,24 @@ fn read_cfg() -> (f64, bool) {
 }
 
 /// The own team (100 or 200), read once a game.
+/// Every player's names (Riot ID's name, summoner name) with their team (100 / 200), for whose kill
+/// a monster was.
+async fn player_teams() -> std::collections::HashMap<String, i64> {
+    let mut m = std::collections::HashMap::new();
+    let Some(list) = riot::live_client("/liveclientdata/playerlist").await else {
+        return m;
+    };
+    for p in list.as_array().into_iter().flatten() {
+        let team = if p["team"] == "CHAOS" { 200 } else { 100 };
+        for k in ["riotIdGameName", "summonerName", "riotId"] {
+            if let Some(n) = p[k].as_str().filter(|n| !n.is_empty()) {
+                m.insert(n.to_string(), team);
+            }
+        }
+    }
+    m
+}
+
 async fn my_team() -> Option<u64> {
     let p = riot::live_me().await?;
     Some(if p["team"] == "CHAOS" { 200 } else { 100 })
@@ -320,6 +388,8 @@ async fn run() {
     let mut win: Option<WebviewWindow> = None;
     let (mut cfg, mut cfg_at) = (read_cfg(), now_ms());
     let mut team: Option<u64> = None;
+    // the players' teams by name (the dragons each team took: the elder after four)
+    let mut names = std::collections::HashMap::<String, i64>::new();
     // Summoner's Rift only (None: not known yet)
     let mut rift: Option<bool> = None;
     let mut list: Vec<Value> = vec![];
@@ -401,7 +471,19 @@ async fn run() {
                     _ => vec![],
                 };
                 if rift == Some(true) && timers_on() {
-                    list.extend(first_spawns(now, g["gameMode"].as_str().unwrap_or("")));
+                    if names.is_empty() {
+                        names = player_teams().await;
+                    }
+                    let team_of = |n: &str| names.get(n).copied();
+                    list.extend(objectives(
+                        events
+                            .as_ref()
+                            .and_then(|e| e["Events"].as_array())
+                            .map_or(&[][..], |v| v),
+                        now,
+                        g["gameMode"].as_str().unwrap_or(""),
+                        &team_of,
+                    ));
                 }
                 // test copies (RS_DATA) with RS_TIMERS_DEMO: every structure down, to see the spots
                 if test_mode() && std::env::var_os("RS_TIMERS_DEMO").is_some() && timers_on() {
@@ -613,21 +695,62 @@ mod tests {
     }
 
     #[test]
-    fn grubs_and_herald_count_down_to_their_first_spawn() {
-        let l = first_spawns(60.0, "CLASSIC");
-        assert_eq!(l.len(), 1);
+    fn the_big_monsters_count_down_until_the_game_shows_its_own() {
+        let none = |_: &str| None;
+        let at = |l: &[Value], obj: &str| {
+            l.iter()
+                .find(|t| t["obj"] == obj)
+                .and_then(|t| t["until"].as_f64())
+        };
+        // the start: voidgrubs 8:00, dragon 5:00
+        let l = objectives(&[], 60.0, "CLASSIC", &none);
         assert_eq!(
-            (l[0]["obj"].clone(), l[0]["until"].clone()),
-            (json!("grubs"), json!(480.0))
+            (at(&l, "grubs"), at(&l, "dragon")),
+            (Some(480.0), Some(300.0))
         );
-        assert!(first_spawns(500.0, "CLASSIC").is_empty());
+        // the last minute before the dragon: the game's own timer, none here
         assert_eq!(
-            first_spawns(800.0, "PRACTICETOOL")[0]["obj"],
-            json!("herald")
+            at(&objectives(&[], 250.0, "CLASSIC", &none), "dragon"),
+            None
         );
-        assert!(first_spawns(901.0, "CLASSIC").is_empty());
-        assert!(first_spawns(60.0, "SWIFTPLAY").is_empty());
-        assert!(first_spawns(60.0, "ARAM").is_empty());
+        // 9:50: the herald in the top pit; a dragon taken at 6:00 is back at 11:00
+        let ev = json!([{ "EventName": "DragonKill", "EventTime": 360.0, "DragonType": "Fire", "KillerName": "A" }]);
+        let l = objectives(ev.as_array().unwrap(), 590.0, "PRACTICETOOL", &none);
+        assert_eq!(
+            (at(&l, "herald"), at(&l, "dragon")),
+            (Some(900.0), Some(660.0))
+        );
+        // the herald taken: the baron at 20:00; a baron taken at 25:00 is back at 31:00
+        let ev = json!([{ "EventName": "HeraldKill", "EventTime": 960.0 }, { "EventName": "BaronKill", "EventTime": 1500.0 }]);
+        assert_eq!(
+            at(
+                &objectives(&ev.as_array().unwrap()[..1], 1000.0, "CLASSIC", &none),
+                "baron"
+            ),
+            Some(1200.0)
+        );
+        assert_eq!(
+            at(
+                &objectives(ev.as_array().unwrap(), 1600.0, "CLASSIC", &none),
+                "baron"
+            ),
+            Some(1860.0)
+        );
+        // four dragons to one team: the elder 6:00 later
+        let ev: Vec<Value> = (0..4)
+            .map(|i| json!({ "EventName": "DragonKill", "EventTime": 400.0 + 300.0 * f64::from(i), "DragonType": "Earth", "KillerName": "Me" }))
+            .collect();
+        let mine = |n: &str| (n == "Me").then_some(100);
+        assert_eq!(
+            at(&objectives(&ev, 1400.0, "CLASSIC", &mine), "dragon"),
+            Some(1300.0 + 360.0)
+        );
+        assert_eq!(
+            at(&objectives(&ev, 1400.0, "CLASSIC", &none), "dragon"),
+            Some(1300.0 + 300.0)
+        );
+        assert!(objectives(&[], 60.0, "SWIFTPLAY", &none).is_empty());
+        assert!(objectives(&[], 60.0, "ARAM", &none).is_empty());
     }
 
     #[test]
