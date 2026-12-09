@@ -78,8 +78,9 @@ async fn run() {
     let mut shown: Option<(usize, (i32, i32, u32, u32))> = None;
     let mut hidden = true;
     // the trinket: its charges full at the last look, and until when its frame shows
-    let (mut full_was, mut trinket_until, mut trinket_at) = (false, 0i64, 0i64);
+    let (mut charges_was, mut trinket_until, mut trinket_at) = (None::<u32>, 0i64, 0i64);
     let mut trinket_shown_at = 0i64;
+    let mut last_read = None::<(u32, u32)>;
     while game_on() && wanted() {
         // no order for this champion (no official games yet): no level-up hint, the trinket still
         let no_order = ask.seq.as_deref() == Some("");
@@ -93,19 +94,26 @@ async fn run() {
             asked_at = now_ms();
             next = next_skill(&mut ask).await;
         }
-        // the trinket's charges, once a second: full now and not before – its frame for 3 seconds; still
-        // full a minute later – again (a reminder to use it)
+        // the trinket's charges, once a second: a charge more – its frame for 3 seconds; still full a
+        // minute later – again (a reminder to use it)
         if front && trinket_on() && now_ms() - trinket_at > 1000 {
             trinket_at = now_ms();
-            let full = match overlay::game_rect() {
-                Some(r) => trinket_full(r, scale).await,
-                None => false,
+            let read = match overlay::game_rect() {
+                Some(r) => trinket_charges(r, scale).await,
+                None => None,
             };
-            if full && (!full_was || now_ms() - trinket_shown_at > TRINKET_AGAIN_MS) {
-                trinket_until = now_ms() + TRINKET_MS;
-                trinket_shown_at = now_ms();
+            // a count only once read twice in a row (a cooldown starting can blur one look)
+            let steady = read.filter(|r| last_read == Some(*r));
+            last_read = read;
+            if let Some((n, max)) = steady {
+                // a charge more (0 → 1, 1 → 2), or still full a minute after the last frame
+                let more = charges_was.is_some_and(|was| n > was);
+                if more || (n >= max && now_ms() - trinket_shown_at > TRINKET_AGAIN_MS) {
+                    trinket_until = now_ms() + TRINKET_MS;
+                    trinket_shown_at = now_ms();
+                }
+                charges_was = Some(n);
             }
-            full_was = full;
         }
         let next = if now_ms() < trinket_until {
             Some(TRINKET_SLOT)
@@ -219,20 +227,20 @@ pub fn charges_from(
             .min(max),
         );
     }
-    // one charge at most: no count drawn – full when no cooldown runs in the middle
+    // no count drawn: one charge at most – full when no cooldown runs in the middle; two – none left
     let cooling = cooling.is_some_and(|(_, h, n)| n >= 6 && h >= 5);
-    (max == 1 && !cooling).then_some(1)
+    if max == 1 {
+        Some(u32::from(!cooling))
+    } else {
+        Some(0)
+    }
 }
 
-/// The own trinket has all its charges: its kind from the game's item list (slot 6), the count read
-/// off its slot on the screen – the game's item list doesn't tell charges.
-async fn trinket_full(rect: (i32, i32, i32, i32), scale: f64) -> bool {
-    let Some(me) = riot::live_client("/liveclientdata/activeplayer").await else {
-        return false;
-    };
-    let Some(players) = riot::live_client("/liveclientdata/playerlist").await else {
-        return false;
-    };
+/// The own trinket's charges and their most: its kind from the game's item list (slot 6), the count
+/// read off its slot on the screen – the game's item list doesn't tell charges.
+async fn trinket_charges(rect: (i32, i32, i32, i32), scale: f64) -> Option<(u32, u32)> {
+    let me = riot::live_client("/liveclientdata/activeplayer").await?;
+    let players = riot::live_client("/liveclientdata/playerlist").await?;
     let name = riot::player_id(&me).unwrap_or_default().to_string();
     let item = players
         .as_array()
@@ -246,9 +254,7 @@ async fn trinket_full(rect: (i32, i32, i32, i32), scale: f64) -> bool {
                 .find(|i| i["slot"].as_i64() == Some(6))?["itemID"]
                 .as_i64()
         });
-    let Some(max) = item.and_then(trinket_max) else {
-        return false;
-    };
+    let max = item.and_then(trinket_max)?;
     // the slot's middle and a step, physical pixels
     let (left, top, w, h) = rect;
     let u = overlay::board_unit(w, h);
@@ -277,20 +283,27 @@ async fn trinket_full(rect: (i32, i32, i32, i32), scale: f64) -> bool {
     .await
     .ok()
     .flatten();
-    let Some((count, cooling)) = read else {
-        return false;
-    };
-    charges_from(count, cooling, max).is_some_and(|n| n >= max)
+    let (count, cooling) = read?;
+    Some((charges_from(count, cooling, max)?, max))
 }
 
 /// The white digits' box in a BGRA picture: (width, height, pixels) – None without any. The game draws
-/// its numbers white; the icons under them are darker or coloured.
+/// its numbers white; the icons under them are darker or coloured. Only pixels with a white neighbour
+/// beside, above or below count: the cooldown's sweep is a thin diagonal line (it made a "1" as wide as
+/// a "2", read in a game 2026-12-09).
 fn bright_box(px: &[u8], w: i32, h: i32) -> Option<(i32, i32, usize)> {
+    let white = |x: i32, y: i32| {
+        x >= 0 && y >= 0 && x < w && y < h && {
+            let i = ((y * w + x) * 4) as usize;
+            px.get(i..i + 3).is_some_and(|p| p.iter().all(|c| *c > 190))
+        }
+    };
     let (mut x0, mut y0, mut x1, mut y1, mut n) = (i32::MAX, i32::MAX, -1, -1, 0usize);
     for y in 0..h {
         for x in 0..w {
-            let i = ((y * w + x) * 4) as usize;
-            if px.get(i..i + 3).is_some_and(|p| p.iter().all(|c| *c > 190)) {
+            if white(x, y)
+                && (white(x - 1, y) || white(x + 1, y) || white(x, y - 1) || white(x, y + 1))
+            {
                 (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
                 n += 1;
             }
@@ -615,8 +628,55 @@ mod tests {
                 .collect();
             println!("{row}");
         }
-        let full = tauri::async_runtime::block_on(trinket_full((left, top, w, h), scale));
-        println!("full: {full}");
+        let full = tauri::async_runtime::block_on(trinket_charges((left, top, w, h), scale));
+        println!("charges: {full:?}");
+    }
+
+    /// Live, read only: the count's corner every 200 ms for two minutes, each new picture printed
+    /// (cargo test trinket_watch -- --ignored --nocapture).
+    #[test]
+    #[ignore]
+    fn trinket_watch() {
+        let (left, top, w, h) = overlay::game_rect().expect("no game");
+        let scale = hud_scale();
+        let u = overlay::board_unit(w, h);
+        let step = lerp(STEP, scale) * u;
+        let tx =
+            f64::from(left) + f64::from(w) / 2.0 + lerp(Q_DX, scale) * u + TRINKET_STEPS * step;
+        let ty = f64::from(top + h) - lerp(Q_UP, scale) * u + TRINKET_DY * step;
+        let (cx0, cy0) = (
+            (tx + 0.02 * step).round() as i32,
+            (ty - 0.02 * step).round() as i32,
+        );
+        let (cw, ch) = ((0.3 * step).round() as i32, (0.36 * step).round() as i32);
+        let mut seen = std::collections::HashSet::new();
+        for _ in 0..600 {
+            let px = crate::screen::grab_rect(cx0, cy0, cw, ch).unwrap();
+            let pic: String = (0..ch)
+                .map(|y| {
+                    (0..cw)
+                        .map(|x| {
+                            let i = ((y * cw + x) * 4) as usize;
+                            if px[i..i + 3].iter().all(|c| *c > 190) {
+                                '#'
+                            } else {
+                                '.'
+                            }
+                        })
+                        .collect::<String>()
+                        + "
+"
+                })
+                .collect();
+            if seen.insert(pic.clone()) {
+                println!(
+                    "{:?}
+{pic}",
+                    bright_box(&px, cw, ch)
+                );
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
     }
 
     #[test]
@@ -625,16 +685,43 @@ mod tests {
         assert_eq!(charges_from(Some((9, 13, 60)), None, 2), Some(2));
         assert_eq!(charges_from(Some((4, 13, 20)), None, 2), Some(1));
         // the blue one: no count; a cooldown in the middle – not full, none – full
-        assert_eq!(charges_from(None, Some((14, 12, 40)), 1), None);
+        assert_eq!(charges_from(None, Some((14, 12, 40)), 1), Some(0));
         assert_eq!(charges_from(None, None, 1), Some(1));
-        assert_eq!(charges_from(None, None, 2), None);
+        assert_eq!(charges_from(None, None, 2), Some(0));
         assert_eq!(trinket_max(3340), Some(2));
         assert_eq!(trinket_max(3363), Some(1));
-        let mut px = vec![0u8; 4 * 4 * 4];
-        for (x, y) in [(1, 1), (2, 3)] {
-            px[(y * 4 + x) * 4..(y * 4 + x) * 4 + 3].copy_from_slice(&[255, 255, 255]);
-        }
-        assert_eq!(bright_box(&px, 4, 4), Some((2, 3, 2)));
+        // a picture from text: '#' white
+        let pic = |rows: &[&str]| {
+            let w = rows[0].len() as i32;
+            let px: Vec<u8> = rows
+                .iter()
+                .flat_map(|r| r.chars())
+                .flat_map(|c| {
+                    if c == '#' {
+                        [255, 255, 255, 255]
+                    } else {
+                        [0, 0, 0, 255]
+                    }
+                })
+                .collect();
+            bright_box(&px, w, rows.len() as i32)
+        };
+        // the "1" read in a game with the cooldown's diagonal sweep through the corner: the sweep left out
+        let one = pic(&[
+            "#.........",
+            ".#........",
+            "..#.......",
+            "...#..##..",
+            "....#.##..",
+            "......##..",
+            "......##..",
+            "......##..",
+        ]);
+        assert_eq!(one.map(|b| (b.0, b.1)), Some((2, 5)));
+        assert_eq!(
+            charges_from(one.map(|(w, _, n)| (w, 12, n.max(6))), None, 2),
+            Some(1)
+        );
     }
 
     #[test]

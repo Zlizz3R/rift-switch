@@ -107,6 +107,21 @@ T.event.listen('bench', e => {
   if (!b) { menu.classList.remove('on'); return; }
   opts = b.opts || {};
   build();
+  // before 2:00: the cells empty and a small note (the values swing too much before)
+  let note = document.getElementById('wait');
+  if (b.wait && !note) {
+    note = document.createElement('div');
+    note.id = 'wait';
+    row.prepend(note);
+  }
+  if (note) {
+    note.textContent = opts.de ? 'ab Minute 2' : 'from minute 2';
+    note.hidden = !b.wait;
+  }
+  if (b.wait) {
+    for (const c of Object.values(cells)) { c.v.textContent = '–'; c.v.className = ''; c.o.textContent = '–'; }
+    return;
+  }
   const t = b.t || {};
   for (const [key, k, , digits] of CELLS) {
     const c = cells[k];

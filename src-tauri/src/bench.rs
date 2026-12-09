@@ -209,10 +209,11 @@ fn numbers(all: &Value, p: &Value, gold: f64, minutes: f64) -> Value {
 /// first two minutes (minions come at 1:05 – a pace says nothing yet).
 pub fn live(all: &Value, prices: &HashMap<i64, i64>) -> Option<Value> {
     let minutes = all["gameData"]["gameTime"].as_f64()? / 60.0;
-    if minutes < 2.0 {
-        return None;
-    }
     let p = me_in(all)?;
+    // a minute a value swings too much: the column is there from the start, with a note until 2:00
+    if minutes < 2.0 {
+        return Some(json!({ "wait": true }));
+    }
     let foe = opponent(all, p);
     let pocket = if foe.is_some() {
         0.0
@@ -287,10 +288,10 @@ mod tests {
         assert_eq!(l["gold"], json!(150.0));
         assert_eq!(l["kda"], json!(5.0));
         assert!(l["vs"].is_null());
-        // the first two minutes: nothing yet
+        // the first two minutes: only the note
         let mut early = all.clone();
         early["gameData"]["gameTime"] = json!(100.0);
-        assert!(live(&early, &prices).is_none());
+        assert_eq!(live(&early, &prices), Some(json!({ "wait": true })));
     }
     #[test]
     fn next_to_the_lane_opponent_items_on_both_sides() {
