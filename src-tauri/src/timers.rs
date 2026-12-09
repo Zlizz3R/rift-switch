@@ -66,6 +66,35 @@ fn spot_of(name: &str) -> Option<(f64, f64)> {
     })
 }
 
+/// The game's newer names ("Inhib_TChaos_L1_P1_…", "Turret_TOrder_L1_P5_…", seen 2026-12-09 in the
+/// Practice Tool) in the older ones `spot_of` knows: L0 top, L1 mid, L2 bottom; the inhibitor is P1,
+/// the turrets P1–P3 from the inhibitor out, the nexus turrets P4 and P5 (mid lane only). Older names
+/// stay as they are.
+fn old_name(name: &str) -> String {
+    let parts: Vec<&str> = name.split('_').collect();
+    let (kind, side, lane, pos) = match parts.as_slice() {
+        [k, s, l, p, ..] => (*k, *s, *l, *p),
+        _ => return name.to_string(),
+    };
+    let t = match side {
+        "TOrder" => "T1",
+        "TChaos" => "T2",
+        _ => return name.to_string(),
+    };
+    let l = match lane {
+        "L0" => "L",
+        "L1" => "C",
+        "L2" => "R",
+        _ => return name.to_string(),
+    };
+    match (kind, pos) {
+        ("Inhib", "P1") => format!("Barracks_{t}_{l}1"),
+        ("Turret", "P4") if l == "C" => format!("Turret_{t}_C_01_A"),
+        ("Turret", "P5") if l == "C" => format!("Turret_{t}_C_02_A"),
+        _ => name.to_string(),
+    }
+}
+
 /// The timers running at game time `now` from the game's events: [{ "team": 100|200 (the side the
 /// structure belongs to), "inhib": bool, "x", "y" (0..1 on the minimap, y from the top), "until"
 /// (game time it is back) }], soonest first.
@@ -79,7 +108,12 @@ pub fn timers_from(events: &[Value], now: f64, aram: bool) -> Vec<Value> {
             "InhibKilled" => {
                 let n = e["InhibKilled"].as_str().unwrap_or("").to_string();
                 down.retain(|d| d.0 != n);
-                if let Some((spot, team)) = if aram { aram_spot(&n) } else { rift_spot(&n) } {
+                let spot = if aram {
+                    aram_spot(&n)
+                } else {
+                    rift_spot(&old_name(&n))
+                };
+                if let Some((spot, team)) = spot {
                     down.push((n, t, INHIB_BACK, spot, true, team));
                 }
             }
@@ -87,8 +121,9 @@ pub fn timers_from(events: &[Value], now: f64, aram: bool) -> Vec<Value> {
                 let n = e["TurretKilled"].as_str().unwrap_or("").to_string();
                 down.retain(|d| d.0 != n);
                 // only the Rift's nexus turrets come back (ARAM's stay down)
-                let rift = if !aram && (n.contains("_C_01_") || n.contains("_C_02_")) {
-                    rift_spot(&n)
+                let old = old_name(&n);
+                let rift = if !aram && (old.contains("_C_01_") || old.contains("_C_02_")) {
+                    rift_spot(&old)
                 } else {
                     None
                 };
@@ -470,8 +505,35 @@ mod tests {
         assert_eq!(l[0]["team"], json!(200));
         assert_eq!(l[0]["until"], json!(400.0 + INHIB_BACK));
         assert!(l[0]["x"].as_f64().unwrap() > 0.7);
-        // the same names on the Rift's table: nothing
-        assert!(timers_from(ev, 450.0, false).is_empty());
+        // on the Rift the mid inhibitor
+        let l = timers_from(ev, 450.0, false);
+        assert_eq!(l.len(), 1);
+        assert_eq!(
+            (l[0]["x"].clone(), l[0]["team"].clone()),
+            (json!(11598.0 / WORLD), json!(200))
+        );
+    }
+
+    #[test]
+    fn the_rift_with_the_newer_names() {
+        // as the Practice Tool said on 2026-12-09: red mid pushed, the inhibitor and a nexus turret down
+        let ev = json!([
+            { "EventName": "TurretKilled", "EventTime": 100.0, "TurretKilled": "Turret_TChaos_L1_P3_2254202041_0_1073742012" },
+            { "EventName": "TurretKilled", "EventTime": 125.0, "TurretKilled": "Turret_TChaos_L1_P1_2220646803_0_1073742049" },
+            { "EventName": "InhibKilled", "EventTime": 133.0, "InhibKilled": "Inhib_TChaos_L1_P1_1931666598_0_1073741882" },
+            { "EventName": "TurretKilled", "EventTime": 259.0, "TurretKilled": "Turret_TChaos_L1_P5_342097928_0_1073741909" },
+            { "EventName": "InhibKilled", "EventTime": 260.0, "InhibKilled": "Inhib_TOrder_L0_P1_1" }
+        ]);
+        let l = timers_from(ev.as_array().unwrap(), 300.0, false);
+        // soonest first: the red inhibitor (433), the nexus turret (439), the blue inhibitor; the lane
+        // turrets never
+        assert_eq!(l.len(), 3);
+        assert_eq!(l[0]["until"], json!(133.0 + INHIB_BACK));
+        assert_eq!(l[1]["inhib"], json!(false));
+        assert_eq!(l[1]["until"], json!(259.0 + NEXUS_TURRET_BACK));
+        assert_eq!(l[2]["team"], json!(100));
+        assert_eq!(old_name("Inhib_TOrder_L2_P1_9"), "Barracks_T1_R1");
+        assert_eq!(old_name("Barracks_T1_L1"), "Barracks_T1_L1");
     }
 
     #[test]
