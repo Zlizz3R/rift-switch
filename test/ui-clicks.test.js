@@ -1619,7 +1619,9 @@ test('champ select: the builds of the own champion in the right column – three
     assert.equal(app.$$('.bd-order .bd-step')[0].querySelectorAll('.bd-item').length, 2);
     assert.equal(app.$$('.bd-starts:not(.bd-spells) .bd-start').length, 2);
     assert.equal(app.$$('.builds > .bd-items').length, 0);
-    assert.deepEqual(app.$$('.bd-skills kbd').map(k => k.textContent), ['Q', 'E', 'W']);
+    // the level 1 point first (from the order 1-18), then the skills by max order
+    assert.deepEqual(app.$$('.bd-skills kbd').map(k => k.textContent), ['Q', 'Q', 'E', 'W']);
+    assert.match(app.$('.bd-skills').textContent, /Lv 1/);
     // the order 1-18: Q at levels 1, 4, 5 and 7, R at 6
     assert.equal(app.$$('.bd-seq-row')[0].querySelectorAll('i.on').length, 4);
     assert.equal(app.$$('.bd-seq-row')[3].querySelector('i.on').textContent, '6');

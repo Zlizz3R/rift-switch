@@ -756,6 +756,7 @@ button.gs-x:hover { color: var(--red); }
 .bd-start > .bd-wr { padding-top: 8px; }
 button.bd-start { background: none; border: 1px solid transparent; border-radius: 6px; padding: 2px 4px; color: inherit; font: inherit; cursor: pointer; }
 button.bd-start:hover { border-color: var(--gold, #c8aa6e); }
+.bd-lv1 { font-size: .8em; color: var(--muted, #8a93a3); margin-right: 4px; }
 .bd-swap { margin-left: 8px; padding: 0 6px; line-height: 1.4; }
 .bd-spells .bd-ic { border-radius: 6px; }
 .bd-skills { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
