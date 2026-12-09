@@ -53,6 +53,15 @@ window.__TAURI__.event.listen('timers', e => {
 const SWITCHES = [['benchCs', 'CS'], ['benchGold', 'Gold'], ['benchKda', 'KDA'], ['benchKp', 'KP'], ['benchLvl', 'LVL'], null, ['objTimers', 'Timer'], ['benchAlerts', 'Alerts'], ['benchTrinket', 'Trinket']];
 let opts = {};
 
+// a click the game kept (timers.rs saw the button go down over the window): clicked here
+T.event.listen('timers-click', e => {
+  const p = e.payload || {};
+  const el = document.elementFromPoint(p.x * innerWidth, p.y * innerHeight);
+  if (!el) return;
+  const target = el.closest('label, button') || el;
+  target.click();
+});
+
 T.event.listen('timers-hover', e => {
   document.body.classList.toggle('hover', !!e.payload);
   if (!e.payload) menu.classList.remove('on');

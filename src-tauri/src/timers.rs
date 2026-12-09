@@ -38,6 +38,19 @@ const GAME_SHOWS: f64 = 180.0;
 /// The top river pit (voidgrubs, herald, baron) and the dragon pit on the minimap (0..1, y from the top).
 const PIT: (f64, f64) = (4950.0 / WORLD, 1.0 - 10400.0 / WORLD);
 const DRAGON_PIT: (f64, f64) = (9866.0 / WORLD, 1.0 - 4414.0 / WORLD);
+/// The Rift's Tab strip (top centre, held Tab; seen 2026-12-09 on a 1440 px high screen): six boxes,
+/// their middles this far from the centre in interface units – blue side's blue and red buff, the
+/// top pit, the dragon, red side's red and blue buff. Only the buffs are read (the game reports no
+/// buff kills; the others come from its events). A time shows there only in the last 3 minutes.
+const RIFT_TAB: [f64; 6] = [-0.155, -0.101, -0.035, 0.035, 0.097, 0.151];
+const RIFT_TAB_W: f64 = 0.36;
+/// The four buff camps in the order of the strip's buff boxes (0, 1, 4, 5).
+const BUFF_CAMPS: [(f64, f64); 4] = [
+    (3821.0, 7901.0),
+    (7765.0, 4020.0),
+    (7101.0, 10900.0),
+    (11032.0, 6990.0),
+];
 /// The map's square in units of the game's height at MinimapScale 3, and its gaps to the screen's
 /// edge (right or left, bottom).
 const MAP: f64 = 0.3542;
@@ -79,6 +92,18 @@ fn mouse_in(spot: (i32, i32, u32, u32), strip: u32) -> Option<bool> {
     unsafe { GetCursorPos(&mut p) }.ok()?;
     let (x, y) = (p.x - spot.0, p.y - spot.1);
     (x >= 0 && y >= 0 && x < spot.2 as i32 && y < spot.3 as i32).then_some(y < strip as i32)
+}
+
+/// Where the mouse is in the window, as shares of its width and height (None: elsewhere).
+fn mouse_at(spot: (i32, i32, u32, u32)) -> Option<(f64, f64)> {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    let mut p = POINT::default();
+    // SAFETY: plain Win32 call
+    unsafe { GetCursorPos(&mut p) }.ok()?;
+    let (x, y) = (f64::from(p.x - spot.0), f64::from(p.y - spot.1));
+    let (w, h) = (f64::from(spot.2), f64::from(spot.3));
+    (x >= 0.0 && y >= 0.0 && x < w && y < h).then_some((x / w, y / h))
 }
 
 /// The benchmark strip above the minimap (bench.rs) shares this window and this loop.
@@ -211,7 +236,7 @@ pub fn timers_from(events: &[Value], now: f64, aram: bool) -> Vec<Value> {
 /// The countdowns to the big monsters on the Rift at game time `now`, in the shape of `timers_from`
 /// ("obj": "grubs" | "herald" | "dragon" | "baron"), each until the game's own timer takes over a
 /// minute before the spawn. Only in games that have them (`mode`: CLASSIC, PRACTICETOOL). The top
-/// pit shows one at a time: the voidgrubs, then the herald (from 9:00), then the baron (once the
+/// pit shows one at a time: the voidgrubs, then the herald (from their spawn at 8:00), then the baron (once the
 /// herald is taken, or from 18:00). `team_of`: a killer's team (100 / 200) – four dragons to one
 /// team make the next the elder.
 pub fn objectives(
@@ -251,7 +276,7 @@ pub fn objectives(
     let baron_at = baron.map_or(BARON_AT, |t| t + BARON_BACK);
     let top = if now < GRUBS_AT {
         Some(("grubs", GRUBS_AT))
-    } else if (540.0..HERALD_AT).contains(&now) && !herald_taken {
+    } else if (GRUBS_AT..HERALD_AT).contains(&now) && !herald_taken {
         Some(("herald", HERALD_AT))
     } else if baron.is_some() || herald_taken || now >= 1080.0 {
         Some(("baron", baron_at))
@@ -264,6 +289,53 @@ pub fn objectives(
         .filter_map(|(o, spot)| o.map(|(obj, at)| (obj, at, spot)))
         .filter(|&(_, at, _)| now < at - GAME_SHOWS)
         .map(|(obj, at, (x, y))| json!({ "obj": obj, "x": x, "y": y, "until": at }))
+        .collect()
+}
+
+/// The buff times read in the Rift's Tab strip: (camp 0..3 as `BUFF_CAMPS`, seconds left). `words`:
+/// the reader's words with their middle's x in the strip, `w` the strip's width, `u` the interface
+/// unit. Only "m:ss" up to 5:00 counts, near a buff box.
+pub fn rift_tab_buffs(words: &[(f64, String)], w: f64, u: f64) -> Vec<(usize, f64)> {
+    words
+        .iter()
+        .filter_map(|(cx, text)| {
+            let t: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+            let (m, s) = t.split_once(':')?;
+            if m.len() != 1 || s.len() != 2 || !t.chars().all(|c| c.is_ascii_digit() || c == ':') {
+                return None;
+            }
+            let (m, s): (u32, u32) = (m.parse().ok()?, s.parse().ok()?);
+            if s >= 60 || m * 60 + s > 300 {
+                return None;
+            }
+            let off = (cx - w / 2.0) / u;
+            let (slot, d) = RIFT_TAB
+                .iter()
+                .enumerate()
+                .map(|(i, o)| (i, (o - off).abs()))
+                .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))?;
+            let camp = match slot {
+                0 => 0,
+                1 => 1,
+                4 => 2,
+                5 => 3,
+                _ => return None,
+            };
+            (d < 0.03).then_some((camp, f64::from(m * 60 + s)))
+        })
+        .collect()
+}
+
+/// The buff timers still running at `now` from their times back ("obj": "buff").
+fn buff_list(buffs: &[Option<f64>; 4], now: f64) -> Vec<Value> {
+    buffs
+        .iter()
+        .zip(BUFF_CAMPS)
+        .filter_map(|(u, (x, y))| {
+            let u = (*u)?;
+            (u > now)
+                .then(|| json!({ "obj": "buff", "x": x / WORLD, "y": 1.0 - y / WORLD, "until": u }))
+        })
         .collect()
 }
 
@@ -412,6 +484,10 @@ async fn run() {
     // the Howling Abyss' health relics (relics.rs): their first spawns, then what Tab shows
     let mut aram = false;
     let mut relics = relics::Relics::aram();
+    // the Rift's buffs: when each is back (game time), read from the Tab strip
+    let mut buffs: [Option<f64>; 4] = [None; 4];
+    // the left mouse button at the last look (a click on the strip: pressed now, not then)
+    let mut button_was = false;
     let mut grabbed_at = 0i64;
     let mut raised_at = 0i64;
     // what the window shows now: (spot, list) – sent again only when it changes
@@ -506,6 +582,9 @@ async fn run() {
                 if aram && timers_on() {
                     list.extend(relics.list(now));
                 }
+                if rift == Some(true) && timers_on() {
+                    list.extend(buff_list(&buffs, now));
+                }
                 if team.is_none() && !list.is_empty() {
                     team = my_team().await;
                 }
@@ -513,14 +592,20 @@ async fn run() {
         }
         // the relics: only what the game itself says. Held Tab lists their timers at the top; the
         // minimap guess (relics::update) was taken out on 2026-12-08 – fog, icons and pings fooled it
-        if front && aram && timers_on() && overlay::tab_down() && now_ms() - grabbed_at > 1000 {
+        // the Rift's buffs the same way: the game reports no buff kills, its Tab strip has their times
+        if front
+            && (aram || rift == Some(true))
+            && timers_on()
+            && overlay::tab_down()
+            && now_ms() - grabbed_at > 1000
+        {
             grabbed_at = now_ms();
             if let Some(r) = overlay::game_rect() {
                 let at = now + (now_ms() - clock_at) as f64 / 1000.0;
                 let (left, top, w, h) = r;
                 let u = overlay::board_unit(w, h);
                 let (bw, bh) = (
-                    (relics::TAB_W * u).round() as i32,
+                    ((if aram { relics::TAB_W } else { RIFT_TAB_W }) * u).round() as i32,
                     (relics::TAB_H * u).round() as i32,
                 );
                 let bx = left + w / 2 - bw / 2;
@@ -536,11 +621,19 @@ async fn run() {
                     .iter()
                     .map(|w| (w.x + w.w / 2.0, w.text.clone()))
                     .collect();
-                for (slot, secs) in relics::tab_times(&words, f64::from(bw)) {
-                    relics.set_left(slot, at, secs);
+                if aram {
+                    for (slot, secs) in relics::tab_times(&words, f64::from(bw)) {
+                        relics.set_left(slot, at, secs);
+                    }
+                    list.retain(|t| t["heal"] != true);
+                    list.extend(relics.list(at));
+                } else {
+                    for (camp, secs) in rift_tab_buffs(&words, f64::from(bw), u) {
+                        buffs[camp] = Some(at + secs);
+                    }
+                    list.retain(|t| t["obj"] != "buff");
+                    list.extend(buff_list(&buffs, at));
                 }
-                list.retain(|t| t["heal"] != true);
-                list.extend(relics.list(at));
             }
         }
         // the window: the minimap's square, with the benchmark strip on top while that is on
@@ -592,9 +685,17 @@ async fn run() {
                 let want_grab = matches!(over, Some(true)) || (grab && over.is_some());
                 if want_grab != grab {
                     grab = want_grab;
-                    overlay::click_through(w, !grab);
                     let _ = app().emit_to(LABEL, "timers-hover", json!(grab));
                 }
+                // the game keeps the mouse while it is in front, so a click never reaches the
+                // window: a press seen here over the window goes to the page as a click there
+                let down = overlay::left_button_down();
+                if grab && down && !button_was {
+                    if let Some((fx, fy)) = mouse_at(spot) {
+                        let _ = app().emit_to(LABEL, "timers-click", json!({ "x": fx, "y": fy }));
+                    }
+                }
+                button_was = down;
                 // back on top now and then: the game can come over it
                 if now_ms() - raised_at > 300 {
                     raised_at = now_ms();
@@ -766,6 +867,27 @@ mod tests {
         );
         assert!(objectives(&[], 60.0, "SWIFTPLAY", &none).is_empty());
         assert!(objectives(&[], 60.0, "ARAM", &none).is_empty());
+    }
+
+    #[test]
+    fn buff_times_come_from_the_tab_strip() {
+        // as on 2026-12-09, 1440 px high: the strip 518 px wide; "1:20 1:33 | 1:19 | 3:00"
+        let (u, w) = (1440.0, 518.0);
+        let at = |off: f64| w / 2.0 + off * u;
+        let words = vec![
+            (at(-0.155), "1:20".to_string()),
+            (at(-0.101), "1:33".to_string()),
+            (at(-0.035), "1:19".to_string()),
+            (at(0.151), "3:00".to_string()),
+            (at(0.0), "9:99".to_string()),
+        ];
+        assert_eq!(
+            rift_tab_buffs(&words, w, u),
+            vec![(0, 80.0), (1, 93.0), (3, 180.0)]
+        );
+        let l = buff_list(&[Some(100.0), None, None, Some(50.0)], 60.0);
+        assert_eq!(l.len(), 1);
+        assert_eq!(l[0]["obj"], json!("buff"));
     }
 
     #[test]

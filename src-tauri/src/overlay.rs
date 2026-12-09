@@ -374,30 +374,11 @@ pub(crate) fn show_quietly(w: &WebviewWindow, on: bool) {
     }
 }
 
-/// Lets clicks through a shown overlay or not, straight through Windows (WS_EX_TRANSPARENT). Not
-/// Tauri's set_ignore_cursor_events: Tauri keeps the window as hidden (it was shown by
-/// `show_quietly`, past Tauri) and hides it again whenever it sets the window's styles – the strip's
-/// gear made the whole overlay vanish (2026-12-09).
-pub(crate) fn click_through(w: &WebviewWindow, on: bool) {
-    use windows::Win32::{
-        Foundation::HWND,
-        UI::WindowsAndMessaging::{
-            GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_LAYERED, WS_EX_TRANSPARENT,
-        },
-    };
-    let Ok(h) = w.hwnd() else { return };
-    let h = HWND(h.0 as _);
-    // SAFETY: the window handle of a live Tauri window
-    unsafe {
-        let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
-        let t = WS_EX_TRANSPARENT.0 as isize;
-        let ex = if on {
-            ex | t | WS_EX_LAYERED.0 as isize
-        } else {
-            ex & !t
-        };
-        SetWindowLongPtrW(h, GWL_EXSTYLE, ex);
-    }
+/// The left mouse button is held (wherever the mouse is).
+pub(crate) fn left_button_down() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+    // SAFETY: plain Win32 call without pointers kept
+    unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON.0)) as u16 & 0x8000 != 0 }
 }
 
 /// Keeps a shown overlay right over the game without moving or activating it. The game in front:
