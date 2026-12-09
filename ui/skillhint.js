@@ -4,6 +4,7 @@
 const box = document.getElementById('box');
 const frame = document.getElementById('frame');
 const arrow = document.getElementById('arrow');
+const prio = document.getElementById('prio');
 const pct = v => (v * 100).toFixed(3) + '%';
 window.__TAURI__.event.listen('skillhint', e => {
   const p = e.payload || {};
@@ -19,6 +20,7 @@ window.__TAURI__.event.listen('skillhint', e => {
     arrow.style.top = pct(g.y - g.h * 0.92);
     arrow.style.width = pct(g.w * 0.7);
     arrow.style.height = pct(g.h * 0.42);
+    prio.textContent = (p.prio || '').split('').join(' › ');
   }
   box.classList.toggle('on', !!p.show);
 });

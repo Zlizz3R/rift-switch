@@ -38,6 +38,8 @@ pub(crate) fn on_phase(p: &str) {
 /// What is read once a game: the order 1-18 for the own champion and position.
 struct Ask {
     seq: Option<String>,
+    // Udyr: R is a stance like the others, no ultimate at 6/11/16
+    udyr: bool,
     // the game clock has run (past the loading screen)
     started: bool,
 }
@@ -47,7 +49,11 @@ async fn run() {
     // see-through window lies over the game for nothing
     let (mut tries, mut tried_at) = (0u32, 0i64);
     let mut win: Option<WebviewWindow> = None;
-    let mut ask = Ask { seq: None, started: false };
+    let mut ask = Ask {
+        seq: None,
+        udyr: false,
+        started: false,
+    };
     let (mut scale, mut scale_at) = (hud_scale(), now_ms());
     let (mut next, mut asked_at): (Option<usize>, i64) = (None, 0);
     // what the window shows now: (slot, spot) – sent again only when it changes
@@ -88,7 +94,8 @@ async fn run() {
                     let _ = app().emit_to(
                         LABEL,
                         "skillhint",
-                        json!({ "show": true, "slot": slot, "geo": hint_geo(scale) }),
+                        json!({ "show": true, "slot": slot, "geo": hint_geo(scale),
+                            "prio": prio(ask.seq.as_deref().unwrap_or(""), ask.udyr) }),
                     );
                     if hidden {
                         overlay::show_quietly(w, true);
@@ -128,29 +135,83 @@ async fn next_skill(ask: &mut Ask) -> Option<usize> {
     }
     let me = riot::live_client("/liveclientdata/activeplayer").await?;
     if ask.seq.is_none() {
-        ask.seq = Some(order_for_game(&me).await.unwrap_or_default());
+        let (seq, udyr) = order_for_game(&me).await.unwrap_or_default();
+        ask.seq = Some(seq);
+        ask.udyr = udyr;
     }
-    pick_next(ask.seq.as_deref().unwrap_or(""), &me)
+    pick_next(ask.seq.as_deref().unwrap_or(""), &me, ask.udyr)
 }
 
-/// The skill to take next from the order and the active player ({level, abilities: {Q: {abilityLevel}}}):
-/// the points spent so far say where in the order the game is.
-pub fn pick_next(seq: &str, me: &Value) -> Option<usize> {
+/// The highest rank each skill (Q, W, E, R) can have at a level: a basic skill's rank n needs level
+/// 2n-1 (at most 5), R comes at 6, 11 and 16 – Udyr's R is a basic skill (his four go to 6).
+pub fn rank_caps(level: usize, udyr: bool) -> [usize; 4] {
+    let basic = |max: usize| level.div_ceil(2).min(max);
+    if udyr {
+        return [basic(6); 4];
+    }
+    let r = [6, 11, 16].iter().filter(|&&l| level >= l).count();
+    [basic(5), basic(5), basic(5), r]
+}
+
+/// The skill to take next while a point is free (else None), from the order and the active player
+/// ({level, abilities: {Q: {abilityLevel}}}). R first whenever it can go up (not Udyr's); then the
+/// order's first point that isn't taken yet – counted per skill, so points spent another way are
+/// skipped, never a full skill suggested; past the order the skill maxed first (`prio`) with a rank
+/// free.
+pub fn pick_next(seq: &str, me: &Value, udyr: bool) -> Option<usize> {
     let level = me["level"].as_u64()? as usize;
-    let spent: usize = ["Q", "W", "E", "R"]
+    let rank: Vec<usize> = ["Q", "W", "E", "R"]
         .iter()
         .map(|k| me["abilities"][k]["abilityLevel"].as_u64().unwrap_or(0) as usize)
-        .sum();
-    if spent >= level {
+        .collect();
+    if rank.iter().sum::<usize>() >= level {
         return None;
     }
-    let c = seq.chars().nth(spent)?;
-    "QWER".find(c)
+    let caps = rank_caps(level, udyr);
+    let free = |i: usize| rank[i] < caps[i];
+    if !udyr && free(3) {
+        return Some(3);
+    }
+    let mut planned = [0usize; 4];
+    for c in seq.chars() {
+        let Some(i) = "QWER".find(c) else { continue };
+        planned[i] += 1;
+        if planned[i] > rank[i] && free(i) && (udyr || i != 3) {
+            return Some(i);
+        }
+    }
+    prio(seq, udyr)
+        .chars()
+        .filter_map(|c| "QWER".find(c))
+        .find(|&i| free(i))
+}
+
+/// The order skills go up in, for the hint's label: R first (not Udyr's), then the basic skills by
+/// when the order gives them their last point (the one maxed first first). "" without an order.
+pub fn prio(seq: &str, udyr: bool) -> String {
+    if seq.is_empty() {
+        return String::new();
+    }
+    let keys: &[char] = if udyr {
+        &['Q', 'W', 'E', 'R']
+    } else {
+        &['Q', 'W', 'E']
+    };
+    let mut by: Vec<(usize, char)> = keys
+        .iter()
+        .map(|&k| (seq.rfind(k).unwrap_or(usize::MAX), k))
+        .collect();
+    // a skill maxed early gets its last point early – but one barely taken also has an early last
+    // point: by how many points it gets first, then by when the last comes
+    by.sort_by_key(|&(at, k)| (std::cmp::Reverse(seq.matches(k).count().min(5)), at));
+    let mut out: String = if udyr { String::new() } else { "R".into() };
+    out.extend(by.into_iter().map(|(_, k)| k));
+    out
 }
 
 /// The order 1-18 for the own champion on the own position (ARAM: the ARAM column; no position: the
 /// champion's busiest one).
-async fn order_for_game(me: &Value) -> Option<String> {
+async fn order_for_game(me: &Value) -> Option<(String, bool)> {
     let name = riot::player_id(me)?;
     let players = riot::live_client("/liveclientdata/playerlist").await?;
     let p = players
@@ -183,7 +244,10 @@ async fn order_for_game(me: &Value) -> Option<String> {
         })
         .max_by_key(|c| c["n"].as_u64().unwrap_or(0))?;
     let max = cell["skills"][0][0].as_str().unwrap_or("");
-    Some(complete_seq(cell["seq"].as_str().unwrap_or(""), max))
+    Some((
+        complete_seq(cell["seq"].as_str().unwrap_or(""), max),
+        alias == "udyr",
+    ))
 }
 
 /// The order 1-18: the official games' order as far as it goes, then on by the order the skills are
@@ -312,14 +376,37 @@ mod tests {
         };
         let seq = "QWEQQRQEQEERE";
         // level 1, nothing taken: Q
-        assert_eq!(pick_next(seq, &me(1, 0, 0, 0, 0)), Some(0));
+        assert_eq!(pick_next(seq, &me(1, 0, 0, 0, 0), false), Some(0));
         // level 6 with five points spent: R
-        assert_eq!(pick_next(seq, &me(6, 3, 1, 1, 0)), Some(3));
+        assert_eq!(pick_next(seq, &me(6, 3, 1, 1, 0), false), Some(3));
         // no point free: nothing
-        assert_eq!(pick_next(seq, &me(6, 3, 1, 1, 1)), None);
-        // the order runs out (few games reached that level): nothing
-        assert_eq!(pick_next("QWE", &me(4, 1, 1, 1, 0)), None);
-        assert_eq!(pick_next("", &me(1, 0, 0, 0, 0)), None);
+        assert_eq!(pick_next(seq, &me(6, 3, 1, 1, 1), false), None);
+        // nothing at all to go by: nothing
+        assert_eq!(pick_next("", &me(1, 0, 0, 0, 0), false), None);
+    }
+
+    #[test]
+    fn skills_levelled_another_way_are_skipped() {
+        let me = |lvl: u64, q: u64, w: u64, e: u64, r: u64| {
+            json!({ "level": lvl, "abilities": {
+            "Q": { "abilityLevel": q }, "W": { "abilityLevel": w }, "E": { "abilityLevel": e }, "R": { "abilityLevel": r } } })
+        };
+        let seq = "QEWQQRQEQEREEWWRWW";
+        // E maxed instead of Q (level 10: E 5, Q 2, W 1, R 1): never E again, Q next
+        assert_eq!(pick_next(seq, &me(10, 2, 1, 5, 1), false), Some(0));
+        // Q at its cap for the level (level 5: rank 3 at most) and W never taken: W
+        assert_eq!(pick_next(seq, &me(5, 3, 0, 1, 0), false), Some(1));
+        // Q at its cap, E never taken: E
+        assert_eq!(pick_next(seq, &me(5, 3, 1, 0, 0), false), Some(2));
+        // R before anything once it can go up, even off the order
+        assert_eq!(pick_next(seq, &me(11, 5, 1, 3, 1), false), Some(3));
+        // past the order's end: by priority
+        assert_eq!(pick_next("QEW", &me(4, 1, 1, 1, 0), false), Some(0));
+        assert_eq!(prio(seq, false), "RQEW");
+        // Udyr: no R first, R a skill like the others
+        assert_eq!(pick_next("QWERQQ", &me(6, 1, 1, 1, 1), true), Some(0));
+        assert_eq!(rank_caps(6, true), [3; 4]);
+        assert_eq!(rank_caps(10, false), [5, 5, 5, 1]);
     }
 
     #[test]

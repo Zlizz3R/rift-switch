@@ -14,6 +14,10 @@
     animation: pulse 1.2s steps(2, jump-none) infinite; }
   #arrow { position: absolute; transform: translate(-50%, -50%); animation: bob 1.2s steps(2, jump-none) infinite; }
   #arrow svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .9)); }
+  /* the priority (R > Q > E > W), small in the corner above the buttons */
+  #prio { position: absolute; left: 0; top: 0; padding: .1em .35em; border-radius: .3em; background: rgba(8, 12, 18, .8);
+    color: #f0c75e; font: 700 11px/1.2 "Segoe UI", system-ui, sans-serif; letter-spacing: .04em; }
+  #prio:empty { display: none; }
   /* two steps a beat, opacity only: the views paint without a GPU, a smooth glow would cost the
      game frames */
   @keyframes pulse { 50% { opacity: .55; } }
@@ -22,6 +26,7 @@
 </head>
 <body>
 <div id="box">
+  <div id="prio"></div>
   <div id="frame"></div>
   <div id="arrow"><svg viewBox="0 0 20 12"><path d="M2 2 10 10 18 2" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
 </div>
