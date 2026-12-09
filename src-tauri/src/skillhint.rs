@@ -32,6 +32,8 @@ const TRINKET_SIZE: f64 = 0.52;
 const TRINKET_DY: f64 = 0.76;
 /// How long the trinket's frame shows once its charges are full.
 const TRINKET_MS: i64 = 3000;
+/// How often the trinket's slot is read.
+const TRINKET_EVERY_MS: i64 = 400;
 /// Still full: the frame again after this long.
 const TRINKET_AGAIN_MS: i64 = 60_000;
 /// A charge more counts when the count before held this long (a charge takes far longer).
@@ -82,7 +84,7 @@ async fn run() {
     // the trinket: its charges full at the last look, and until when its frame shows
     let (mut charges_was, mut trinket_until, mut trinket_at) = (None::<u32>, 0i64, 0i64);
     let mut trinket_shown_at = 0i64;
-    let mut last_read = None::<(u32, u32)>;
+    let (mut last_read, mut same) = (None::<(u32, u32)>, 0u32);
     // since when the count reads as it does, and how long the one before held
     let (mut charges_since, mut held) = (now_ms(), 0i64);
     while game_on() && wanted() {
@@ -104,15 +106,21 @@ async fn run() {
         // count coming back after it as a charge more (2026-12-09)
         let frame_up =
             (!hidden && shown.map(|s| s.0) == Some(TRINKET_SLOT)) || now_ms() < trinket_until + 600;
-        if front && trinket_on() && !frame_up && now_ms() - trinket_at > 1000 {
+        if front && trinket_on() && !frame_up && now_ms() - trinket_at > TRINKET_EVERY_MS {
             trinket_at = now_ms();
             let read = match overlay::game_rect() {
                 Some(r) => trinket_charges(r, scale).await,
                 None => None,
             };
-            // a count only once read twice in a row (a cooldown starting can blur one look)
-            let steady = read.filter(|r| last_read == Some(*r));
+            // a count only once read three times in a row: a use and a charge coming back flash on the
+            // slot for up to 0.4 s and read as 0 or 2 (logged every 100 ms, 2026-12-09)
+            same = if read.is_some() && read == last_read {
+                same + 1
+            } else {
+                1
+            };
             last_read = read;
+            let steady = read.filter(|_| same >= 3);
             if let Some((n, max)) = steady {
                 // a charge more (0 → 1, 1 → 2) after the lower count held a while – right after a use
                 // the slot flashes and reads as none for a moment (2026-12-09) – or still full a
@@ -715,7 +723,7 @@ mod tests {
                 println!("{:6.1}s {r:?}", (now_ms() - t0) as f64 / 1000.0);
                 last = r;
             }
-            std::thread::sleep(std::time::Duration::from_millis(300));
+            std::thread::sleep(std::time::Duration::from_millis(100));
         }
     }
 
