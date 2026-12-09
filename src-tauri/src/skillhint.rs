@@ -32,6 +32,8 @@ const TRINKET_SIZE: f64 = 0.52;
 const TRINKET_DY: f64 = 0.76;
 /// How long the trinket's frame shows once its charges are full.
 const TRINKET_MS: i64 = 3000;
+/// Still full: the frame again after this long.
+const TRINKET_AGAIN_MS: i64 = 60_000;
 /// The slot number the page takes for the trinket.
 const TRINKET_SLOT: usize = 4;
 
@@ -77,31 +79,31 @@ async fn run() {
     let mut hidden = true;
     // the trinket: its charges full at the last look, and until when its frame shows
     let (mut full_was, mut trinket_until, mut trinket_at) = (false, 0i64, 0i64);
+    let mut trinket_shown_at = 0i64;
     while game_on() && wanted() {
-        // no order for this champion (no official games yet): nothing to ask the game for
-        if ask.seq.as_deref() == Some("") {
-            sleep(2000).await;
-            continue;
-        }
+        // no order for this champion (no official games yet): no level-up hint, the trinket still
+        let no_order = ask.seq.as_deref() == Some("");
         let front = overlay::game_shown();
         if now_ms() - scale_at > 5000 {
             scale_at = now_ms();
             scale = hud_scale();
         }
         // the game is asked only while it is in front; every 600 ms is enough for a level-up
-        if front && now_ms() - asked_at > 600 {
+        if front && !no_order && now_ms() - asked_at > 600 {
             asked_at = now_ms();
             next = next_skill(&mut ask).await;
         }
-        // the trinket's charges, once a second: full now and not before – its frame for 3 seconds
+        // the trinket's charges, once a second: full now and not before – its frame for 3 seconds; still
+        // full a minute later – again (a reminder to use it)
         if front && trinket_on() && now_ms() - trinket_at > 1000 {
             trinket_at = now_ms();
             let full = match overlay::game_rect() {
                 Some(r) => trinket_full(r, scale).await,
                 None => false,
             };
-            if full && !full_was {
+            if full && (!full_was || now_ms() - trinket_shown_at > TRINKET_AGAIN_MS) {
                 trinket_until = now_ms() + TRINKET_MS;
+                trinket_shown_at = now_ms();
             }
             full_was = full;
         }

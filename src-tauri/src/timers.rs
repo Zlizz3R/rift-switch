@@ -27,7 +27,7 @@ static BENCH_READY: AtomicBool = AtomicBool::new(false);
 /// Its place in interface units (measured 2026-12-09, 5120×1440: the ping line ends 60 px down at
 /// the right edge): width (the column at the right, room for the gear's menu left of it), height,
 /// top, right gap.
-const BENCH_W: f64 = 0.24;
+const BENCH_W: f64 = 0.48;
 const BENCH_H: f64 = 0.24;
 const BENCH_TOP: f64 = 0.05;
 const BENCH_RIGHT: f64 = 0.006;
@@ -260,9 +260,24 @@ pub fn objectives(
     mode: &str,
     team_of: &dyn Fn(&str) -> Option<i64>,
 ) -> Vec<Value> {
+    // the herald still up (never taken, the first baron not yet): the game shows no baron timer, ours
+    // runs to the spawn
+    let herald_up = !events
+        .iter()
+        .any(|e| matches!(e["EventName"].as_str(), Some("HeraldKill" | "BaronKill")));
+    // likewise the herald while voidgrubs are up (three of them, each a "HordeKill"): no herald timer
+    // in the game, ours runs to the spawn
+    let grubs_up = events
+        .iter()
+        .filter(|e| e["EventName"] == "HordeKill")
+        .count()
+        < 3;
     spawns(events, now, mode, team_of)
         .into_iter()
-        .filter(|&(_, at, _)| now < at - GAME_SHOWS)
+        .filter(|&(obj, at, _)| {
+            now < at - GAME_SHOWS
+                || now < at && ((obj == "baron" && herald_up) || (obj == "herald" && grubs_up))
+        })
         .map(|(obj, at, (x, y))| json!({ "obj": obj, "x": x, "y": y, "until": at }))
         .collect()
 }
@@ -340,7 +355,8 @@ fn spawns(
         Some(("grubs", GRUBS_AT))
     } else if (GRUBS_AT..HERALD_AT).contains(&now) && !herald_taken {
         Some(("herald", HERALD_AT))
-    } else if baron.is_some() || herald_taken || now >= 1080.0 {
+    } else if baron.is_some() || herald_taken || now >= HERALD_AT {
+        // with the herald up the game shows no baron timer of its own: ours from 15:00 on
         Some(("baron", baron_at))
     } else {
         None
@@ -1012,6 +1028,35 @@ mod tests {
         );
         let cs = tauri::async_runtime::block_on(read_hud_cs(r));
         println!("hud cs: {cs:?}");
+    }
+
+    #[test]
+    fn the_baron_timer_runs_to_the_spawn_while_the_herald_is_up() {
+        let none = |_: &str| None;
+        let baron = |ev: &[Value], now: f64| {
+            objectives(ev, now, "CLASSIC", &none)
+                .into_iter()
+                .any(|o| o["obj"] == "baron")
+        };
+        // herald up: from 15:00 on and through the last three minutes (the game shows none)
+        assert!(baron(&[], 16.0 * 60.0));
+        assert!(baron(&[], 19.5 * 60.0));
+        // herald taken: the game shows its own from 17:00, ours stops there
+        let taken = [json!({ "EventName": "HeraldKill", "EventTime": 900.0 })];
+        assert!(baron(&taken, 16.0 * 60.0));
+        assert!(!baron(&taken, 17.5 * 60.0));
+        // the herald likewise while voidgrubs are up; all three taken: the game's own from 12:00
+        let herald = |ev: &[Value], now: f64| {
+            objectives(ev, now, "CLASSIC", &none)
+                .into_iter()
+                .any(|o| o["obj"] == "herald")
+        };
+        assert!(herald(&[], 13.0 * 60.0));
+        let grubs: Vec<Value> = (0..3)
+            .map(|i| json!({ "EventName": "HordeKill", "EventTime": 500.0 + f64::from(i) }))
+            .collect();
+        assert!(herald(&grubs, 11.0 * 60.0));
+        assert!(!herald(&grubs, 13.0 * 60.0));
     }
 
     #[test]
