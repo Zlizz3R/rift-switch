@@ -263,10 +263,13 @@ function timelineHtml(g, mine) {
 }
 
 // Graphs: each player's line over the game (gold, CS, level), yours in gold and on top; the champion
-// at each line's end, the teams' sums at the right. Below, the teams' gold lead.
+// at each line's end, the teams' sums at the right. Below, your lead over your lane opponent in the
+// chosen figure, then the teams' gold lead. (The client's timeline has no damage per minute.)
 const GR_METRICS = {
   gold: { key: 'mh.gold', at: (g, m, i) => Stats.val(g.gold, m, i) },
-  cs: { key: 'CS', at: (g, m, i) => (g.csm ? (Stats.val(g.csm, m, i) || 0) + (Stats.val(g.jcs, m, i) || 0) : null) },
+  // "csm" already counts the jungle monsters (matches.rs) – adding "jcs" counted them twice
+  cs: { key: 'CS', at: (g, m, i) => (g.csm ? Stats.val(g.csm, m, i) ?? null : null) },
+  xp: { key: 'XP', at: (g, m, i) => (g.xp ? Stats.val(g.xp, m, i) ?? null : null) },
   lvl: { key: 'Level', at: (g, m, i) => { const x = Stats.val(g.xp, m, i); return x == null ? null : levelOf(x); } },
 };
 // total XP needed for each level (2 … 18)
@@ -310,7 +313,21 @@ function graphsHtml(g, mine) {
     <div class="gr-wrap"><div class="gr-chart"><div class="gr-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${ms.map(m => `<line x1="${x(m)}" x2="${x(m)}" y1="0" y2="${H}" class="gl"/>`).join('')}${polys}</svg>${pics}</div>
       <div class="det-mins">${ms.map(m => `<span style="left:${(100 * m / Math.max(1, len - 1)).toFixed(2)}%">${m}′</span>`).join('')}</div></div>
       <div class="gr-teams">${team(left)}${right ? team(right.team) : ''}</div></div>
-    <div class="det-h">${t('det.goldDiff')}</div>${goldChart(g, left)}`;
+    ${laneLead(g, mine, me, lines, metric)}<div class="det-h">${t('det.goldDiff')}</div>${goldChart(g, left)}`;
+}
+// you minus your lane opponent, per minute, in the chosen figure (not for the level)
+function laneLead(g, mine, me, lines, metric) {
+  if (me < 0 || metric === 'lvl') return '';
+  const { a, b, roles } = lineUp(g, mine);
+  if (!roles) return '';
+  const p = g.players[me];
+  const k = a.indexOf(p) >= 0 ? a.indexOf(p) : b.indexOf(p);
+  const opp = k < 0 ? null : (a.includes(p) ? b : a)[k];
+  const o = opp ? g.players.indexOf(opp) : -1;
+  if (o < 0) return '';
+  const n = Math.min(lines[me].length, lines[o].length);
+  const diff = Array.from({ length: n }, (_, m) => (lines[me][m] || 0) - (lines[o][m] || 0));
+  return `<div class="det-h">${t('det.laneLead')} · ${esc(opp.name || '?')}</div>${diffChart(diff, 'l' + g.id, 'team')}`;
 }
 
 // Win chance: the left team's chance to win at each minute from its gold lead, as Riot's own
