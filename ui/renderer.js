@@ -65,6 +65,29 @@ const STREAM_KEYS = ['name', 'tag', 'icon', 'level', 'note', 'ranks', 'wallet', 
 const streaming = () => !!(S.settings && S.settings.streamer);
 const hides = k => streaming() && !!({ ...STREAM_DEFAULTS, ...((S.settings && S.settings.streamerHide) || {}) })[k];
 // shown instead of the Riot name: the note (if visible), else "Account 3"
+// Settings › In-game import: every account takes its game settings from one main account (gamecfg.rs
+// "autoAll" = "acc:<puuid>"); the switch and the account beside it
+let gsMainBusy = false;
+async function renderGsMain() {
+  const on = $('gsMainOn'), sel = $('gsMainAcc');
+  if (!on || !sel || gsMainBusy) return;
+  const accs = (S.accounts || []).filter(a => a.puuid);
+  const cur = sel.value;
+  sel.innerHTML = accs.map(a => `<option value="${esc(a.puuid)}">${esc(dispName(a))}</option>`).join('');
+  gsMainBusy = true;
+  try {
+    const r = await api.gs('get');
+    const src = (r && r.autoAll) || '';
+    on.checked = src.startsWith('acc:');
+    sel.value = on.checked ? src.slice(4) : cur || (accs[0] || {}).puuid || '';
+  } finally { gsMainBusy = false; }
+}
+function gsMainSave() {
+  const on = $('gsMainOn'), sel = $('gsMainAcc');
+  api.gs('auto', 'all', on.checked && sel.value ? 'acc:' + sel.value : '').then(() => renderGsMain());
+}
+document.addEventListener('change', e => { if (e.target.id === 'gsMainOn' || e.target.id === 'gsMainAcc') gsMainSave(); });
+
 function dispName(a) {
   const real = a.gameName === 'Gespeicherter Login' ? t('tile.savedLogin') : a.gameName;
   if (!hides('name') && !(a.placeholder && !a.tagLine && hides('login'))) return real;
@@ -843,6 +866,7 @@ function renderMain() {
   // "stay in the tray" belongs to starting with Windows
   document.querySelector('[data-setting="startMinimized"]').disabled = !st.autostart;
   renderStreamOptions();
+  renderGsMain();
   renderUpdate();
   renderLock();
   $('streamPill').hidden = !streaming();

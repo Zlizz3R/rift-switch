@@ -221,7 +221,8 @@ async fn auto_put() -> Option<bool> {
 /// An account just signed in: the shared sets go on when every account gets them (and this one
 /// isn't left out). Waits up to three minutes for League.
 pub(crate) async fn on_sign_in(id: String) {
-    if !with_store(|st| st.gets(&id) && (!st.sets.is_empty() || !st.gone.is_empty())) {
+    let put = with_store(|st| st.gets(&id) && (!st.sets.is_empty() || !st.gone.is_empty()));
+    if !put && !collect_on() {
         return;
     }
     let mut sid = None;
@@ -241,6 +242,14 @@ pub(crate) async fn on_sign_in(id: String) {
     let Some(sid) = sid else {
         return;
     };
+    // first the account's own new sets into the pool, then the pool onto it
+    if collect_on() && collect(&id, &sid).await > 0 {
+        emit("toast", json!({ "key": "is.collected" }));
+        emit("is-changed", Value::Null);
+    }
+    if !put {
+        return;
+    }
     match put_on(&id, &sid).await {
         Some(true) => emit("toast", json!({ "key": "is.appliedLogin" })),
         Some(false) => emit("toast", json!({ "key": "is.failed", "err": true })),
@@ -254,6 +263,34 @@ pub(crate) async fn on_sign_in(id: String) {
 /// The uid of the stats set: one set for every champion and map, the next champion overwrites it
 const STATS_UID: &str = "RS_STATS";
 /// Rift Switch's stats set, also the ones older versions made per champion ("RS_STATS_<id>")
+/// Every set an account has that the pool hasn't seen goes into it at sign-in (setting "isCollect").
+fn collect_on() -> bool {
+    with(|c| c.st.set_bool("isCollect"))
+}
+
+/// The account's sets the pool doesn't have yet into it – not the stats sets, not the ones taken out
+/// of the pool before (they stay out). How many.
+async fn collect(id: &str, sid: &str) -> usize {
+    let Some(whole) = read_now(sid).await else {
+        return 0;
+    };
+    let new: Vec<Value> = with_store(|st| {
+        let known: HashSet<&str> = st.sets.iter().map(uid).collect();
+        list_of(&whole)
+            .into_iter()
+            .filter(|x| {
+                !is_stats(uid(x)) && !known.contains(uid(x)) && !st.gone.iter().any(|g| g == uid(x))
+            })
+            .collect()
+    });
+    if new.is_empty() {
+        return 0;
+    }
+    let n = with_store(|st| st.take(id, &new, now_ms()));
+    persist();
+    n
+}
+
 fn is_stats(u: &str) -> bool {
     u == STATS_UID || u.starts_with("RS_STATS_")
 }
@@ -717,7 +754,10 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
         // summoner spells in champ select: a pair from Builds (args [a, b] – a spell the player has
         // keeps its key), or no args: the two keys swapped
         "spells" => {
-            let pair = match (args.first().and_then(Value::as_i64), args.get(1).and_then(Value::as_i64)) {
+            let pair = match (
+                args.first().and_then(Value::as_i64),
+                args.get(1).and_then(Value::as_i64),
+            ) {
                 (Some(a), Some(b)) if a > 0 && b > 0 => Some([a, b]),
                 _ => None,
             };
