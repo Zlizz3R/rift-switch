@@ -216,6 +216,12 @@ pub fn charges_from(
     cooling: Option<(i32, i32, usize)>,
     max: u32,
 ) -> Option<u32> {
+    // none left: the game writes the cooldown big across the slot ("2:28") – it reaches into the
+    // count's corner too, so it decides first (read in a game 2026-12-09)
+    let cooling = cooling.is_some_and(|(_, h, n)| n >= 6 && h >= 5);
+    if cooling {
+        return Some(0);
+    }
     let digit = count.filter(|(w, h, n)| *n >= 6 && *h >= 5 && *w >= 1);
     if let Some((w, h, _)) = digit {
         return Some(
@@ -227,13 +233,8 @@ pub fn charges_from(
             .min(max),
         );
     }
-    // no count drawn: one charge at most – full when no cooldown runs in the middle; two – none left
-    let cooling = cooling.is_some_and(|(_, h, n)| n >= 6 && h >= 5);
-    if max == 1 {
-        Some(u32::from(!cooling))
-    } else {
-        Some(0)
-    }
+    // no count drawn and no cooldown: one charge at most – full; two – unreadable
+    (max == 1).then_some(1)
 }
 
 /// The own trinket's charges and their most: its kind from the game's item list (slot 6), the count
@@ -679,6 +680,25 @@ mod tests {
         }
     }
 
+    /// Live, read only: the charges every 300 ms for three minutes, each change printed with the time
+    /// (cargo test trinket_log -- --ignored --nocapture).
+    #[test]
+    #[ignore]
+    fn trinket_log() {
+        let rect = overlay::game_rect().expect("no game");
+        let scale = hud_scale();
+        let mut last = None;
+        let t0 = now_ms();
+        while now_ms() - t0 < 180_000 {
+            let r = tauri::async_runtime::block_on(trinket_charges(rect, scale));
+            if r != last {
+                println!("{:6.1}s {r:?}", (now_ms() - t0) as f64 / 1000.0);
+                last = r;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(300));
+        }
+    }
+
     #[test]
     fn trinket_charges_are_read_off_the_slot() {
         // the "2" read in a game: 9 wide, 13 tall – full for the yellow one; a "1": narrow
@@ -687,7 +707,12 @@ mod tests {
         // the blue one: no count; a cooldown in the middle – not full, none – full
         assert_eq!(charges_from(None, Some((14, 12, 40)), 1), Some(0));
         assert_eq!(charges_from(None, None, 1), Some(1));
-        assert_eq!(charges_from(None, None, 2), Some(0));
+        assert_eq!(charges_from(None, None, 2), None);
+        // none left: the cooldown across the slot outweighs anything in the corner
+        assert_eq!(
+            charges_from(Some((9, 13, 60)), Some((30, 12, 90)), 2),
+            Some(0)
+        );
         assert_eq!(trinket_max(3340), Some(2));
         assert_eq!(trinket_max(3363), Some(1));
         // a picture from text: '#' white
