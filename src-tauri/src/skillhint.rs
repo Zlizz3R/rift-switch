@@ -38,6 +38,8 @@ pub(crate) fn on_phase(p: &str) {
 /// What is read once a game: the order 1-18 for the own champion and position.
 struct Ask {
     seq: Option<String>,
+    // the game clock has run (past the loading screen)
+    started: bool,
 }
 
 async fn run() {
@@ -45,7 +47,7 @@ async fn run() {
     // see-through window lies over the game for nothing
     let (mut tries, mut tried_at) = (0u32, 0i64);
     let mut win: Option<WebviewWindow> = None;
-    let mut ask = Ask { seq: None };
+    let mut ask = Ask { seq: None, started: false };
     let (mut scale, mut scale_at) = (hud_scale(), now_ms());
     let (mut next, mut asked_at): (Option<usize>, i64) = (None, 0);
     // what the window shows now: (slot, spot) – sent again only when it changes
@@ -115,6 +117,15 @@ async fn run() {
 /// The next skill to take (0-3) while a point is free, else None. The order 1-18 is read once a game
 /// (the champion and the position don't change).
 async fn next_skill(ask: &mut Ask) -> Option<usize> {
+    // the loading screen: the game answers already (level 1, no point spent) – nothing before the
+    // clock runs
+    if !ask.started {
+        let t = riot::live_client("/liveclientdata/gamestats").await?["gameTime"].as_f64()?;
+        if t < 1.0 {
+            return None;
+        }
+        ask.started = true;
+    }
     let me = riot::live_client("/liveclientdata/activeplayer").await?;
     if ask.seq.is_none() {
         ask.seq = Some(order_for_game(&me).await.unwrap_or_default());

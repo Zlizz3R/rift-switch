@@ -40,6 +40,29 @@ const WORLD: f64 = 14870.0;
 fn timers_on() -> bool {
     with(|c| c.st.set_bool("objTimers"))
 }
+/// Which benchmarks and overlays the strip's gear shows switched on.
+fn bench_opts() -> Value {
+    with(|c| {
+        let mut o = serde_json::Map::new();
+        for k in ["benchCs", "benchGold", "benchKda", "benchLvl", "objTimers"] {
+            o.insert(k.into(), json!(c.st.set_bool(k)));
+        }
+        Value::Object(o)
+    })
+}
+
+/// The mouse over the window (physical pixels, (x, y, w, h)): None when it is elsewhere, else
+/// whether it is over the top `strip` pixels.
+fn mouse_in(spot: (i32, i32, u32, u32), strip: u32) -> Option<bool> {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    let mut p = POINT::default();
+    // SAFETY: plain Win32 call
+    unsafe { GetCursorPos(&mut p) }.ok()?;
+    let (x, y) = (p.x - spot.0, p.y - spot.1);
+    (x >= 0 && y >= 0 && x < spot.2 as i32 && y < spot.3 as i32).then_some(y < strip as i32)
+}
+
 /// The benchmark strip above the minimap (bench.rs) shares this window and this loop.
 fn bench_on() -> bool {
     with(|c| c.st.set_bool("bench"))
@@ -314,6 +337,8 @@ async fn run() {
     // what the window shows now: (spot, list) – sent again only when it changes
     let mut shown: Option<((i32, i32, u32, u32), String)> = None;
     let mut hidden = true;
+    // the mouse can use the window (its gear): from the strip on, until it leaves the window
+    let mut grab = false;
     while game_on() && wanted() {
         // off the Rift there are no structure timers: only the benchmarks (or nothing to ask)
         if rift == Some(false) && !aram && !bench_on() {
@@ -342,7 +367,12 @@ async fn run() {
                             prices = Some(overlay::item_prices().await);
                         }
                         bench_now = bench::live(&all, prices.as_ref().unwrap()).map(|mut b| {
-                            b["t"] = targets.clone().unwrap_or(Value::Null);
+                            b["t"] = if b["vs"].is_null() {
+                                targets.clone().unwrap_or(Value::Null)
+                            } else {
+                                b["vs"].clone()
+                            };
+                            b["opts"] = bench_opts();
                             b
                         });
                         (Some(all["gameData"].clone()), Some(all["events"].clone()))
@@ -458,6 +488,16 @@ async fn run() {
                         overlay::show_quietly(w, true);
                     }
                     hidden = false;
+                }
+                // the strip's gear: the window takes the mouse while it is over the strip (and on
+                // from there, into the open menu), and lets it through again once it leaves
+                let b = spot.3.saturating_sub(spot.2);
+                let over = if strip { mouse_in(spot, b) } else { None };
+                let want_grab = matches!(over, Some(true)) || (grab && over.is_some());
+                if want_grab != grab {
+                    grab = want_grab;
+                    let _ = w.set_ignore_cursor_events(!grab);
+                    let _ = app().emit_to(LABEL, "timers-hover", json!(grab));
                 }
                 // back on top now and then: the game can come over it
                 if now_ms() - raised_at > 300 {

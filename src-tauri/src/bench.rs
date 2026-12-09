@@ -1,6 +1,8 @@
-//! Benchmarks in game (setting "bench"): CS, gold and KDA per minute, each next to a target – the
-//! top quarter of the stored games of the same mode on the same champion and position (the own games
-//! and every player's the app read). Shown in the timers' window, in a strip above the minimap
+//! Benchmarks in game (setting "bench"): CS and gold per minute, KDA and level, each next to the lane
+//! opponent's (the enemy on the same position) – without one (ARAM, the Practice Tool) next to a
+//! target: the top quarter of the stored games of the same mode on the same champion and position
+//! (the own games and every player's the app read). Which ones show: benchCs, benchGold, benchKda,
+//! benchLvl (the gear on the strip). Shown in the timers' window, in a strip above the minimap
 //! (timers.rs asks the game; this module turns its answer into the numbers).
 //!
 //! The game's Live Client Data API has no gold earned: it is the gold in the pocket plus what the
@@ -148,22 +150,14 @@ pub fn me_in(all: &Value) -> Option<&Value> {
         .find(|p| riot::player_id(p) == Some(name))
 }
 
-/// The own pace now from "allgamedata": { cs, gold, kda } (per minute; KDA as it is). None in the
-/// first two minutes (minions come at 1:05 – a pace says nothing yet).
-pub fn live(all: &Value, prices: &HashMap<i64, i64>) -> Option<Value> {
-    let minutes = all["gameData"]["gameTime"].as_f64()? / 60.0;
-    if minutes < 2.0 {
-        return None;
-    }
-    let p = me_in(all)?;
-    let s = &p["scores"];
-    let n = |k: &str| s[k].as_f64().unwrap_or(0.0);
-    let items: f64 = p["items"]
+/// What a player's items are worth: the whole price from League's item list, the game's own
+/// "price" only when the list doesn't know the item.
+fn worth(p: &Value, prices: &HashMap<i64, i64>) -> f64 {
+    p["items"]
         .as_array()
         .into_iter()
         .flatten()
         .map(|i| {
-            // the whole price; the game's own "price" only when the list doesn't know the item
             let whole = i["itemID"]
                 .as_i64()
                 .and_then(|id| prices.get(&id).copied())
@@ -171,13 +165,49 @@ pub fn live(all: &Value, prices: &HashMap<i64, i64>) -> Option<Value> {
             whole.unwrap_or_else(|| i["price"].as_f64().unwrap_or(0.0))
                 * i["count"].as_f64().unwrap_or(1.0)
         })
-        .sum();
-    let gold = all["activePlayer"]["currentGold"].as_f64().unwrap_or(0.0) + items;
-    Some(json!({
+        .sum()
+}
+
+/// The lane opponent: the enemy with the own position ("TOP" … "UTILITY"); none without positions.
+pub fn opponent<'a>(all: &'a Value, me: &Value) -> Option<&'a Value> {
+    let pos = me["position"].as_str().filter(|p| !p.is_empty())?;
+    all["allPlayers"]
+        .as_array()?
+        .iter()
+        .find(|p| p["team"] != me["team"] && p["position"].as_str() == Some(pos))
+}
+
+/// A player's numbers: CS and gold a minute, KDA, level.
+fn numbers(p: &Value, gold: f64, minutes: f64) -> Value {
+    let s = &p["scores"];
+    let n = |k: &str| s[k].as_f64().unwrap_or(0.0);
+    json!({
         "cs": n("creepScore") / minutes,
         "gold": gold / minutes,
         "kda": (n("kills") + n("assists")) / n("deaths").max(1.0),
-    }))
+        "lvl": p["level"].as_f64().unwrap_or(0.0),
+    })
+}
+
+/// The own numbers now from "allgamedata": { cs, gold, kda, lvl, vs } (per minute; KDA as it is;
+/// "vs": the lane opponent's, Null without one). Gold: the pocket plus the items – next to an
+/// opponent the items alone on both sides (the game doesn't tell an enemy's pocket). None in the
+/// first two minutes (minions come at 1:05 – a pace says nothing yet).
+pub fn live(all: &Value, prices: &HashMap<i64, i64>) -> Option<Value> {
+    let minutes = all["gameData"]["gameTime"].as_f64()? / 60.0;
+    if minutes < 2.0 {
+        return None;
+    }
+    let p = me_in(all)?;
+    let foe = opponent(all, p);
+    let pocket = if foe.is_some() {
+        0.0
+    } else {
+        all["activePlayer"]["currentGold"].as_f64().unwrap_or(0.0)
+    };
+    let mut out = numbers(p, pocket + worth(p, prices), minutes);
+    out["vs"] = foe.map_or(Value::Null, |f| numbers(f, worth(f, prices), minutes));
+    Some(out)
 }
 
 /// The own champion's id and position ("top" … "support", "" when none) from "allgamedata".
@@ -242,11 +272,39 @@ mod tests {
         assert_eq!(l["cs"], json!(7.0));
         assert_eq!(l["gold"], json!(150.0));
         assert_eq!(l["kda"], json!(5.0));
+        assert!(l["vs"].is_null());
         // the first two minutes: nothing yet
         let mut early = all.clone();
         early["gameData"]["gameTime"] = json!(100.0);
         assert!(live(&early, &prices).is_none());
     }
+    #[test]
+    fn next_to_the_lane_opponent_items_on_both_sides() {
+        let all = json!({
+            "activePlayer": { "riotId": "Me#EUW", "currentGold": 300.0 },
+            "allPlayers": [
+                { "riotId": "Me#EUW", "team": "ORDER", "position": "TOP", "level": 9,
+                  "scores": { "creepScore": 80, "kills": 1, "deaths": 1, "assists": 0 },
+                  "items": [{ "itemID": 3006, "price": 300, "count": 1 }] },
+                { "riotId": "Mate#EUW", "team": "ORDER", "position": "MIDDLE", "level": 7 },
+                { "riotId": "Mid#EUW", "team": "CHAOS", "position": "MIDDLE", "level": 11 },
+                { "riotId": "Top#EUW", "team": "CHAOS", "position": "TOP", "level": 8,
+                  "scores": { "creepScore": 60, "kills": 1, "deaths": 2, "assists": 1 },
+                  "items": [{ "itemID": 1001, "price": 300, "count": 1 }] }
+            ],
+            "gameData": { "gameTime": 600.0 }
+        });
+        let prices: HashMap<i64, i64> = [(3006, 1100), (1001, 300)].into();
+        let l = live(&all, &prices).unwrap();
+        // the pocket left out next to an opponent
+        assert_eq!(l["gold"], json!(110.0));
+        assert_eq!(l["lvl"], json!(9.0));
+        assert_eq!(l["vs"]["cs"], json!(6.0));
+        assert_eq!(l["vs"]["gold"], json!(30.0));
+        assert_eq!(l["vs"]["kda"], json!(1.0));
+        assert_eq!(l["vs"]["lvl"], json!(8.0));
+    }
+
     /// Real data, read only: RS_REAL_DATA=<data folder> cargo test bench_real -- --ignored --nocapture
     #[test]
     #[ignore]

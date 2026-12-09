@@ -36,11 +36,23 @@
   #bench > span { background: rgba(8, 12, 18, .82); border-radius: .3em; padding: .22em .45em; }
   #bench b { font-weight: 600; color: #9aa6b8; font-size: .78em; margin-right: .3em; }
   #bench i { font-style: normal; font-weight: 600; color: #8b96a8; font-size: .78em; margin-left: .25em; }
+  /* the gear: shows while the mouse is over the strip (timers.rs lets the window take it then) */
+  #gear { display: none; background: none; border: 0; padding: 0 .2em; color: #c8d2e0; cursor: pointer;
+    font: 700 1.1em/1 "Segoe UI Symbol", "Segoe UI", sans-serif; text-shadow: inherit; }
+  body.hover #gear { display: block; }
+  #menu { display: none; position: absolute; right: .3em; z-index: 2; background: rgba(8, 12, 18, .94);
+    border: 1px solid #2c3646; border-radius: .4em; padding: .35em .55em; color: #e6ebf2;
+    font: 600 max(3.2vw, 11px)/1.5 "Segoe UI", system-ui, sans-serif; }
+  #menu.on { display: block; }
+  #menu.flip { right: auto; left: .3em; }
+  #menu label { display: flex; align-items: center; gap: .4em; cursor: pointer; white-space: nowrap; }
+  #menu hr { border: 0; border-top: 1px solid #2c3646; margin: .25em 0; }
   #bench .up { color: #6fdc8c; } #bench .near { color: #ffd36b; } #bench .down { color: #ff7a7a; }
 </style>
 </head>
 <body>
 <div id="bench"></div>
+<div id="menu"></div>
 <div id="map"></div>
 <script src="timers.js"></script>
 </body>

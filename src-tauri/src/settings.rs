@@ -9,7 +9,7 @@ pub const LANGS: [&str; 11] = [
 ];
 
 pub fn defaults() -> Obj {
-    json!({
+    let mut d = json!({
         "autostart": false, "startMinimized": false, "askedStart": false, "updateCheck": true, "autoAccept": false, "matchNotify": false, "autoPlay": true, "confirmSwitch": true,
         "sort": "level", "lang": "en", "theme": "dark", "champPool": null, "lane": "top", "laneChosen": false, "tile": null,
         "streamer": false, "streamerHide": null, "streamerGame": false, "tabOverlay": true, "skillHint": true, "objTimers": true, "bench": true, "augCards": true, "loadRanks": true, "runesAuto": false, "spellsAuto": false, "statsAuto": false, "streamerMe": "off", "uiScale": "100", "layout": "tiles", "seenVersion": "", "uiTabs": null,
@@ -17,7 +17,17 @@ pub fn defaults() -> Obj {
     })
     .as_object()
     .unwrap()
-    .clone()
+    .clone();
+    // the benchmark strip's switches (its gear; the macro above is at its size limit)
+    for (k, on) in [
+        ("benchCs", true),
+        ("benchGold", true),
+        ("benchKda", true),
+        ("benchLvl", false),
+    ] {
+        d.insert(k.into(), json!(on));
+    }
+    d
 }
 
 /// The app's language for Windows' display languages ("de-DE", "zh-Hans-CN", …, most preferred

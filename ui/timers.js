@@ -4,6 +4,8 @@
 // repaint every half second). Positions are set through .style – the window's CSP drops style="" attributes.
 const map = document.getElementById('map');
 const bench = document.getElementById('bench');
+const menu = document.getElementById('menu');
+const T = window.__TAURI__;
 let state = null;
 let tick = null;
 const pct = v => (v * 100).toFixed(3) + '%';
@@ -45,17 +47,56 @@ window.__TAURI__.event.listen('timers', e => {
   paintBench(p.show && p.bench, !!p.flip);
 });
 
-// The benchmark strip: CS and gold a minute and the KDA, each with its target (the top quarter of
-// the stored games on the champion and position) when there is one.
+// The benchmark strip: CS and gold a minute, KDA and level, each next to the lane opponent's (or,
+// without one, a target: the top quarter of the stored games on the champion and position). The gear
+// switches them (and the minimap timers) on and off – settings benchCs … benchLvl, objTimers.
+const SWITCHES = [['benchCs', 'CS'], ['benchGold', 'Gold'], ['benchKda', 'KDA'], ['benchLvl', 'LVL'], null, ['objTimers', 'Timer']];
+let opts = {};
+
+T.event.listen('timers-hover', e => {
+  document.body.classList.toggle('hover', !!e.payload);
+  if (!e.payload) menu.classList.remove('on');
+});
+
+function paintMenu(flip) {
+  menu.textContent = '';
+  menu.classList.toggle('flip', flip);
+  menu.style.top = bench.offsetHeight + 'px';
+  for (const s of SWITCHES) {
+    if (!s) { menu.appendChild(document.createElement('hr')); continue; }
+    const [k, label] = s;
+    const row = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = opts[k] !== false;
+    box.addEventListener('change', () => {
+      opts[k] = box.checked;
+      T.core.invoke('call', { ch: 'set-setting', args: [k, box.checked] }).catch(() => {});
+    });
+    row.append(box, document.createTextNode(label));
+    menu.appendChild(row);
+  }
+}
+
 function paintBench(b, flip) {
   bench.textContent = '';
   bench.classList.toggle('on', !!b);
   bench.classList.toggle('flip', flip);
   if (!b) return;
+  opts = b.opts || {};
+  const gear = document.createElement('button');
+  gear.id = 'gear';
+  gear.textContent = '⚙';
+  gear.addEventListener('click', () => {
+    const open = !menu.classList.contains('on');
+    if (open) paintMenu(flip);
+    menu.classList.toggle('on', open);
+  });
+  if (flip) bench.appendChild(gear);
   const t = b.t || {};
-  for (const [label, k, digits] of [['CS', 'cs', 1], ['Gold', 'gold', 0], ['KDA', 'kda', 1]]) {
+  for (const [label, k, digits, key] of [['CS', 'cs', 1, 'benchCs'], ['Gold', 'gold', 0, 'benchGold'], ['KDA', 'kda', 1, 'benchKda'], ['LVL', 'lvl', 0, 'benchLvl']]) {
     const v = b[k];
-    if (typeof v !== 'number') continue;
+    if (typeof v !== 'number' || opts[key] === false) continue;
     const box = document.createElement('span');
     const name = document.createElement('b');
     name.textContent = label;
@@ -71,4 +112,5 @@ function paintBench(b, flip) {
     }
     bench.appendChild(box);
   }
+  if (!flip) bench.appendChild(gear);
 }
