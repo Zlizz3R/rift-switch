@@ -3,6 +3,25 @@
 (function (root) {
   const CHANGELOG = [
     {
+      v: '1.4.3',
+      en: [
+        "Trinket reminder counts the charges: a frame on each new charge, and every minute while it is full – never when you use it.",
+        "Baron timer runs to the spawn while the herald is up, herald while voidgrubs are up (the game shows none then).",
+        "Benchmarks from the start of the game (values from minute 2). Their gear menu: hover lights up what an entry switches.",
+        "Your own CS read exactly off the HUD; gold arrows follow your side.",
+        "Builds: click a summoner spell pair to put it on, ⇄ swaps D and F, the level 1 skill before the max order.",
+        "Settings: new item sets into the pool at sign-in; game settings from a main account.",
+      ],
+      de: [
+        "Trinket-Erinnerung zählt die Ladungen: ein Rahmen bei jeder neuen Ladung und jede Minute, solange es voll ist – nie beim Benutzen.",
+        "Baron-Timer läuft bis zum Spawn, solange der Herold lebt, Herold-Timer solange Larven leben (dann zeigt das Spiel keinen).",
+        "Benchmarks ab Spielbeginn (Werte ab Minute 2). Im Zahnrad-Menü leuchtet beim Drüberfahren auf, was ein Eintrag schaltet.",
+        "Deine CS genau aus dem HUD gelesen; die Gold-Pfeile folgen deiner Seite.",
+        "Builds: Klick auf ein Summoner-Spell-Paar setzt es, ⇄ tauscht D und F, der Startskill vor der Skill-Reihenfolge.",
+        "Einstellungen: neue Item-Sets beim Anmelden in den Pool; Spieleinstellungen vom Main-Account.",
+      ],
+    },
+    {
       v: '1.4.2',
       en: [
         "Objective timers on Summoner's Rift: dragon, baron, voidgrubs and herald, red and blue buffs (read when you hold Tab), counting until the game shows its own (3 minutes before). Yours white, theirs red, monsters grey. Inhibitor and nexus turret timers fixed for the newer map names.",
