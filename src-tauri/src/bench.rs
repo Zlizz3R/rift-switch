@@ -224,71 +224,20 @@ pub fn live(all: &Value, prices: &HashMap<i64, i64>) -> Option<Value> {
     Some(out)
 }
 
-/// How long an objective alert stays on the strip (seconds of game time).
-const ALERT_FOR: f64 = 8.0;
+/// The Stealth Ward trinket (it gathers charges; Oracle Lens and Farsight don't).
+const STEALTH_WARD: i64 = 3340;
+/// Its most charges.
+const WARD_CHARGES: f64 = 2.0;
 
-/// The last big objective taken within `ALERT_FOR` before `now` (Blitz's "objective alerts"):
-/// { "text", "ours" } – dragon (elder), baron, herald, voidgrubs, an inhibitor – or Null. Whose:
-/// the killer's team from "allgamedata"'s players (an inhibitor: the other side than its own).
-pub fn alert(all: &Value, now: f64, de: bool) -> Value {
-    let Some(me) = me_in(all) else {
-        return Value::Null;
-    };
-    let team_of = |name: &str| {
-        all["allPlayers"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|p| {
-                ["riotIdGameName", "summonerName", "riotId"]
-                    .iter()
-                    .any(|k| p[*k].as_str().is_some_and(|n| !n.is_empty() && n == name))
-            })
-            .map(|p| p["team"].clone())
-    };
-    let word = |en: &'static str, g: &'static str| if de { g } else { en };
-    let mut last = Value::Null;
-    for e in all["events"]["Events"].as_array().into_iter().flatten() {
-        let t = e["EventTime"].as_f64().unwrap_or(0.0);
-        if t > now || now - t > ALERT_FOR {
-            continue;
-        }
-        let killer = || team_of(e["KillerName"].as_str().unwrap_or(""));
-        let (what, team) = match e["EventName"].as_str().unwrap_or("") {
-            "DragonKill" if e["DragonType"] == "Elder" => ("Elder", killer()),
-            "DragonKill" => (word("Dragon", "Drache"), killer()),
-            "BaronKill" => ("Baron", killer()),
-            "HeraldKill" => (word("Herald", "Herold"), killer()),
-            "HordeKill" => (word("Voidgrubs", "Grubs"), killer()),
-            "InhibKilled" => {
-                let n = e["InhibKilled"].as_str().unwrap_or("");
-                // the side that lost it, so the other took it
-                let lost = if n.contains("TChaos") || n.contains("_T2_") {
-                    "CHAOS"
-                } else {
-                    "ORDER"
-                };
-                let took = if lost == "CHAOS" { "ORDER" } else { "CHAOS" };
-                ("Inhibitor", Some(json!(took)))
-            }
-            _ => continue,
-        };
-        if let Some(team) = team {
-            last = json!({ "text": what, "ours": team == me["team"] });
-        }
-    }
-    last
-}
-
-/// No trinket in its slot (the slot 6) after the first 90 seconds: Blitz's trinket reminder.
-pub fn no_trinket(all: &Value) -> bool {
+/// The trinket's charges are full – no more come while it is not used (Blitz's trinket reminder).
+/// The game's item list counts the charges as the item's "count".
+pub fn trinket_full(all: &Value) -> bool {
     let Some(me) = me_in(all) else { return false };
-    all["gameData"]["gameTime"].as_f64().unwrap_or(0.0) > 90.0
-        && !me["items"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .any(|i| i["slot"].as_i64() == Some(6))
+    me["items"].as_array().into_iter().flatten().any(|i| {
+        i["slot"].as_i64() == Some(6)
+            && i["itemID"].as_i64() == Some(STEALTH_WARD)
+            && i["count"].as_f64().unwrap_or(0.0) >= WARD_CHARGES
+    })
 }
 
 /// The own champion's id and position ("top" … "support", "" when none) from "allgamedata".
@@ -390,31 +339,16 @@ mod tests {
     }
 
     #[test]
-    fn objectives_taken_show_a_moment_and_a_trinket_is_missed() {
+    fn a_full_trinket_is_noticed() {
         let mut all = json!({
             "activePlayer": { "riotId": "Me#EUW" },
-            "allPlayers": [
-                { "riotId": "Me#EUW", "riotIdGameName": "Me", "team": "ORDER", "items": [] },
-                { "riotId": "Foe#EUW", "riotIdGameName": "Foe", "team": "CHAOS" }
-            ],
-            "events": { "Events": [
-                { "EventName": "DragonKill", "EventTime": 300.0, "DragonType": "Fire", "KillerName": "Foe" },
-                { "EventName": "InhibKilled", "EventTime": 900.0, "InhibKilled": "Inhib_TChaos_L1_P1_1", "KillerName": "Me" }
-            ] },
-            "gameData": { "gameTime": 305.0 }
+            "allPlayers": [{ "riotId": "Me#EUW", "items": [{ "itemID": 3340, "slot": 6, "count": 1 }] }]
         });
-        assert_eq!(
-            alert(&all, 305.0, true),
-            json!({ "text": "Drache", "ours": false })
-        );
-        assert!(alert(&all, 320.0, true).is_null());
-        assert_eq!(
-            alert(&all, 901.0, false),
-            json!({ "text": "Inhibitor", "ours": true })
-        );
-        assert!(no_trinket(&all));
-        all["allPlayers"][0]["items"] = json!([{ "itemID": 3340, "slot": 6 }]);
-        assert!(!no_trinket(&all));
+        assert!(!trinket_full(&all));
+        all["allPlayers"][0]["items"][0]["count"] = json!(2);
+        assert!(trinket_full(&all));
+        all["allPlayers"][0]["items"][0]["itemID"] = json!(3364);
+        assert!(!trinket_full(&all));
     }
 
     /// Real data, read only: RS_REAL_DATA=<data folder> cargo test bench_real -- --ignored --nocapture

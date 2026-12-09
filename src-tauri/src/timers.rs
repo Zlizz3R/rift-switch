@@ -245,6 +245,53 @@ pub fn objectives(
     mode: &str,
     team_of: &dyn Fn(&str) -> Option<i64>,
 ) -> Vec<Value> {
+    spawns(events, now, mode, team_of)
+        .into_iter()
+        .filter(|&(_, at, _)| now < at - GAME_SHOWS)
+        .map(|(obj, at, (x, y))| json!({ "obj": obj, "x": x, "y": y, "until": at }))
+        .collect()
+}
+
+/// How long before a spawn the alert shows on the strip (Blitz's "objective alerts").
+const ALERT_BEFORE: f64 = 60.0;
+
+/// The alert for a big monster spawning within `ALERT_BEFORE`: { "text": "Drache 0:42" } – or Null.
+pub fn spawn_alert(
+    events: &[Value],
+    now: f64,
+    mode: &str,
+    team_of: &dyn Fn(&str) -> Option<i64>,
+    de: bool,
+) -> Value {
+    let Some((obj, at, _)) = spawns(events, now, mode, team_of)
+        .into_iter()
+        .filter(|&(_, at, _)| now >= at - ALERT_BEFORE && now < at)
+        .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
+    else {
+        return Value::Null;
+    };
+    let name = match (obj, de) {
+        ("grubs", true) => "Grubs",
+        ("grubs", false) => "Voidgrubs",
+        ("herald", true) => "Herold",
+        ("herald", false) => "Herald",
+        ("dragon", true) => "Drache",
+        ("dragon", false) => "Dragon",
+        ("elder", _) => "Elder",
+        _ => "Baron",
+    };
+    let left = (at - now).ceil() as i64;
+    json!({ "text": format!("{name} {}:{:02}", left / 60, left % 60) })
+}
+
+/// The next spawn of each pit: (what, game time, minimap spot) – the top pit one at a time, the
+/// dragon pit ("elder" once a team holds four dragons).
+fn spawns(
+    events: &[Value],
+    now: f64,
+    mode: &str,
+    team_of: &dyn Fn(&str) -> Option<i64>,
+) -> Vec<(&'static str, f64, (f64, f64))> {
     if !matches!(mode, "CLASSIC" | "PRACTICETOOL") {
         return vec![];
     }
@@ -283,12 +330,10 @@ pub fn objectives(
     } else {
         None
     };
-    let dragon = Some(("dragon", dragon_at));
+    let dragon = Some((if soul { "elder" } else { "dragon" }, dragon_at));
     [(top, PIT), (dragon, DRAGON_PIT)]
         .into_iter()
         .filter_map(|(o, spot)| o.map(|(obj, at)| (obj, at, spot)))
-        .filter(|&(_, at, _)| now < at - GAME_SHOWS)
-        .map(|(obj, at, (x, y))| json!({ "obj": obj, "x": x, "y": y, "until": at }))
         .collect()
 }
 
@@ -529,10 +574,7 @@ async fn run() {
                                 b["vs"].clone()
                             };
                             b["opts"] = bench_opts();
-                            let now = all["gameData"]["gameTime"].as_f64().unwrap_or(0.0);
-                            let de = with(|c| c.st.lang()) == "de";
-                            b["alert"] = bench::alert(&all, now, de);
-                            b["trinket"] = json!(bench::no_trinket(&all));
+                            b["trinket"] = json!(bench::trinket_full(&all));
                             b
                         });
                         (Some(all["gameData"].clone()), Some(all["events"].clone()))
@@ -565,15 +607,16 @@ async fn run() {
                         names = player_teams().await;
                     }
                     let team_of = |n: &str| names.get(n).copied();
-                    list.extend(objectives(
-                        events
-                            .as_ref()
-                            .and_then(|e| e["Events"].as_array())
-                            .map_or(&[][..], |v| v),
-                        now,
-                        g["gameMode"].as_str().unwrap_or(""),
-                        &team_of,
-                    ));
+                    let ev = events
+                        .as_ref()
+                        .and_then(|e| e["Events"].as_array())
+                        .map_or(&[][..], |v| v);
+                    let mode = g["gameMode"].as_str().unwrap_or("");
+                    list.extend(objectives(ev, now, mode, &team_of));
+                    if let Some(b) = bench_now.as_mut() {
+                        let de = with(|c| c.st.lang()) == "de";
+                        b["alert"] = spawn_alert(ev, now, mode, &team_of, de);
+                    }
                 }
                 // test copies (RS_DATA) with RS_TIMERS_DEMO: every structure down, to see the spots
                 if test_mode() && std::env::var_os("RS_TIMERS_DEMO").is_some() && timers_on() {
@@ -858,12 +901,26 @@ mod tests {
             .collect();
         let mine = |n: &str| (n == "Me").then_some(100);
         assert_eq!(
-            at(&objectives(&ev, 1400.0, "CLASSIC", &mine), "dragon"),
+            at(&objectives(&ev, 1400.0, "CLASSIC", &mine), "elder"),
             Some(1300.0 + 360.0)
         );
         assert_eq!(
             at(&objectives(&ev, 1400.0, "CLASSIC", &none), "dragon"),
             Some(1300.0 + 300.0)
+        );
+        // an alert in the minute before a spawn
+        assert_eq!(
+            spawn_alert(&[], 250.0, "CLASSIC", &none, true),
+            json!({ "text": "Drache 0:50" })
+        );
+        assert_eq!(
+            spawn_alert(&[], 430.0, "CLASSIC", &none, false),
+            json!({ "text": "Voidgrubs 0:50" })
+        );
+        assert!(spawn_alert(&[], 200.0, "CLASSIC", &none, true).is_null());
+        assert_eq!(
+            spawn_alert(&ev, 1610.0, "CLASSIC", &mine, true),
+            json!({ "text": "Elder 0:50" })
         );
         assert!(objectives(&[], 60.0, "SWIFTPLAY", &none).is_empty());
         assert!(objectives(&[], 60.0, "ARAM", &none).is_empty());

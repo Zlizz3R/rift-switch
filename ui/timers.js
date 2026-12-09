@@ -104,14 +104,14 @@ function paintBench(b, flip) {
   if (flip) bench.appendChild(gear);
   if (b.alert && opts.benchAlerts !== false) {
     const a = document.createElement('span');
-    a.className = 'alert ' + (b.alert.ours ? 'ours' : 'foe');
+    a.className = 'alert';
     a.textContent = b.alert.text;
     bench.appendChild(a);
   }
   if (b.trinket && opts.benchTrinket !== false) {
     const tr = document.createElement('span');
     tr.className = 'trinket';
-    tr.textContent = 'Trinket!';
+    tr.textContent = 'Trinket 2/2';
     bench.appendChild(tr);
   }
   const t = b.t || {};
