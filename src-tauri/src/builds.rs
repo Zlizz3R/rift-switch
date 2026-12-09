@@ -291,7 +291,7 @@ pub async fn refresh_remote(data: std::path::PathBuf) {
 }
 
 /// The build styles the stats job tells apart (tools/stats/agg.js `itemStyles`).
-pub const STYLES: [&str; 5] = ["ap", "ad", "leth", "bruiser", "tank"];
+pub const STYLES: [&str; 6] = ["ap", "ad", "leth", "bruiser", "tank", "hybrid"];
 
 /// The style picked for a champion in Live › Builds (setting "buildStyle"), if any.
 fn picked_style(champ: i64) -> Option<String> {
@@ -321,6 +321,8 @@ pub fn with_style(mut cell: Value, pick: Option<&str>) -> Value {
         })
         .collect();
     list.sort_by_key(|x| std::cmp::Reverse(x.1));
+    // the whole position's games and wins, for the "All" tab
+    cell["all"] = json!([cell["n"].clone(), cell["w"].clone()]);
     if let Some((s, c)) = pick.and_then(|p| all.get(p).map(|c| (p, c))) {
         for k in [
             "n", "w", "ks", "pages", "boots", "items", "start", "order", "skills", "seq", "spells",

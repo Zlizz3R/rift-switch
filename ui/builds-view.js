@@ -213,9 +213,11 @@ function bldCardHtml() {
   // the build styles this champion is played with here (AP, tank …, from the official counts): tabs
   // above the runes – the picked one is kept per champion (setting "buildStyle") and runes, items,
   // skills and the automatic item set follow it (builds.rs `with_style`)
+  // most played first (builds.rs sends them so), each with its win rate; "All" the whole position's
   const styleList = Array.isArray(d.styles) ? d.styles : [];
-  const styleTabs = styleList.length > 1 ? `<div class="bd-styles" title="${esc(t('bd.styleT'))}">${[['', d.n], ...styleList].map(([k, n]) =>
-    `<button class="bd-style${(d.style || '') === k ? ' on' : ''}" data-bdstyle="${esc(k)}">${esc(t('bd.style.' + (k || 'all')))}${k ? `<small>${Math.round(100 * n / styleList.reduce((a, x) => a + x[1], 0))}%</small>` : ''}</button>`).join('')}</div>` : '';
+  const [allN, allW] = Array.isArray(d.all) ? d.all : [d.n, d.w];
+  const styleTabs = styleList.length > 1 ? `<div class="bd-styles" title="${esc(t('bd.styleT'))}">${[['', allN, allW], ...styleList].map(([k, n, w]) =>
+    `<button class="bd-style${(d.style || '') === k ? ' on' : ''}" data-bdstyle="${esc(k)}">${esc(t('bd.style.' + (k || 'all')))}<small>${bldPct(n, w)}% WR</small></button>`).join('')}</div>` : '';
   return `<div class="live-card builds">${head}
     <p class="fine">${riot ? t('bd.subRiot', { n: d.n, lane: lanes, patches: bldPatches(d.patches) }) : t('bd.sub', { n: d.n, lane: lanes, patches: bldPatches(d.patches), days: d.days || 90 })}</p>
     ${styleTabs}

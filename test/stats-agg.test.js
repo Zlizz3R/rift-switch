@@ -144,6 +144,8 @@ test('stats job: build styles – each game also in its style cell; a style show
   // a tie or a single item: no style
   assert.equal(A.styleOf([3071, 3089], st), '');
   assert.equal(A.styleOf([3089], st), '');
+  // two AP items and two attack damage ones: hybrid
+  assert.equal(A.styleOf([3089, 3157, 3071, 3142], st), 'hybrid');
   const kinds = { ...A.itemKinds(items), 3089: 'l', 3157: 'l' };
   const t = {};
   // 30 bruiser games, 25 AP games, 2 tank-ish ones with too few items

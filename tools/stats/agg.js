@@ -44,11 +44,14 @@ function itemStyles(itemJson) {
   return out;
 }
 
-// the style of one build: the one most of its finished items stand for, at least two of them and more
-// than any other – else '' (too few items, or mixed)
+// the style of one build: two or more AP items next to two or more attack damage ones – 'hybrid';
+// else the one most of its finished items stand for, at least two of them and more than any other –
+// else '' (too few items, or mixed)
 function styleOf(ids, styles) {
   const votes = {};
   for (const id of ids) { const st = styles[id]; if (st) votes[st] = (votes[st] || 0) + 1; }
+  const physical = (votes.ad || 0) + (votes.leth || 0) + (votes.bruiser || 0);
+  if ((votes.ap || 0) >= 2 && physical >= 2) return 'hybrid';
   const [a, b] = Object.entries(votes).sort((x, y) => y[1] - x[1]);
   return a && a[1] >= 2 && (!b || a[1] > b[1]) ? a[0] : '';
 }
