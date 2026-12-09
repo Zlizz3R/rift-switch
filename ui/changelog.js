@@ -3,6 +3,29 @@
 (function (root) {
   const CHANGELOG = [
     {
+      v: '1.4.2',
+      en: [
+        "Objective timers on Summoner's Rift: dragon, baron, voidgrubs and herald, red and blue buffs (read when you hold Tab), counting until the game shows its own (3 minutes before). Yours white, theirs red, monsters grey. Inhibitor and nexus turret timers fixed for the newer map names.",
+        "Objective alerts above the minimap a minute before a spawn (\"Dragon 0:42\") – a click closes it.",
+        "Benchmarks as a slim column top right under the ping: CS and gold a minute, KDA and kill participation, yours next to your lane opponent's. The gear below switches them and the timers.",
+        "Trinket reminder: when your trinket's charges are full, a frame and arrow on it for 3 seconds.",
+        "Level-up hint by priority (R first, never a full skill) with the order shown above R; no longer on the loading screen.",
+        "Last game on the Live page: the match tabs too – Stats, Timeline, Graphs, Win chance.",
+        "Graphs: CS fixed (jungle monsters were counted twice); XP and your lead over your lane opponent added.",
+        "Traits: Generalist only with three roles played a lot; role traits say \"When playing Jungle\" instead of a second percentage.",
+      ],
+      de: [
+        "Objective-Timer auf der Kluft: Drache, Baron, Larven und Herold, roter und blauer Buff (gelesen, wenn du Tab hältst), bis das Spiel seinen eigenen zeigt (3 Minuten vorher). Eure weiß, ihre rot, Monster grau. Inhibitor- und Nexusturm-Timer für die neuen Kartennamen repariert.",
+        "Objective-Alerts über der Minimap eine Minute vor dem Spawn („Drache 0:42“) – ein Klick schließt sie.",
+        "Benchmarks als schmale Spalte oben rechts unter dem Ping: CS und Gold pro Minute, KDA und Kill-Beteiligung, deine neben denen deines Lane-Gegners. Das Zahnrad darunter schaltet sie und die Timer.",
+        "Trinket-Erinnerung: Sind die Ladungen deines Trinkets voll, zeigen Rahmen und Pfeil 3 Sekunden darauf.",
+        "Level-up-Hinweis nach Priorität (R zuerst, nie ein voller Skill), die Reihenfolge über R; nicht mehr im Ladebildschirm.",
+        "Letztes Spiel auf der Live-Seite: auch mit den Spiel-Tabs – Werte, Verlauf, Graphen, Siegchance.",
+        "Graphen: CS repariert (Dschungel-Monster zählten doppelt); XP und dein Vorsprung auf den Lane-Gegner neu.",
+        "Traits: Generalist erst mit drei viel gespielten Rollen; Rollen-Traits sagen „Wenn du Jungle spielst“ statt einer zweiten Prozentzahl.",
+      ],
+    },
+    {
       v: '1.4.1',
       en: [
         "The window opens where it was last: same screen, same size, maximized or not. When that screen isn't there any more, it opens as usual. Maximized windows are kept too.",
