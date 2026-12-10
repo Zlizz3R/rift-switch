@@ -355,13 +355,48 @@ async fn champ_select() -> Option<Value> {
     let enemies: Vec<Value> = cs["theirTeam"].as_array().into_iter().flatten()
         .map(|c| json!({ "championId": or_zero(&c["championId"], &c["championPickIntent"]), "position": sv(c, "assignedPosition") })).collect();
     let hidden = my.len() > allies.len();
+    // ARAM: a trade a teammate can be asked for (its id; League lists one per cell)
+    let trade_of = |cell: &Value| {
+        cs["trades"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|t| t["cellId"] == *cell && t["state"] == "AVAILABLE")
+            .and_then(|t| t["id"].as_i64())
+    };
     // every cell of the own team, also the ones whose names are hidden: champion and position
     let team: Vec<Value> = my.iter()
-        .map(|c| json!({ "championId": or_zero(&c["championId"], &c["championPickIntent"]), "position": sv(c, "assignedPosition"), "me": c["cellId"] == cs["localPlayerCellId"] })).collect();
+        .map(|c| json!({ "championId": or_zero(&c["championId"], &c["championPickIntent"]), "position": sv(c, "assignedPosition"), "me": c["cellId"] == cs["localPlayerCellId"], "trade": trade_of(&c["cellId"]) })).collect();
+    // ARAM: the champions on the bench (a click swaps)
+    let bench: Vec<i64> = cs["benchChampions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|b| b["championId"].as_i64())
+        .filter(|id| *id > 0)
+        .collect();
     let (mode, no_runes) = game_kind().await;
+    let mine = my_champ(&cs, &me);
+    // ARAM: before the own champion is there, League offers a few to pick from – the pickable ones
+    // then (in other modes that list is every owned champion: left out)
+    let offer: Vec<i64> = if mode.as_deref() == Some("aram") && mine.as_i64().unwrap_or(0) == 0 {
+        lcu("/lol-champ-select/v1/pickable-champion-ids", 3000, "GET")
+            .await
+            .and_then(|v| v.as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(Value::as_i64)
+            .filter(|id| *id > 0)
+            .collect()
+    } else {
+        vec![]
+    };
+    let offer = if offer.len() <= 6 { offer } else { vec![] };
     Some(
-        json!({ "myPosition": sv(&me, "assignedPosition"), "myChampion": my_champ(&cs, &me), "mode": mode, "noRunes": no_runes,
-        "allies": allies, "team": team, "enemies": enemies, "hiddenNames": hidden }),
+        json!({ "myPosition": sv(&me, "assignedPosition"), "myChampion": mine, "offer": offer, "mode": mode, "noRunes": no_runes,
+        "allies": allies, "team": team, "enemies": enemies, "hiddenNames": hidden,
+        "bench": bench, "benchOn": cs["benchEnabled"].as_bool().unwrap_or(false),
+        "spells": [me["spell1Id"].as_i64().unwrap_or(0), me["spell2Id"].as_i64().unwrap_or(0)] }),
     )
 }
 

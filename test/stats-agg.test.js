@@ -123,6 +123,16 @@ test('stats job: ARAM games go into the column "aram", not into the lanes', () =
   assert.equal(f.n, 1, 'n counts ranked games only');
 });
 
+test('stats job: ARAM: Mayhem games go into the column "mayhem"', () => {
+  const kinds = A.itemKinds(items);
+  const t = {};
+  A.addGame(t, ...game(true, { queueId: A.MAYHEM_QUEUE, gameDuration: 1100 }), kinds);
+  const f = A.finish(t, { at: 1 });
+  assert.equal(f.champs['122'].mayhem.n, 1);
+  assert.equal(f.champs['122'].aram, undefined);
+  assert.equal(f.n, 0, 'n counts ranked games only');
+});
+
 test('a cell from an older state (without spells) takes a new game', () => {
   const A = require('../tools/stats/agg.js');
   const t = { '16.1': { '1|mid': { n: 3, w: 1, pages: {}, ks: {}, boots: {}, items: {}, start: {}, order: [], skills: {} } } };

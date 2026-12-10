@@ -40,6 +40,8 @@ const DAYS = 3;
 const BUDGET_MS = +(process.env.BUDGET_MIN || 45) * 60000;
 const ARAM_SHARE = Math.max(0, Math.min(1, +(process.env.ARAM_SHARE || 0.3)));
 const ARAM_QUEUE = 450;
+// ARAM: Mayhem – read beside ARAM from the same players (Live's win rates in Mayhem)
+const MAYHEM_QUEUE = 2400;
 const T0 = Date.now();
 const timeLeft = () => BUDGET_MS - (Date.now() - T0);
 
@@ -221,13 +223,16 @@ async function main() {
       const puuid = queue.shift();
       if (asked.has(puuid)) continue;
       asked.add(puuid);
-      const list = await riot(region, `/lol/match/v5/matches/by-puuid/${puuid}/ids?queue=${ARAM_QUEUE}&startTime=${since}&count=10`);
-      for (const id of list || []) {
-        if (state.seen[id] || a >= perAram || Date.now() > until) continue;
-        const m = await take(region, id, ARAM_QUEUE);
-        if (!m) continue;
-        a++; aramAdded++;
-        for (const p of m.info.participants || []) if (p.puuid && !asked.has(p.puuid) && queue.length < 3000) queue.unshift(p.puuid);
+      for (const q of [ARAM_QUEUE, MAYHEM_QUEUE]) {
+        if (a >= perAram || Date.now() > until) break;
+        const list = await riot(region, `/lol/match/v5/matches/by-puuid/${puuid}/ids?queue=${q}&startTime=${since}&count=10`);
+        for (const id of list || []) {
+          if (state.seen[id] || a >= perAram || Date.now() > until) continue;
+          const m = await take(region, id, q);
+          if (!m) continue;
+          a++; aramAdded++;
+          for (const p of m.info.participants || []) if (p.puuid && !asked.has(p.puuid) && queue.length < 3000) queue.unshift(p.puuid);
+        }
       }
     }
     console.log(`${pf}: ${n} ranked games, ${a} ARAM games`);

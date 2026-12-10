@@ -243,6 +243,25 @@ pub fn remote_ok(v: &Value) -> bool {
     v["v"] == 1 && v["source"] == "riot-api" && v["champs"].is_object()
 }
 
+/// Every champion's games and wins on one position of the official counts – { "rates": {champ:
+/// [n, w]}, "at" } – for Live's win rates in ARAM ("aram") and ARAM: Mayhem ("mayhem").
+pub fn rates(data: &Path, role: &str) -> Value {
+    let Some(r) = remote(data).filter(|r| remote_ok(r)) else {
+        return json!({ "rates": {} });
+    };
+    rates_of(&r, role)
+}
+fn rates_of(r: &Value, role: &str) -> Value {
+    let mut out = Map::new();
+    for (id, c) in r["champs"].as_object().into_iter().flatten() {
+        let n = c[role]["n"].as_u64().unwrap_or(0);
+        if n > 0 {
+            out.insert(id.clone(), json!([n, c[role]["w"].as_u64().unwrap_or(0)]));
+        }
+    }
+    json!({ "rates": out, "at": r["at"].clone() })
+}
+
 /// Fetches the stats job's file when the one here is older than an hour (in the background; until
 /// then the old one or the own games answer).
 pub async fn refresh_remote(data: std::path::PathBuf) {
@@ -718,6 +737,17 @@ mod tests {
             without_trinkets(&l),
             json!([[[1054, 2003], 121, 60], [[1056, 2003], 38, 25]])
         );
+    }
+
+    #[test]
+    fn every_champions_win_rate_in_a_mode() {
+        let r = json!({ "at": 5, "champs": { "33": { "aram": { "n": 69, "w": 38 }, "top": { "n": 9, "w": 4 } },
+            "86": { "top": { "n": 3, "w": 1 } }, "1": { "aram": { "n": 0, "w": 0 } } } });
+        assert_eq!(
+            rates_of(&r, "aram"),
+            json!({ "rates": { "33": [69, 38] }, "at": 5 })
+        );
+        assert_eq!(rates_of(&r, "mayhem")["rates"], json!({}));
     }
 
     #[test]

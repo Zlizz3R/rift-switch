@@ -6,6 +6,8 @@
 const POS = { TOP: 'top', JUNGLE: 'jungle', MIDDLE: 'mid', BOTTOM: 'bot', UTILITY: 'support' };
 // ARAM games count as the position "aram" (no lanes there – the app's own ARAM column)
 const ARAM_QUEUE = 450;
+// ARAM: Mayhem: the position "mayhem" (only the champions' games and wins are used – Live's win rates)
+const MAYHEM_QUEUE = 2400;
 // a purchase in the first 90 s counts as the start (but a trinket: Stealth Ward, Farsight, Oracle)
 const TRINKETS = [3340, 3363, 3364];
 const START_MS = 90000;
@@ -129,11 +131,12 @@ const SLIM = { n: 0, w: 0, boots: {}, items: {}, start: {}, order: [], spells: {
 function addGame(tallies, match, timeline, kinds, styles = {}) {
   const info = match.info || {};
   if ((info.gameDuration || 0) < 300) return false; // a remake
-  const aram = info.queueId === ARAM_QUEUE;
+  const mayhem = info.queueId === MAYHEM_QUEUE;
+  const aram = info.queueId === ARAM_QUEUE || mayhem;
   const patch = patchOf(info.gameVersion);
   const byPatch = tallies[patch] || (tallies[patch] = {});
   for (const p of info.participants || []) {
-    const pos = aram ? 'aram' : POS[p.teamPosition];
+    const pos = mayhem ? 'mayhem' : aram ? 'aram' : POS[p.teamPosition];
     if (!pos || !p.championId) continue;
     const end = new Set([p.item0, p.item1, p.item2, p.item3, p.item4, p.item5].filter(Boolean));
     const style = styleOf([...end].filter(id => kinds[id] === 'l'), styles);
@@ -278,8 +281,8 @@ function finish(tallies, { keep = 2, at = Date.now() } = {}) {
   for (const [key, s] of Object.entries(sum)) {
     const [champ, pos, style] = key.split('|');
     if (style) continue;
-    // n: ranked games (ARAM ones are counted in their cells only)
-    if (pos !== 'aram') n += s.n;
+    // n: ranked games (ARAM and Mayhem ones are counted in their cells only)
+    if (pos !== 'aram' && pos !== 'mayhem') n += s.n;
     (champs[champ] || (champs[champ] = {}))[pos] = { ...cellOf(s, pos), patches: pat[key] };
   }
   // the build styles a champion is played with on a position (AP, tank …): each its own cell, when
@@ -334,4 +337,4 @@ function prune(tallies, keep = 3) {
   return tallies;
 }
 
-module.exports = { itemKinds, itemStyles, styleOf, patchOf, purchases, levelUps, skillOrder, skillSeq, addGame, finish, prune, POS, ARAM_QUEUE };
+module.exports = { itemKinds, itemStyles, styleOf, patchOf, purchases, levelUps, skillOrder, skillSeq, addGame, finish, prune, POS, ARAM_QUEUE, MAYHEM_QUEUE };

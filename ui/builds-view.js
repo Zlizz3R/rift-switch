@@ -227,6 +227,16 @@ function bldIcon(map, id, cls, named = true) {
 // summoner spells: shown as they go onto the keys, left D, right F – Flash on F unless swapped
 // (the ⇄ button, kept in localStorage)
 let bldSpellFlip = (() => { try { return localStorage.getItem('rs.spellFlip') === '1'; } catch { return false; } })();
+// the own two spells in the client (champ select): where Flash is there is where it goes – learned
+// whenever they change (so ⇄ holds until the player moves Flash in League)
+let bldSpellSeen = '';
+function bldSpellLearn(cs) {
+  const s = (cs && cs.spells) || [];
+  if (!s.includes(4) || s.join() === bldSpellSeen) return;
+  bldSpellSeen = s.join();
+  bldSpellFlip = s[0] === 4;
+  try { localStorage.setItem('rs.spellFlip', bldSpellFlip ? '1' : '0'); } catch { /* private mode */ }
+}
 function bldSpellOrder(ids) {
   const [a, b] = ids;
   const base = a === 4 ? [b, a] : b === 4 ? [a, b] : [Math.min(a, b), Math.max(a, b)];
@@ -299,6 +309,7 @@ function bldCardHtml() {
   // the skill order: always (from the official games, also next to the own ones – builds.rs `of`)
   const skills = (d.skills || [])[0];
   // summoner spells: the four best win rates among the pairs played in at least 5 % of the games
+  bldSpellLearn((liveData || {}).champSelect);
   const spells = bldSpells(view);
   const purchase = riot ? `
     ${starts.length ? `<div class="h-sub">${t('bd.start')}</div><div class="bd-starts">${starts.map(([ids, n, w]) => `<span class="bd-start">${ids.map(id => pic(id, n, w)).join('')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(n, w), n })}</span></span>`).join('')}</div>` : ''}
@@ -425,4 +436,90 @@ $('liveBody').addEventListener('change', async e => {
   if (bld.data) bld.data.statsAuto = a.checked;
   toast(t(a.checked ? 'bd.autoOn' : 'bd.autoOff'));
   renderLive(true);
+});
+// ---------- ARAM and ARAM: Mayhem: every champion's win rate (the official counts) ----------
+// Left of the builds in champ select: the champions offered to pick from as big cards, then the team
+// (a click asks a teammate to trade) and the bench (a click swaps). Mayhem's own counts when the job
+// has them, else ARAM's.
+const aramR = { role: '', data: null, asked: 0 };
+const ARAM_MIN = 20;
+// the tiles show a tier (S-D, by the win rate against the mode's average) or the win rate – the switch
+// is kept in localStorage
+let aramTier = (() => { try { return localStorage.getItem('rs.aramTier') !== '0'; } catch { return true; } })();
+// S from 3 points above the average, A from 1, B down to 1 below, C down to 3 below, D under that
+function aramTierOf(p, avg) {
+  const d = p - avg;
+  return d >= 3 ? 'S' : d >= 1 ? 'A' : d >= -1 ? 'B' : d >= -3 ? 'C' : 'D';
+}
+function aramRatesLoad(role) {
+  if (aramR.role === role && Date.now() - aramR.asked < 120000) return;
+  aramR.role = role; aramR.asked = Date.now();
+  api.champRates(role).then(d => {
+    if (aramR.role !== role) return;
+    aramR.data = (d && d.rates) || {};
+    if (view === 'live') renderLive(true);
+  }).catch(() => {});
+}
+function aramRatesHtml(cs) {
+  if (!cs || cs.mode !== 'aram') return '';
+  const mayhem = !!cs.noRunes;
+  aramRatesLoad('aram');
+  const all = aramR.data || {};
+  // Mayhem's counts are asked once beside ARAM's: { aram, mayhem }
+  if (mayhem && !aramR.may) { aramR.may = {}; api.champRates('mayhem').then(d => { aramR.may = (d && d.rates) || {}; if (view === 'live') renderLive(true); }).catch(() => {}); }
+  const useMay = mayhem && aramR.may && Object.keys(aramR.may).length > 0;
+  const rates = useMay ? aramR.may : all;
+  const mode = useMay ? t('aw.mayhem') : 'ARAM';
+  const of = id => rates[id] || null;
+  const pct = x => Math.round((100 * x[1]) / Math.max(1, x[0]));
+  const tone = x => (!x || x[0] < ARAM_MIN ? ' few' : pct(x) >= 52 ? ' hi' : pct(x) <= 48 ? ' lo' : '');
+  const name = id => (champById(id) || {}).name || '';
+  const tip = (id, x) => esc(name(id) + (x ? ' – ' + t('bd.pageN', { pct: pct(x), n: x[0] }) : ''));
+  const wr = x => (x ? pct(x) + '%' : '–');
+  // the mode's average win rate (champions with enough games)
+  const real = Object.values(rates).filter(x => x[0] >= ARAM_MIN);
+  const avg = real.length ? (100 * real.reduce((a, x) => a + x[1], 0)) / Math.max(1, real.reduce((a, x) => a + x[0], 0)) : 50;
+  const tier = x => (x && x[0] >= ARAM_MIN ? aramTierOf((100 * x[1]) / x[0], avg) : '');
+  const mine = cs.myChampion || 0;
+  const best = mine && of(mine) ? pct(of(mine)) : 0;
+  const tile = (id, attrs, cls) => {
+    const x = of(id);
+    const better = x && best && id !== mine && x[0] >= ARAM_MIN && pct(x) >= best + 2 ? ' better' : '';
+    return `<button type="button" class="aw-ch${cls}${better}" ${attrs} title="${tip(id, x)}"><img src="${champIcon(id)}" alt="">${aramTier && tier(x) ? `<b class="aw-tier t-${tier(x)}">${tier(x)}</b>` : `<b class="aw-wr${tone(x)}">${wr(x)}</b>`}</button>`;
+  };
+  // the champions offered to pick from (before the own one is there): big cards
+  const offer = (cs.offer || []).filter(id => id > 0);
+  const cards = offer.length ? `<div class="aw-offer">${offer.map(id => {
+    const x = of(id);
+    const c = champById(id) || {};
+    const alias = c.alias ? String(c.alias).toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+    const art = alias && typeof sumArtUrl === 'function' ? `<img class="aw-art" src="${esc(sumArtUrl(alias, 'uncentered'))}" alt="">` : `<img class="aw-art icon" src="${champIcon(id)}" alt="">`;
+    return `<div class="aw-card${tone(x)}" title="${tip(id, x)}">${art}<span><b>${esc(c.name || '')}</b><i class="aw-wr${tone(x)}">${x ? pct(x) + '% WR' : '–'}</i>${tier(x) ? `<em class="aw-tier t-${tier(x)}">${tier(x)}</em>` : ''}<small>${x ? t('bd.games', { n: x[0] }) : ''}</small></span></div>`;
+  }).join('')}</div>` : '';
+  const team = (cs.team || []).filter(p => p.championId);
+  const teamRow = team.length ? `<div class="aw-sec"><div class="h-sub" title="${esc(t('aw.teamT'))}">${t('aw.team')}</div><div class="aw-row">${team.map(p =>
+    tile(p.championId, p.trade ? `data-awtrade="${p.trade}"` : 'disabled', p.me ? ' me' : p.trade ? '' : ' still')).join('')}</div></div>` : '';
+  const bench = cs.bench || [];
+  const benchRow = cs.benchOn || bench.length ? `<div class="aw-sec"><div class="h-sub" title="${esc(t('aw.benchT'))}">${t('aw.bench')}</div><div class="aw-row">${bench.map(id => tile(id, `data-awswap="${id}"`, '')).join('')}${'<i class="aw-ch empty"></i>'.repeat(Math.max(0, 10 - bench.length))}</div></div>` : '';
+  const none = aramR.data && !Object.keys(rates).length ? `<p class="fine">${t('aw.none')}</p>` : '';
+  if (!cards && !teamRow && !benchRow) return '';
+  const sw = `<div class="aw-mode" title="${esc(t('aw.tierT'))}"><button type="button" data-awtier="1" class="${aramTier ? 'on' : ''}">${t('aw.tier')}</button><button type="button" data-awtier="0" class="${aramTier ? '' : 'on'}">%</button></div>`;
+  return `<div class="live-card aram-wr"><div class="lc-head"><h3>${t('aw.title', { mode })}</h3>${sw}</div>
+    ${cards ? `<div class="h-sub">${t('aw.pick')}</div>${cards}` : ''}${none}<div class="aw-cols">${teamRow}${benchRow}</div></div>`;
+}
+$('liveBody').addEventListener('click', async e => {
+  const tb = e.target.closest('[data-awtier]');
+  if (tb) {
+    aramTier = tb.dataset.awtier === '1';
+    try { localStorage.setItem('rs.aramTier', aramTier ? '1' : '0'); } catch { /* private mode */ }
+    return renderLive(true);
+  }
+  const sw = e.target.closest('[data-awswap], [data-awtrade]');
+  if (!sw || aramR.busy) return;
+  aramR.busy = true;
+  try {
+    const r = sw.dataset.awswap ? await api.benchSwap(+sw.dataset.awswap) : await api.trade(+sw.dataset.awtrade);
+    if (r && r.ok) toast(t(sw.dataset.awswap ? 'aw.swapped' : 'aw.asked'));
+    else toast(t('aw.failed'), true);
+  } finally { aramR.busy = false; }
 });

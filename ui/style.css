@@ -772,6 +772,42 @@ button.bd-start:hover { border-color: var(--gold, #c8aa6e); }
 .bd-skills .bd-wr { margin-left: 8px; font-size: 12px; }
 .bd-first { display: inline-flex; align-items: center; gap: 4px; margin-left: 14px; padding-left: 14px; border-left: 1px solid rgba(255,255,255,.12); }
 .bd-first kbd { border-style: dashed; }
+/* ARAM: win rates of the offered champions, the team and the bench */
+.aram-wr .aw-cols { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.aw-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.aw-ch { position: relative; width: 52px; height: 52px; padding: 0; border-radius: 8px; border: 2px solid rgba(255,255,255,.08); background: #0d1119; cursor: pointer; overflow: hidden; }
+.aw-ch img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.aw-ch.empty { cursor: default; opacity: .35; }
+.aw-ch.me { border-color: var(--gold); }
+.aw-ch.still, .aw-ch:disabled { cursor: default; }
+.aw-ch.better { border-color: #3ec27a; box-shadow: 0 0 0 1px #3ec27a; }
+.aw-ch:not(:disabled):not(.empty):hover { border-color: rgba(200,170,110,.85); }
+.aw-ch .aw-wr { position: absolute; left: 0; right: 0; bottom: 0; font: 700 12px/1.3 inherit; text-align: center; background: linear-gradient(transparent, rgba(0,0,0,.85) 45%); padding-top: 6px; }
+.aw-wr { color: #d6dbe4; }
+.aw-wr.hi { color: #4fd48a; }
+.aw-wr.lo { color: #ef5b5b; }
+.aw-wr.few { color: var(--muted, #8a93a3); }
+.aw-offer { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 2px 0 8px; }
+.aw-card { position: relative; width: 170px; height: 220px; border-radius: 12px; overflow: hidden; border: 2px solid rgba(255,255,255,.14); background: #0d1119; }
+.aw-card.lo { border-color: rgba(239,91,91,.55); }
+.aw-card.hi { border-color: rgba(79,212,138,.6); }
+.aw-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.aw-art.icon { object-position: center; }
+.aw-card > span { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 40px 6px 10px; background: linear-gradient(transparent, rgba(8,10,16,.92) 45%); }
+.aw-card b { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+.aw-card i { font: 800 22px/1.1 inherit; font-style: normal; }
+.aw-card small { font-size: 11px; color: var(--muted, #8a93a3); }
+.aw-ch .aw-tier { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); }
+.aw-tier { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 3px; border-radius: 5px; font: 800 11px/1 inherit; font-style: normal; color: #0b0e14; background: #9aa3b2; }
+.aw-tier.t-S { background: #f0c75e; }
+.aw-tier.t-A { background: #4fd48a; }
+.aw-tier.t-B { background: #8fb7ff; }
+.aw-tier.t-C { background: #9aa3b2; }
+.aw-tier.t-D { background: #ef5b5b; }
+.aw-card .aw-tier { margin-top: 2px; }
+.aw-mode { margin-left: auto; display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.aw-mode button { background: none; border: 0; color: var(--muted, #8a93a3); font: 600 11px/1 inherit; padding: 4px 8px; cursor: pointer; }
+.aw-mode button.on { background: rgba(200,170,110,.18); color: var(--gold); }
 .bd-seq { display: grid; gap: 2px; margin-top: 4px; }
 /* ARAM: Mayhem augment tiers: a row per rarity, the tiers' icons behind their letter */
 .bd-augs { display: grid; gap: 6px; margin-top: 4px; }

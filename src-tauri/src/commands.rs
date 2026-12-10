@@ -721,6 +721,37 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
             }
             out
         }
+        // ARAM and Mayhem: every champion's win rate there (the official counts) – Live's team and bench
+        "champ-rates" => {
+            tauri::async_runtime::spawn(builds::refresh_remote(data().to_path_buf()));
+            builds::rates(data(), &s(0))
+        }
+        // ARAM: a champion from the bench taken (League swaps the own one onto the bench)
+        "bench-swap" => {
+            let id = a(0).as_i64().unwrap_or(0);
+            let ok = id > 0
+                && riot::lcu_json(
+                    &format!("/lol-champ-select/v1/session/bench/swap/{id}"),
+                    "POST",
+                    &json!({}),
+                )
+                .await
+                .is_some();
+            json!({ "ok": ok })
+        }
+        // ARAM: a teammate asked to trade champions (the trade id League lists for that cell)
+        "trade" => {
+            let id = a(0).as_i64().unwrap_or(0);
+            let ok = id > 0
+                && riot::lcu_json(
+                    &format!("/lol-champ-select/v1/session/trades/{id}/request"),
+                    "POST",
+                    &json!({}),
+                )
+                .await
+                .is_some();
+            json!({ "ok": ok })
+        }
         // ARAM: Mayhem: a champion's augment tiers (how often taken, no win rates – augtiers.rs)
         "aug-tiers" => crate::augtiers::of(data(), a(0).as_i64().unwrap_or(0)).await,
         "lane-stats" => {
