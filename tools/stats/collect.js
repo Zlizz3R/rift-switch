@@ -13,6 +13,13 @@
 // ARAM_SHARE of the time and games for ARAM (0.3).
 // The pace follows the key's own limits (X-App-Rate-Limit): a development or personal key allows
 // 100 requests in 2 minutes, so one run counts some hundred games; a production key many more.
+//
+// A broken connection ("terminated", ECONNRESET …), a 429 or a 5xx is tried again up to 5 times with
+// a growing wait (a 429 waits as long as Retry-After says). The tallies so far are written every few
+// minutes (CHECKPOINT_MIN, 5) – always to a temporary file first, then renamed, so out/ never holds a
+// half-written file. When a request fails for good the run keeps what it has, logs why (message,
+// cause code, host, stack – never the key) and still ends with exit code 0 and "degraded=true" in
+// $GITHUB_OUTPUT: the workflow then publishes and starts the next run anyway.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -36,27 +43,81 @@ const ARAM_QUEUE = 450;
 const T0 = Date.now();
 const timeLeft = () => BUDGET_MS - (Date.now() - T0);
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+let sleep = ms => new Promise(r => setTimeout(r, ms));
 let last = 0;
 let calls = 0;
 let gap = 1000 / RATE;
 // "20:1,100:120" -> the gap between two requests that keeps every window
 const gapOf = h => Math.max(0, ...String(h || '').split(',').map(x => { const [n, s] = x.split(':').map(Number); return n > 0 && s > 0 ? s * 1000 / n : 0; }));
-// at most RATE requests a second and never faster than the key allows; a 429 waits as long as Riot says
-async function riot(host, p, tries = 4) {
+const RETRIES = 5;
+const NET_CODES = new Set(['ECONNRESET', 'ETIMEDOUT', 'UND_ERR_SOCKET', 'ECONNREFUSED', 'EPIPE', 'EAI_AGAIN', 'ENOTFOUND',
+  'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT', 'UND_ERR_CLOSED']);
+// a connection that broke (also while the answer was still coming: undici's "terminated")
+function isNetError(e) {
+  if (!e) return false;
+  if (e.name === 'TimeoutError' || e.name === 'AbortError') return true;
+  if (/^(terminated|fetch failed|other side closed)/i.test(String(e.message || ''))) return true;
+  const c = e.cause || {};
+  return NET_CODES.has(e.code) || NET_CODES.has(c.code) || NET_CODES.has(c.name);
+}
+// the path without match ids or PUUIDs (the log of a public repository is public)
+const maskPath = p => String(p || '').split('?')[0].replace(/by-puuid\/[^/]+/, 'by-puuid/…').replace(/matches\/[A-Za-z0-9]+_\d+/, 'matches/…');
+// message, cause (code and host) and stack of an error – headers (the key) are never part of it
+class FetchError extends Error {}
+// one line: message and cause (a FetchError's message has the cause already)
+function line(e, host) {
+  const c = (e && e.cause) || {};
+  const cause = e instanceof FetchError ? '' : [c.code || c.name, c.message && c.message !== (e && e.message) ? c.message : '', c.host || c.hostname || host].filter(Boolean).join(' ');
+  return `${(e && e.message) || e}${cause ? ` (cause: ${cause})` : ''}`;
+}
+// the line and the stack of the first failure
+function describe(e, host) {
+  const stack = (e instanceof FetchError && e.cause instanceof Error && e.cause.stack) || (e && e.stack);
+  return `${line(e, host)}${stack ? `\n${stack}` : ''}`;
+}
+const backoff = n => Math.min(60, 2 * 2 ** n) * 1000 + Math.floor(Math.random() * 500);
+// GET as JSON; network errors, 429 and 5xx up to RETRIES times again. { ok, status, json };
+// throws a FetchError when it fails for good
+async function getJson(url, { headers = {}, onResponse = () => {}, timeoutMs = 30000 } = {}) {
+  const u = new URL(url);
+  const where = `${u.host}${maskPath(u.pathname)}`;
+  for (let n = 0; ; n++) {
+    let why;
+    try {
+      const r = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
+      onResponse(r);
+      if (r.ok) return { ok: true, status: r.status, json: await r.json() };
+      if (r.status !== 429 && r.status < 500) return { ok: false, status: r.status };
+      if (n >= RETRIES) throw new FetchError(`HTTP ${r.status} from ${where} after ${RETRIES} retries`);
+      const ra = +r.headers.get('retry-after');
+      why = `HTTP ${r.status}`;
+      const wait = r.status === 429 && ra > 0 ? ra * 1000 + 250 : backoff(n);
+      console.warn(`retry ${n + 1}/${RETRIES} in ${(wait / 1000).toFixed(1)} s: ${where}: ${why}`);
+      await sleep(wait);
+      continue;
+    } catch (e) {
+      if (e instanceof FetchError) throw e;
+      if (!isNetError(e)) throw Object.assign(new FetchError(`${where}: ${line(e, u.host)}`), { cause: e });
+      if (n >= RETRIES) throw Object.assign(new FetchError(`${where} failed ${RETRIES + 1} times: ${line(e, u.host)}`), { cause: e });
+      why = describe(e, u.host).split('\n')[0];
+    }
+    const wait = backoff(n);
+    console.warn(`retry ${n + 1}/${RETRIES} in ${(wait / 1000).toFixed(1)} s: ${where}: ${why}`);
+    await sleep(wait);
+  }
+}
+// at most RATE requests a second and never faster than the key allows
+async function riot(host, p) {
   const wait = last + gap - Date.now();
   if (wait > 0) await sleep(wait);
   last = Date.now();
   calls++;
-  const r = await fetch(`https://${host}.api.riotgames.com${p}`, { headers: { 'X-Riot-Token': KEY } }).catch(() => null);
-  if (r) gap = Math.max(1000 / RATE, gapOf(r.headers.get('x-app-rate-limit')) * 1.05);
-  if (r && r.ok) return r.json();
-  if (tries > 0 && (!r || r.status === 429 || r.status >= 500)) {
-    const ra = r && +r.headers.get('retry-after');
-    await sleep((ra > 0 ? ra : 5) * 1000);
-    return riot(host, p, tries - 1);
-  }
-  if (r && (r.status === 401 || r.status === 403)) throw new Error(`Riot API refused the key (${r.status})`);
+  const r = await getJson(`https://${host}.api.riotgames.com${p}`, {
+    headers: { 'X-Riot-Token': KEY },
+    onResponse: res => { last = Date.now(); gap = Math.max(1000 / RATE, gapOf(res.headers.get('x-app-rate-limit')) * 1.05); },
+  });
+  if (r.ok) return r.json;
+  if (r.status === 401 || r.status === 403) throw new FetchError(`Riot API refused the key (${r.status})`);
   return null;
 }
 
@@ -78,23 +139,50 @@ async function players(pf) {
   return shuffle([...out]).slice(0, PLAYERS);
 }
 
+// no file = the first run; a broken one stops the run (never publish empty tallies over the real ones)
 function readState() {
-  try { return JSON.parse(zlib.gunzipSync(fs.readFileSync(STATE)).toString()); } catch { return { seen: {}, tallies: {} }; }
+  if (!fs.existsSync(STATE)) return { seen: {}, tallies: {} };
+  return JSON.parse(zlib.gunzipSync(fs.readFileSync(STATE)).toString());
+}
+
+// write a file so that it is either the old one or the whole new one (temporary file, then rename)
+function writeAtomic(file, data) {
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, data);
+  fs.renameSync(tmp, file);
+}
+const CHECKPOINT_MS = +(process.env.CHECKPOINT_MIN || 5) * 60000;
+let state = null;
+let lastSave = Date.now();
+let added = 0;
+let aramAdded = 0;
+// builds.json.gz and state.json.gz from the tallies so far
+function save(at) {
+  prune(state.tallies, 3);
+  fs.mkdirSync(OUT, { recursive: true });
+  const file = finish(state.tallies, { keep: 2, at });
+  writeAtomic(path.join(OUT, 'builds.json.gz'), zlib.gzipSync(JSON.stringify(file)));
+  writeAtomic(path.join(OUT, 'state.json.gz'), zlib.gzipSync(JSON.stringify(state)));
+  lastSave = Date.now();
+  return file;
+}
+const checkpoint = at => { if (Date.now() - lastSave >= CHECKPOINT_MS) { save(at); console.log(`checkpoint: ${added} ranked and ${aramAdded} ARAM games so far`); } };
+function output(k, v) {
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${k}=${v}\n`);
 }
 
 async function main() {
   if (!KEY) throw new Error('RIOT_API_KEY missing');
-  const state = readState();
+  state = readState();
   const now = Date.now();
   // match ids are remembered two weeks (a game is counted once)
   for (const [id, t] of Object.entries(state.seen)) if (now - t > 14 * 86400000) delete state.seen[id];
-  const ver = (await (await fetch('https://ddragon.leagueoflegends.com/api/versions.json')).json())[0];
-  const itemJson = await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${ver}/data/en_US/item.json`)).json();
+  const dd = async u => { const r = await getJson(u); if (!r.ok) throw new FetchError(`Data Dragon: HTTP ${r.status}`); return r.json; };
+  const ver = (await dd('https://ddragon.leagueoflegends.com/api/versions.json'))[0];
+  const itemJson = await dd(`https://ddragon.leagueoflegends.com/cdn/${ver}/data/en_US/item.json`);
   const kinds = itemKinds(itemJson);
   const styles = itemStyles(itemJson);
   const since = Math.floor((now - DAYS * 86400000) / 1000);
-  let added = 0;
-  let aramAdded = 0;
   const perPf = Math.ceil(MAX_MATCHES / PLATFORMS.length);
   const perRanked = Math.ceil(perPf * (1 - ARAM_SHARE));
   const perAram = perPf - perRanked;
@@ -104,7 +192,9 @@ async function main() {
     if (!m || !m.info || m.info.queueId !== queue) { state.seen[id] = now; return null; }
     const tl = await riot(region, `/lol/match/v5/matches/${id}/timeline`);
     state.seen[id] = now;
-    return tl && addGame(state.tallies, m, tl, kinds, styles) ? m : null;
+    const ok = tl && addGame(state.tallies, m, tl, kinds, styles);
+    checkpoint(now);
+    return ok ? m : null;
   };
   const pfs = PLATFORMS.filter(pf => REGION[pf] || console.warn('unknown platform', pf));
   // every platform gets its share of the time; games are read right after each player's list
@@ -142,12 +232,28 @@ async function main() {
     }
     console.log(`${pf}: ${n} ranked games, ${a} ARAM games`);
   }
-  prune(state.tallies, 3);
-  fs.mkdirSync(OUT, { recursive: true });
-  const file = finish(state.tallies, { keep: 2, at: now });
-  fs.writeFileSync(path.join(OUT, 'builds.json.gz'), zlib.gzipSync(JSON.stringify(file)));
-  fs.writeFileSync(path.join(OUT, 'state.json.gz'), zlib.gzipSync(JSON.stringify(state)));
+  const file = save(now);
+  output('degraded', 'false');
   console.log(`added ${added} ranked and ${aramAdded} ARAM games, ${calls} requests; file: ${file.n.toFixed(0)} ranked games, patches ${file.patches.join(', ')}, ${Object.keys(file.champs).length} champions`);
 }
 
-main().catch(e => { console.error(e.message); process.exit(1); });
+// a request that failed for good: keep what the run has and end normally, marked "degraded"
+async function run() {
+  try {
+    await main();
+  } catch (e) {
+    console.error(`::error::stats run degraded: ${describe(e)}`);
+    output('degraded', 'true');
+    if (!state) process.exit(1);
+    try {
+      const file = save(Date.now());
+      console.log(`kept ${added} ranked and ${aramAdded} ARAM games of this run; file: ${file.n.toFixed(0)} ranked games`);
+    } catch (e2) {
+      console.error(`could not save the tallies: ${describe(e2)}`);
+      process.exit(1);
+    }
+  }
+}
+
+if (require.main === module) run();
+module.exports = { getJson, isNetError, describe, line, maskPath, writeAtomic, _setSleep: f => { sleep = f; } };

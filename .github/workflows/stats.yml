@@ -4,48 +4,145 @@
 # RIOT_API_KEY and never leaves this job; the file has counts only (no names, no PUUIDs).
 # "stats-data" is a prerelease and doesn't start with "v": it never becomes the latest release and
 # never starts the release workflow.
+#
+# How it keeps running: every run starts the next one at its end ("The next run"), also after a failed
+# or degraded collect – only a cancelled run or 3 failures in a row stop the chain. The schedule is the
+# safety net that restarts a stopped chain: GitHub delivers scheduled runs only now and then (from 8 to
+# 10 Dec 4 of about 60 came), so it asks every 15 minutes; a scheduled run that finds a stats run
+# running or waiting ends at once (the gate), so it never waits in the queue and gets cancelled.
+# Failures and a stall of more than 2 hours are reported in one open issue "Stats job alert".
 name: Stats
 on:
   schedule:
-    # every hour: a personal key allows 100 requests in 2 minutes, so each run counts some hundred games
-    - cron: '17 * * * *'
+    # not at minute 0: GitHub delays or drops many runs on the full hour
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
+    inputs:
+      fails:
+        description: Failed runs in a row before this one (the chain passes it on)
+        type: string
+        default: '0'
   # a change to the counting runs it at once
   push:
     branches: [main]
     paths: ['tools/stats/**', '.github/workflows/stats.yml']
 permissions:
   contents: read
-concurrency:
-  group: stats
-  cancel-in-progress: false
 jobs:
-  collect:
+  # outside the concurrency group: a scheduled run looks whether the chain is alive and ends if so
+  gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Is a stats run running or waiting?
+        id: check
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          busy=$(gh run list --workflow stats.yml --limit 30 --json databaseId,status \
+            --jq '[.[] | select(.databaseId != ${{ github.run_id }} and .status != "completed")] | length')
+          if [ "$busy" -gt 0 ]; then
+            echo "::notice::A stats run is running or waiting – the chain is alive, nothing to do."
+            echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # the chain is down: was the last published file more than 2 hours ago? Then say so.
+          at=$(gh release view stats-data --json assets --jq '[.assets[] | select(.name == "state.json.gz") | .updatedAt][0] // ""' || true)
+          if [ -n "$at" ]; then
+            hours=$(( ($(date +%s) - $(date -d "$at" +%s)) / 3600 ))
+            if [ "$hours" -ge 2 ]; then
+              msg="The stats chain stood still: the last file is from $at ($hours h ago). The schedule restarts it now (run ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+              echo "::warning::$msg"
+              n=$(gh issue list --state open --search '"Stats job alert" in:title' --json number --jq '.[0].number // ""')
+              if [ -n "$n" ]; then gh issue comment "$n" --body "$msg"; else gh issue create --title "Stats job alert" --body "$msg"; fi
+            fi
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
+  collect:
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
+    # never two collects at once; a waiting one is not cancelled by a running one
+    concurrency:
+      group: stats
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 58
     permissions:
       contents: write
       actions: write
+      issues: write
     env:
       GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: The release for the file (made once)
         run: gh release view stats-data >/dev/null 2>&1 || gh release create stats-data --prerelease --latest=false --title "Stats data" --notes "Counts from Riot's official API for Rift Switch's builds (updated every hour). Not an app release."
+      # no file yet = the first run; a file that can't be downloaded stops the run (else empty tallies
+      # would be published over the real ones)
       - name: The tallies so far
-        run: gh release download stats-data --pattern state.json.gz --clobber || true
+        id: tallies
+        run: |
+          has=$(gh release view stats-data --json assets --jq '[.assets[].name] | index("state.json.gz") != null')
+          if [ "$has" != "true" ]; then echo "No tallies yet – the first run."; exit 0; fi
+          for i in 1 2 3 4 5; do
+            if gh release download stats-data --pattern state.json.gz --clobber && gzip -t state.json.gz; then exit 0; fi
+            echo "::warning::Download of the tallies failed ($i/5)"; sleep $((i * 15))
+          done
+          echo "::error::The tallies could not be downloaded – nothing is published, the real ones stay."; exit 1
+      # ends with exit code 0 and degraded=true when a request fails for good (it keeps what it has);
+      # writes out/ every few minutes, so even a crash or this step's time limit leaves a whole file
       - name: Collect
+        id: collect
+        timeout-minutes: 48
         env:
           RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
           BUDGET_MIN: 40
         run: node tools/stats/collect.js --state state.json.gz --out out
+      # the files are always whole (written to a temporary file, then renamed): publish whatever is there
       - name: Publish
-        run: gh release upload stats-data out/builds.json.gz out/state.json.gz --clobber
-      # the next run right away: GitHub's hourly schedule skips runs on quiet repositories (on 8 Dec
-      # two of 24 ran), and the key's limit, not the time, caps a run – so the job keeps going
+        id: publish
+        if: ${{ !cancelled() && steps.tallies.outcome == 'success' && hashFiles('out/state.json.gz') != '' }}
+        run: |
+          for i in 1 2 3 4 5; do
+            if gh release upload stats-data out/builds.json.gz out/state.json.gz --clobber; then exit 0; fi
+            echo "::warning::Upload failed ($i/5)"; sleep $((i * 15))
+          done
+          exit 1
+      # the next run right away, also after a failure; 3 failed runs in a row stop the chain (the
+      # schedule restarts it later)
       - name: The next run
-        if: github.event_name != 'pull_request'
-        run: gh workflow run stats.yml --ref main
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        env:
+          FAILS: ${{ inputs.fails || '0' }}
+          TALLIES: ${{ steps.tallies.outcome }}
+          COLLECT: ${{ steps.collect.outcome }}
+          DEGRADED: ${{ steps.collect.outputs.degraded }}
+          PUBLISH: ${{ steps.publish.outcome }}
+        run: |
+          if [ "$TALLIES" = success ] && [ "$COLLECT" = success ] && [ "$DEGRADED" != true ] && [ "$PUBLISH" = success ]; then
+            fails=0
+          else
+            fails=$(( ${FAILS:-0} + 1 ))
+            msg="Stats run failed ($fails in a row): tallies $TALLIES, collect $COLLECT$([ "$DEGRADED" = true ] && echo ' (degraded)'), publish $PUBLISH. Log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            [ "$fails" -ge 3 ] && msg="$msg – the chain stops now; the schedule restarts it."
+            echo "::warning::$msg"
+            n=$(gh issue list --state open --search '"Stats job alert" in:title' --json number --jq '.[0].number // ""' || true)
+            if [ -n "$n" ]; then gh issue comment "$n" --body "$msg" || true; else gh issue create --title "Stats job alert" --body "$msg" || true; fi
+          fi
+          if [ "$fails" -ge 3 ]; then exit 0; fi
+          for i in 1 2 3 4 5; do
+            if gh workflow run stats.yml --ref main -f fails=$fails; then exit 0; fi
+            echo "::warning::Starting the next run failed ($i/5)"; sleep $((i * 10))
+          done
+          exit 1
