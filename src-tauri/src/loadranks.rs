@@ -77,7 +77,7 @@ pub fn place<'a>(read: &'a [Title], players: &[(String, Value)]) -> Vec<(&'a Tit
             .iter()
             .enumerate()
             .filter(|(i, _)| !used[*i])
-            .map(|(i, t)| (i, edits(&norm(&t.text), name)))
+            .map(|(i, t)| (i, edits(&look_alike(&norm(&t.text)), &look_alike(name))))
             .min_by_key(|x| x.1);
         if let Some((i, d)) = best {
             if d <= (name.chars().count() / 5).max(1) {
@@ -87,6 +87,25 @@ pub fn place<'a>(read: &'a [Title], players: &[(String, Value)]) -> Vec<(&'a Tit
         }
     }
     out
+}
+
+/// Letters the text recognition mixes up, made one: I, l, i and 1 – and o and 0 (recorded
+/// 2026-12-10: "IlloTito" read as "1110Tit0", three letters off, so the card got no rank); a
+/// letter's accent is often not read (FrêeSpîrit).
+pub fn look_alike(s: &str) -> String {
+    s.chars()
+        .map(|c| match c {
+            '1' | 'i' | 'l' | '|' | '!' => 'l',
+            '0' | 'ò'..='ö' => 'o',
+            'ì'..='ï' => 'l',
+            'à'..='å' => 'a',
+            'è'..='ë' => 'e',
+            'ù'..='ü' => 'u',
+            'ñ' => 'n',
+            'ç' => 'c',
+            c => c,
+        })
+        .collect()
 }
 
 async fn run() {
@@ -241,5 +260,12 @@ mod tests {
         assert_eq!(placed[0].1["solo"]["text"], "P3");
         assert_eq!(placed[1].0.text, "Broccoli Fan");
         assert_eq!(placed[1].1["flex"]["text"], "G1");
+        // I, l and 1, o and 0 look alike to the text recognition
+        let game = json!({ "teamOne": [{ "gameName": "IlloTito", "solo": { "tier": "GOLD", "division": "IV" } }] });
+        let read = vec![t(1686.0, "Cosmic Paladin Sion"), t(1686.0, "1110Tit0")];
+        let placed = place(&read, &players_of(&game));
+        assert_eq!(placed.len(), 1);
+        assert_eq!(placed[0].0.text, "1110Tit0");
+        assert_eq!(look_alike("frêespîrit"), look_alike("freespirit"));
     }
 }

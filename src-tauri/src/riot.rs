@@ -1632,32 +1632,63 @@ pub fn leaver_notices_of(list: &[Value]) -> Vec<Value> {
 /// Waiting times the client gives when you try to queue: the low priority queue (LeaverBuster,
 /// "wait N minutes before you can queue") and lockouts such as the dodge timer.
 /// -> [{ code, until }] (until = now + the seconds left)
-pub fn queue_waits(search: &Value, now: i64) -> Vec<Value> {
+pub fn queue_waits(search: &Value, now: i64, me: &str) -> Vec<Value> {
     let mut out = vec![];
     let lp = &search["lowPriorityData"];
     let secs = lp["penaltyTimeRemaining"].as_f64().unwrap_or(0.0);
-    if secs > 0.0 {
+    if secs > 0.0 && low_prio_mine(search, me) {
         out.push(json!({ "code": "LowPriorityQueue", "until": now + (secs * 1000.0) as i64, "total": lp["penaltyTime"].as_f64().unwrap_or(0.0) as i64 }));
     }
     for e in search["errors"].as_array().into_iter().flatten() {
         let secs = e["penaltyTimeRemaining"].as_f64().unwrap_or(0.0);
-        if secs > 0.0 {
+        if secs > 0.0 && names_me(&e["penalizedSummonerId"], me) {
             out.push(json!({ "code": e["errorType"].as_str().unwrap_or("QueueLockout"), "until": now + (secs * 1000.0) as i64 }));
         }
     }
     out
 }
 /// The wait per game of a low priority queue (seconds), 0 = none. It stays in the search for the
-/// whole queue, also after this game's wait has run out.
-pub fn low_prio_secs(search: &Value) -> i64 {
+/// whole queue, also after this game's wait has run out. The party waits for one member's low
+/// priority: only the account the search names counts (recorded 2026-12-10: a party member's wait
+/// was put on the signed-in account).
+pub fn low_prio_secs(search: &Value, me: &str) -> i64 {
+    if !low_prio_mine(search, me) {
+        return 0;
+    }
     search["lowPriorityData"]["penaltyTime"]
         .as_f64()
         .unwrap_or(0.0) as i64
 }
+/// The search's low priority is the signed-in account's: it names it, or names nobody (alone).
+fn low_prio_mine(search: &Value, me: &str) -> bool {
+    match search["lowPriorityData"]["penalizedSummonerIds"].as_array() {
+        Some(l) if !l.is_empty() => l.iter().any(|v| names_me(v, me)),
+        _ => true,
+    }
+}
+/// A summoner id (number or text) that is the signed-in one; none given counts as the own.
+fn names_me(v: &Value, me: &str) -> bool {
+    let id = match v {
+        Value::String(s) => s.clone(),
+        Value::Number(n) => n.to_string(),
+        _ => return true,
+    };
+    id.is_empty() || me.is_empty() || id == me
+}
 /// -> (waits, low priority seconds per game; None = no search running)
 pub async fn queue_wait_now() -> (Vec<Value>, Option<i64>) {
-    match lcu("/lol-matchmaking/v1/search", 2000, "GET").await {
-        Some(s) if s.is_object() => (queue_waits(&s, now_ms()), Some(low_prio_secs(&s))),
+    let (search, me) = tokio::join!(
+        lcu("/lol-matchmaking/v1/search", 2000, "GET"),
+        lcu("/lol-summoner/v1/current-summoner", 2000, "GET"),
+    );
+    let me = me.map(|m| match &m["summonerId"] {
+        Value::Number(n) => n.to_string(),
+        Value::String(s) => s.clone(),
+        _ => String::new(),
+    });
+    let me = me.unwrap_or_default();
+    match search {
+        Some(s) if s.is_object() => (queue_waits(&s, now_ms(), &me), Some(low_prio_secs(&s, &me))),
         _ => (vec![], None),
     }
 }
@@ -2697,7 +2728,7 @@ mod tests {
         assert_eq!(p[0]["code"], "PlayerTimedRestriction");
         assert_eq!(p[0]["until"], 900);
         let s = json!({ "lowPriorityData": { "penaltyTime": 300.0, "penaltyTimeRemaining": 120.5 }, "errors": [{ "errorType": "QUEUE_DODGER", "penaltyTimeRemaining": 60 }] });
-        let w = queue_waits(&s, 1000);
+        let w = queue_waits(&s, 1000, "7");
         assert_eq!(
             w[0],
             json!({ "code": "LowPriorityQueue", "until": 121_500, "total": 300 })
@@ -2705,11 +2736,22 @@ mod tests {
         assert_eq!(w[1], json!({ "code": "QUEUE_DODGER", "until": 61_000 }));
         assert!(queue_waits(
             &json!({ "lowPriorityData": { "penaltyTimeRemaining": 0 } }),
-            1
+            1,
+            "7"
         )
         .is_empty());
-        assert_eq!(low_prio_secs(&s), 300);
-        assert_eq!(low_prio_secs(&json!({ "searchState": "Searching" })), 0);
+        assert_eq!(low_prio_secs(&s, "7"), 300);
+        assert_eq!(
+            low_prio_secs(&json!({ "searchState": "Searching" }), "7"),
+            0
+        );
+        // a party member's low priority (and dodge timer) is not the signed-in account's
+        let party = json!({ "lowPriorityData": { "penaltyTime": 60.0, "penaltyTimeRemaining": 42.0, "penalizedSummonerIds": [8] },
+            "errors": [{ "errorType": "QUEUE_DODGER", "penaltyTimeRemaining": 60, "penalizedSummonerId": 8 }] });
+        assert_eq!(low_prio_secs(&party, "7"), 0);
+        assert!(queue_waits(&party, 1, "7").is_empty());
+        assert_eq!(low_prio_secs(&party, "8"), 60);
+        assert_eq!(queue_waits(&party, 1, "8").len(), 2);
         let n = leaver_notices_of(&[
             json!({ "type": "PunishedGamesRemaining", "punishedGamesRemaining": 2 }),
             json!({ "type": "Reminder" }),

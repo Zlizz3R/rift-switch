@@ -264,7 +264,8 @@ function timelineHtml(g, mine) {
 }
 
 // Graphs: each player's line over the game (gold, CS, level), yours in gold and on top; the champion
-// at each line's end, the teams' sums at the right. Below, your lead over your lane opponent in the
+// at each line's end; at the right all ten by the figure at the end, best on top, each in its team's
+// colour, and the teams' sums. Below, your lead over your lane opponent in the
 // chosen figure, then the teams' gold lead. (The client's timeline has no damage per minute.)
 const GR_METRICS = {
   gold: { key: 'mh.gold', at: (g, m, i) => Stats.val(g.gold, m, i) },
@@ -303,17 +304,16 @@ function graphsHtml(g, mine) {
     return v == null ? '' : `<img class="gr-pic${i === me ? ' me' : ''}" src="${CHAMP_ICON(p.champ)}" alt="" title="${esc(p.name || '?')}" style="top:${(100 * y(v) / H).toFixed(1)}%">`;
   }).join('');
   const fmt = v => (metric === 'lvl' ? String(v) : k1(v));
-  const team = tm => {
-    const ids = g.players.map((p, i) => (p.team === tm ? i : -1)).filter(i => i >= 0);
-    const vals = ids.map(i => lines[i][lines[i].length - 1] || 0);
-    return `<div class="gr-team ${tm === left ? 'tb' : 'tr'}">${ids.map((i, k) => `<span class="${i === me ? 'me' : ''}"><img src="${CHAMP_ICON(g.players[i].champ)}" alt="">${fmt(vals[k])}</span>`).join('')}
-      ${metric === 'lvl' ? '' : `<b>${fmt(vals.reduce((s, v) => s + v, 0))}</b>`}</div>`;
-  };
+  const endOf = i => lines[i][lines[i].length - 1] || 0;
+  const ranked = g.players.map((_, i) => i).sort((a, b) => endOf(b) - endOf(a));
+  const rows = ranked.map(i => `<span class="gr-row ${g.players[i].team === left ? 'tb' : 'tr'}${i === me ? ' me' : ''}" title="${esc(g.players[i].name || '?')}"><img src="${CHAMP_ICON(g.players[i].champ)}" alt="">${fmt(endOf(i))}</span>`).join('');
+  const sum = tm => g.players.reduce((s, p, i) => s + (p.team === tm ? endOf(i) : 0), 0);
   const right = g.players.find(p => p.team !== left);
+  const sums = metric === 'lvl' || !right ? '' : `<div class="gr-sums"><b class="tb">${fmt(sum(left))}</b><b class="tr">${fmt(sum(right.team))}</b></div>`;
   return `<div class="gr-bar"><div class="seg">${have.map(k => `<button type="button" data-graph="${k}" class="${k === metric ? 'on' : ''}">${esc(GR_METRICS[k].key.includes('.') ? t(GR_METRICS[k].key) : GR_METRICS[k].key)}</button>`).join('')}</div></div>
     <div class="gr-wrap"><div class="gr-chart"><div class="gr-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${ms.map(m => `<line x1="${x(m)}" x2="${x(m)}" y1="0" y2="${H}" class="gl"/>`).join('')}${polys}</svg>${pics}</div>
       <div class="det-mins">${ms.map(m => `<span style="left:${(100 * m / Math.max(1, len - 1)).toFixed(2)}%">${m}′</span>`).join('')}</div></div>
-      <div class="gr-teams">${team(left)}${right ? team(right.team) : ''}</div></div>
+      <div class="gr-teams">${rows}${sums}</div></div>
     ${laneLead(g, mine, me, lines, metric)}<div class="det-h">${t('det.goldDiff')}</div>${goldChart(g, left)}`;
 }
 // you minus your lane opponent, per minute, in the chosen figure (not for the level)

@@ -10,6 +10,9 @@
         "Win rates everywhere as \"52% WR 140 Games\".",
         "ARAM and Mayhem champ select: win rates (or tiers) of the champions to pick from, the team and the bench – a click swaps or asks for a trade.",
         "ARAM: health relic timers from the minimap – a relic taken under a champion's icon gets its timer, \"~\" when about, \"≤\" at the latest, \"?\" when unknown (hold Tab and it is exact). Butcher's Bridge: the plant too.",
+        "Match details, Graphs: all ten players at the right, best on top, each in their team's colour.",
+        "Lobby: a party member's low priority queue is no longer put on your account. Loading screen ranks: names read a little wrong (I/l/1, o/0, accents) find their card.",
+        "Builds from Riot's API: the last 90 days are counted (were the last two patches).",
       ],
       de: [
         "Builds: Overall | Matchup oben – Matchup zeigt nur Spiele gegen den Gegner auf deiner Lane (die Wahl im Helfer); Runen, Spells und Items schalten gemeinsam um. Jeder Reiter zeigt seine Spiele, unter 100 ein rotes !.",
@@ -17,6 +20,9 @@
         "Winraten überall als „52% WR 140 Games“.",
         "ARAM- und Mayhem-Champ-Auswahl: Winraten (oder Tiers) der wählbaren Champions, des Teams und der Bank – ein Klick tauscht oder fragt einen Tausch an.",
         "ARAM: Heilpaket-Timer von der Minimap – ein unter einem Champion-Icon genommenes Relikt bekommt seinen Timer, „~“ ungefähr, „≤“ spätestens, „?“ unbekannt (mit Tab wird er genau). Butcher's Bridge: auch die Pflanze.",
+        "Spieldetails, Graphen: rechts alle zehn Spieler, der Beste oben, jeder in seiner Teamfarbe.",
+        "Lobby: Die Low-Priority-Queue eines Party-Mitglieds steht nicht mehr bei deinem Konto. Ränge im Ladebildschirm: leicht falsch gelesene Namen (I/l/1, o/0, Akzente) finden ihre Karte.",
+        "Builds aus Riots API: Gezählt werden die letzten 90 Tage (vorher die letzten zwei Patches).",
       ],
     },
     {

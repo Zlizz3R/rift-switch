@@ -389,6 +389,13 @@ test('match details: the tabs – timeline, graphs and win chance from the game\
     const lines = app.$$('.gr-ln');
     assert.equal(lines.length, 10);
     assert.ok(lines[lines.length - 1].classList.contains('me'), 'my line drawn last');
+    // at the right: all ten by the figure at the end, best on top, each in its team's colour
+    const rows = app.$$('.gr-row');
+    assert.equal(rows.length, 10);
+    const num = r => parseFloat(r.textContent) * (/k$/.test(r.textContent.trim()) ? 1000 : 1);
+    assert.ok(rows.every((r, i) => i === 0 || num(rows[i - 1]) >= num(r)), rows.map(r => r.textContent).join(' '));
+    assert.deepEqual(rows.map(r => (r.classList.contains('tb') ? 'b' : 'r')).join(''), 'bbbbbrrrrr', 'blue earned more');
+    assert.equal(app.$$('.gr-sums b').length, 2);
     assert.deepEqual(app.$$('[data-graph]').map(b => b.dataset.graph), ['gold', 'cs'], 'no level without XP');
     await app.click('[data-graph="cs"]');
     assert.ok(app.$('[data-graph="cs"]').classList.contains('on'), 'kept after the redraw');

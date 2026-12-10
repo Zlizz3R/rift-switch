@@ -330,11 +330,29 @@ const MU_TOP = { rk: 3, spells: 4, items: 10, boots: 3, start: 3 };
 const STYLE_MIN = 20;
 const STYLE_SHARE = 0.15;
 
-// tallies older than the newest `keep` patches are dropped from the state
-function prune(tallies, keep = 3) {
+// the patches whose newest game is older than `days` are dropped from the state (`times`: patch ->
+// its newest game's start, ms; a patch without one counts as new). A number instead of the options:
+// the newest that many patches stay.
+const DAY_MS = 86400000;
+function prune(tallies, opts = 3) {
   const patches = Object.keys(tallies).sort(cmpPatch);
-  for (const p of patches.slice(0, Math.max(0, patches.length - keep))) delete tallies[p];
+  if (typeof opts === 'number') {
+    for (const p of patches.slice(0, Math.max(0, patches.length - opts))) delete tallies[p];
+    return tallies;
+  }
+  const { times = {}, days = 90, at = Date.now() } = opts;
+  for (const p of patches) if (times[p] != null && times[p] < at - days * DAY_MS) delete tallies[p];
+  for (const p of Object.keys(times)) if (!tallies[p]) delete times[p];
   return tallies;
 }
 
-module.exports = { itemKinds, itemStyles, styleOf, patchOf, purchases, levelUps, skillOrder, skillSeq, addGame, finish, prune, POS, ARAM_QUEUE, MAYHEM_QUEUE };
+// a counted game's patch and start into `times` (prune's measure)
+function stamp(times, match) {
+  const info = (match && match.info) || {};
+  const p = patchOf(info.gameVersion);
+  const at = info.gameCreation || info.gameStartTimestamp || 0;
+  if (p && at) times[p] = Math.max(times[p] || 0, at);
+  return times;
+}
+
+module.exports = { itemKinds, itemStyles, styleOf, patchOf, purchases, levelUps, skillOrder, skillSeq, addGame, finish, prune, stamp, POS, ARAM_QUEUE, MAYHEM_QUEUE };

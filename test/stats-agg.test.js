@@ -69,6 +69,16 @@ test('stats job: start, item order, boots, skill order and whole rune pages per 
   A.prune(t, 3);
   assert.deepEqual(Object.keys(t).sort(), ['16.21', '16.22', '16.23']);
   assert.deepEqual(A.finish(t).patches, ['16.22', '16.23']);
+  // by time: a patch stays while its newest game is at most 90 days old
+  const DAY = 86400000, now = 200 * DAY;
+  const times = {};
+  A.stamp(times, { info: { gameVersion: '16.21.1', gameCreation: now - 95 * DAY } });
+  A.stamp(times, { info: { gameVersion: '16.22.1', gameCreation: now - 100 * DAY } });
+  A.stamp(times, { info: { gameVersion: '16.22.1', gameCreation: now - 80 * DAY } });
+  A.prune(t, { times, days: 90, at: now });
+  assert.deepEqual(Object.keys(t).sort(), ['16.22', '16.23'], '16.21 too old; 16.23 has no time: new');
+  assert.deepEqual(Object.keys(times), ['16.22'], 'the dropped patch\'s time goes too');
+  assert.deepEqual(A.finish(t, { keep: Infinity }).patches, ['16.22', '16.23']);
 });
 
 test('stats job: the skill order 1-18 takes the most taken skill a level that still has a rank', () => {

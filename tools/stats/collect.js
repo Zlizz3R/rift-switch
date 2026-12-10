@@ -10,7 +10,8 @@
 // Env: PLATFORMS (euw1,kr,na1), PLAYERS per platform (300), MAX_MATCHES per run (2500),
 // RATE requests per second at most (15), TIERS (CHALLENGER,GRANDMASTER,MASTER,DIAMOND,EMERALD),
 // BUDGET_MIN minutes of collecting (45; the job is stopped after 60, the file must be out by then),
-// ARAM_SHARE of the time and games for ARAM (0.3).
+// ARAM_SHARE of the time and games for ARAM (0.3), KEEP_DAYS the games are counted (90: a patch goes
+// when its newest game is older).
 // The pace follows the key's own limits (X-App-Rate-Limit): a development or personal key allows
 // 100 requests in 2 minutes, so one run counts some hundred games; a production key many more.
 //
@@ -24,7 +25,7 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-const { itemKinds, itemStyles, addGame, finish, prune } = require('./agg');
+const { itemKinds, itemStyles, addGame, finish, prune, stamp } = require('./agg');
 
 const KEY = process.env.RIOT_API_KEY;
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
@@ -37,6 +38,7 @@ const RATE = +(process.env.RATE || 15);
 const TIERS = (process.env.TIERS || 'CHALLENGER,GRANDMASTER,MASTER,DIAMOND,EMERALD').split(',');
 const REGION = { euw1: 'europe', eun1: 'europe', tr1: 'europe', ru: 'europe', me1: 'europe', na1: 'americas', br1: 'americas', la1: 'americas', la2: 'americas', kr: 'asia', jp1: 'asia', oc1: 'sea', sg2: 'sea', tw2: 'sea', vn2: 'sea' };
 const DAYS = 3;
+const KEEP_DAYS = +(process.env.KEEP_DAYS || 90);
 const BUDGET_MS = +(process.env.BUDGET_MIN || 45) * 60000;
 const ARAM_SHARE = Math.max(0, Math.min(1, +(process.env.ARAM_SHARE || 0.3)));
 const ARAM_QUEUE = 450;
@@ -143,8 +145,11 @@ async function players(pf) {
 
 // no file = the first run; a broken one stops the run (never publish empty tallies over the real ones)
 function readState() {
-  if (!fs.existsSync(STATE)) return { seen: {}, tallies: {} };
-  return JSON.parse(zlib.gunzipSync(fs.readFileSync(STATE)).toString());
+  const s = fs.existsSync(STATE) ? JSON.parse(zlib.gunzipSync(fs.readFileSync(STATE)).toString()) : { seen: {}, tallies: {} };
+  // patches from before the times were kept: counted as new (they were the newest three)
+  s.times = s.times || {};
+  for (const p of Object.keys(s.tallies)) if (s.times[p] == null) s.times[p] = Date.now();
+  return s;
 }
 
 // write a file so that it is either the old one or the whole new one (temporary file, then rename)
@@ -160,9 +165,9 @@ let added = 0;
 let aramAdded = 0;
 // builds.json.gz and state.json.gz from the tallies so far
 function save(at) {
-  prune(state.tallies, 3);
+  prune(state.tallies, { times: state.times, days: KEEP_DAYS, at: Date.now() });
   fs.mkdirSync(OUT, { recursive: true });
-  const file = finish(state.tallies, { keep: 2, at });
+  const file = finish(state.tallies, { keep: Infinity, at });
   writeAtomic(path.join(OUT, 'builds.json.gz'), zlib.gzipSync(JSON.stringify(file)));
   writeAtomic(path.join(OUT, 'state.json.gz'), zlib.gzipSync(JSON.stringify(state)));
   lastSave = Date.now();
@@ -195,6 +200,7 @@ async function main() {
     const tl = await riot(region, `/lol/match/v5/matches/${id}/timeline`);
     state.seen[id] = now;
     const ok = tl && addGame(state.tallies, m, tl, kinds, styles);
+    if (ok) stamp(state.times, m);
     checkpoint(now);
     return ok ? m : null;
   };

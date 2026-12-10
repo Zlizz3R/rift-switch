@@ -1372,13 +1372,15 @@ h3 .help-btn { width: 17px; height: 17px; font-size: 10px; vertical-align: 1px; 
 .gr-ln:hover { opacity: 1; stroke-width: 2.6; }
 .gr-pic { position: absolute; right: -22px; width: 18px; height: 18px; border-radius: 5px; transform: translateY(-50%); opacity: .8; }
 .gr-pic.me { opacity: 1; outline: 2px solid var(--gold); z-index: 2; }
-.gr-teams { display: flex; flex-direction: column; gap: 10px; min-width: 120px; }
-.gr-team { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; border-radius: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
-.gr-team.tb { background: rgba(83,131,232,.10); } .gr-team.tr { background: rgba(232,64,87,.08); }
-.gr-team span { display: flex; align-items: center; gap: 6px; color: var(--muted); }
-.gr-team span.me { color: var(--gold); }
-.gr-team img { width: 16px; height: 16px; border-radius: 4px; }
-.gr-team b { border-top: 1px solid var(--line); padding-top: 3px; color: var(--text); text-align: right; }
+.gr-teams { display: flex; flex-direction: column; gap: 3px; min-width: 110px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.gr-row { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 6px; color: var(--muted); border-left: 3px solid transparent; }
+.gr-row.tb { background: rgba(83,131,232,.12); border-left-color: rgba(83,131,232,.7); }
+.gr-row.tr { background: rgba(232,64,87,.10); border-left-color: rgba(232,64,87,.65); }
+.gr-row.me { color: var(--gold); box-shadow: inset 0 0 0 1px rgba(200,170,110,.45); }
+.gr-row img { width: 16px; height: 16px; border-radius: 4px; }
+.gr-sums { display: flex; gap: 3px; margin-top: 4px; }
+.gr-sums b { flex: 1; padding: 3px 6px; border-radius: 6px; text-align: center; color: var(--text); }
+.gr-sums b.tb { background: rgba(83,131,232,.18); } .gr-sums b.tr { background: rgba(232,64,87,.15); }
 /* Win chance: a bar per minute, the left team's chance above the middle, the right team's below */
 .wc-chart { display: flex; gap: 6px; }
 .wc-axis { display: flex; flex-direction: column; justify-content: space-between; font-size: 9px; color: #5d6780; }
