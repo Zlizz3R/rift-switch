@@ -65,6 +65,33 @@ impl Map<'_> {
         n
     }
 
+    /// The white pixels in a square around a spot: how many, in how many rows, in how many columns.
+    fn white(&self, (fx, fy): (f64, f64), half: f64) -> (u32, u32, u32) {
+        let s = self.size as f64;
+        let r = (half * s).ceil() as i64;
+        let (cx, cy) = ((fx * s) as i64, (fy * s) as i64);
+        let last = self.size as i64 - 1;
+        let (mut n, mut rows) = (0u32, 0u32);
+        let mut cols = vec![false; (2 * r + 1) as usize];
+        for y in (cy - r).max(0)..=(cy + r).min(last) {
+            let mut any = false;
+            for x in (cx - r).max(0)..=(cx + r).min(last) {
+                let i = (y as usize * self.size + x as usize) * 4;
+                if i + 2 < self.px.len()
+                    && self.px[i] > 215
+                    && self.px[i + 1] > 215
+                    && self.px[i + 2] > 215
+                {
+                    n += 1;
+                    any = true;
+                    cols[(x - cx + r) as usize] = true;
+                }
+            }
+            rows += u32::from(any);
+        }
+        (n, rows, cols.iter().filter(|c| **c).count() as u32)
+    }
+
     /// Whether the picture shows the game's colours: while the player is dead the game greys the
     /// screen (no team blue or red left at all) – such a picture says nothing (measured ~ 12,000 such
     /// pixels alive, none then). A shop or menu over the map leaves the same gap.
@@ -125,15 +152,24 @@ impl Map<'_> {
         f64::from(n) >= (20.0 * self.area()).max(5.0)
     }
 
-    /// Something over a spot: a champion icon's team ring (blue or red) near it, the camera frame's
-    /// white line or a yellow ping right on it. Minion dots count too – when in doubt, covered: the
-    /// rules then wait instead of seeing a pickup.
+    /// Something over a spot: a champion icon's team ring (blue or red) near it, a white blob (a
+    /// label) or a yellow ping right on it. Minion dots count too – when in doubt, covered: the rules
+    /// then wait instead of seeing a pickup. The camera frame's white line is no cover: 1–2 px, the
+    /// plus stays plain to see beside it (recorded 2026-12-10).
     fn covered(&self, spot: (f64, f64), thing: Thing) -> bool {
         let half = if thing == Thing::Plant { 0.06 } else { 0.045 };
         let ring = self.count(spot, half, |b, g, r| {
             (b > r + 70 && b > 170) || (r > b + 80 && r > 170 && g < 110)
         });
-        let white = self.count(spot, 0.014, |b, g, r| b > 215 && g > 215 && r > 215);
+        // white: only a patch with height and width (a label's digits: 11 × 10 px at 510), never a
+        // line (the camera frame: 1–3 px one way)
+        let (white, rows, cols) = self.white(spot, 0.014);
+        let thick = (4.0 * (self.size as f64 / 510.0)).max(2.0);
+        let white = if f64::from(rows) >= thick && f64::from(cols) >= thick {
+            white
+        } else {
+            0
+        };
         // the plant's own hourglass is yellow: no ping test there
         let ping = if thing == Thing::Plant {
             0
@@ -361,11 +397,17 @@ pub mod tests {
         p.plus(AT).square((AT.0 + 0.03, AT.1), 0.02, (40, 40, 220));
         let l = p.map().look(AT, Thing::Relic, LIT);
         assert!(l.occ && l.plus);
-        // the camera frame's white line across the plus
+        // the camera frame's white line across the plus: no cover, the plus still seen
         let mut p = Paint::new(510, 160);
-        for i in -6..=6 {
+        p.plus(AT);
+        for i in -14..=14 {
             p.square((AT.0 + f64::from(i) / 510.0, AT.1), 0.0, (255, 255, 255));
         }
+        let l = p.map().look(AT, Thing::Relic, LIT);
+        assert!(!l.occ && l.plus);
+        // a white blob on it (a label): covered
+        let mut p = Paint::new(510, 160);
+        p.square(AT, 0.008, (255, 255, 255));
         assert!(p.map().look(AT, Thing::Relic, LIT).occ);
         // a free spot: nothing over it
         assert!(!Paint::new(510, 160).map().look(AT, Thing::Relic, LIT).occ);

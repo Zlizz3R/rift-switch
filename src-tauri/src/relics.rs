@@ -945,7 +945,8 @@ mod tests {
         assert_eq!(l[0]["x"], json!(0.694));
     }
 
-    /// A recorded game through the real code: RS_FRAMES = file of (u32 game second, u32 size, size²
+    /// A recorded game through the real code: RS_FRAMES = file of (u32 game second – f32 in
+    /// *.f32frames –, u32 size, size²
     /// BGRA pixels) per look; prints every change of what the overlay shows.
     #[test]
     #[ignore]
@@ -959,8 +960,15 @@ mod tests {
             .unwrap_or(14);
         let data = std::fs::read(f).unwrap();
         let (mut r, mut at, mut shown) = (Relics::new(map_no, "ARAM"), 0usize, String::new());
+        // "*.f32frames": the game time as f32 (several looks a second)
+        let f32_time = std::env::var("RS_FRAMES").unwrap().ends_with(".f32frames");
         while at + 8 <= data.len() {
-            let t = f64::from(u32::from_le_bytes(data[at..at + 4].try_into().unwrap()));
+            let raw: [u8; 4] = data[at..at + 4].try_into().unwrap();
+            let t = if f32_time {
+                f64::from(f32::from_le_bytes(raw))
+            } else {
+                f64::from(u32::from_le_bytes(raw))
+            };
             let size = u32::from_le_bytes(data[at + 4..at + 8].try_into().unwrap()) as usize;
             let px = &data[at + 8..at + 8 + size * size * 4];
             at += 8 + size * size * 4;

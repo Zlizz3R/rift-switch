@@ -66,7 +66,10 @@ def rules(rgb, spot, lit):
     r2, g2, b2 = square(rgb, spot, 0.045)
     ring = (((b2 > r2 + 70) & (b2 > 170)) | ((r2 > b2 + 80) & (r2 > 170) & (g2 < 110))).sum()
     r3, g3, b3 = square(rgb, spot, 0.014)
-    white = ((b3 > 215) & (g3 > 215) & (r3 > 215)).sum()
+    wm = (b3 > 215) & (g3 > 215) & (r3 > 215)
+    thick = max(2, 4 * rgb.shape[0] / 510.0)
+    # white with height and width (a label), never a line (the camera frame)
+    white = wm.sum() if wm.any(1).sum() >= thick and wm.any(0).sum() >= thick else 0
     ping = ((r3 > 200) & (g3 > 170) & (b3 < 110)).sum()
     occ = ring >= max(3, 8 * a) or white >= max(2, 4 * a) or ping >= max(2, 4 * a)
     fog = ground(rgb, spot) < lit * 0.66
