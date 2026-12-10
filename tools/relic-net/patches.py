@@ -72,7 +72,8 @@ def rules(rgb, spot, lit):
     white = wm.sum() if wm.any(1).sum() >= thick and wm.any(0).sum() >= thick else 0
     ping = ((r3 > 200) & (g3 > 170) & (b3 < 110)).sum()
     occ = ring >= max(3, 8 * a) or white >= max(2, 4 * a) or ping >= max(2, 4 * a)
-    fog = ground(rgb, spot) < lit * 0.66
+    # something over the spot is never the fog (an icon there means sight; its faces darken the ground)
+    fog = not occ and ground(rgb, spot) < lit * 0.66
     return bool(plus), bool(fog), bool(occ)
 
 

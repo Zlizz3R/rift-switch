@@ -197,10 +197,12 @@ async fn run() {
 /// (the champion and the position don't change).
 async fn next_skill(ask: &mut Ask) -> Option<usize> {
     // the loading screen: the game answers already (level 1, no point spent) – nothing before the
-    // clock runs
+    // clock runs; ARAM opens with a flight over the map without the interface (Koeshin's Crossing,
+    // 2026-12-10: the interface back at about 10 s)
     if !ask.started {
-        let t = riot::live_client("/liveclientdata/gamestats").await?["gameTime"].as_f64()?;
-        if t < 1.0 {
+        let g = riot::live_client("/liveclientdata/gamestats").await?;
+        let t = g["gameTime"].as_f64()?;
+        if t < start_after(g["mapNumber"].as_i64().unwrap_or(0)) {
             return None;
         }
         ask.started = true;
@@ -266,6 +268,15 @@ pub fn charges_from(
 
 /// The own trinket's charges and their most: its kind from the game's item list (slot 6), the count
 /// read off its slot on the screen – the game's item list doesn't tell charges.
+/// The game time from which the hint shows: after the loading screen, in ARAM after its intro.
+pub fn start_after(map: i64) -> f64 {
+    if map == 12 {
+        12.0
+    } else {
+        1.0
+    }
+}
+
 async fn trinket_charges(rect: (i32, i32, i32, i32), scale: f64) -> Option<(u32, u32)> {
     let me = riot::live_client("/liveclientdata/activeplayer").await?;
     let players = riot::live_client("/liveclientdata/playerlist").await?;
@@ -567,6 +578,12 @@ fn open() -> Option<WebviewWindow> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nothing_during_the_aram_intro() {
+        assert_eq!(start_after(12), 12.0);
+        assert_eq!(start_after(11), 1.0);
+    }
 
     #[test]
     fn the_next_skill_follows_the_points_spent() {

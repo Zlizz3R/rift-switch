@@ -44,8 +44,12 @@ const SETTLE_GREY: f64 = 2.0;
 const LIT_PLANT: f64 = 100.0;
 /// "Plus gone" counts only when it is gone this long without a break (rule 1).
 pub const DEBOUNCE: f64 = 0.4;
-/// A timer that ran out in sight with still no plus after this long: the timer was wrong – unknown.
-const GRACE: f64 = 5.0;
+/// A spawn comes a moment late at most: due and not there after this, it was taken (or is not known).
+const DUE_SLACK: f64 = 2.0;
+/// A pickup read under an icon: the plus free again within this long – it was only hidden.
+const UNDO: f64 = 30.0;
+/// A plus under an icon counts as the relic this long after its time (a champion waiting on it).
+const DUE_WINDOW: f64 = 10.0;
 
 /// How sure a running timer is.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -92,6 +96,11 @@ struct Spot {
     reveal: Option<f64>,
     /// the first free look without the plus (rule 1)
     missing: Option<f64>,
+    /// in sight without a break since then (None: in the fog now)
+    sight: Option<f64>,
+    /// seen under an icon, then gone under it at this look: the pickup's moment, once the icon goes
+    /// and the plus is still not there
+    gone: Option<f64>,
     /// the ground's brightness here in sight (the fog is darker)
     lit: f64,
     /// the plant: nothing shown until it was seen once
@@ -113,12 +122,22 @@ impl Spot {
             blind: true,
             reveal: None,
             missing: None,
+            sight: None,
+            gone: None,
             lit: if thing == Thing::Plant {
                 LIT_PLANT
             } else {
                 LIT
             },
             quiet: thing == Thing::Plant,
+        }
+    }
+
+    /// When it is back: the first spawn, or the window of a timer (lo, hi).
+    fn due(&self) -> (f64, f64) {
+        match self.st {
+            St::Down { lo, hi, .. } => (lo, hi),
+            _ => (self.first, self.first),
         }
     }
 
@@ -162,30 +181,53 @@ impl Spot {
         let Some(l) = look.filter(|l| !l.fog) else {
             // the fog, or nothing seen: the plus there is the last known state (rules 4, 7, 8)
             self.blind = true;
-            self.missing = None;
-            // ... but a plus drawn where none was is a respawn: the game draws it in the fog too
-            // (recorded 2026-12-08: the red outer relic's first spawn appeared in the fog)
-            let appeared = look.is_some_and(|l| l.plus && !l.occ)
-                && match self.st {
+            self.sight = None;
+            let Some(l) = look else {
+                self.missing = None;
+                return;
+            };
+            // In the fog the game draws a respawn (recorded 2026-12-08: the red outer relic's first
+            // spawn appeared there) – and no plus where it was gone when the sight went: a plus
+            // missing in the fog is a pickup, a plus drawn there only the last state (not seen now).
+            if l.plus {
+                self.missing = None;
+                let appeared = match self.st {
                     St::NotYet => t >= self.first - 2.0,
                     St::Expected { .. } | St::Unknown => true,
                     St::Down { lo, .. } => t >= lo - 2.0,
                     _ => false,
                 };
-            if appeared {
-                self.seen = Some(t);
-                self.quiet = false;
-                self.st = St::Up;
+                if appeared {
+                    self.seen = Some(t);
+                    self.quiet = false;
+                    self.st = St::Up;
+                } else if let St::Covered { from } = self.st {
+                    // under an icon when the sight went, and drawn: up, last seen then
+                    self.seen = Some(from.max(self.seen.unwrap_or(from)));
+                    self.st = St::Up;
+                }
                 return;
             }
+            if let St::Up | St::Covered { .. } = self.st {
+                // gone in the fog: taken between the last look it was drawn and this one
+                let since = *self.missing.get_or_insert(t);
+                if t - since >= DEBOUNCE {
+                    let from = match self.st {
+                        St::Covered { from } => from.max(self.seen.unwrap_or(from)),
+                        _ => self.seen.unwrap_or(since),
+                    };
+                    let end = self.gone.take().unwrap_or(since);
+                    self.missing = None;
+                    self.taken(from, end, d);
+                }
+                return;
+            }
+            self.missing = None;
             self.st = match self.st {
                 St::Down { lo, hi, .. } if t >= hi => St::Expected { lo },
+                // due a whole respawn ago and still not seen: it may have come and gone – not known
+                St::Expected { lo } if t > lo + d => St::Unknown,
                 St::NotYet if t >= self.first => St::Expected { lo: self.first },
-                // covered when the fog came: the last look it was seen counts
-                St::Covered { from } => {
-                    self.seen = Some(from);
-                    St::Up
-                }
                 s => s,
             };
             return;
@@ -194,11 +236,49 @@ impl Spot {
             self.blind = false;
             self.reveal = Some(t);
         }
-        if l.plus && self.st == St::NotYet && t < self.first - 2.0 {
+        if self.sight.is_none() {
+            self.sight = Some(t);
+        }
+        // a plus before it can be there (before the first spawn, before a known time is up) is
+        // something else: green in a champion's icon (recorded 2026-12-10 on Koeshin's Crossing –
+        // it hid a running timer)
+        let early = match self.st {
+            St::NotYet => t < self.first - 2.0,
+            St::Down { lo, .. } => t < lo - 2.0,
+            _ => false,
+        };
+        // a pickup read from a plus gone under an icon, and the plus free again soon after: the icon
+        // only hid it
+        if let St::Down {
+            took: Some((_, b)), ..
+        } = self.st
+        {
+            if l.plus && !l.occ && t < b + UNDO {
+                self.missing = None;
+                self.seen = Some(t);
+                self.st = St::Up;
+                return;
+            }
+        }
+        if l.plus && early {
+            return;
+        }
+        // green under an icon counts only where the relic is up, or around its time (a champion
+        // waiting on it): champions' icons have green in them (it hid a timer – recorded 2026-12-10)
+        let around = match self.st {
+            St::Up | St::Covered { .. } => true,
+            St::NotYet => t < self.first + DUE_WINDOW,
+            St::Down { hi, .. } => t < hi + DUE_WINDOW,
+            St::Expected { lo } => t < lo + DUE_WINDOW,
+            St::Unknown => false,
+        };
+        if l.plus && l.occ && !around {
+            self.missing = None;
             return;
         }
         if l.plus {
             self.missing = None;
+            self.gone = None;
             if !l.occ {
                 // there and free: whatever was before, it is up now
                 self.seen = Some(t);
@@ -214,6 +294,14 @@ impl Spot {
             return;
         }
         if l.occ {
+            // seen under the icon and gone under it: the pickup – the plus goes while the icon only
+            // half covers it (recorded 2026-12-10: at the edge of the heal's radius, and in a fight on
+            // Koeshin's Crossing at the time Tab told)
+            if let St::Covered { from } = self.st {
+                if from > self.seen.unwrap_or(f64::MIN) + 0.01 && self.gone.is_none() {
+                    self.gone = Some(t);
+                }
+            }
             // nothing to see under it: a window opens when it was up
             self.missing = None;
             if self.st == St::Up {
@@ -234,11 +322,12 @@ impl Spot {
             St::Covered { from } => {
                 // the window closed: taken between its start and the first free look (rule 3); a
                 // window opened in the fog follows rule 5
+                let end = self.gone.take().unwrap_or(since);
                 match reveal {
                     Some(r) if self.seen.is_some_and(|s| s < r) && from < r => {
                         self.taken_in_fog(from, r, d)
                     }
-                    _ => self.taken(from, since, d),
+                    _ => self.taken(from, end, d),
                 }
                 return;
             }
@@ -258,8 +347,18 @@ impl Spot {
                 self.taken_in_fog(lo, reveal.unwrap_or(since), d);
                 return;
             }
-            St::Down { hi, .. } if t > hi + GRACE => St::Unknown,
-            St::NotYet if t > self.first + GRACE => St::Unknown,
+            // due and not there, in sight since before: taken the moment it came, under an icon
+            // standing on it (recorded 2026-12-10: in the same second) – between its time and the
+            // first free look; free all along and never seen: not known
+            St::NotYet | St::Down { .. } if t >= self.due().1 + DUE_SLACK => {
+                let (lo, _) = self.due();
+                match self.sight {
+                    Some(s) if s <= lo && since >= lo => self.taken(lo, since, d),
+                    Some(s) if s > lo && since >= s => self.taken_in_fog(lo, s, d),
+                    _ => self.st = St::Unknown,
+                }
+                return;
+            }
             s => s,
         };
     }
@@ -440,7 +539,13 @@ impl Relics {
         for s in &mut self.spots {
             // the ground's brightness in sight: the fog only darkens, so the brightest seen lately
             // (fading slowly, never below most of the start value)
-            if let Some(m) = map {
+            // the net (stage 2) when one lies in the data folder, else the rules (relic_eye.rs)
+            let look = map.map(|m| match (&self.net, s.thing) {
+                (Some(net), Thing::Relic) => net.look(m, s.at),
+                _ => m.look(s.at, s.thing, s.lit),
+            });
+            // (only from a free spot: icons there are darker or brighter than the ground)
+            if let (Some(m), false) = (map, look.is_some_and(|l| l.occ)) {
                 let g = f64::from(m.ground(s.at));
                 let start = if s.thing == Thing::Plant {
                     LIT_PLANT
@@ -453,11 +558,6 @@ impl Relics {
                     (s.lit * 0.9995).max(start * 0.8)
                 };
             }
-            // the net (stage 2) when one lies in the data folder, else the rules (relic_eye.rs)
-            let look = map.map(|m| match (&self.net, s.thing) {
-                (Some(net), Thing::Relic) => net.look(m, s.at),
-                _ => m.look(s.at, s.thing, s.lit),
-            });
             let back = if s.thing == Thing::Plant {
                 PLANT_BACK
             } else {
@@ -522,6 +622,16 @@ impl Relics {
     /// (unknown); "tab": a hint to hold Tab.
     pub fn list(&self, now: f64) -> Vec<Value> {
         self.spots.iter().filter_map(|s| s.show(now)).collect()
+    }
+
+    /// Every spot's state (replays).
+    #[cfg(test)]
+    pub fn states(&self) -> String {
+        self.spots
+            .iter()
+            .map(|s| format!("{:?}", s.st))
+            .collect::<Vec<_>>()
+            .join(" | ")
     }
 
     /// D as learned now.
@@ -724,15 +834,24 @@ mod tests {
     fn a_plus_seen_beside_the_icon_shortens_the_window() {
         let mut r = Relics::aram();
         up(&mut r);
-        // 10 s under icons, but half the plus seen until 129.6
+        // 15 s under icons, half the plus seen until 129.6, gone under the icon at 129.8: the
+        // pickup then (recorded 2026-12-10) – shown once the icon goes and the plus is not there
         run(&mut r, 120.2, 129.6, icon(true));
-        run(&mut r, 129.8, 130.0, icon(false));
-        run(&mut r, 130.2, 131.0, free(false));
-        let (until, mark, _) = shown(&r, 131.0).unwrap();
+        run(&mut r, 129.8, 135.0, icon(false));
+        assert_eq!(shown(&r, 135.0), None);
+        run(&mut r, 135.2, 136.0, free(false));
+        let (until, mark, _) = shown(&r, 136.0).unwrap();
         assert!(
-            (until - (129.9 + D)).abs() < 0.01 && mark.is_empty(),
+            (until - (129.7 + D)).abs() < 0.01 && mark.is_empty(),
             "{until} {mark}"
         );
+        // gone under an icon passing over, there again when it goes: no timer at all
+        let mut r = Relics::aram();
+        up(&mut r);
+        run(&mut r, 120.2, 121.0, icon(true));
+        run(&mut r, 121.2, 123.0, icon(false));
+        run(&mut r, 123.2, 124.0, free(true));
+        assert_eq!(shown(&r, 124.0), None);
     }
 
     #[test]
@@ -800,18 +919,32 @@ mod tests {
 
     #[test]
     fn a_window_closing_in_the_fog_follows_the_reveal() {
-        // covered at 120.2, the fog comes at 125, back in sight at 140 without the plus
+        // covered at 120.2, the fog comes at 125 and draws no plus: taken under the icon, between
+        // 120 (last seen) and 125.2 – back by 215.2 at the latest, known in the fog already
         let mut r = Relics::aram();
         up(&mut r);
         run(&mut r, 120.2, 125.0, icon(false));
-        run(&mut r, 125.2, 140.0, fog(false));
-        run(&mut r, 140.2, 141.0, free(false));
-        let (until, mark, _) = shown(&r, 141.0).unwrap();
-        // taken between 120 (last seen) and 140.2: back by 230.2 at the latest
+        run(&mut r, 125.2, 126.0, fog(false));
+        let (until, mark, _) = shown(&r, 126.0).unwrap();
         assert!(
-            (until - (140.2 + D)).abs() < 0.01 && mark == "≤",
+            (until - (125.2 + D)).abs() < 0.01 && mark == "≤",
             "{until} {mark}"
         );
+        // covered, the fog draws the plus: up (the last state), nothing shown
+        let mut r = Relics::aram();
+        up(&mut r);
+        run(&mut r, 120.2, 125.0, icon(false));
+        run(&mut r, 125.2, 140.0, fog(true));
+        assert_eq!(shown(&r, 140.0), None);
+        // a respawn due long ago and never seen: not known after a whole respawn time
+        let mut r = Relics::aram();
+        up(&mut r);
+        run(&mut r, 120.2, 120.4, icon(false));
+        run(&mut r, 120.6, 121.0, free(false));
+        run(&mut r, 121.2, 215.0, fog(false));
+        assert_eq!(shown(&r, 215.0).unwrap().1, "exp");
+        run(&mut r, 215.2, 302.0, fog(false));
+        assert_eq!(shown(&r, 302.0).unwrap().1, "?");
     }
 
     #[test]
@@ -947,6 +1080,134 @@ mod tests {
 
     /// A recorded game through the real code: RS_FRAMES = file of (u32 game second – f32 in
     /// *.f32frames –, u32 size, size²
+    /// A recording of the app (`relic-rec/*.rsr.gz`, setting relicRec) through the real code:
+    /// RS_REC = the file. Every look is the last whole picture with the spots' squares pasted in; the
+    /// Tab readings go in as they came. Prints every change of what the overlay shows.
+    #[test]
+    #[ignore]
+    fn replay_rec() {
+        use std::io::Read;
+        let Some(f) = std::env::var_os("RS_REC") else {
+            return;
+        };
+        let mut data = vec![];
+        flate2::read::GzDecoder::new(std::fs::File::open(f).unwrap())
+            .read_to_end(&mut data)
+            .unwrap();
+        assert_eq!(&data[..4], b"RSR1");
+        let u16_at = |d: &[u8], i: usize| u16::from_le_bytes([d[i], d[i + 1]]) as usize;
+        let f32_at =
+            |d: &[u8], i: usize| f64::from(f32::from_le_bytes(d[i..i + 4].try_into().unwrap()));
+        let (mut at, mut r, mut full, mut shown) =
+            (4usize, None::<Relics>, Vec::<u8>::new(), String::new());
+        let mut full_size = 0usize;
+        while at < data.len() {
+            let tag = data[at];
+            at += 1;
+            match tag {
+                b'M' => {
+                    let n = u16_at(&data, at);
+                    let m: Value = serde_json::from_slice(&data[at + 2..at + 2 + n]).unwrap();
+                    println!("meta {m}");
+                    r = Some(Relics::new(
+                        m["map"].as_i64().unwrap_or(12),
+                        m["mode"].as_str().unwrap_or("ARAM"),
+                    ));
+                    at += 2 + n;
+                }
+                b'T' => {
+                    let (t, slot, secs) = (
+                        f32_at(&data, at),
+                        data[at + 4] as usize,
+                        f32_at(&data, at + 5),
+                    );
+                    at += 9;
+                    if let Some(r) = r.as_mut() {
+                        r.set_left(slot, t, secs);
+                    }
+                }
+                b'F' => {
+                    let size = u16_at(&data, at + 4);
+                    at += 6;
+                    full = data[at..at + size * size * 4].to_vec();
+                    full_size = size;
+                    at += size * size * 4;
+                }
+                b'P' => {
+                    let t = f32_at(&data, at);
+                    let (size, side, n) = (
+                        u16_at(&data, at + 4),
+                        u16_at(&data, at + 6),
+                        data[at + 8] as usize,
+                    );
+                    at += 9;
+                    let pats = &data[at..at + n * side * side * 4];
+                    at += n * side * side * 4;
+                    let Some(r) = r.as_mut() else { continue };
+                    if full_size != size {
+                        continue;
+                    }
+                    let mut img = full.clone();
+                    let half = (side / 2) as i64;
+                    for (k, (fx, fy)) in r.spots().into_iter().enumerate().take(n) {
+                        let (cx, cy) = ((fx * size as f64) as i64, (fy * size as f64) as i64);
+                        for dy in 0..side as i64 {
+                            for dx in 0..side as i64 {
+                                let (x, y) = (cx - half + dx, cy - half + dy);
+                                if x < 0 || y < 0 || x >= size as i64 || y >= size as i64 {
+                                    continue;
+                                }
+                                let src =
+                                    ((k * side * side) + (dy as usize * side + dx as usize)) * 4;
+                                let dst = (y as usize * size + x as usize) * 4;
+                                img[dst..dst + 4].copy_from_slice(&pats[src..src + 4]);
+                            }
+                        }
+                    }
+                    r.begin(t);
+                    // RS_SPOT=k,t0,t1: that spot's look in that time
+                    if let Ok(v) = std::env::var("RS_SPOT") {
+                        let p: Vec<f64> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+                        if t >= p[1] && t <= p[2] {
+                            let m = Map { px: &img, size };
+                            let at = r.spots()[p[0] as usize];
+                            let lit = r.spots.get(p[0] as usize).map(|s| s.lit).unwrap_or(0.0);
+                            println!(
+                                "{t:>6.1} {:?} ground {} lit {lit:.0} {}",
+                                m.look(at, crate::relic_eye::Thing::Relic, lit),
+                                m.ground(at),
+                                r.states()
+                            );
+                        }
+                    }
+                    r.look(t, Some(&Map { px: &img, size }));
+                    let now: Vec<String> = r
+                        .list(t)
+                        .iter()
+                        .map(|x| {
+                            format!(
+                                "{}({:.2})→{:.0}{}",
+                                if x["plant"] == true { "plant" } else { "relic" },
+                                x["x"].as_f64().unwrap(),
+                                x["until"].as_f64().unwrap_or(-1.0),
+                                x["mark"].as_str().unwrap_or("")
+                            )
+                        })
+                        .collect();
+                    let mut now = now.join(" ");
+                    if std::env::var_os("RS_DBG").is_some() {
+                        now = r.states();
+                    }
+                    if now != shown {
+                        println!("{t:>6.1}: {now}");
+                        shown = now;
+                    }
+                }
+                _ => panic!("bad record at {at}"),
+            }
+        }
+    }
+
     /// BGRA pixels) per look; prints every change of what the overlay shows.
     #[test]
     #[ignore]

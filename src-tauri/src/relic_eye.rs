@@ -183,16 +183,19 @@ impl Map<'_> {
     }
 
     /// One spot. `lit` is the ground's brightness this spot shows in sight (relics.rs learns it per
-    /// spot): darker than 2/3 of that is the fog.
+    /// spot): darker than 2/3 of that is the fog. Something over the spot is never the fog: an ally's
+    /// icon gives sight there, an enemy's shows only in sight – and the icons' dark faces pull the
+    /// ground down (recorded 2026-12-10 on Koeshin's Crossing: a fight on a relic looked like fog).
     pub fn look(&self, spot: (f64, f64), thing: Thing, lit: f64) -> Look {
         let plus = match thing {
             Thing::Relic => self.relic_plus(spot),
             Thing::Plant => self.plant_leaves(spot),
         };
+        let occ = self.covered(spot, thing);
         Look {
             plus,
-            fog: f64::from(self.ground(spot)) < lit * FOG,
-            occ: self.covered(spot, thing),
+            fog: !occ && f64::from(self.ground(spot)) < lit * FOG,
+            occ,
         }
     }
 }
