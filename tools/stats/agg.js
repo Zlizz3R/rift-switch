@@ -6,7 +6,8 @@
 const POS = { TOP: 'top', JUNGLE: 'jungle', MIDDLE: 'mid', BOTTOM: 'bot', UTILITY: 'support' };
 // ARAM games count as the position "aram" (no lanes there – the app's own ARAM column)
 const ARAM_QUEUE = 450;
-// a purchase in the first 90 s counts as the start
+// a purchase in the first 90 s counts as the start (but a trinket: Stealth Ward, Farsight, Oracle)
+const TRINKETS = [3340, 3363, 3364];
 const START_MS = 90000;
 // up to 8 choices for every step of the build (start, each item, boots)
 const TOP = { pages: 12, ks: 12, boots: 8, items: 24, start: 8, skills: 4, spells: 8 };
@@ -182,7 +183,8 @@ function addPlayer(c, p, end, timeline, kinds, slim = false) {
     for (const id of end) if (kinds[id] === 'l') bump(c.items, id, win);
     // the purchase order: the start, the first boots (also when sold later), the finished items
     const buys = purchases(timeline, p.participantId);
-    const start = buys.filter(b => b.t <= START_MS).map(b => b.id).sort((a, b) => a - b);
+    // the trinket left out: everyone gets one on leaving the base
+    const start = buys.filter(b => b.t <= START_MS && !TRINKETS.includes(b.id)).map(b => b.id).sort((a, b) => a - b);
     if (start.length) bump(c.start, start.join(','), win);
     const boots = buys.find(b => kinds[b.id] === 'b');
     if (boots) bump(c.boots, boots.id, win);

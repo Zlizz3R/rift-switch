@@ -448,7 +448,50 @@ pub fn of_vs(data: &Path, champ: i64, role: &str, vs: Option<i64>) -> Value {
             }
         }
     }
+    // the trinket is bought by everyone on leaving the base: a start with and one without it is the
+    // same start
+    if let Some(s) = out.get_mut("start") {
+        *s = without_trinkets(s);
+    }
+    if let Some(s) = out.get_mut("matchup").and_then(|m| m.get_mut("start")) {
+        *s = without_trinkets(s);
+    }
     out
+}
+
+/// Stealth Ward, Farsight Alteration, Oracle Lens.
+const TRINKETS: [i64; 3] = [3340, 3363, 3364];
+
+/// The starts [[ids], n, w] with the trinkets left out, the same ones then summed up, most played
+/// first.
+fn without_trinkets(list: &Value) -> Value {
+    let mut out: Vec<(Vec<i64>, u64, u64)> = vec![];
+    for s in list.as_array().into_iter().flatten() {
+        let mut ids: Vec<i64> = s[0]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_i64)
+            .filter(|id| !TRINKETS.contains(id))
+            .collect();
+        if ids.is_empty() {
+            continue;
+        }
+        ids.sort_unstable();
+        let (n, w) = (s[1].as_u64().unwrap_or(0), s[2].as_u64().unwrap_or(0));
+        match out.iter_mut().find(|x| x.0 == ids) {
+            Some(x) => {
+                x.1 += n;
+                x.2 += w;
+            }
+            None => out.push((ids, n, w)),
+        }
+    }
+    out.sort_by_key(|x| std::cmp::Reverse(x.1));
+    json!(out
+        .into_iter()
+        .map(|(i, n, w)| json!([i, n, w]))
+        .collect::<Vec<_>>())
 }
 
 fn local_of(data: &Path, champ: i64, role: &str) -> Value {
@@ -661,6 +704,20 @@ mod tests {
         assert_eq!(with_style(cell, Some("tank"))["n"], 50);
         // no styles: as it was
         assert_eq!(with_style(json!({ "n": 3 }), Some("ap")), json!({ "n": 3 }));
+    }
+
+    #[test]
+    fn a_start_with_the_trinket_is_the_same_start() {
+        let l = json!([
+            [[1054, 2003, 3340], 65, 32],
+            [[1054, 2003], 56, 28],
+            [[1056, 2003, 3340], 38, 25],
+            [[3340], 4, 2]
+        ]);
+        assert_eq!(
+            without_trinkets(&l),
+            json!([[[1054, 2003], 121, 60], [[1056, 2003], 38, 25]])
+        );
     }
 
     #[test]

@@ -54,9 +54,12 @@ test('champ select builds: one entry per keystone, the choices of each slot, Ove
     assert.ok(!app.$('.bd-composed'));
     // row 3: Second Wind picked, Bone Plating a real choice (a ring), Conditioning rare (none);
     // the numbers only in the tooltip, no list under the box
-    const alt = () => app.$$('.bd-ed .bd-r.alt img').map(i => i.title);
-    assert.ok(alt().includes('N8473') && !alt().includes('N8429'), alt().join());
+    const alt = () => app.$$('.bd-ed .bd-r.alt').map(b => b.dataset.bdr);
+    assert.ok(alt().includes('p|2|8473') && !alt().includes('p|2|8429'), alt().join());
     assert.match(app.$('[data-bdr="p|2|8473"]').title, /48% WR 95 Games/);
+    // the icon has no tooltip of its own: it would hide the button's (with the numbers)
+    assert.ok(!app.$('[data-bdr="p|2|8473"] img').hasAttribute('title'));
+    assert.match(app.$('[data-bdr="p|0|8439"]').title, /^N8439 – 55% WR 60 Games$/);
     assert.ok(!app.$('.bd-alts') && !app.$('.bd-ed .bd-wr'));
     assert.ok(app.$('.bd-legend'));
     // the other keystone has a ring too; a click on it takes its entry
@@ -74,6 +77,18 @@ test('champ select builds: one entry per keystone, the choices of each slot, Ove
     // a second tree rune from the row of another one replaces that one
     await app.click('[data-bdr="s|1|8226"]');
     assert.deepEqual(JSON.parse(JSON.stringify(app.w.eval('bld.ed.sec'))).map(x => x.id).sort(), [8226, 8234]);
+    // summoner spells as they go onto the keys (left D, right F; Flash on F); ⇄ only turns the picture
+    const shown = () => app.$$('.bd-spells .bd-start')[0].dataset.bdspells;
+    assert.equal(shown(), '12,4');
+    await app.click('.bd-spells .bd-start');
+    await app.settle();
+    assert.deepEqual(lastCall(app, 'is').args, ['spells', 12, 4, true]);
+    const calls = app.called('is').length;
+    await app.click('[data-bdswap]');
+    assert.equal(shown(), '4,12');
+    assert.equal(app.called('is').length, calls);
+    await app.click('[data-bdswap]');
+    assert.equal(shown(), '12,4');
     // Matchup: the matchup's keystones and spells, the build without games against Darius greyed out
     await app.click('[data-bdmode="matchup"]');
     assert.deepEqual(app.$$('.bd-opt .bd-key').map(i => i.title), ['N8439']);
@@ -89,6 +104,9 @@ test('champ select builds: one entry per keystone, the choices of each slot, Ove
     assert.equal(app.w.eval('bldMode'), 'matchup');
     await app.click('[data-bdmode="overall"]');
     assert.ok(!app.$('.bd-mu-none'));
+    // the stored games: a keystone without a whole page is left out while others have one
+    const g = app.w.eval('bldGroups({ pages: [[8400, [8437, 8446, 8444, 8451, 8224, 8234], 8200, 5, 3]], ks: [[8437, 8200, 97, 42], [8439, 8200, 51, 25], [8465, 8200, 10, 5]] }, bld.assets)');
+    assert.deepEqual(Array.from(g, x => x.k), [8437]);
     assert.deepEqual(app.errors.map(String), []);
   } finally { app.close(); }
 });

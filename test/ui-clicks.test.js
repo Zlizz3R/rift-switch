@@ -1563,13 +1563,11 @@ test('champ select: the builds of the own champion in the right column – three
     assert.deepEqual(app.called('builds')[0].args, [1, 'top']);
     assert.match(app.$('.builds').textContent, /40 stored games on Top, patch 16\.22–16\.23/);
     const opts = app.$$('.bd-opt');
-    assert.equal(opts.length, 3, 'three pages with different keystones');
-    assert.deepEqual(opts.map(o => o.querySelector('.bd-key').title), ['N8010', 'N8437', 'N8008']);
+    // the keystone without a whole page (older games, 8008) is left out: its editor would be empty
+    assert.equal(opts.length, 2, 'two pages with different keystones');
+    assert.deepEqual(opts.map(o => o.querySelector('.bd-key').title), ['N8010', 'N8437']);
     // the first page in the editor: its runes picked, the others grey
-    assert.deepEqual(app.$$('.bd-r.on img').map(i => i.title).slice(0, 4), ['N8010', 'N9111', 'N9104', 'N8299']);
-    // the keystone alone (older games): nothing to import until every row has a rune
-    await app.click('[data-bdr="opt|2"]');
-    assert.ok(app.$('[data-bdimport]').disabled);
+    assert.deepEqual(app.$$('.bd-r.on').map(b => +b.dataset.bdr.split('|')[2]).slice(0, 4), [8010, 9111, 9104, 8299]);
     // the Grasp page, one rune of the second tree and one shard changed
     await app.click('[data-bdr="opt|1"]');
     await app.click('[data-bdr="s|3|8299"]');
@@ -1584,7 +1582,7 @@ test('champ select: the builds of the own champion in the right column – three
     assert.match(app.$('#toast').textContent, /in place of "Old page"/);
     // items best win rate first, small samples faded
     const items = app.$$('.bd-items')[1].querySelectorAll('.bd-item');
-    assert.equal(items[0].querySelector('img').title, 'N3078');
+    assert.match(items[0].title, /^N3078 – /);
     assert.ok(items[1].classList.contains('small'));
     await app.click('[data-bdset]');
     await app.settle();
@@ -1619,8 +1617,9 @@ test('champ select: the builds of the own champion in the right column – three
     assert.equal(app.$$('.bd-order .bd-step')[0].querySelectorAll('.bd-item').length, 2);
     assert.equal(app.$$('.bd-starts:not(.bd-spells) .bd-start').length, 2);
     assert.equal(app.$$('.builds > .bd-items').length, 0);
-    // the level 1 point first (from the order 1-18), then the skills by max order
-    assert.deepEqual(app.$$('.bd-skills kbd').map(k => k.textContent), ['Q', 'Q', 'E', 'W']);
+    // the max order, and apart from it the level 1 point (from the order 1-18)
+    assert.deepEqual(app.$$('.bd-skills > kbd').map(k => k.textContent), ['Q', 'E', 'W']);
+    assert.equal(app.$('.bd-skills .bd-first kbd').textContent, 'Q');
     assert.match(app.$('.bd-skills').textContent, /Lv 1/);
     // the order 1-18: Q at levels 1, 4, 5 and 7, R at 6
     assert.equal(app.$$('.bd-seq-row')[0].querySelectorAll('i.on').length, 4);

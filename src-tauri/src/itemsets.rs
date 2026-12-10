@@ -443,9 +443,9 @@ async fn put_stats(champ: i64, role: &str) -> Result<(), &'static str> {
     }
 }
 
-/// Puts summoner spells on in champ select: `pair` on the keys (Flash keeps its key), or None: the
-/// current two swapped. {ok} or {ok: false, why: "noChampSelect" | "failed"}.
-async fn set_spells(pair: Option<[i64; 2]>) -> Value {
+/// Puts summoner spells on in champ select: `pair` on the keys (Flash keeps its key; `exact`: the
+/// first on D, the second on F), or None: the current two swapped. {ok} or {ok: false, why: "noChampSelect" | "failed"}.
+async fn set_spells(pair: Option<[i64; 2]>, exact: bool) -> Value {
     let fail = |w: &str| json!({ "ok": false, "why": w });
     let Some(s) = riot::get("/lol-champ-select/v1/session").await else {
         return fail("noChampSelect");
@@ -464,6 +464,7 @@ async fn set_spells(pair: Option<[i64; 2]>) -> Value {
         me["spell2Id"].as_i64().unwrap_or(0),
     ];
     let [d, f] = match pair {
+        Some(p) if exact => p,
         Some(p) => builds::spell_slots(p, cur),
         None => [cur[1], cur[0]],
     };
@@ -752,7 +753,7 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
             }
         }
         // summoner spells in champ select: a pair from Builds (args [a, b] – a spell the player has
-        // keeps its key), or no args: the two keys swapped
+        // keeps its key; a third arg true: as given, the first on D), or no args: the two keys swapped
         "spells" => {
             let pair = match (
                 args.first().and_then(Value::as_i64),
@@ -761,7 +762,7 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
                 (Some(a), Some(b)) if a > 0 && b > 0 => Some([a, b]),
                 _ => None,
             };
-            set_spells(pair).await
+            set_spells(pair, args.get(2).and_then(Value::as_bool) == Some(true)).await
         }
         // that set by itself in champion select (on / off)
         "statsAuto" => {

@@ -122,7 +122,9 @@ function bldGroups(d, as) {
     if (!g.pages) add(g.sub, sub, n, w);
   }
   for (const g of by.values()) if (!g.n) { g.n = g.pages; g.w = Object.values(g.sub).reduce((a, v) => a + v[1], 0); }
-  return [...by.values()].sort((a, b) => b.n - a.n || b.w - a.w).slice(0, 3)
+  const all = [...by.values()].sort((a, b) => b.n - a.n || b.w - a.w);
+  const paged = all.filter(g => g.pages > 0);
+  return (paged.length ? paged : all).slice(0, 3)
     .map(g => ({ ...g, p: g.p.map(bldSorted), sub: bldSorted(g.sub), sec: Object.fromEntries(Object.entries(g.sec).map(([t, m]) => [t, bldSorted(m)])), sh: g.sh.map(bldSorted) }));
 }
 const bldLegit = (n, total) => n >= 2 && n >= BLD_LEGIT * total;
@@ -162,11 +164,11 @@ function bldRunesHtml(opts, small, stat) {
   const real = x => !!(x && g && bldLegit(x[1], g.n));
   const rune = (id, on, act, cls, list) => {
     const x = of(list, id);
-    return `<button class="bd-r ${cls}${on ? ' on' : real(x) ? ' alt' : ''}" data-bdr="${act}" title="${tip(((as.perks || {})[id] || [])[1] || '', x)}">${bldIcon(as.perks, id, '') || '<i></i>'}</button>`;
+    return `<button class="bd-r ${cls}${on ? ' on' : real(x) ? ' alt' : ''}" data-bdr="${act}" title="${tip(((as.perks || {})[id] || [])[1] || '', x)}">${bldIcon(as.perks, id, '', false) || '<i></i>'}</button>`;
   };
   const treeRow = (pick, act, skip, list) => `<div class="bd-trees">${trees.filter(id => id !== skip).map(id => {
     const x = of(list, id);
-    return `<button class="bd-tree${id === pick ? ' on' : real(x) ? ' alt' : ''}" data-bdr="${act}|${id}" title="${tip(st[id][1] || '', x)}">${bldIcon(st, id, '')}</button>`;
+    return `<button class="bd-tree${id === pick ? ' on' : real(x) ? ' alt' : ''}" data-bdr="${act}|${id}" title="${tip(st[id][1] || '', x)}">${bldIcon(st, id, '', false)}</button>`;
   }).join('')}</div>`;
   // the keystones offered above: one click on another one takes its entry
   const ksList = opts.map(o => [o.k, o.n, o.w]);
@@ -180,14 +182,14 @@ function bldRunesHtml(opts, small, stat) {
     && (rp.length < 9 || rp.slice(6, 9).join() === e.shards.join()));
   return `<div class="bd-rhead"><b>${t('bd.runes')}${whole ? '' : ` <i class="bd-composed" title="${esc(t('bd.composedT'))}">${t('bd.composed')}</i>`}</b><button class="btn small gold" data-bdimport ${bldDone(e) ? '' : 'disabled'} title="${esc(t(bldDone(e) ? 'bd.importT' : 'bd.incompleteT'))}">⤓ ${t('bd.import')}</button></div>
     <div class="bd-opts" title="${esc(t('bd.runesT'))}">${tabs}</div>
-    <div class="bd-ed">
+    ${g && !g.p.some(l => l.length) ? '' : `<div class="bd-ed">
       <i class="bd-legend" title="${esc(t('bd.altsT'))}"><b></b>${t('bd.legend')}</i>
       <div class="bd-col">${treeRow(e.ps, 'ps')}
         ${prows.map((row, r) => `<div class="bd-row${r === 0 ? ' ks' : ''}">${row.map(id => rune(id, e.prim[r] === id, `p|${r}|${id}`, r === 0 ? 'big' : '', r === 0 ? ksList : g && g.p[r - 1])).join('')}</div>`).join('')}</div>
       <div class="bd-col">${treeRow(e.sub, 'sub', e.ps, g && g.sub)}
         ${srows.map((row, i) => `<div class="bd-row">${row.map(id => rune(id, e.sec.some(s => s.id === id), `s|${i + 1}|${id}`, '', g && (g.sec || {})[e.sub])).join('')}</div>`).join('')}
         ${shardRows.map((row, r) => `<div class="bd-row shards">${row.map(id => rune(id, e.shards[r] === id, `h|${r}|${id}`, 'shard', g && g.sh[r])).join('')}</div>`).join('')}</div>
-    </div>
+    </div>`}
     ${opts.some(o => !o.p.some(l => l.length)) ? `<p class="fine">${t('bd.ksOnly')}</p>` : ''}`;
 }
 
@@ -217,9 +219,18 @@ function bldSpells(d) {
   const rate = ([, n, w]) => (w + 2.5) / (n + 5);
   return (d.spells || []).filter(s => s[1] >= floor).sort((a, b) => rate(b) - rate(a) || b[1] - a[1]).slice(0, 4);
 }
-function bldIcon(map, id, cls) {
+// `named` false: no tooltip of its own (inside a button or box with one – it would hide that one's)
+function bldIcon(map, id, cls, named = true) {
   const x = map && map[id];
-  return x ? `<img class="${cls}" src="${esc(x[0])}" title="${esc(x[1] || '')}" alt="">` : '';
+  return x ? `<img class="${cls}" src="${esc(x[0])}"${named ? ` title="${esc(x[1] || '')}"` : ''} alt="">` : '';
+}
+// summoner spells: shown as they go onto the keys, left D, right F – Flash on F unless swapped
+// (the ⇄ button, kept in localStorage)
+let bldSpellFlip = (() => { try { return localStorage.getItem('rs.spellFlip') === '1'; } catch { return false; } })();
+function bldSpellOrder(ids) {
+  const [a, b] = ids;
+  const base = a === 4 ? [b, a] : b === 4 ? [a, b] : [Math.min(a, b), Math.max(a, b)];
+  return bldSpellFlip ? [base[1], base[0]] : base;
 }
 
 // Summoner's Rift by the lane, ARAM a column of its own; Arena and other modes: none (Riot's policy
@@ -272,12 +283,12 @@ function bldCardHtml() {
   // boots and items: best win rate first (pulled towards 50 % while there are few games)
   const rate = ([, n, w]) => (w + 2.5) / (n + 5);
   const row = list => [...(list || [])].sort((a, b) => rate(b) - rate(a)).slice(0, 8).map(([id, n, w]) =>
-    `<span class="bd-item${small(n)}" title="${esc(((as.items && as.items[id] && as.items[id][1]) || id) + ' – ' + t('bd.pageN', { pct: bldPct(n, w), n }))}">${bldIcon(as.items, id, 'bd-ic') || `<i class="bd-ic"></i>`}<small>${bldPct(n, w)}%</small></span>`).join('');
+    `<span class="bd-item${small(n)}" title="${esc(((as.items && as.items[id] && as.items[id][1]) || id) + ' – ' + t('bd.pageN', { pct: bldPct(n, w), n }))}">${bldIcon(as.items, id, 'bd-ic', false) || `<i class="bd-ic"></i>`}<small>${bldPct(n, w)}%</small></span>`).join('');
   const items = d.hasItems && ((view.boots || []).length || (view.items || []).length);
   const riot = d.source === 'riot';
   // with the official counts: the starts, every item step in buying order (boots after the first
   // item), the skill order – most played first, each with its win rate
-  const pic = (id, n, w) => `<span class="bd-item${small(n)}" title="${esc(((as.items && as.items[id] && as.items[id][1]) || id) + ' – ' + t('bd.pageN', { pct: bldPct(n, w), n }))}">${bldIcon(as.items, id, 'bd-ic') || `<i class="bd-ic"></i>`}<small>${bldPct(n, w)}%</small></span>`;
+  const pic = (id, n, w) => `<span class="bd-item${small(n)}" title="${esc(((as.items && as.items[id] && as.items[id][1]) || id) + ' – ' + t('bd.pageN', { pct: bldPct(n, w), n }))}">${bldIcon(as.items, id, 'bd-ic', false) || `<i class="bd-ic"></i>`}<small>${bldPct(n, w)}%</small></span>`;
   const starts = riot ? (view.start || []).slice(0, 3) : [];
   const steps = [];
   if (riot) (view.order || []).forEach((l, i) => {
@@ -294,7 +305,7 @@ function bldCardHtml() {
     ${ordered ? `<div class="h-sub" title="${esc(t('bd.itemsNoteRiot', { min }))}">${t('bd.order')}</div><div class="bd-order">${steps.map(([label, l]) => `<div class="bd-step"><b>${esc(label)}</b><div class="bd-items">${l.slice(0, 8).map(([id, n, w]) => pic(id, n, w)).join('')}</div></div>`).join('')}</div>` : ''}` : '';
   // the first point (level 1): many start with another skill than they max (Illaoi: W or Q, then E)
   const first = typeof d.seq === 'string' ? d.seq.replace(/[^QWE]/g, '')[0] : '';
-  const skillHtml = skills ? `<div class="h-sub">${t('bd.skills')}</div><div class="bd-skills">${first ? `<span class="bd-lv1">Lv 1</span><kbd>${esc(first)}</kbd><i>·</i>` : ''}${String(skills[0]).split('').map(k => `<kbd>${esc(k)}</kbd>`).join('<i>›</i>')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(skills[1], skills[2]), n: skills[1] })}</span></div>` : '';
+  const skillHtml = skills ? `<div class="h-sub">${t('bd.skills')}</div><div class="bd-skills">${String(skills[0]).split('').map(k => `<kbd>${esc(k)}</kbd>`).join('<i>›</i>')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(skills[1], skills[2]), n: skills[1] })}</span>${first ? `<span class="bd-first" title="${esc(t('bd.firstT'))}"><span class="bd-lv1">Lv 1</span><kbd>${esc(first)}</kbd></span>` : ''}</div>` : '';
   // the build styles this champion is played with here (AP, tank …, from the official counts): tabs
   // above the runes – the picked one is kept per champion (setting "buildStyle") and runes, items,
   // skills and the automatic item set follow it (builds.rs `with_style`)
@@ -312,7 +323,7 @@ function bldCardHtml() {
     ${muNote}
     ${runes ? `<div class="bd-runes">${runes}</div>` : ''}
     ${augs}
-    ${spells.length ? `<div class="h-sub" title="${esc(t('bd.spellsT'))}">${t('bd.spells')}<button class="btn small bd-swap" data-bdswap title="${esc(t('bd.swapT'))}">⇄</button></div><div class="bd-starts bd-spells">${spells.map(([ids, n, w]) => `<button type="button" class="bd-start" data-bdspells="${ids.join(',')}" title="${esc(t('bd.spellsPutT'))}">${ids.map(id => bldIcon(as.spells, id, 'bd-ic') || '<i class="bd-ic"></i>').join('')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(n, w), n })}</span></button>`).join('')}</div>` : ''}
+    ${spells.length ? `<div class="h-sub" title="${esc(t('bd.spellsT'))}">${t('bd.spells')}<button class="btn small bd-swap" data-bdswap title="${esc(t('bd.swapT'))}">⇄</button></div><div class="bd-starts bd-spells">${spells.map(([raw, n, w]) => bldSpellOrder(raw)).map((ids, i) => [ids, spells[i][1], spells[i][2]]).map(([ids, n, w]) => `<button type="button" class="bd-start" data-bdspells="${ids.join(',')}" title="${esc(t('bd.spellsPutT'))}">${ids.map(id => bldIcon(as.spells, id, 'bd-ic') || '<i class="bd-ic"></i>').join('')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(n, w), n })}</span></button>`).join('')}</div>` : ''}
     ${purchase}
     ${skillHtml}
     ${bldSeqHtml(d.seq)}
@@ -380,14 +391,20 @@ $('liveBody').addEventListener('click', async e => {
     } finally { bld.busy = false; }
     return;
   }
-  // summoner spells: a pair onto the keys (Flash keeps its key), or the two keys swapped
-  const sp = e.target.closest('[data-bdspells], [data-bdswap]');
+  // ⇄: the pairs shown the other way round (left D, right F) – nothing changes in League
+  if (e.target.closest('[data-bdswap]')) {
+    bldSpellFlip = !bldSpellFlip;
+    try { localStorage.setItem('rs.spellFlip', bldSpellFlip ? '1' : '0'); } catch { /* private mode */ }
+    return renderLive(true);
+  }
+  // summoner spells: a pair onto the keys as shown (left D, right F)
+  const sp = e.target.closest('[data-bdspells]');
   if (sp && !bld.busy) {
     bld.busy = true;
     try {
-      const ids = sp.dataset.bdspells ? sp.dataset.bdspells.split(',').map(Number) : [];
-      const r = await api.is('spells', ...ids);
-      if (r && r.ok) toast(t(ids.length ? 'bd.autoSpells' : 'bd.swapped'));
+      const ids = sp.dataset.bdspells.split(',').map(Number);
+      const r = await api.is('spells', ...ids, true);
+      if (r && r.ok) toast(t('bd.autoSpells'));
       else toast(t(r && r.why === 'noChampSelect' ? 'bd.noCs' : 'bd.failed'), true);
     } finally { bld.busy = false; }
     return;
