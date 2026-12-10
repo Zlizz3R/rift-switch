@@ -913,7 +913,7 @@ body.locked #passBox { background: var(--bg); }
 /* the game: champion … stats on top, then items, augments and badges – each in a place of its own,
    so augments never push the items aside */
 .mh-main { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.mh-top { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 0 100%; }
+.mh-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; flex: 1 0 100%; }
 .mh-champ { position: relative; width: 48px; height: 48px; flex: none; }
 .mh-champ img { width: 48px; height: 48px; border-radius: 50%; }
 .mh-champ span { position: absolute; right: -3px; bottom: -3px; font-size: 10px; font-weight: 600; padding: 0 4px; border-radius: 8px;
@@ -949,6 +949,9 @@ body.locked #passBox { background: var(--bg); }
 .mh-it.rq, .pg-it.rq { margin-left: 4px; box-shadow: 0 0 0 1px rgba(200,170,110,.7); }
 .mh-badge { margin-left: 8px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: #e84057; color: #fff; }
 @media (max-width: 900px) { .mh-row { grid-template-columns: 86px minmax(0, 1fr) 30px; } .mh-teams { grid-column: 1 / -1; grid-row: 2; } .mh-rp { grid-column: 3; grid-row: 1; } }
+/* the list narrower than about 1030 px (the app's first window on Full HD is 1040 wide): the game's
+   figures need about 420 px – beside the team table they ran under its names, so the table goes below */
+@container (max-width: 1030px) { .mh-row { grid-template-columns: 86px minmax(0, 1fr) 30px; } .mh-teams { grid-column: 1 / -1; grid-row: 2; } .mh-rp { grid-column: 3; grid-row: 1; } }
 
 /* server of the account, small in the top left corner */
 .srv { position: absolute; top: 11px; left: 12px; font-size: 9.5px; font-weight: 700; letter-spacing: .6px;
@@ -1102,18 +1105,21 @@ body.locked #passBox { background: var(--bg); }
 @container (min-width: 1650px) {
   /* the table keeps its natural width; the game itself (champion, KDA, stats, items) spreads over the rest */
   .mh-row { grid-template-columns: 96px minmax(0, 1fr) auto 30px; }
-  /* fixed places: the game's figures take the room left, then items, augments and badges in columns
-     of their own width – the same spot in every row, with or without augments */
-  .mh-main { display: grid; grid-template-columns: minmax(max-content, 1fr) 198px 150px 130px; align-items: center; column-gap: 20px; }
-  .mh-top { justify-self: center; }
-  .mh-aug-col:empty, .mh-badges:empty { display: block; }
-  .mh-badges { flex-direction: column; align-items: flex-start; }
   /* the names in a fixed width too, so the table is as wide in every row */
   .mh-teams { font-size: 12px; column-gap: 8px;
     grid-template-columns: 124px 124px 150px 20px 22px 20px 150px 124px 124px; }
   .mh-c.w { display: flex; }
   .mh-h.w { display: block; }
   .mh-c.n { display: none; }
+}
+/* fixed places: the game's figures take the room left, then items, augments and badges in columns of
+   their own width – the same spot in every row, with or without augments. They need about 960 px
+   beside the wide table: from 1650 px on (Full HD maximised) the badges lay on the table's ranks */
+@container (min-width: 2120px) {
+  .mh-main { display: grid; grid-template-columns: minmax(max-content, 1fr) 198px 150px 130px; align-items: center; column-gap: 20px; }
+  .mh-top { justify-self: center; }
+  .mh-aug-col:empty, .mh-badges:empty { display: block; }
+  .mh-badges { flex-direction: column; align-items: flex-start; }
 }
 
 /* "?" with an explanation as tooltip (instead of lines of text) */

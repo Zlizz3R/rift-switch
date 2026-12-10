@@ -299,10 +299,14 @@ function graphsHtml(g, mine) {
     return `<polyline points="${pts}" class="gr-ln ${cls}"><title>${esc(g.players[i].name || '?')}</title></polyline>`;
   }).join('');
   const ms = [5, 10, 15, 20, 25, 30, 35, 40].filter(m => m < len - 1);
-  const pics = g.players.map((p, i) => {
-    const l = lines[i], v = l[l.length - 1];
-    return v == null ? '' : `<img class="gr-pic${i === me ? ' me' : ''}" src="${CHAMP_ICON(p.champ)}" alt="" title="${esc(p.name || '?')}" style="top:${(100 * y(v) / H).toFixed(1)}%">`;
-  }).join('');
+  // the pictures at the lines' ends: pushed apart where the ends are close (they lay on top of each
+  // other), within the plot's 200 px
+  const PLOT = 200, PIC = 19;
+  const ends = g.players.map((p, i) => { const l = lines[i], v = l[l.length - 1]; return v == null ? null : { i, at: (PLOT * y(v)) / H }; }).filter(Boolean)
+    .sort((a, b) => a.at - b.at);
+  ends.forEach((e, k) => { e.at = Math.max(e.at, PIC / 2, k ? ends[k - 1].at + PIC : 0); });
+  for (let k = ends.length - 1; k >= 0; k--) ends[k].at = Math.min(ends[k].at, PLOT - PIC / 2 - (ends.length - 1 - k) * PIC);
+  const pics = ends.map(({ i, at }) => `<img class="gr-pic${i === me ? ' me' : ''}" src="${CHAMP_ICON(g.players[i].champ)}" alt="" title="${esc(g.players[i].name || '?')}" style="top:${at.toFixed(1)}px">`).join('');
   const fmt = v => (metric === 'lvl' ? String(v) : k1(v));
   const endOf = i => lines[i][lines[i].length - 1] || 0;
   const ranked = g.players.map((_, i) => i).sort((a, b) => endOf(b) - endOf(a));
