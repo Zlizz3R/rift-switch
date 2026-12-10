@@ -11,16 +11,18 @@
   /* the minimap's square at the bottom; the benchmark strip (bench.rs) above it fills the rest */
   #map { display: none; position: absolute; left: 0; bottom: 0; width: 100vw; height: 100vw; }
   #map.on { display: block; }
+  /* the sizes follow the minimap, with a floor: a Full HD screen with a smaller minimap (287 px at
+     size 1.5) made them 9 px – reported 2026-12-10 */
   /* no box (less in the way on the map): white digits (own side; blue got lost on the blue base) or red (enemy) with a dark outline */
   .t { position: absolute; transform: translate(-50%, -50%); color: #fff;
-    font: 800 3.9vw/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
+    font: 800 max(3.9vw, 13px)/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
     text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 .25em #000; }
   .t.foe { color: #ff6464; }
   /* nexus turrets: a little smaller, their two spots lie close together */
-  .t.nt { font-size: 3.2vw; }
+  .t.nt { font-size: max(3.2vw, 12px); }
   .t.soon { color: #ffd36b; }
   /* health relics (ARAM): mint, near the plus sign's green but never read as one (relics.rs) */
-  .t.heal { color: #6fcf9f; font-size: 3.2vw; }
+  .t.heal { color: #6fcf9f; font-size: max(3.2vw, 12px); }
   /* the plant (Butcher's Bridge): warm yellow – never read as its pale-green leaves (relics.rs) */
   .t.heal.plant { color: #e6c34a; }
   /* a relic due but not seen yet: greyed 0:00; not known: "?" */
@@ -30,9 +32,9 @@
   .t .tab { display: inline-block; margin-left: .25em; padding: 0 .2em; border: 1px solid currentColor; border-radius: .2em;
     font: 700 .55em/1.3 "Segoe UI", system-ui, sans-serif; font-style: normal; vertical-align: middle; opacity: .9; }
   /* the big monsters (voidgrubs, herald, baron, dragon) until the game's own timer: light grey */
-  .t.obj { color: #d2d7df; font-size: 3.2vw; }
+  .t.obj { color: #d2d7df; font-size: max(3.2vw, 12px); }
   /* buffs (read from the Tab strip): a little smaller, the camps lie close to the lanes */
-  .t.obj.buff { font-size: 2.9vw; }
+  .t.obj.buff { font-size: max(2.9vw, 11px); }
   /* the alert strip above the map: a big monster within a minute, right-aligned (left with a
      flipped minimap); a fixed width, so the counting never moves it */
   #strip { display: none; position: absolute; top: 0; left: 0; right: 0; height: calc(100vh - 100vw);

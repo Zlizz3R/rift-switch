@@ -1562,7 +1562,7 @@ test('champ select: the builds of the own champion in the right column – three
     assert.ok(app.$('.cs-split .cs-left .helper') && app.$('.cs-split .cs-right .builds'), 'helper under the players, builds on the right');
     assert.deepEqual(app.called('builds')[0].args, [1, 'top']);
     assert.match(app.$('.builds').textContent, /40 stored games on Top, patch 16\.22–16\.23/);
-    const opts = app.$$('.bd-opt');
+    const opts = app.$$('.bd-opt:not(.add)');
     // the keystone without a whole page (older games, 8008) is left out: its editor would be empty
     assert.equal(opts.length, 2, 'two pages with different keystones');
     assert.deepEqual(opts.map(o => o.querySelector('.bd-key').title), ['N8010', 'N8437']);

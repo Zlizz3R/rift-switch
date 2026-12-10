@@ -10,7 +10,10 @@ window.__TAURI__.event.listen('augcards', e => {
     for (const b of p.badges) {
       const el = document.createElement('div');
       el.className = 'b ' + b.tier;
-      el.textContent = b.tier;
+      // the gem's rim and face (CSS), the letter on top
+      const letter = document.createElement('span');
+      letter.textContent = b.tier;
+      el.append(document.createElement('i'), letter);
       const px = Math.max(14, b.size * h);
       el.style.left = (b.x * 100).toFixed(3) + '%';
       el.style.top = (b.y * 100).toFixed(3) + '%';

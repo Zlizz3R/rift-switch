@@ -51,6 +51,13 @@ const GAME_SHOWS: f64 = 180.0;
 /// The top river pit (voidgrubs, herald, baron) and the dragon pit on the minimap (0..1, y from the top).
 const PIT: (f64, f64) = (4950.0 / WORLD, 1.0 - 10400.0 / WORLD);
 const DRAGON_PIT: (f64, f64) = (9866.0 / WORLD, 1.0 - 4414.0 / WORLD);
+/// The game's own "GameEnd" event: the nexus is down.
+pub fn game_ended(events: Option<&Value>) -> bool {
+    events
+        .and_then(|e| e["Events"].as_array())
+        .is_some_and(|l| l.iter().any(|e| e["EventName"] == "GameEnd"))
+}
+
 /// The Rift's Tab strip (top centre, held Tab; seen 2026-12-09 on a 1440 px high screen): six boxes,
 /// their middles this far from the centre in interface units – blue side's blue and red buff, the
 /// top pit, the dragon, red side's red and blue buff. Only the buffs are read (the game reports no
@@ -416,13 +423,15 @@ pub fn rift_tab_buffs(words: &[(f64, String)], w: f64, u: f64) -> Vec<(usize, f6
 }
 
 /// The buff timers still running at `now` from their times back ("obj": "buff").
+/// Not in the last 3 minutes: the game shows its own time on the minimap then.
+const BUFF_OWN_TIMER: f64 = 180.0;
 fn buff_list(buffs: &[Option<f64>; 4], now: f64) -> Vec<Value> {
     buffs
         .iter()
         .zip(BUFF_CAMPS)
         .filter_map(|(u, (x, y))| {
             let u = (*u)?;
-            (u > now)
+            (u > now + BUFF_OWN_TIMER)
                 .then(|| json!({ "obj": "buff", "x": x / WORLD, "y": 1.0 - y / WORLD, "until": u }))
         })
         .collect()
@@ -582,6 +591,9 @@ async fn run() {
     let mut buffs: [Option<f64>; 4] = [None; 4];
     // the objective alert above the minimap (a big monster within a minute), Null without one
     let mut alert = Value::Null;
+    // the nexus is down: the game hides its interface (the minimap too) for the explosion – the
+    // timers go with it (seen 2026-12-10: they stood on in the explosion)
+    let mut ended = false;
     // the benchmarks' window and what it shows
     let mut bench_win: Option<WebviewWindow> = None;
     let mut bench_shown: Option<((i32, i32, u32, u32), String)> = None;
@@ -661,6 +673,7 @@ async fn run() {
                     None => (None, None),
                 }
             };
+            ended = ended || game_ended(events.as_ref());
             if let Some(g) = stats {
                 rift = Some(g["mapNumber"].as_i64() == Some(11));
                 let (map_no, mode) = (
@@ -784,11 +797,18 @@ async fn run() {
                     .collect();
                 if aram {
                     if let Some(r) = relics.as_mut() {
-                        for (slot, secs) in relics::tab_times(&words, f64::from(bw)) {
+                        let times = relics::tab_times(&words, f64::from(bw));
+                        for &(slot, secs) in &times {
                             r.set_left(slot, at, secs);
                             if let Some(rc) = rec.as_mut() {
                                 rc.tab(at, slot, secs);
                             }
+                        }
+                        let with: Vec<usize> = times.iter().map(|x| x.0).collect();
+                        r.tab_without(at, &with);
+                        // the reading's end: replays see the relics without a time
+                        if let Some(rc) = rec.as_mut() {
+                            rc.tab(at, 255, 0.0);
                         }
                         list.retain(|t| t["heal"] != true);
                         list.extend(r.list(at));
@@ -810,6 +830,10 @@ async fn run() {
         let mut over = false;
         // the window: the minimap's square, with the alert strip on top (kept while alerts are on,
         // so the timers never move)
+        if ended {
+            list.clear();
+            alert = Value::Null;
+        }
         let strip = alerts_on() && rift == Some(true);
         let want = match (front, list.is_empty() && alert.is_null()) {
             (true, false) => overlay::game_rect().map(|r| {
@@ -1262,6 +1286,16 @@ mod tests {
     }
 
     #[test]
+    fn the_timers_go_when_the_nexus_is_down() {
+        let ev = json!({ "Events": [{ "EventName": "GameStart" }, { "EventName": "GameEnd", "Result": "Win" }] });
+        assert!(game_ended(Some(&ev)));
+        assert!(!game_ended(Some(
+            &json!({ "Events": [{ "EventName": "GameStart" }] })
+        )));
+        assert!(!game_ended(None));
+    }
+
+    #[test]
     fn buff_times_come_from_the_tab_strip() {
         // as on 2026-12-09, 1440 px high: the strip 518 px wide; "1:20 1:33 | 1:19 | 3:00"
         let (u, w) = (1440.0, 518.0);
@@ -1277,9 +1311,14 @@ mod tests {
             rift_tab_buffs(&words, w, u),
             vec![(0, 80.0), (1, 93.0), (3, 180.0)]
         );
-        let l = buff_list(&[Some(100.0), None, None, Some(50.0)], 60.0);
-        assert_eq!(l.len(), 1);
+        let l = buff_list(&[Some(300.0), None, Some(200.0), Some(50.0)], 60.0);
+        assert_eq!(
+            l.len(),
+            1,
+            "gone in its last 3 minutes: the game's own timer shows then"
+        );
         assert_eq!(l[0]["obj"], json!("buff"));
+        assert_eq!(l[0]["until"], json!(300.0));
     }
 
     #[test]

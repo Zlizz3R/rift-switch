@@ -9,14 +9,19 @@
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
   #all { display: none; position: relative; width: 100%; height: 100%; }
   #all.on { display: block; }
-  .r { position: absolute; transform: translateY(-50%); display: flex; flex-direction: column;
-    align-items: center; line-height: 1; padding: .12em .3em; border-radius: .25em;
-    background: rgba(8, 12, 18, .82); font-family: "Segoe UI", system-ui, sans-serif;
-    text-shadow: 0 0 .15em #000; white-space: nowrap; }
-  .r.solo { transform: translate(-100%, -50%); }
-  .r small { font-size: .5em; font-weight: 600; letter-spacing: .06em; color: #9aa3b2; }
-  .r b { font-weight: 800; color: #c3c9d4; }
-  .iron b { color: #8c7b74; } .bronze b { color: #c08a5a; } .silver b { color: #b7c3cc; }
+  /* a plate under the name: Solo/Duo | Flex, each a crest and the rank written out */
+  .plate { position: absolute; transform: translateX(-50%); display: flex; align-items: stretch; gap: .15em;
+    padding: .18em; border-radius: .35em; background: linear-gradient(180deg, rgba(14, 20, 30, .92), rgba(6, 9, 14, .92));
+    border: 1px solid rgba(200, 170, 110, .45); box-shadow: 0 .1em .4em rgba(0, 0, 0, .6);
+    font-family: "Segoe UI", system-ui, sans-serif; white-space: nowrap; line-height: 1; }
+  .q { display: flex; align-items: center; gap: .3em; padding: .12em .4em .12em .25em; border-radius: .25em; background: rgba(255, 255, 255, .04); }
+  .q + .q { border-left: 1px solid rgba(200, 170, 110, .25); }
+  .q img { width: 1.7em; height: 1.7em; object-fit: contain; filter: drop-shadow(0 0 .1em #000); }
+  .q span { display: flex; flex-direction: column; gap: .12em; }
+  .q small { font-size: .52em; font-weight: 700; letter-spacing: .08em; color: #8d96a6; }
+  .q b { font-weight: 800; color: #c3c9d4; text-shadow: 0 0 .15em #000; }
+  .q.none b { color: #6b7280; font-weight: 600; }
+  .iron b { color: #a8968e; } .bronze b { color: #c08a5a; } .silver b { color: #b7c3cc; }
   .gold b { color: #e8c45c; } .platinum b { color: #4fc8c0; } .emerald b { color: #3fd07a; }
   .diamond b { color: #7aa8ff; } .master b { color: #c27cff; } .grandmaster b { color: #ff6b6b; }
   .challenger b { color: #ffd76a; }
@@ -24,6 +29,7 @@
 </head>
 <body>
 <div id="all"></div>
+<script src="i18n.js"></script>
 <script src="loadranks.js"></script>
 </body>
 </html>

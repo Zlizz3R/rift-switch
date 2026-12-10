@@ -60,8 +60,10 @@ pub(crate) fn on_phase(p: &str) {
 /// What is read once a game: the order 1-18 for the own champion and position.
 struct Ask {
     seq: Option<String>,
-    // Udyr: R is a stance like the others, no ultimate at 6/11/16
-    udyr: bool,
+    // the order the basic skills are maxed in ("QEW")
+    max: String,
+    // how the champion's skills go up (Udyr, the ones with R from level 1)
+    kind: Kind,
     // the game clock has run (past the loading screen)
     started: bool,
 }
@@ -73,7 +75,8 @@ async fn run() {
     let mut win: Option<WebviewWindow> = None;
     let mut ask = Ask {
         seq: None,
-        udyr: false,
+        max: String::new(),
+        kind: Kind::Normal,
         started: false,
     };
     let (mut scale, mut scale_at) = (hud_scale(), now_ms());
@@ -162,7 +165,7 @@ async fn run() {
                         LABEL,
                         "skillhint",
                         json!({ "show": true, "slot": slot, "geo": hint_geo(scale),
-                            "prio": prio(ask.seq.as_deref().unwrap_or(""), ask.udyr) }),
+                            "prio": label(ask.seq.as_deref().unwrap_or(""), &ask.max, ask.kind) }),
                     );
                     if hidden {
                         // a moment for the page to draw the new frame: the window showed its last
@@ -209,19 +212,105 @@ async fn next_skill(ask: &mut Ask) -> Option<usize> {
     }
     let me = riot::live_client("/liveclientdata/activeplayer").await?;
     if ask.seq.is_none() {
-        let (seq, udyr) = order_for_game(&me).await.unwrap_or_default();
+        let (seq, max, alias) = order_for_game(&me).await.unwrap_or_default();
         ask.seq = Some(seq);
-        ask.udyr = udyr;
+        ask.max = max;
+        ask.kind = kind_of(&alias);
     }
-    pick_next(ask.seq.as_deref().unwrap_or(""), &me, ask.udyr)
+    let seq = ask.seq.as_deref().unwrap_or("");
+    match ask.kind {
+        Kind::Normal => pick_by_max(seq, &ask.max, &me),
+        k => pick_next(seq, &me, k),
+    }
+}
+
+/// How a champion's skills go up.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Kind {
+    /// R at 6, 11 and 16; the hint follows the first point and the max order
+    Normal,
+    /// Udyr: R is a stance like the others (four skills to 6)
+    Udyr,
+    /// R from level 1 without a point (Jayce, Nidalee, Elise, Karma): the whole order counts
+    FreeR,
+}
+pub fn kind_of(alias: &str) -> Kind {
+    match alias.to_lowercase().as_str() {
+        "udyr" => Kind::Udyr,
+        "jayce" | "nidalee" | "elise" | "karma" => Kind::FreeR,
+        _ => Kind::Normal,
+    }
+}
+
+/// The hint's label: the first point and the max order without R ("Lv1 Q · Q › E › W"); for the
+/// champions whose whole order counts the order of the four (R first, not Udyr's).
+pub fn label(seq: &str, max: &str, kind: Kind) -> String {
+    let max: String = max.chars().filter(|c| "QWE".contains(*c)).collect();
+    if kind != Kind::Normal || max.len() != 3 {
+        return prio(seq, kind == Kind::Udyr)
+            .chars()
+            .map(String::from)
+            .collect::<Vec<_>>()
+            .join(" › ");
+    }
+    let first = seq.chars().next().filter(|c| "QWE".contains(*c));
+    let order = max
+        .chars()
+        .map(String::from)
+        .collect::<Vec<_>>()
+        .join(" › ");
+    match first {
+        Some(f) => format!("Lv1 {f} · {order}"),
+        None => order,
+    }
+}
+
+/// The next skill for most champions: R whenever it can go up; levels 1-3 as the official games
+/// take them (counted per skill); then the max order – the first skill in it with a rank free. The
+/// order 1-18 per level is each level's most taken skill and need not fit together: Darius top read
+/// "QEEQQ…" and a player who took W at 3 was told E until level 13 (2026-12-10).
+pub fn pick_by_max(seq: &str, max: &str, me: &Value) -> Option<usize> {
+    let order: Vec<usize> = max.chars().filter_map(|c| "QWE".find(c)).collect();
+    if order.len() != 3 {
+        return pick_next(seq, me, Kind::Normal);
+    }
+    let level = me["level"].as_u64()? as usize;
+    let rank: Vec<usize> = ["Q", "W", "E", "R"]
+        .iter()
+        .map(|k| me["abilities"][k]["abilityLevel"].as_u64().unwrap_or(0) as usize)
+        .collect();
+    if rank.iter().sum::<usize>() >= level {
+        return None;
+    }
+    let caps = rank_caps(level, Kind::Normal);
+    let free = |i: usize| rank[i] < caps[i];
+    if free(3) {
+        return Some(3);
+    }
+    if level <= 3 {
+        let mut planned = [0usize; 4];
+        for c in seq.chars().take(3) {
+            let Some(i) = "QWE".find(c) else { continue };
+            planned[i] += 1;
+            if planned[i] > rank[i] && free(i) {
+                return Some(i);
+            }
+        }
+    }
+    order.into_iter().find(|&i| free(i))
 }
 
 /// The highest rank each skill (Q, W, E, R) can have at a level: a basic skill's rank n needs level
-/// 2n-1 (at most 5), R comes at 6, 11 and 16 – Udyr's R is a basic skill (his four go to 6).
-pub fn rank_caps(level: usize, udyr: bool) -> [usize; 4] {
+/// 2n-1 (at most 5), R comes at 6, 11 and 16 – Udyr's R is a basic skill (his four go to 6); R from
+/// level 1 has a rank more and basic skills up to 6.
+pub fn rank_caps(level: usize, kind: Kind) -> [usize; 4] {
     let basic = |max: usize| level.div_ceil(2).min(max);
-    if udyr {
+    if kind == Kind::Udyr {
         return [basic(6); 4];
+    }
+    if kind == Kind::FreeR {
+        let r = 1 + [6, 11, 16].iter().filter(|&&l| level >= l).count();
+        return [basic(6), basic(6), basic(6), r];
     }
     let r = [6, 11, 16].iter().filter(|&&l| level >= l).count();
     [basic(5), basic(5), basic(5), r]
@@ -357,16 +446,19 @@ fn bright_box(px: &[u8], w: i32, h: i32) -> Option<(i32, i32, usize)> {
 /// order's first point that isn't taken yet – counted per skill, so points spent another way are
 /// skipped, never a full skill suggested; past the order the skill maxed first (`prio`) with a rank
 /// free.
-pub fn pick_next(seq: &str, me: &Value, udyr: bool) -> Option<usize> {
+pub fn pick_next(seq: &str, me: &Value, kind: Kind) -> Option<usize> {
+    let udyr = kind == Kind::Udyr;
     let level = me["level"].as_u64()? as usize;
     let rank: Vec<usize> = ["Q", "W", "E", "R"]
         .iter()
         .map(|k| me["abilities"][k]["abilityLevel"].as_u64().unwrap_or(0) as usize)
         .collect();
-    if rank.iter().sum::<usize>() >= level {
+    // R from level 1 is no point spent
+    let given = usize::from(kind == Kind::FreeR && rank[3] > 0);
+    if rank.iter().sum::<usize>() >= level + given {
         return None;
     }
-    let caps = rank_caps(level, udyr);
+    let caps = rank_caps(level, kind);
     let free = |i: usize| rank[i] < caps[i];
     if !udyr && free(3) {
         return Some(3);
@@ -410,7 +502,7 @@ pub fn prio(seq: &str, udyr: bool) -> String {
 
 /// The order 1-18 for the own champion on the own position (ARAM: the ARAM column; no position: the
 /// champion's busiest one).
-async fn order_for_game(me: &Value) -> Option<(String, bool)> {
+async fn order_for_game(me: &Value) -> Option<(String, String, String)> {
     let name = riot::player_id(me)?;
     let players = riot::live_client("/liveclientdata/playerlist").await?;
     let p = players
@@ -445,7 +537,8 @@ async fn order_for_game(me: &Value) -> Option<(String, bool)> {
     let max = cell["skills"][0][0].as_str().unwrap_or("");
     Some((
         complete_seq(cell["seq"].as_str().unwrap_or(""), max),
-        alias == "udyr",
+        max.to_string(),
+        alias,
     ))
 }
 
@@ -593,13 +686,16 @@ mod tests {
         };
         let seq = "QWEQQRQEQEERE";
         // level 1, nothing taken: Q
-        assert_eq!(pick_next(seq, &me(1, 0, 0, 0, 0), false), Some(0));
+        let n = Kind::Normal;
+        assert_eq!(pick_next(seq, &me(1, 0, 0, 0, 0), n), Some(0));
         // level 6 with five points spent: R
-        assert_eq!(pick_next(seq, &me(6, 3, 1, 1, 0), false), Some(3));
+        assert_eq!(pick_next(seq, &me(6, 3, 1, 1, 0), n), Some(3));
         // no point free: nothing
-        assert_eq!(pick_next(seq, &me(6, 3, 1, 1, 1), false), None);
+        assert_eq!(pick_next(seq, &me(6, 3, 1, 1, 1), n), None);
         // nothing at all to go by: nothing
-        assert_eq!(pick_next("", &me(1, 0, 0, 0, 0), false), None);
+        assert_eq!(pick_next("", &me(1, 0, 0, 0, 0), n), None);
+        // R from level 1 is no point spent: Jayce at 2 with Q and R has a point free
+        assert_eq!(pick_next("QWE", &me(2, 1, 0, 0, 1), Kind::FreeR), Some(1));
     }
 
     #[test]
@@ -610,20 +706,53 @@ mod tests {
         };
         let seq = "QEWQQRQEQEREEWWRWW";
         // E maxed instead of Q (level 10: E 5, Q 2, W 1, R 1): never E again, Q next
-        assert_eq!(pick_next(seq, &me(10, 2, 1, 5, 1), false), Some(0));
+        let n = Kind::Normal;
+        assert_eq!(pick_next(seq, &me(10, 2, 1, 5, 1), n), Some(0));
         // Q at its cap for the level (level 5: rank 3 at most) and W never taken: W
-        assert_eq!(pick_next(seq, &me(5, 3, 0, 1, 0), false), Some(1));
+        assert_eq!(pick_next(seq, &me(5, 3, 0, 1, 0), n), Some(1));
         // Q at its cap, E never taken: E
-        assert_eq!(pick_next(seq, &me(5, 3, 1, 0, 0), false), Some(2));
+        assert_eq!(pick_next(seq, &me(5, 3, 1, 0, 0), n), Some(2));
         // R before anything once it can go up, even off the order
-        assert_eq!(pick_next(seq, &me(11, 5, 1, 3, 1), false), Some(3));
+        assert_eq!(pick_next(seq, &me(11, 5, 1, 3, 1), n), Some(3));
         // past the order's end: by priority
-        assert_eq!(pick_next("QEW", &me(4, 1, 1, 1, 0), false), Some(0));
+        assert_eq!(pick_next("QEW", &me(4, 1, 1, 1, 0), n), Some(0));
         assert_eq!(prio(seq, false), "RQEW");
         // Udyr: no R first, R a skill like the others
-        assert_eq!(pick_next("QWERQQ", &me(6, 1, 1, 1, 1), true), Some(0));
-        assert_eq!(rank_caps(6, true), [3; 4]);
-        assert_eq!(rank_caps(10, false), [5, 5, 5, 1]);
+        assert_eq!(pick_next("QWERQQ", &me(6, 1, 1, 1, 1), Kind::Udyr), Some(0));
+        assert_eq!(rank_caps(6, Kind::Udyr), [3; 4]);
+        assert_eq!(rank_caps(10, n), [5, 5, 5, 1]);
+        assert_eq!(rank_caps(6, Kind::FreeR), [3, 3, 3, 2]);
+        assert_eq!(kind_of("Jayce"), Kind::FreeR);
+        assert_eq!(kind_of("Darius"), Kind::Normal);
+    }
+
+    #[test]
+    fn most_champions_go_by_the_first_point_and_the_max_order() {
+        let me = |lvl: u64, q: u64, w: u64, e: u64, r: u64| {
+            json!({ "level": lvl, "abilities": {
+            "Q": { "abilityLevel": q }, "W": { "abilityLevel": w }, "E": { "abilityLevel": e }, "R": { "abilityLevel": r } } })
+        };
+        // Darius top as the official games read (2026-12-10): E twice early, W at 13
+        let seq = "QEEQQRQEQEREWWWRWW";
+        // level 1-3 as the games take them
+        assert_eq!(pick_by_max(seq, "QEW", &me(1, 0, 0, 0, 0)), Some(0));
+        assert_eq!(pick_by_max(seq, "QEW", &me(2, 1, 0, 0, 0)), Some(2));
+        // W taken at 3 instead of the second E: Q from 4 on, never E all the time
+        assert_eq!(pick_by_max(seq, "QEW", &me(4, 1, 1, 1, 0)), Some(0));
+        assert_eq!(pick_by_max(seq, "QEW", &me(5, 2, 1, 1, 0)), Some(0));
+        // Q at its cap for the level: the next in the max order
+        assert_eq!(pick_by_max(seq, "QEW", &me(4, 2, 1, 0, 0)), Some(2));
+        // R first when it can go up
+        assert_eq!(pick_by_max(seq, "QEW", &me(6, 3, 1, 1, 0)), Some(3));
+        // Q maxed: E
+        assert_eq!(pick_by_max(seq, "QEW", &me(10, 5, 1, 2, 1)), Some(2));
+        assert_eq!(pick_by_max(seq, "QEW", &me(10, 5, 1, 3, 1)), None);
+        // the label: first point, then the max order without R
+        assert_eq!(label(seq, "QEW", Kind::Normal), "Lv1 Q · Q › E › W");
+        assert_eq!(label("WQEQQ", "QEW", Kind::Normal), "Lv1 W · Q › E › W");
+        // the whole order for the champions where it counts
+        assert_eq!(label("QWERQQ", "QWE", Kind::Udyr), "Q › W › E › R");
+        assert_eq!(label(seq, "QEW", Kind::FreeR), "R › Q › E › W");
     }
 
     #[test]

@@ -60,7 +60,11 @@ pub fn players_of(game: &Value) -> Vec<(String, Value)> {
             if p["hidden"] == true || name.len() < 2 {
                 continue;
             }
-            let rank = |q: &str| json!({ "text": short(&p[q]), "tier": p[q]["tier"].as_str().unwrap_or("").to_lowercase() });
+            // the tier, the division and the LP: the page writes the rank out in the app's language
+            let rank = |q: &str| {
+                json!({ "text": short(&p[q]), "tier": p[q]["tier"].as_str().unwrap_or("").to_lowercase(),
+                "div": p[q]["division"].as_str().unwrap_or(""), "lp": p[q]["lp"].as_i64() })
+            };
             out.push((name, json!({ "solo": rank("solo"), "flex": rank("flex") })));
         }
     }
@@ -175,7 +179,7 @@ async fn run() {
             let _ = app().emit_to(
                 LABEL,
                 "loadranks",
-                json!({ "show": true, "labels": labels }),
+                json!({ "show": true, "labels": labels, "lang": with(|c| c.st.lang()) }),
             );
             overlay::show_quietly(wv, true);
             shown = key;

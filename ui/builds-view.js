@@ -4,13 +4,26 @@
 // helper's pick, changeable there) – runes, spells and items switch together; the number of games is
 // always on the tab, red below 100. Rune pages are grouped by keystone: every slot counts on its own,
 // its most played rune is the default, the others played in 15 % of the keystone's games (and 2) are
-// shown beside it ("or"), rarer ones behind a button. The page offered is put together slot by slot
-// ("composed"), opens in an editor like League's own (click a rune to change it) and goes into League
-// with a click – never by itself. With Riot's official counts (the stats job) the items follow
+// shown beside it ("or"), rarer ones behind a button. The page offered is put together slot by slot,
+// opens in an editor like League's own (click a rune to change it) and goes into League with a click –
+// never by itself. "+" keeps the page in the editor as an own page of the champion (on this PC): its
+// own tab, changes kept, × deletes it. With Riot's official counts (the stats job) the items follow
 // the buying order: starts, item 1, boots, item 2 … item 5 (6 for marksmen), up to 8 choices each.
 // The own games only know the inventory at the end of the game: League's client hands out no
 // purchase order (its timelines hold kills, buildings and gold, no item events).
-const bld = { key: '', data: null, asked: 0, assets: null, busy: false, opt: 0, ed: null, edKey: '' };
+const bld = { key: '', data: null, asked: 0, assets: null, busy: false, opt: 0, ed: null, edKey: '', mine: -1 };
+// the own rune pages: { champion id: [{ps, sub, prim[4], sec[{row, id}], shards[3]}] }, at most 4 each
+const BLD_MINE_MAX = 4;
+function bldMineAll() {
+  try { return JSON.parse(localStorage.getItem('rs.myPages') || '{}') || {}; } catch { return {}; }
+}
+const bldMine = champ => bldMineAll()[champ] || [];
+function bldMineSave(champ, list) {
+  const all = bldMineAll();
+  if (list.length) all[champ] = list; else delete all[champ];
+  try { localStorage.setItem('rs.myPages', JSON.stringify(all)); } catch { /* private mode */ }
+}
+const bldCopy = e => JSON.parse(JSON.stringify(e));
 // "overall" or "matchup": kept while the app runs (Overall at the start)
 let bldMode = 'overall';
 // a rune counts as a real choice from this share of its keystone's games on, and 2 games
@@ -156,7 +169,8 @@ function bldRunesHtml(opts, small, stat) {
   const as = bld.assets || {};
   const st = as.styles || {};
   const e = bld.ed;
-  const g = opts[bld.opt] || null;
+  // an own page: the keystone's counts (if it has any) for the rings and win rates
+  const g = bld.mine >= 0 ? opts.find(o => o.k === e.prim[0]) || null : opts[bld.opt] || null;
   const trees = BLD_TREES.filter(id => st[id] && Array.isArray(st[id][2]));
   // a rune's entry in a slot's list: its tooltip line, and whether it is a real choice
   const of = (list, id) => (list || []).find(x => x[0] === id);
@@ -175,13 +189,13 @@ function bldRunesHtml(opts, small, stat) {
   const prows = (st[e.ps] || [])[2] || [];
   const srows = ((st[e.sub] || [])[2] || []).slice(1);
   const shardRows = ((st[e.ps] || [])[3] || []);
-  const tabs = opts.map((o, i) => `<button class="bd-opt${i === bld.opt ? ' on' : ''}${small(o.n)}" data-bdr="opt|${i}">${bldIcon(as.perks, o.k, 'bd-key')}${stat(o.n, o.w)}</button>`).join('');
-  // the page is put together slot by slot: marked unless it is a page played as a whole
-  const sec = [...e.sec].sort((x, y) => x.row - y.row).map(x => x.id);
-  const whole = (bld.view.pages || []).some(([ps, rp, sub]) => ps === e.ps && sub === e.sub && rp.slice(0, 4).join() === e.prim.join() && rp.slice(4, 6).join() === sec.join()
-    && (rp.length < 9 || rp.slice(6, 9).join() === e.shards.join()));
-  return `<div class="bd-rhead"><b>${t('bd.runes')}${whole ? '' : ` <i class="bd-composed" title="${esc(t('bd.composedT'))}">${t('bd.composed')}</i>`}</b><button class="btn small gold" data-bdimport ${bldDone(e) ? '' : 'disabled'} title="${esc(t(bldDone(e) ? 'bd.importT' : 'bd.incompleteT'))}">⤓ ${t('bd.import')}</button></div>
-    <div class="bd-opts" title="${esc(t('bd.runesT'))}">${tabs}</div>
+  const tabs = opts.map((o, i) => `<button class="bd-opt${bld.mine < 0 && i === bld.opt ? ' on' : ''}${small(o.n)}" data-bdr="opt|${i}">${bldIcon(as.perks, o.k, 'bd-key')}${stat(o.n, o.w)}</button>`).join('');
+  // the own pages, then "+" (keeps the page in the editor)
+  const mine = bldMine(csMine());
+  const own = mine.map((p, i) => `<button class="bd-opt mine${i === bld.mine ? ' on' : ''}" data-bdr="mine|${i}" title="${esc(t('bd.mineT'))}">${bldIcon(as.perks, p.prim[0], 'bd-key')}<span>${esc(t('bd.mine', { n: i + 1 }))}</span><i class="bd-del" data-bdr="mdel|${i}" title="${esc(t('bd.delT'))}">×</i></button>`).join('');
+  const add = mine.length < BLD_MINE_MAX && bldDone(e) ? `<button class="bd-opt add" data-bdr="madd" title="${esc(t('bd.addT'))}">+</button>` : '';
+  return `<div class="bd-rhead"><b>${t('bd.runes')}</b><button class="btn small gold" data-bdimport ${bldDone(e) ? '' : 'disabled'} title="${esc(t(bldDone(e) ? 'bd.importT' : 'bd.incompleteT'))}">⤓ ${t('bd.import')}</button></div>
+    <div class="bd-opts" title="${esc(t('bd.runesT'))}">${tabs}${own}${add}</div>
     ${g && !g.p.some(l => l.length) ? '' : `<div class="bd-ed">
       <i class="bd-legend" title="${esc(t('bd.altsT'))}"><b></b>${t('bd.legend')}</i>
       <div class="bd-col">${treeRow(e.ps, 'ps')}
@@ -283,7 +297,7 @@ function bldCardHtml() {
   const opts = bldGroups(view, as);
   if (bld.opt >= opts.length) bld.opt = 0;
   const edKey = bld.key + '|' + (mu ? 'mu' : 'all');
-  if (opts.length && bld.edKey !== edKey) { bld.edKey = edKey; bld.opt = 0; bld.ed = bldEdit(opts[0]); }
+  if (opts.length && bld.edKey !== edKey) { bld.edKey = edKey; bld.opt = 0; bld.mine = -1; bld.ed = bldEdit(opts[0]); }
   // ARAM: Mayhem has no rune pages (augments instead): none offered there
   const noRunes = !!((liveData || {}).champSelect || {}).noRunes;
   const runes = !noRunes && opts.length && bld.ed && bldHasTrees(as) ? bldRunesHtml(opts, small, stat) : '';
@@ -372,18 +386,39 @@ $('liveBody').addEventListener('click', async e => {
     const [kind, a, b] = rb.dataset.bdr.split('|');
     const ed = bld.ed, st = (bld.assets || {}).styles || {};
     const groups = bldGroups(bld.view || bld.data, bld.assets);
-    const ks = kind === 'p' && a === '0' ? groups.findIndex(x => x.k === +b) : -1;
-    if (kind === 'opt' || ks >= 0) { bld.opt = ks >= 0 ? ks : +a; bld.ed = bldEdit(groups[bld.opt]); return renderLive(true); }
+    const champ = csMine();
+    const mine = bldMine(champ);
+    // the own pages: open one, keep the editor's page as a new one, delete one
+    if (kind === 'mdel') {
+      e.stopPropagation();
+      mine.splice(+a, 1);
+      bldMineSave(champ, mine);
+      if (bld.mine === +a) { bld.mine = -1; bld.ed = groups[bld.opt] ? bldEdit(groups[bld.opt]) : bld.ed; } else if (bld.mine > +a) bld.mine--;
+      return renderLive(true);
+    }
+    if (kind === 'mine' && mine[+a]) { bld.mine = +a; bld.ed = bldCopy(mine[+a]); return renderLive(true); }
+    if (kind === 'madd' && bldDone(ed) && mine.length < BLD_MINE_MAX) {
+      mine.push(bldCopy(ed));
+      bldMineSave(champ, mine);
+      bld.mine = mine.length - 1;
+      return renderLive(true);
+    }
+    // a keystone clicked: the offered page of that keystone – on an own page only the rune changes
+    const ks = bld.mine < 0 && kind === 'p' && a === '0' ? groups.findIndex(x => x.k === +b) : -1;
+    if (kind === 'opt' || ks >= 0) { bld.mine = -1; bld.opt = ks >= 0 ? ks : +a; bld.ed = bldEdit(groups[bld.opt]); return renderLive(true); }
     if (kind === 'ps' && +a !== ed.ps) {
       ed.ps = +a; ed.prim = [0, 0, 0, 0];
       if (ed.sub === ed.ps) { ed.sub = BLD_TREES.find(x => x !== ed.ps && st[x]) || 0; ed.sec = []; }
     }
     // another second tree: its two most played runes, when the keystone has games with it
-    if (kind === 'sub' && +a !== ed.sub) { ed.sub = +a; ed.sec = groups[bld.opt] ? bldSecPick(groups[bld.opt], ed.sub) : []; }
+    const g0 = bld.mine >= 0 ? groups.find(x => x.k === ed.prim[0]) : groups[bld.opt];
+    if (kind === 'sub' && +a !== ed.sub) { ed.sub = +a; ed.sec = g0 ? bldSecPick(g0, ed.sub) : []; }
     if (kind === 'p') ed.prim[+a] = +b;
     // the second tree: two runes from two different rows, the older one goes
     if (kind === 's') { ed.sec = ed.sec.filter(s => s.row !== +a); ed.sec.push({ row: +a, id: +b }); if (ed.sec.length > 2) ed.sec.shift(); }
     if (kind === 'h') ed.shards[+a] = +b;
+    // an own page keeps its changes
+    if (bld.mine >= 0 && mine[bld.mine]) { mine[bld.mine] = bldCopy(ed); bldMineSave(champ, mine); }
     return renderLive(true);
   }
   const imp = e.target.closest('[data-bdimport]');

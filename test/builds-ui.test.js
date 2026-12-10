@@ -51,7 +51,7 @@ test('champ select builds: one entry per keystone, the choices of each slot, Ove
     // the default page: the most played rune of every slot (played as a whole page here: not marked)
     assert.deepEqual(JSON.parse(JSON.stringify(app.w.eval('bld.ed'))),
       { ps: 8400, sub: 8200, prim: [8437, 8446, 8444, 8451], sec: [{ row: 1, id: 8224 }, { row: 2, id: 8234 }], shards: [5005, 5008, 5011] });
-    assert.ok(!app.$('.bd-composed'));
+    assert.ok(!app.$('.bd-composed'), 'no "composed" mark any more');
     // row 3: Second Wind picked, Bone Plating a real choice (a ring), Conditioning rare (none);
     // the numbers only in the tooltip, no list under the box
     const alt = () => app.$$('.bd-ed .bd-r.alt').map(b => b.dataset.bdr);
@@ -68,15 +68,36 @@ test('champ select builds: one entry per keystone, the choices of each slot, Ove
     assert.equal(app.w.eval('bld.opt'), 1);
     await app.click('[data-bdr="p|0|8437"]');
     assert.equal(app.w.eval('bld.opt'), 0);
-    // Bone Plating clicked: the page is composed now, the import takes it
+    // Bone Plating clicked: the import takes it
     await app.click('[data-bdr="p|2|8473"]');
-    assert.ok(app.$('.bd-composed'));
     await app.click('[data-bdimport]');
     await app.settle();
     assert.deepEqual(lastCall(app, 'runes-import').args.slice(1), [8400, [8437, 8446, 8473, 8451, 8224, 8234, 5005, 5008, 5011], 8200]);
     // a second tree rune from the row of another one replaces that one
     await app.click('[data-bdr="s|1|8226"]');
     assert.deepEqual(JSON.parse(JSON.stringify(app.w.eval('bld.ed.sec'))).map(x => x.id).sort(), [8226, 8234]);
+    // "+": the page in the editor kept as an own page – its own tab, on this PC; its changes stay
+    await app.click('[data-bdr="madd"]');
+    assert.equal(app.$$('.bd-opt.mine').length, 1);
+    assert.ok(app.$('.bd-opt.mine').classList.contains('on'));
+    const saved = () => Object.values(JSON.parse(app.w.localStorage.getItem('rs.myPages')))[0][0];
+    assert.deepEqual(saved().prim, [8437, 8446, 8473, 8451]);
+    await app.click('[data-bdr="p|2|8429"]');
+    assert.deepEqual(saved().prim, [8437, 8446, 8429, 8451], 'a change on an own page is kept');
+    // another keystone on an own page: only the rune changes, the tab stays
+    await app.click('[data-bdr="p|0|8439"]');
+    assert.ok(app.$('.bd-opt.mine.on'));
+    assert.equal(saved().prim[0], 8439);
+    // an offered page, then the own one again as it was left
+    await app.click('[data-bdr="opt|0"]');
+    assert.ok(!app.$('.bd-opt.mine.on'));
+    assert.equal(app.w.eval('bld.ed.prim[2]'), 8444, 'the offered page as offered');
+    await app.click('[data-bdr="mine|0"]');
+    assert.deepEqual(JSON.parse(JSON.stringify(app.w.eval('bld.ed.prim'))), [8439, 8446, 8429, 8451]);
+    // ×: gone, back to the offered page
+    await app.click('[data-bdr="mdel|0"]');
+    assert.equal(app.$$('.bd-opt.mine').length, 0);
+    assert.equal(app.w.localStorage.getItem('rs.myPages'), '{}');
     // summoner spells as they go onto the keys (left D, right F; Flash on F); ⇄ only turns the picture
     const shown = () => app.$$('.bd-spells .bd-start')[0].dataset.bdspells;
     assert.equal(shown(), '12,4');

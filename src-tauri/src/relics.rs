@@ -50,6 +50,8 @@ const DUE_SLACK: f64 = 2.0;
 const UNDO: f64 = 30.0;
 /// A plus under an icon counts as the relic this long after its time (a champion waiting on it).
 const DUE_WINDOW: f64 = 10.0;
+/// An icon on the spot this long after its time: taken the moment it came.
+const SPAWN_COVER: f64 = 4.0;
 
 /// How sure a running timer is.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -101,6 +103,11 @@ struct Spot {
     /// seen under an icon, then gone under it at this look: the pickup's moment, once the icon goes
     /// and the plus is still not there
     gone: Option<f64>,
+    /// Tab readings in a row without a time for this relic while it is due (it is there)
+    tab_miss: u8,
+    /// the running timer is a guess (an icon on the spot when it came): a free plus undoes it
+    /// whenever it shows
+    guess: bool,
     /// the ground's brightness here in sight (the fog is darker)
     lit: f64,
     /// the plant: nothing shown until it was seen once
@@ -124,6 +131,8 @@ impl Spot {
             missing: None,
             sight: None,
             gone: None,
+            tab_miss: 0,
+            guess: false,
             lit: if thing == Thing::Plant {
                 LIT_PLANT
             } else {
@@ -144,6 +153,7 @@ impl Spot {
     /// A pickup in the window [a, b] (game time): back after `d`, as sure as the window is narrow
     /// (rule 3).
     fn taken(&mut self, a: f64, b: f64, d: f64) {
+        self.guess = false;
         let w = b - a;
         let sure = if w <= 1.0 {
             Sure::Exact
@@ -163,6 +173,7 @@ impl Spot {
     /// Missing on coming back into sight at `r`: taken in the fog after `up` (the earliest it was
     /// there), so back between max(up + D, r) and r + D (rule 5).
     fn taken_in_fog(&mut self, up: f64, r: f64, d: f64) {
+        self.guess = false;
         let (lo, hi) = ((up + d).max(r), r + d);
         self.st = St::Down {
             lo,
@@ -253,7 +264,8 @@ impl Spot {
             took: Some((_, b)), ..
         } = self.st
         {
-            if l.plus && !l.occ && t < b + UNDO {
+            if l.plus && !l.occ && (t < b + UNDO || self.guess) {
+                self.guess = false;
                 self.missing = None;
                 self.seen = Some(t);
                 self.st = St::Up;
@@ -292,6 +304,24 @@ impl Spot {
                 self.st = St::Covered { from: t };
             }
             return;
+        }
+        // an icon on the spot the moment it comes: taken at once – champions wait on it in a fight
+        // (recorded 2026-12-10 on Butcher's Bridge: twice under a fight for 40 and 90 s, Tab told it
+        // was taken within seconds; a grey 0:00 stood all that time). A plus free soon after undoes it.
+        if l.occ && self.thing == Thing::Relic {
+            let due = match self.st {
+                St::NotYet => Some(self.first),
+                St::Down { hi, .. } => Some(hi),
+                St::Expected { lo } => Some(lo),
+                _ => None,
+            };
+            if let Some(due) = due.filter(|&due| t >= due && t <= due + SPAWN_COVER) {
+                self.missing = None;
+                self.gone = None;
+                self.taken(due, due + SPAWN_COVER, d);
+                self.guess = true;
+                return;
+            }
         }
         if l.occ {
             // seen under the icon and gone under it: the pickup – the plus goes while the icon only
@@ -595,6 +625,37 @@ impl Relics {
 
     /// What the game's Tab display says for a relic (`slot` in its order): back in `left` seconds.
     /// It beats every other state (rule 6) and narrows D when a pickup's window is known (rule 10).
+    /// A Tab reading's relics without a time (`with`: those with one, set by `set_left`): the game shows
+    /// no time for a relic that is there. One shown as due (grey 0:00) or unknown is up once two
+    /// readings in a row show no time for it (a number the reader missed once changes nothing);
+    /// a running timer is never touched (reported 2026-12-10: grey 0:00 stayed with Tab held).
+    pub fn tab_without(&mut self, now: f64, with: &[usize]) {
+        for (i, s) in self.spots.iter_mut().enumerate() {
+            if s.thing != Thing::Relic {
+                continue;
+            }
+            let due = match s.st {
+                St::Expected { .. } | St::Unknown => true,
+                St::NotYet => now >= s.first,
+                St::Down { hi, .. } => now >= hi - 1.0,
+                _ => false,
+            };
+            if with.contains(&i) || !due {
+                s.tab_miss = 0;
+                continue;
+            }
+            s.tab_miss += 1;
+            if s.tab_miss >= 2 {
+                s.tab_miss = 0;
+                s.missing = None;
+                s.gone = None;
+                s.seen = Some(now);
+                s.quiet = false;
+                s.st = St::Up;
+            }
+        }
+    }
+
     pub fn set_left(&mut self, slot: usize, now: f64, left: f64) {
         let Some(s) = self.spots.get_mut(slot).filter(|s| s.thing == Thing::Relic) else {
             return;
@@ -609,6 +670,7 @@ impl Relics {
             remember(&self.key, self.learn);
         }
         s.quiet = false;
+        s.guess = false;
         s.st = St::Down {
             lo: back,
             hi: back,
@@ -765,6 +827,52 @@ mod tests {
     fn up(r: &mut Relics) {
         r.begin(0.0);
         run(r, 106.0, 120.0, free(true));
+    }
+
+    #[test]
+    fn an_icon_on_the_spot_when_it_comes_is_a_pickup() {
+        // champions fight on the spot from before its time on: taken the moment it came, about
+        let mut r = Relics::aram();
+        r.begin(90.0);
+        run(&mut r, 90.0, 104.8, icon(false));
+        assert_eq!(
+            shown(&r, 104.8).unwrap().1,
+            "",
+            "counting down to the first spawn"
+        );
+        run(&mut r, 105.0, 140.0, icon(false));
+        let (until, mark, _) = shown(&r, 140.0).unwrap();
+        assert!(
+            (until - (107.0 + D)).abs() < 0.01 && mark == "~",
+            "{until} {mark}"
+        );
+        // it was only beside it: the plus free, also long after – up, the guess gone
+        run(&mut r, 160.0, 161.0, free(true));
+        assert_eq!(shown(&r, 161.0), None);
+    }
+
+    #[test]
+    fn tab_without_a_time_means_the_relic_is_there() {
+        // due and not seen (grey 0:00): two Tab readings without its time – up
+        let mut r = Relics::aram();
+        r.begin(100.0);
+        run(&mut r, 105.0, 130.0, fog(false));
+        assert_eq!(shown(&r, 130.0).unwrap().1, "exp");
+        r.tab_without(130.0, &[]);
+        assert_eq!(
+            shown(&r, 130.0).unwrap().1,
+            "exp",
+            "one reading is not enough"
+        );
+        r.tab_without(131.0, &[]);
+        assert_eq!(shown(&r, 131.0), None);
+        // a running timer stays, also when a reading misses its number
+        let mut r = Relics::aram();
+        up(&mut r);
+        r.set_left(1, 130.0, 60.0);
+        r.tab_without(131.0, &[]);
+        r.tab_without(132.0, &[]);
+        assert_eq!(shown(&r, 132.0).unwrap().0, 190.0);
     }
 
     #[test]
@@ -1101,6 +1209,7 @@ mod tests {
         let (mut at, mut r, mut full, mut shown) =
             (4usize, None::<Relics>, Vec::<u8>::new(), String::new());
         let mut full_size = 0usize;
+        let mut tab_with: Vec<usize> = vec![];
         while at < data.len() {
             let tag = data[at];
             at += 1;
@@ -1123,7 +1232,15 @@ mod tests {
                     );
                     at += 9;
                     if let Some(r) = r.as_mut() {
-                        r.set_left(slot, t, secs);
+                        // slot 255: the reading's end (recorded since 2026-12-10) – the relics
+                        // without a time in it
+                        if slot == 255 {
+                            r.tab_without(t, &tab_with);
+                            tab_with.clear();
+                        } else {
+                            r.set_left(slot, t, secs);
+                            tab_with.push(slot);
+                        }
                     }
                 }
                 b'F' => {

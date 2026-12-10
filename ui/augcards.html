@@ -9,11 +9,22 @@
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
   #row { display: none; position: relative; width: 100%; height: 100%; }
   #row.on { display: block; }
-  .b { position: absolute; transform: translate(-50%, -50%); aspect-ratio: 1;
-    display: grid; place-items: center; border-radius: 22%; box-sizing: border-box;
-    background: rgba(8, 12, 18, .9); border: .12em solid currentColor;
-    font: 800 20px/1 "Segoe UI", system-ui, sans-serif; text-shadow: 0 0 .15em #000; }
-  .S { color: #ffcf4a; } .A { color: #6fdc8c; } .B { color: #5ab8ff; } .C { color: #c3c9d4; } .D { color: #8b8f99; }
+  /* a gem: a bright rim (outer shape) around a polished face in the tier's colour, the letter dark on
+     it; a dark shape under both keeps it readable on any card art */
+  .b { position: absolute; transform: translate(-50%, -50%); aspect-ratio: 1; box-sizing: border-box;
+    clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%); background: rgba(6, 9, 14, .95);
+    font: 900 20px/1 "Segoe UI", system-ui, sans-serif; }
+  .b i { position: absolute; inset: 5%; clip-path: inherit; background: var(--rim); }
+  .b i::after { content: ""; position: absolute; inset: 9%; clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
+    background: linear-gradient(160deg, var(--hi) 0%, var(--mid) 48%, var(--lo) 52%, var(--lo2) 100%); }
+  .b span { position: absolute; inset: 0; display: grid; place-items: center; color: #10141c;
+    text-shadow: 0 .04em 0 rgba(255, 255, 255, .45); }
+  .S { --rim: #fff1b8; --hi: #fff3c4; --mid: #ffd34d; --lo: #f0b323; --lo2: #b97a0c; }
+  .A { --rim: #c9f7d6; --hi: #c8f8d6; --mid: #6fdc8c; --lo: #3cbf66; --lo2: #1f7f40; }
+  .B { --rim: #c6e6ff; --hi: #cfe9ff; --mid: #6cbcff; --lo: #3a93e6; --lo2: #1d5ea6; }
+  .C { --rim: #e9edf2; --hi: #f1f3f6; --mid: #c3c9d4; --lo: #a3abb8; --lo2: #6c7482; }
+  .D { --rim: #b5b9c1; --hi: #c4c8cf; --mid: #8b8f99; --lo: #747882; --lo2: #4a4e57; }
+  .D span, .C span { color: #151820; }
 </style>
 </head>
 <body>
