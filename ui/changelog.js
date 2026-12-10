@@ -3,6 +3,19 @@
 (function (root) {
   const CHANGELOG = [
     {
+      v: '1.4.5',
+      en: [
+        "Builds: Overall | Matchup on top – Matchup shows only games against the enemy on your lane (the helper's pick); runes, spells and items switch together. Every tab shows its games, a red ! below 100.",
+        "Rune pages grouped by keystone: every slot shows its most played rune and, with \"or\", the others played in 15 % of the games. Click one – the import takes it.",
+        "Win rates everywhere as \"52% WR 140 Games\".",
+      ],
+      de: [
+        "Builds: Overall | Matchup oben – Matchup zeigt nur Spiele gegen den Gegner auf deiner Lane (die Wahl im Helfer); Runen, Spells und Items schalten gemeinsam um. Jeder Reiter zeigt seine Spiele, unter 100 ein rotes !.",
+        "Runenseiten nach Keystone zusammengefasst: Jeder Slot zeigt seine meistgespielte Rune und mit „oder“ die anderen aus 15 % der Spiele. Ein Klick wählt sie – der Import übernimmt sie.",
+        "Winraten überall als „52% WR 140 Games“.",
+      ],
+    },
+    {
       v: '1.4.4',
       en: [
         "Builds: tabs for the build styles above the runes (AP, AD, Lethality, Bruiser, Tank, Hybrid), most played first with their win rate – runes, items, skills and the item set follow the one you pick.",

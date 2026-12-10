@@ -61,7 +61,7 @@
     playerGames: (puuid, have) => call('player-games', puuid, have || []),
     playerRetry: (puuid) => call('player-retry', puuid),
     laneStats: () => call('lane-stats'),
-    builds: (champ, role) => call('builds', champ, role),
+    builds: (champ, role, vs) => (vs ? call('builds', champ, role, vs) : call('builds', champ, role)),
     augTiers: champ => call('aug-tiers', champ),
     runesImport: (name, ps, rp, sub) => call('runes-import', name, ps, rp, sub),
     findPlayer: q => call('find-player', q),

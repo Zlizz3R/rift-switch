@@ -165,3 +165,67 @@ test('stats job: build styles – each game also in its style cell; a style show
   // the other champions: one style only – no styles
   assert.equal(A.finish(t).champs[202].jungle.styles, undefined);
 });
+
+// Feature 1 (keystone groups) and Feature 2 (matchups), handover of 2026-12-10
+function yorick(win, row2, foe = 86, sub = 8200) {
+  const parts = [];
+  for (let i = 1; i <= 10; i++) {
+    parts.push({ participantId: i, teamId: i <= 5 ? 100 : 200, championId: i === 1 ? 83 : i === 6 ? foe : 300 + i,
+      teamPosition: ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'][(i - 1) % 5], win: i <= 5 ? win : !win,
+      summoner1Id: 4, summoner2Id: 12, item0: 3071, item1: 3047, item2: 3053, item3: 0, item4: 0, item5: 0,
+      perks: { statPerks: { offense: 5005, flex: 5008, defense: 5011 }, styles: [
+        { style: 8400, selections: [{ perk: 8437 }, { perk: 8446 }, { perk: row2 }, { perk: 8242 }] },
+        { style: sub, selections: [{ perk: 8234 }, { perk: 8237 }] }] } });
+  }
+  return [{ info: { gameDuration: 1800, gameVersion: '16.24.1', queueId: 420, participants: parts } }, { info: { frames: [] } }];
+}
+
+test('stats job: rune pages grouped by keystone, every slot counted on its own', () => {
+  const kinds = A.itemKinds(items);
+  const t = {};
+  // two Yorick games with Grasp: one with Second Wind, one with Bone Plating
+  A.addGame(t, ...yorick(true, 8444), kinds);
+  A.addGame(t, ...yorick(false, 8473), kinds);
+  const c = A.finish(t).champs['83'].top;
+  assert.equal(c.rk.length, 1, 'one entry: Grasp');
+  const [ks, ps, n, w, slots] = c.rk[0];
+  assert.deepEqual([ks, ps, n, w], [8437, 8400, 2, 1]);
+  assert.deepEqual(slots.p[1], [[8444, 1, 1], [8473, 1, 0]], 'Second Wind and Bone Plating, one game each');
+  assert.deepEqual(slots.p[0], [[8446, 2, 1]]);
+  assert.deepEqual(slots.sub, [[8200, 2, 1]]);
+  assert.deepEqual(slots.sec['8200'], [[8234, 2, 1], [8237, 2, 1]]);
+  assert.deepEqual(slots.sh.map(s => s[0][0]), [5005, 5008, 5011]);
+  // the exact pages are still two
+  assert.equal(c.pages.length, 0, 'pages of one game each are left out');
+  // another keystone: a separate entry
+  A.addGame(t, ...yorick(true, 8444), kinds);
+  const other = yorick(true, 8444);
+  other[0].info.participants[0].perks.styles[0].selections[0].perk = 8439;
+  A.addGame(t, ...other, kinds);
+  A.addGame(t, ...other, kinds);
+  assert.deepEqual(A.finish(t).champs['83'].top.rk.map(r => [r[0], r[2]]), [[8437, 3], [8439, 2]]);
+});
+
+test('stats job: matchups against the enemy on the same position, slim, from two games on', () => {
+  const kinds = A.itemKinds(items);
+  const t = {};
+  A.addGame(t, ...yorick(true, 8444, 122), kinds);
+  A.addGame(t, ...yorick(false, 8473, 122), kinds);
+  A.addGame(t, ...yorick(true, 8444, 24), kinds);
+  const c = A.finish(t).champs['83'].top;
+  assert.deepEqual(Object.keys(c.mu), ['122'], 'one game against Jax is too few');
+  const m = c.mu['122'];
+  assert.deepEqual([m.n, m.w], [2, 1]);
+  assert.equal(m.rk[0][0], 8437);
+  assert.deepEqual(m.spells, [[[4, 12], 2, 1]]);
+  assert.ok(Array.isArray(m.items) && Array.isArray(m.order));
+  assert.equal(m.pages, undefined, 'no whole pages, skills or ks in a matchup');
+  assert.equal(m.seq, undefined);
+  // Darius sees Yorick as his matchup too; no matchup keys leak into styles or the positions
+  assert.ok(A.finish(t).champs['122'].top.mu['83']);
+  assert.ok(!Object.keys(A.finish(t).champs['83']).some(k => k.includes('@')));
+  // ARAM has no matchups
+  const t2 = {};
+  for (const win of [true, false]) { const g = yorick(win, 8444, 122); g[0].info.queueId = A.ARAM_QUEUE; A.addGame(t2, ...g, kinds); }
+  assert.equal(A.finish(t2).champs['83'].aram.mu, undefined);
+});

@@ -10,6 +10,8 @@ const ARAM_QUEUE = 450;
 const START_MS = 90000;
 // up to 8 choices for every step of the build (start, each item, boots)
 const TOP = { pages: 12, ks: 12, boots: 8, items: 24, start: 8, skills: 4, spells: 8 };
+// the keystones offered for a position
+const TOP_RK = 6;
 const CHOICES = 8;
 // finished items counted in buying order: six (a marksman sells the boots for a sixth item)
 const SLOTS = 6;
@@ -118,9 +120,11 @@ function skillSeq(lv, n) {
 }
 
 // a fresh cell's fields
-const EMPTY = { n: 0, w: 0, pages: {}, ks: {}, boots: {}, items: {}, start: {}, order: [], skills: {}, spells: {} };
+const EMPTY = { n: 0, w: 0, pages: {}, ks: {}, boots: {}, items: {}, start: {}, order: [], skills: {}, spells: {}, rk: {} };
+const SLIM = { n: 0, w: 0, boots: {}, items: {}, start: {}, order: [], spells: {}, rk: {} };
 // one game into the tallies: tallies[patch]["champ|pos"] = cell – and, with the items' styles, once
-// more in the cell of its build style: "champ|pos|style"
+// more in the cell of its build style: "champ|pos|style". On Summoner's Rift also against the enemy on
+// the same position, slimmer (runes, spells, items): "champ|pos|@enemy" and "champ|pos|style|@enemy"
 function addGame(tallies, match, timeline, kinds, styles = {}) {
   const info = match.info || {};
   if ((info.gameDuration || 0) < 300) return false; // a remake
@@ -135,23 +139,44 @@ function addGame(tallies, match, timeline, kinds, styles = {}) {
     const keys = [`${p.championId}|${pos}`];
     if (style) keys.push(`${p.championId}|${pos}|${style}`);
     for (const key of keys) addPlayer(byPatch[key] || (byPatch[key] = {}), p, end, timeline, kinds);
+    const foe = !aram && (info.participants || []).find(o => o.teamId !== p.teamId && o.teamPosition === p.teamPosition && o.championId);
+    if (foe) {
+      for (const key of keys) addPlayer(byPatch[`${key}|@${foe.championId}`] || (byPatch[`${key}|@${foe.championId}`] = {}), p, end, timeline, kinds, true);
+    }
   }
   return true;
 }
 
-// one player's game into one cell
-function addPlayer(c, p, end, timeline, kinds) {
+// the rune page slot by slot under its keystone: rk[keystone] = { ps (its tree), n, w, p (primary rows
+// 1-3), sub (second tree), sec[tree] (the second tree's runes, two a game), sh (shard rows) } – the
+// app offers per slot what is played often enough, so one entry covers every page with that keystone
+function addRunes(c, prim, sub, sp, win) {
+  const ks = prim.selections[0] && prim.selections[0].perk;
+  if (!(ks > 0)) return;
+  const rk = c.rk || (c.rk = {});
+  const g = rk[ks] || (rk[ks] = { ps: prim.style, n: 0, w: 0, p: [{}, {}, {}], sub: {}, sec: {}, sh: [{}, {}, {}] });
+  g.n++; if (win) g.w++;
+  prim.selections.slice(1, 4).forEach((x, i) => { if (x.perk > 0) bump(g.p[i], x.perk, win); });
+  bump(g.sub, sub.style, win);
+  const sm = g.sec[sub.style] || (g.sec[sub.style] = {});
+  for (const x of sub.selections) if (x.perk > 0) bump(sm, x.perk, win);
+  [sp.offense, sp.flex, sp.defense].forEach((id, i) => { if (id > 0) bump(g.sh[i], id, win); });
+}
+
+// one player's game into one cell; `slim` (a matchup): runes, spells and items only
+function addPlayer(c, p, end, timeline, kinds, slim = false) {
   {
     // a cell from an older state lacks the newer fields (spells came later): fill them in
-    for (const [k, v] of Object.entries(EMPTY)) if (c[k] == null) c[k] = Array.isArray(v) ? [] : typeof v === 'object' ? {} : v;
+    for (const [k, v] of Object.entries(slim ? SLIM : EMPTY)) if (c[k] == null) c[k] = Array.isArray(v) ? [] : typeof v === 'object' ? {} : v;
     const win = !!p.win;
     c.n++; if (win) c.w++;
     const [prim, sub] = (p.perks && p.perks.styles) || [];
     const sp = (p.perks && p.perks.statPerks) || {};
     if (prim && sub) {
+      addRunes(c, prim, sub, sp, win);
       const rp = [...prim.selections.map(s => s.perk), ...sub.selections.map(s => s.perk), sp.offense, sp.flex, sp.defense];
-      bump(c.ks, `${rp[0]}|${sub.style}`, win);
-      if (rp.length === 9 && rp.every(x => x > 0)) bump(c.pages, `${prim.style}|${sub.style}|${rp.join(',')}`, win);
+      if (!slim) bump(c.ks, `${rp[0]}|${sub.style}`, win);
+      if (!slim && rp.length === 9 && rp.every(x => x > 0)) bump(c.pages, `${prim.style}|${sub.style}|${rp.join(',')}`, win);
     }
     // the inventory at the end: finished items, each once
     for (const id of end) if (kinds[id] === 'l') bump(c.items, id, win);
@@ -164,11 +189,13 @@ function addPlayer(c, p, end, timeline, kinds) {
     const core = [];
     for (const b of buys) if (kinds[b.id] === 'l' && !core.includes(b.id)) core.push(b.id);
     core.slice(0, SLOTS).forEach((id, i) => bump(c.order[i] || (c.order[i] = {}), id, win));
+    if (!slim) {
     const ups = levelUps(timeline, p.participantId);
     bump(c.skills, skillOrder(timeline, p.participantId, ups), win);
     // which skill each level took, for the order 1-18
     c.lv = c.lv || [];
     ups.forEach((s, i) => { (c.lv[i] || (c.lv[i] = [0, 0, 0, 0]))[s - 1]++; });
+    }
     // the two summoner spells, the smaller id first (Flash on D or F is the same pair)
     if (p.summoner1Id > 0 && p.summoner2Id > 0) bump(c.spells, [p.summoner1Id, p.summoner2Id].sort((a, b) => a - b).join(','), win);
   }
@@ -193,14 +220,34 @@ function finish(tallies, { keep = 2, at = Date.now() } = {}) {
       (c.order || []).forEach((m, i) => into(s.order[i] || (s.order[i] = {}), m));
       s.lv = s.lv || [];
       (c.lv || []).forEach((row, i) => { const r = s.lv[i] || (s.lv[i] = [0, 0, 0, 0]); row.forEach((v, k) => { r[k] += v; }); });
+      s.rk = s.rk || {};
+      for (const [ks, g] of Object.entries(c.rk || {})) {
+        const t = s.rk[ks] || (s.rk[ks] = { ps: g.ps, n: 0, w: 0, p: [{}, {}, {}], sub: {}, sec: {}, sh: [{}, {}, {}] });
+        t.n += g.n; t.w += g.w;
+        g.p.forEach((m, i) => into(t.p[i], m));
+        into(t.sub, g.sub);
+        for (const [st, m] of Object.entries(g.sec)) into(t.sec[st] || (t.sec[st] = {}), m);
+        g.sh.forEach((m, i) => into(t.sh[i], m));
+      }
     }
   }
   const list = (m, n, mk) => Object.entries(m || {}).filter(([, v]) => v[0] >= 2)
     .sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1]).slice(0, n).map(([k, v]) => [...mk(k), v[0], v[1]]);
   const ids = k => k.split(',').map(Number);
+  // every option of a slot ([id, n, w], most played first, also those of one game: the app hides the rare ones)
+  const opts = (m, top = 8) => Object.entries(m || {}).sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1]).slice(0, top).map(([k, v]) => [+k, v[0], v[1]]);
+  // the keystones (2 games and more, most played first): [keystone, tree, n, w, { p, sub, sec, sh }]
+  const runes = (rk, top) => Object.entries(rk || {}).filter(([, g]) => g.n >= 2).sort((a, b) => b[1].n - a[1].n || b[1].w - a[1].w).slice(0, top)
+    .map(([ks, g]) => [+ks, g.ps, g.n, g.w, { p: g.p.map(m => opts(m)), sub: opts(g.sub), sec: Object.fromEntries(Object.entries(g.sec).map(([st, m]) => [st, opts(m)])), sh: g.sh.map(m => opts(m)) }]);
   const champs = {};
   let n = 0;
-  const cellOf = (s, pos) => {
+  // a matchup: runes, spells and items only, shorter lists
+  const slimOf = (s, pos) => {
+    const c = cellOf(s, pos, MU_CHOICES);
+    return { n: c.n, w: c.w, rk: runes(s.rk, MU_TOP.rk), spells: c.spells.slice(0, MU_TOP.spells), items: c.items.slice(0, MU_TOP.items),
+      boots: c.boots.slice(0, MU_TOP.boots), start: c.start.slice(0, MU_TOP.start), order: c.order };
+  };
+  const cellOf = (s, pos, choices = CHOICES) => {
     // five items after the boots; six where the boots usually go (marksmen, champions without boots)
     const withBoots = Object.values(s.boots).reduce((a, v) => a + v[0], 0);
     const slots = pos === 'bot' || withBoots < s.n / 2 ? SLOTS : SLOTS - 1;
@@ -210,7 +257,7 @@ function finish(tallies, { keep = 2, at = Date.now() } = {}) {
       const games = Object.values(m).reduce((a, v) => a + v[0], 0);
       // a step few games reach (short games) is left out, and every step after it
       if (games < Math.max(2, s.n * 0.05)) break;
-      order.push(list(m, CHOICES, k => [+k]));
+      order.push(list(m, choices, k => [+k]));
     }
     return {
       n: s.n, w: s.w,
@@ -223,6 +270,7 @@ function finish(tallies, { keep = 2, at = Date.now() } = {}) {
       skills: list(s.skills, TOP.skills, k => [k]),
       seq: skillSeq(s.lv, s.n),
       spells: list(s.spells, TOP.spells, k => [ids(k)]),
+      rk: runes(s.rk, TOP_RK),
     };
   };
   for (const [key, s] of Object.entries(sum)) {
@@ -235,7 +283,8 @@ function finish(tallies, { keep = 2, at = Date.now() } = {}) {
   // the build styles a champion is played with on a position (AP, tank …): each its own cell, when
   // enough games and a fair share of them – most played first; none when only one style is
   for (const [key, s] of Object.entries(sum)) {
-    const [champ, pos, style] = key.split('|');
+    const [champ, pos, style, vs] = key.split('|');
+    if (vs || (style && style[0] === '@')) continue;
     const base = style && champs[champ] && champs[champ][pos];
     if (!base || s.n < STYLE_MIN || s.n < base.n * STYLE_SHARE) continue;
     (base.styles || (base.styles = {}))[style] = cellOf(s, pos);
@@ -243,8 +292,34 @@ function finish(tallies, { keep = 2, at = Date.now() } = {}) {
   for (const pos of Object.values(champs).flatMap(Object.values)) {
     if (pos.styles && Object.keys(pos.styles).length < 2) delete pos.styles;
   }
+  // the matchups: mu[enemy] = a slim cell from MU_MIN games on, with "st" = its build styles' games
+  // ([n, w] – the app greys out the styles with none) and their slim cells from MU_MIN games on
+  for (const [key, s] of Object.entries(sum)) {
+    const parts = key.split('|');
+    const vs = parts[parts.length - 1];
+    if (vs[0] !== '@' || s.n < MU_MIN) continue;
+    const [champ, pos] = parts;
+    const base = champs[champ] && champs[champ][pos];
+    if (!base) continue;
+    const mu = (base.mu || (base.mu = {}));
+    const foe = vs.slice(1);
+    if (parts.length === 3) mu[foe] = Object.assign(slimOf(s, pos), mu[foe] && mu[foe].st ? { st: mu[foe].st } : {});
+    else {
+      const m = mu[foe] || (mu[foe] = {});
+      (m.st || (m.st = {}))[parts[2]] = slimOf(s, pos);
+    }
+  }
+  // a style's matchup without the matchup's own cell (it can't be: each game counts in both) is dropped
+  for (const pos of Object.values(champs).flatMap(Object.values)) {
+    for (const [foe, m] of Object.entries(pos.mu || {})) if (m.n == null) delete pos.mu[foe];
+  }
   return { v: 1, source: 'riot-api', at, patches, n: n / 10, champs };
 }
+
+// a matchup is in the file from this many games on; its lists are shorter than the position's
+const MU_MIN = 2;
+const MU_CHOICES = 4;
+const MU_TOP = { rk: 3, spells: 4, items: 10, boots: 3, start: 3 };
 
 // a build style shows with at least this many games and this share of the position's games
 const STYLE_MIN = 20;

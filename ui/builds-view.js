@@ -1,12 +1,22 @@
 // Live, champ select: what the stored games say about the own champion on this lane (builds.rs:
 // every stored game of the last 90 days – your own, and every player's Live and the player pages
-// read). Champion values, not the matchup. Three rune pages with different keystones (the most played
-// page of each) open in an editor like League's own (click a rune to change it) and go into League
-// with a click – never by themselves. With Riot's official counts (the stats job) the items follow
+// read). On top "Overall | Matchup": all games, or only those against the enemy on the own lane (the
+// helper's pick, changeable there) – runes, spells and items switch together; the number of games is
+// always on the tab, red below 100. Rune pages are grouped by keystone: every slot counts on its own,
+// its most played rune is the default, the others played in 15 % of the keystone's games (and 2) are
+// shown beside it ("or"), rarer ones behind a button. The page offered is put together slot by slot
+// ("composed"), opens in an editor like League's own (click a rune to change it) and goes into League
+// with a click – never by itself. With Riot's official counts (the stats job) the items follow
 // the buying order: starts, item 1, boots, item 2 … item 5 (6 for marksmen), up to 8 choices each.
 // The own games only know the inventory at the end of the game: League's client hands out no
 // purchase order (its timelines hold kills, buildings and gold, no item events).
-const bld = { key: '', data: null, asked: 0, assets: null, busy: false, opt: 0, ed: null, edKey: '' };
+const bld = { key: '', data: null, asked: 0, assets: null, busy: false, opt: 0, ed: null, edKey: '', more: false };
+// "overall" or "matchup": kept while the app runs (Overall at the start)
+let bldMode = 'overall';
+// a rune counts as a real choice from this share of its keystone's games on, and 2 games
+const BLD_LEGIT = 0.15;
+// fewer games than this: a red mark beside the number
+const BLD_FEW = 100;
 // ARAM: Mayhem: the champion's augment tiers (augtiers.rs – how often taken, never win rates)
 const bldAug = { champ: 0, data: null, asked: 0, all: false };
 const AUG_RARITIES = ['prismatic', 'gold', 'silver'];
@@ -17,14 +27,16 @@ const bldHasTrees = a => !!(a && a.styles && Object.values(a.styles).some(s => A
 
 // asked again after two minutes at most (the table is built in the background)
 function bldLoad(champ, role) {
-  const key = champ + '|' + role;
+  // the enemy on the own lane (the helper's): the matchup comes with the overall values
+  const vs = (typeof helper !== 'undefined' && helper.enemy) || 0;
+  const key = champ + '|' + role + '|' + vs;
   // the own games' table: asked again after 20 s (the official counts may have arrived by then)
   const age = bld.data && bld.data.source === 'riot' ? 120000 : 20000;
   if (bld.key === key && Date.now() - bld.asked < age) return;
   if (bld.key !== key) bld.data = null;
   bld.key = key; bld.asked = Date.now();
   const as = bld.assets || (typeof assets !== 'undefined' && bldHasTrees(assets) ? assets : null);
-  Promise.all([api.builds(champ, role), as ? as : api.matchesAssets()]).then(([d, a]) => {
+  Promise.all([vs ? api.builds(champ, role, vs) : api.builds(champ, role), as ? as : api.matchesAssets()]).then(([d, a]) => {
     if (bldHasTrees(a)) bld.assets = a;
     if (bld.key !== key) return;
     bld.data = d || { n: 0 };
@@ -76,27 +88,63 @@ function bldPatches(p) {
   return list.length === 1 ? list[0] : `${list[0]}–${list[list.length - 1]}`;
 }
 
-// the pages to offer: the most played one of each of the three most played keystones – whole pages
-// first, keystones alone (older games) after them. {k, ps, sub, rp|null, n, w}
-function bldOptions(d, as) {
-  const out = [];
-  for (const [ps, rp, sub, n, w] of d.pages || []) if (out.length < 3 && !out.some(o => o.k === rp[0])) out.push({ k: rp[0], ps, sub, rp, n, w });
-  for (const [k, sub, n, w] of d.ks || []) {
-    if (out.length >= 3 || out.some(o => o.k === k)) continue;
-    const ps = +Object.keys((as && as.styles) || {}).find(id => ((as.styles[id][2] || [])[0] || []).includes(k)) || 0;
-    out.push({ k, ps, sub, rp: null, n, w });
+// the tree a keystone belongs to (the game's assets)
+const bldTreeOf = (as, k) => +Object.keys((as && as.styles) || {}).find(id => ((as.styles[id][2] || [])[0] || []).includes(k)) || 0;
+// a slot's choices from counts { id: [n, w] }: [[id, n, w]], most played first
+const bldSorted = m => Object.entries(m).map(([id, v]) => [+id, v[0], v[1]]).sort((a, b) => b[1] - a[1] || b[2] - a[2]);
+// the keystones to offer, most played first: {k, ps, n, w, p[3], sub, sec{tree}, sh[3]}, each slot a
+// list of [id, n, w]. The official counts bring them ("rk"); the stored games (and an older file) only
+// whole pages and keystones: summed up slot by slot here.
+function bldGroups(d, as) {
+  if (Array.isArray(d.rk) && d.rk.length) {
+    return d.rk.slice(0, 4).map(([k, ps, n, w, x]) => ({ k, ps: ps || bldTreeOf(as, k), n, w, p: (x && x.p) || [[], [], []], sub: (x && x.sub) || [],
+      sec: (x && x.sec) || {}, sh: (x && x.sh) || [[], [], []] }));
   }
-  return out;
+  const by = new Map();
+  const group = (k, ps) => {
+    if (!by.has(k)) by.set(k, { k, ps: ps || bldTreeOf(as, k), n: 0, w: 0, p: [{}, {}, {}], sub: {}, sec: {}, sh: [{}, {}, {}], pages: 0 });
+    return by.get(k);
+  };
+  const add = (m, id, n, w) => { if (!(id > 0)) return; const e = m[id] || (m[id] = [0, 0]); e[0] += n; e[1] += w; };
+  for (const [ps, rp, sub, n, w] of d.pages || []) {
+    const g = group(rp[0], ps);
+    g.pages += n;
+    rp.slice(1, 4).forEach((id, i) => add(g.p[i], id, n, w));
+    add(g.sub, sub, n, w);
+    const sm = g.sec[sub] || (g.sec[sub] = {});
+    rp.slice(4, 6).forEach(id => add(sm, id, n, w));
+    if (rp.length === 9) rp.slice(6, 9).forEach((id, i) => add(g.sh[i], id, n, w));
+  }
+  // the keystones' games (also those without a whole page)
+  for (const [k, sub, n, w] of d.ks || []) {
+    const g = group(k, 0);
+    g.n += n; g.w += w;
+    if (!g.pages) add(g.sub, sub, n, w);
+  }
+  for (const g of by.values()) if (!g.n) { g.n = g.pages; g.w = Object.values(g.sub).reduce((a, v) => a + v[1], 0); }
+  return [...by.values()].sort((a, b) => b.n - a.n || b.w - a.w).slice(0, 3)
+    .map(g => ({ ...g, p: g.p.map(bldSorted), sub: bldSorted(g.sub), sec: Object.fromEntries(Object.entries(g.sec).map(([t, m]) => [t, bldSorted(m)])), sh: g.sh.map(bldSorted) }));
 }
-// the editor's page from an offered one: {ps, sub, prim[4], sec[{row, id}], shards[3]}
-function bldEdit(o) {
-  const as = bld.assets || {};
-  const rows = id => ((as.styles || {})[id] || [])[2] || [];
-  const sec = [];
-  if (o.rp) for (const id of o.rp.slice(4, 6)) { const r = rows(o.sub).findIndex(x => x.includes(id)); if (r > 0) sec.push({ row: r, id }); }
-  // the official counts carry the shards (nine ids), the client's games don't
-  const shards = o.rp && o.rp.length === 9 ? o.rp.slice(6, 9) : BLD_SHARDS.slice();
-  return { ps: o.ps, sub: o.sub, prim: o.rp ? o.rp.slice(0, 4) : [o.k, 0, 0, 0], sec, shards };
+const bldLegit = (n, total) => n >= 2 && n >= BLD_LEGIT * total;
+// the two runes of the second tree: the most played two from different rows ({row, id})
+function bldSecPick(g, sub) {
+  const rows = (((bld.assets || {}).styles || {})[sub] || [])[2] || [];
+  const out = [];
+  for (const [id] of (g.sec || {})[sub] || []) {
+    const row = rows.findIndex(x => x.includes(id));
+    if (row > 0 && !out.some(x => x.row === row)) out.push({ row, id });
+    if (out.length === 2) break;
+  }
+  // in the order of the rows (the upper one counts as the older one when a third is clicked)
+  return out.sort((x, y) => x.row - y.row);
+}
+// the editor's page from a keystone group: the most played rune of every slot – {ps, sub, prim[4], sec[{row, id}], shards[3]}
+function bldEdit(g) {
+  const top = l => (l && l[0] ? l[0][0] : 0);
+  const sub = ((g.sub || []).find(([id]) => id !== g.ps) || [0])[0];
+  // the official counts carry the shards, the client's games don't
+  const shards = g.sh.every(l => l.length) ? g.sh.map(top) : BLD_SHARDS.slice();
+  return { ps: g.ps, sub, prim: [g.k, ...g.p.map(top)], sec: bldSecPick(g, sub), shards };
 }
 const bldDone = e => e && e.ps && e.sub && e.prim.every(x => x > 0) && e.sec.length === 2 && e.shards.every(x => x > 0);
 // the editor: the tree on the left, the second tree and the shards on the right; a rune not picked is grey
@@ -110,8 +158,12 @@ function bldRunesHtml(opts, small, stat) {
   const prows = (st[e.ps] || [])[2] || [];
   const srows = ((st[e.sub] || [])[2] || []).slice(1);
   const shardRows = ((st[e.ps] || [])[3] || []);
-  const tabs = opts.map((o, i) => `<button class="bd-opt${i === bld.opt ? ' on' : ''}${small(o.n)}" data-bdr="opt|${i}">${bldIcon(as.perks, o.k, 'bd-key')}${bldIcon(st, o.sub, 'bd-sub')}${stat(o.n, o.w)}</button>`).join('');
-  return `<div class="bd-rhead"><b>${t('bd.runes')}</b><button class="btn small gold" data-bdimport ${bldDone(e) ? '' : 'disabled'} title="${esc(t(bldDone(e) ? 'bd.importT' : 'bd.incompleteT'))}">⤓ ${t('bd.import')}</button></div>
+  const tabs = opts.map((o, i) => `<button class="bd-opt${i === bld.opt ? ' on' : ''}${small(o.n)}" data-bdr="opt|${i}">${bldIcon(as.perks, o.k, 'bd-key')}${stat(o.n, o.w)}</button>`).join('');
+  // the page is put together slot by slot: marked unless it is a page played as a whole
+  const sec = [...e.sec].sort((x, y) => x.row - y.row).map(x => x.id);
+  const whole = (bld.view.pages || []).some(([ps, rp, sub]) => ps === e.ps && sub === e.sub && rp.slice(0, 4).join() === e.prim.join() && rp.slice(4, 6).join() === sec.join()
+    && (rp.length < 9 || rp.slice(6, 9).join() === e.shards.join()));
+  return `<div class="bd-rhead"><b>${t('bd.runes')}${whole ? '' : ` <i class="bd-composed" title="${esc(t('bd.composedT'))}">${t('bd.composed')}</i>`}</b><button class="btn small gold" data-bdimport ${bldDone(e) ? '' : 'disabled'} title="${esc(t(bldDone(e) ? 'bd.importT' : 'bd.incompleteT'))}">⤓ ${t('bd.import')}</button></div>
     <div class="bd-opts" title="${esc(t('bd.runesT'))}">${tabs}</div>
     <div class="bd-ed">
       <div class="bd-col">${treeRow(e.ps, 'ps')}
@@ -120,7 +172,42 @@ function bldRunesHtml(opts, small, stat) {
         ${srows.map((row, i) => `<div class="bd-row">${row.map(id => rune(id, e.sec.some(s => s.id === id), `s|${i + 1}|${id}`, '')).join('')}</div>`).join('')}
         ${shardRows.map((row, r) => `<div class="bd-row shards">${row.map(id => rune(id, e.shards[r] === id, `h|${r}|${id}`, 'shard')).join('')}</div>`).join('')}</div>
     </div>
-    ${opts.some(o => !o.rp) ? `<p class="fine">${t('bd.ksOnly')}</p>` : ''}`;
+    ${bldAltsHtml(opts[bld.opt], stat)}
+    ${opts.some(o => !o.p.some(l => l.length)) ? `<p class="fine">${t('bd.ksOnly')}</p>` : ''}`;
+}
+
+// the choices of every slot of the keystone: the default (picked: gold) and the other real choices
+// beside it with "or"; slots with one real choice and the rare runes behind "Rarer ones"
+function bldAltsHtml(g, stat) {
+  if (!g) return '';
+  const as = bld.assets || {};
+  const e = bld.ed;
+  const srows = (((as.styles || {})[e.sub] || [])[2]) || [];
+  const slots = [];
+  g.p.forEach((l, r) => slots.push({ label: t('bd.slotRow', { n: r + 2 }), list: l, on: id => e.prim[r + 1] === id, act: id => `p|${r + 1}|${id}`, map: as.perks }));
+  slots.push({ label: t('bd.slotSub'), list: g.sub.filter(([id]) => id !== e.ps), on: id => e.sub === id, act: id => `sub|${id}`, map: as.styles });
+  slots.push({ label: t('bd.slotSec'), list: (g.sec || {})[e.sub] || [], on: id => e.sec.some(x => x.id === id), act: id => `s|${srows.findIndex(x => x.includes(id))}|${id}`, map: as.perks, two: true });
+  g.sh.forEach((l, r) => slots.push({ label: t('bd.slotShard', { n: r + 1 }), list: l, on: id => e.shards[r] === id, act: id => `h|${r}|${id}`, map: as.perks }));
+  const rows = slots.map(sl => {
+    const real = sl.list.filter(([, n]) => bldLegit(n, g.n));
+    const shown = bld.more ? sl.list : real;
+    // one real choice (two in the second tree): nothing to choose – only with the rarer ones
+    if (!shown.length || (!bld.more && real.length <= (sl.two ? 2 : 1))) return '';
+    const btns = shown.map(([id, n, w]) => `<button class="bd-alt${sl.on(id) ? ' on' : ''}${bldLegit(n, g.n) ? '' : ' rare'}" data-bdr="${sl.act(id)}">${bldIcon(sl.map, id, '') || '<i></i>'}${stat(n, w)}</button>`);
+    return `<div class="bd-alt-row"><b>${esc(sl.label)}</b><div class="bd-alt-opts">${btns.join(`<i class="bd-or">${t('bd.or')}</i>`)}</div></div>`;
+  }).join('');
+  const rare = slots.some(sl => sl.list.some(([, n]) => !bldLegit(n, g.n)) || sl.list.filter(([, n]) => bldLegit(n, g.n)).length <= (sl.two ? 2 : 1));
+  return `<div class="bd-alts" title="${esc(t('bd.altsT'))}">${rows}${rare ? `<button class="btn small bd-alt-more" data-bdmore>${t(bld.more ? 'bd.altsLess' : 'bd.altsMore')}</button>` : ''}</div>`;
+}
+
+// "Overall · 900 Games | Matchup vs. Darius · 64 Games", red below 100 games
+function bldModeHtml(d) {
+  const [allN] = Array.isArray(d.overall) ? d.overall : [d.n];
+  const vs = d.vs || 0;
+  const name = esc((champById(vs) || {}).name || '');
+  const few = n => (n < BLD_FEW ? `<i class="bd-few" title="${esc(t('bd.fewT'))}">!</i>` : '');
+  const tab = (mode, label, n, off) => `<button class="bd-mode-t${bldMode === mode ? ' on' : ''}" data-bdmode="${mode}"${off ? ` disabled title="${esc(t('bd.matchupNoneT'))}"` : ''}>${label}${n == null ? '' : `<small>${t('bd.games', { n })}</small>${few(n)}`}</button>`;
+  return `<div class="bd-mode">${tab('overall', t('bd.overall'), allN)}${vs ? tab('matchup', t('bd.matchup', { name }), d.muN || 0) : tab('matchup', t('bd.matchupNo'), null, true)}</div>`;
 }
 
 const bldPct = (n, w) => Math.round((100 * w) / Math.max(1, n));
@@ -171,13 +258,20 @@ function bldCardHtml() {
   const lanes = esc(where.label);
   if (!d.n) return `<div class="live-card builds">${head}<p class="fine">${t('bd.none', { name, lane: lanes })}</p></div>`;
   const as = bld.assets || {};
+  // the Matchup tab: the matchup's runes, spells and items (none of it: the overall ones, with a note)
+  const mu = bldMode === 'matchup' && d.vs && d.matchup && (d.muN || 0) > 0;
+  const view = mu ? { ...d, ...d.matchup, n: d.muN, w: d.muW, pages: [], ks: [] } : d;
+  bld.view = view;
+  const vsName = esc((champById(d.vs) || {}).name || '');
+  const muNote = bldMode === 'matchup' && d.vs && !mu ? `<p class="bd-mu-none">${t('bd.muNone', { name: vsName })}</p>` : '';
   const min = d.min || 5;
   const small = n => (n < min ? ' small' : '');
   const stat = (n, w) => `<span class="bd-wr">${t('bd.pageN', { pct: bldPct(n, w), n })}</span>`;
   // the rune pages: the editor opens with the first offered page (again when the champion or lane changes)
-  const opts = bldOptions(d, as);
+  const opts = bldGroups(view, as);
   if (bld.opt >= opts.length) bld.opt = 0;
-  if (opts.length && bld.edKey !== bld.key) { bld.edKey = bld.key; bld.opt = 0; bld.ed = bldEdit(opts[0]); }
+  const edKey = bld.key + '|' + (mu ? 'mu' : 'all');
+  if (opts.length && bld.edKey !== edKey) { bld.edKey = edKey; bld.opt = 0; bld.ed = bldEdit(opts[0]); }
   // ARAM: Mayhem has no rune pages (augments instead): none offered there
   const noRunes = !!((liveData || {}).champSelect || {}).noRunes;
   const runes = !noRunes && opts.length && bld.ed && bldHasTrees(as) ? bldRunesHtml(opts, small, stat) : '';
@@ -188,22 +282,22 @@ function bldCardHtml() {
   const rate = ([, n, w]) => (w + 2.5) / (n + 5);
   const row = list => [...(list || [])].sort((a, b) => rate(b) - rate(a)).slice(0, 8).map(([id, n, w]) =>
     `<span class="bd-item${small(n)}" title="${esc(((as.items && as.items[id] && as.items[id][1]) || id) + ' – ' + t('bd.pageN', { pct: bldPct(n, w), n }))}">${bldIcon(as.items, id, 'bd-ic') || `<i class="bd-ic"></i>`}<small>${bldPct(n, w)}%</small></span>`).join('');
-  const items = d.hasItems && ((d.boots || []).length || (d.items || []).length);
+  const items = d.hasItems && ((view.boots || []).length || (view.items || []).length);
   const riot = d.source === 'riot';
   // with the official counts: the starts, every item step in buying order (boots after the first
   // item), the skill order – most played first, each with its win rate
   const pic = (id, n, w) => `<span class="bd-item${small(n)}" title="${esc(((as.items && as.items[id] && as.items[id][1]) || id) + ' – ' + t('bd.pageN', { pct: bldPct(n, w), n }))}">${bldIcon(as.items, id, 'bd-ic') || `<i class="bd-ic"></i>`}<small>${bldPct(n, w)}%</small></span>`;
-  const starts = riot ? (d.start || []).slice(0, 3) : [];
+  const starts = riot ? (view.start || []).slice(0, 3) : [];
   const steps = [];
-  if (riot) (d.order || []).forEach((l, i) => {
+  if (riot) (view.order || []).forEach((l, i) => {
     if (l.length) steps.push([`${i + 1}.`, l]);
-    if (i === 0 && (d.boots || []).length) steps.push([t('bd.boots'), d.boots]);
+    if (i === 0 && (view.boots || []).length) steps.push([t('bd.boots'), view.boots]);
   });
   const ordered = steps.length > 0;
   // the skill order: always (from the official games, also next to the own ones – builds.rs `of`)
   const skills = (d.skills || [])[0];
   // summoner spells: the four best win rates among the pairs played in at least 5 % of the games
-  const spells = bldSpells(d);
+  const spells = bldSpells(view);
   const purchase = riot ? `
     ${starts.length ? `<div class="h-sub">${t('bd.start')}</div><div class="bd-starts">${starts.map(([ids, n, w]) => `<span class="bd-start">${ids.map(id => pic(id, n, w)).join('')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(n, w), n })}</span></span>`).join('')}</div>` : ''}
     ${ordered ? `<div class="h-sub" title="${esc(t('bd.itemsNoteRiot', { min }))}">${t('bd.order')}</div><div class="bd-order">${steps.map(([label, l]) => `<div class="bd-step"><b>${esc(label)}</b><div class="bd-items">${l.slice(0, 8).map(([id, n, w]) => pic(id, n, w)).join('')}</div></div>`).join('')}</div>` : ''}` : '';
@@ -216,19 +310,23 @@ function bldCardHtml() {
   // most played first (builds.rs sends them so), each with its win rate; "All" the whole position's
   const styleList = Array.isArray(d.styles) ? d.styles : [];
   const [allN, allW] = Array.isArray(d.all) ? d.all : [d.n, d.w];
+  // in the Matchup tab a style without a game against this enemy is greyed out
+  const none = k => bldMode === 'matchup' && d.vs && d.muStyles && !d.muStyles[k];
   const styleTabs = styleList.length > 1 ? `<div class="bd-styles" title="${esc(t('bd.styleT'))}">${[['', allN, allW], ...styleList].map(([k, n, w]) =>
-    `<button class="bd-style${(d.style || '') === k ? ' on' : ''}" data-bdstyle="${esc(k)}">${esc(t('bd.style.' + (k || 'all')))}<small>${bldPct(n, w)}% WR</small></button>`).join('')}</div>` : '';
+    `<button class="bd-style${(d.style || '') === k ? ' on' : ''}${none(k) ? ' none' : ''}" data-bdstyle="${esc(k)}"${none(k) ? ` title="${esc(t('bd.styleNoneT'))}"` : ''}>${esc(t('bd.style.' + (k || 'all')))}<small>${bldPct(n, w)}% WR</small></button>`).join('')}</div>` : '';
   return `<div class="live-card builds">${head}
-    <p class="fine">${riot ? t('bd.subRiot', { n: d.n, lane: lanes, patches: bldPatches(d.patches) }) : t('bd.sub', { n: d.n, lane: lanes, patches: bldPatches(d.patches), days: d.days || 90 })}</p>
+    ${bldModeHtml(d)}
     ${styleTabs}
+    <p class="fine">${mu ? t('bd.subMu', { n: view.n, name: vsName, lane: lanes, patches: bldPatches(d.patches) }) : riot ? t('bd.subRiot', { n: d.n, lane: lanes, patches: bldPatches(d.patches) }) : t('bd.sub', { n: d.n, lane: lanes, patches: bldPatches(d.patches), days: d.days || 90 })}</p>
+    ${muNote}
     ${runes ? `<div class="bd-runes">${runes}</div>` : ''}
     ${augs}
     ${spells.length ? `<div class="h-sub" title="${esc(t('bd.spellsT'))}">${t('bd.spells')}<button class="btn small bd-swap" data-bdswap title="${esc(t('bd.swapT'))}">⇄</button></div><div class="bd-starts bd-spells">${spells.map(([ids, n, w]) => `<button type="button" class="bd-start" data-bdspells="${ids.join(',')}" title="${esc(t('bd.spellsPutT'))}">${ids.map(id => bldIcon(as.spells, id, 'bd-ic') || '<i class="bd-ic"></i>').join('')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(n, w), n })}</span></button>`).join('')}</div>` : ''}
     ${purchase}
     ${skillHtml}
     ${bldSeqHtml(d.seq)}
-    ${items ? `${ordered ? '' : `<div class="h-sub" title="${esc(t('bd.itemsNote', { min }))}">${t('bd.boots')}</div><div class="bd-items">${row(d.boots)}</div>
-      <div class="h-sub" title="${esc(t('bd.itemsNote', { min }))}">${t('bd.items')}</div><div class="bd-items">${row(d.items)}</div>`}
+    ${items ? `${ordered ? '' : `<div class="h-sub" title="${esc(t('bd.itemsNote', { min }))}">${t('bd.boots')}</div><div class="bd-items">${row(view.boots)}</div>
+      <div class="h-sub" title="${esc(t('bd.itemsNote', { min }))}">${t('bd.items')}</div><div class="bd-items">${row(view.items)}</div>`}
 
       <div class="bd-set"><button class="btn small" data-bdset title="${esc(t('bd.makeSetT', { name }))}">${t('bd.makeSet')}</button>
         <label title="${esc(t('bd.autoT'))}"><input type="checkbox" data-bdauto ${d.statsAuto ? 'checked' : ''}> ${t('bd.auto')}</label></div>` : `<p class="fine">${t('bd.noItems')}</p>`}
@@ -237,6 +335,10 @@ function bldCardHtml() {
 
 $('liveBody').addEventListener('click', async e => {
   if (e.target.closest('[data-bdaugall]')) { bldAug.all = !bldAug.all; return renderLive(true); }
+  // Overall | Matchup: the whole card switches (the matchup came with the overall values)
+  const mb = e.target.closest('[data-bdmode]');
+  if (mb && !mb.disabled) { bldMode = mb.dataset.bdmode; return renderLive(true); }
+  if (e.target.closest('[data-bdmore]')) { bld.more = !bld.more; return renderLive(true); }
   // another build style: kept per champion, the builds asked again (runes and items follow it)
   const sb = e.target.closest('[data-bdstyle]');
   if (sb) {
@@ -247,7 +349,7 @@ $('liveBody').addEventListener('click', async e => {
     await api.setSetting('buildStyle', m);
     bld.asked = 0; bld.edKey = '';
     const [c, role] = bld.key.split('|');
-    bld.key = ''; bldLoad(+c, role);
+    bld.key = ''; bld.data = null; bldLoad(+c, role);
     // the automatic item set: put on again with the new style
     if (bld.data && bld.data.statsAuto) api.is('statsSet', csMine(), role).catch(() => {});
     return;
@@ -257,12 +359,14 @@ $('liveBody').addEventListener('click', async e => {
   if (rb && bld.ed && bld.data) {
     const [kind, a, b] = rb.dataset.bdr.split('|');
     const ed = bld.ed, st = (bld.assets || {}).styles || {};
-    if (kind === 'opt') { bld.opt = +a; bld.ed = bldEdit(bldOptions(bld.data, bld.assets)[+a]); }
+    const groups = bldGroups(bld.view || bld.data, bld.assets);
+    if (kind === 'opt') { bld.opt = +a; bld.ed = bldEdit(groups[+a]); }
     if (kind === 'ps' && +a !== ed.ps) {
       ed.ps = +a; ed.prim = [0, 0, 0, 0];
       if (ed.sub === ed.ps) { ed.sub = BLD_TREES.find(x => x !== ed.ps && st[x]) || 0; ed.sec = []; }
     }
-    if (kind === 'sub' && +a !== ed.sub) { ed.sub = +a; ed.sec = []; }
+    // another second tree: its two most played runes, when the keystone has games with it
+    if (kind === 'sub' && +a !== ed.sub) { ed.sub = +a; ed.sec = groups[bld.opt] ? bldSecPick(groups[bld.opt], ed.sub) : []; }
     if (kind === 'p') ed.prim[+a] = +b;
     // the second tree: two runes from two different rows, the older one goes
     if (kind === 's') { ed.sec = ed.sec.filter(s => s.row !== +a); ed.sec.push({ row: +a, id: +b }); if (ed.sec.length > 2) ed.sec.shift(); }

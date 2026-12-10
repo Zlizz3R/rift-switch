@@ -2738,3 +2738,24 @@ html.still *, html.still *::before, html.still *::after { animation-play-state: 
 .bd-style small { margin-left: 5px; opacity: .65; font-weight: 400; }
 .bd-style.on { border-color: var(--gold, #c8aa6e); background: rgba(200, 170, 110, .15); }
 .bd-style:hover:not(.on) { background: rgba(255, 255, 255, .06); }
+/* Live › Builds: Overall | Matchup, the number of games (red mark below 100) */
+.bd-mode { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 6px; }
+.bd-mode-t { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line, #2a3442); background: rgba(0,0,0,.2); color: inherit; border-radius: 8px; padding: 5px 11px; cursor: pointer; font: inherit; font-weight: 600; }
+.bd-mode-t small { opacity: .7; font-weight: 400; }
+.bd-mode-t.on { border-color: var(--gold, #c8aa6e); background: rgba(200, 170, 110, .15); }
+.bd-mode-t:disabled { opacity: .45; cursor: default; }
+.bd-few { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: #c0392b; color: #fff; font-style: normal; font-size: 10px; font-weight: 700; }
+.bd-mu-none { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(232, 168, 56, .5); background: rgba(232, 168, 56, .1); font-size: 12.5px; }
+.bd-style.none { opacity: .4; }
+/* the choices of each slot under the editor: "or" between them, rare ones faded */
+.bd-composed { margin-left: 6px; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line, #2a3442); color: var(--muted); font-style: normal; font-weight: 400; font-size: 11px; }
+.bd-alts { display: grid; gap: 6px; margin-top: 10px; }
+.bd-alt-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; }
+.bd-alt-row > b { min-width: 110px; color: var(--muted); font-weight: 600; }
+.bd-alt-opts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.bd-alt { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px; border-radius: 16px; border: 1px solid var(--line, #2a3442); background: rgba(0,0,0,.2); color: inherit; cursor: pointer; font: inherit; font-size: 11.5px; }
+.bd-alt img, .bd-alt > i { width: 22px; height: 22px; border-radius: 50%; }
+.bd-alt.on { border-color: var(--gold, #c8aa6e); background: rgba(200, 170, 110, .12); }
+.bd-alt.rare { opacity: .55; }
+.bd-or { color: var(--muted); font-size: 11px; }
+.bd-alt-more { justify-self: start; }

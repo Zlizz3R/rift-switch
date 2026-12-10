@@ -1604,7 +1604,7 @@ test('champ select: the builds of the own champion in the right column – three
     await app.settle();
     assert.equal(app.called('builds').slice(-1)[0].args[1], 'aram');
     // Riot's official counts: start, item order, skill order; the page's own shards in the editor
-    app.w.eval(`liveData.champSelect.mode = "sr"; bld.key = "1|top"; bld.asked = Date.now(); bld.edKey = "";
+    app.w.eval(`liveData.champSelect.mode = "sr"; bld.key = "1|top|" + (helper.enemy || 0); bld.asked = Date.now(); bld.edKey = "";
       bld.data = { source: 'riot', n: 900, w: 470, patches: { '16.23': 900 }, hasItems: true, min: 5,
         pages: [[8000, [8010, 9111, 9104, 8299, 8473, 8242, 5007, 5010, 5013], 8400, 500, 260]], ks: [[8010, 8400, 600, 310]],
         start: [[[1055, 2003], 400, 210], [[1054, 2003], 100, 40]], order: [[[3078, 300, 160], [6333, 100, 50]], [[3053, 200, 100]], [[3071, 90, 50]]],

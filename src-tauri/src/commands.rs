@@ -714,7 +714,8 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
                 lanes_rebuild();
             }
             tauri::async_runtime::spawn(builds::refresh_remote(data().to_path_buf()));
-            let mut out = builds::of(data(), a(0).as_i64().unwrap_or(0), &s(1));
+            // a third argument: the enemy of the Matchup tab
+            let mut out = builds::of_vs(data(), a(0).as_i64().unwrap_or(0), &s(1), a(2).as_i64());
             if out.is_object() {
                 out["statsAuto"] = json!(crate::itemsets::stats_auto());
             }

@@ -326,6 +326,7 @@ pub fn with_style(mut cell: Value, pick: Option<&str>) -> Value {
     if let Some((s, c)) = pick.and_then(|p| all.get(p).map(|c| (p, c))) {
         for k in [
             "n", "w", "ks", "pages", "boots", "items", "start", "order", "skills", "seq", "spells",
+            "rk",
         ] {
             if !c[k].is_null() {
                 cell[k] = c[k].clone();
@@ -340,10 +341,47 @@ pub fn with_style(mut cell: Value, pick: Option<&str>) -> Value {
     cell
 }
 
+/// The matchup against `vs` (the enemy on the own position) beside the position's values, for Live ›
+/// Builds' Matchup tab: "matchup" { rk, spells, items, boots, start, order } (of the picked build style
+/// when one is picked), "muN" / "muW" its games and wins, "muStyles" { style: games } (the tabs with
+/// none are greyed out), "vs", "overall" [n, w]. Without a game of it no "matchup" and "muN": 0 (the
+/// window then shows the overall values with a note).
+pub fn with_matchup(mut cell: Value, mu: &Value, vs: i64, pick: Option<&str>) -> Value {
+    let m = &mu[vs.to_string()];
+    cell["vs"] = json!(vs);
+    cell["overall"] = json!([cell["n"].clone(), cell["w"].clone()]);
+    let mut styles = Map::new();
+    styles.insert("".into(), json!(m["n"].as_u64().unwrap_or(0)));
+    for s in STYLES {
+        styles.insert(s.into(), json!(m["st"][s]["n"].as_u64().unwrap_or(0)));
+    }
+    cell["muStyles"] = Value::Object(styles);
+    let src = match pick {
+        Some(p) if cell["style"] == p => &m["st"][p],
+        _ => m,
+    };
+    let n = src["n"].as_u64().unwrap_or(0);
+    cell["muN"] = json!(n);
+    cell["muW"] = json!(src["w"].as_u64().unwrap_or(0));
+    if n > 0 {
+        let mut m = Map::new();
+        for k in ["rk", "spells", "items", "boots", "start", "order"] {
+            m.insert(k.into(), src[k].clone());
+        }
+        cell["matchup"] = Value::Object(m);
+    }
+    cell
+}
+
 /// One champion on one position: the official API's counts when there are enough (or more than the
 /// own games), else the stored games' table (with its "at", "days" and whether items were counted).
 /// "source": "riot" | "local". Whatever there is shows, also from a few games.
 pub fn of(data: &Path, champ: i64, role: &str) -> Value {
+    of_vs(data, champ, role, None)
+}
+
+/// `of`, and with `vs` the matchup against that enemy (`with_matchup`; the stored games have none).
+pub fn of_vs(data: &Path, champ: i64, role: &str, vs: Option<i64>) -> Value {
     let r = remote(data).filter(|r| remote_ok(r));
     let local = local_of(data, champ, role);
     let own = local["n"].as_u64().unwrap_or(0);
@@ -352,11 +390,28 @@ pub fn of(data: &Path, champ: i64, role: &str) -> Value {
         let cell = &r["champs"][champ.to_string()][role];
         let n = cell["n"].as_u64().unwrap_or(0);
         if n >= REMOTE_MIN || n > own {
-            out = with_style(cell.clone(), picked_style(champ).as_deref());
+            let mut c = cell.clone();
+            // the matchups are many: never sent whole
+            let mu = c
+                .as_object_mut()
+                .and_then(|o| o.remove("mu"))
+                .unwrap_or(Value::Null);
+            let pick = picked_style(champ);
+            out = with_style(c, pick.as_deref());
+            if let Some(vs) = vs.filter(|v| *v > 0) {
+                out = with_matchup(out, &mu, vs, pick.as_deref());
+            }
             out["source"] = json!("riot");
             out["at"] = r["at"].clone();
             out["hasItems"] = json!(true);
             out["min"] = json!(MIN_GAMES);
+        }
+    }
+    if let Some(vs) = vs.filter(|v| *v > 0) {
+        if out.is_object() && out["vs"].is_null() {
+            out["vs"] = json!(vs);
+            out["muN"] = json!(0);
+            out["overall"] = json!([out["n"].clone(), out["w"].clone()]);
         }
     }
     // the skill orders (only the official games have them) and the summoner spells always show: from
@@ -825,5 +880,37 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(v["champs"]["1"]["top"]["boots"], json!([]));
         assert_eq!(v["champs"]["1"]["top"]["patches"], json!({}));
+    }
+
+    #[test]
+    fn the_matchup_comes_beside_the_overall_values() {
+        let cell = json!({ "n": 300, "w": 150, "rk": [[8437, 8400, 200, 100, {}]], "spells": [[[4, 12], 300, 150]],
+            "items": [[3071, 100, 50]], "pages": [[8400, [8437], 8200, 50, 25]], "ks": [[8437, 8200, 200, 100]],
+            "styles": { "ap": { "n": 60, "w": 30, "rk": [[8010, 8000, 60, 30, {}]] }, "tank": { "n": 100, "w": 50 } } });
+        let mu = json!({ "122": { "n": 12, "w": 7, "rk": [[8010, 8000, 12, 7, {}]], "spells": [[[4, 14], 12, 7]],
+            "items": [], "boots": [], "start": [], "order": [], "st": { "tank": { "n": 5, "w": 3, "rk": [], "spells": [] } } } });
+        let out = with_matchup(with_style(cell.clone(), None), &mu, 122, None);
+        assert_eq!(out["muN"], json!(12));
+        assert_eq!(out["overall"], json!([300, 150]));
+        assert_eq!(out["matchup"]["rk"][0][0], json!(8010));
+        assert_eq!(out["matchup"]["spells"][0][0], json!([4, 14]));
+        // the overall values stay beside it
+        assert_eq!(out["rk"][0][0], json!(8437));
+        // the styles: games in this matchup each (none for AP: greyed out)
+        assert_eq!(out["muStyles"]["ap"], json!(0));
+        assert_eq!(out["muStyles"]["tank"], json!(5));
+        assert_eq!(out["muStyles"][""], json!(12));
+        // a picked style: its matchup games
+        let t = with_matchup(
+            with_style(cell.clone(), Some("tank")),
+            &mu,
+            122,
+            Some("tank"),
+        );
+        assert_eq!(t["muN"], json!(5));
+        // no game against this enemy: the position's values stay, muN 0
+        let none = with_matchup(with_style(cell, None), &mu, 24, None);
+        assert_eq!(none["muN"], json!(0));
+        assert!(none["matchup"].is_null());
     }
 }
