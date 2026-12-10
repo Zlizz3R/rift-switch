@@ -1,0 +1,398 @@
+//! What one picture of the minimap says at a relic's spot (or the plant's): the green plus there or
+//! not, the spot in the fog of war or in sight, something over it (a champion's icon, the camera's
+//! white frame, a ping) or not. Only the picture – what follows from it is relics.rs' job (the rules
+//! of the ARAM relic timer, docs 2026-12-10).
+//!
+//! The numbers were measured on real minimaps of 510 px (2026-12-08, Butcher's Bridge, 1 look a
+//! second) and scale with the map's size: the plus 7–12 green pixels in sight, 5–7 in the fog, none
+//! when taken; the ground around a spot 140–170 bright in sight, 60–75 in the fog; a champion's
+//! ring 30–300 team-blue or red pixels.
+
+/// One spot in one picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Look {
+    /// the plus (or the plant's leaves) there, also only partly
+    pub plus: bool,
+    /// the spot lies in the fog of war (the plus there is only the last known state)
+    pub fog: bool,
+    /// something lies over the spot: an icon, the camera frame's line, a ping
+    pub occ: bool,
+}
+
+/// What kind of thing sits at a spot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Thing {
+    Relic,
+    Plant,
+}
+
+/// A picture of the minimap: `size` × `size` BGRA pixels (rows from the top).
+pub struct Map<'a> {
+    pub px: &'a [u8],
+    pub size: usize,
+}
+
+impl Map<'_> {
+    /// The map's size against the measured 510 px (pixel counts scale with its square).
+    fn area(&self) -> f64 {
+        (self.size as f64 / 510.0).powi(2)
+    }
+
+    /// The pixels in a square around a spot (0..1, y from the top), half its side `half` of the map:
+    /// calls `f(b, g, r)` for each.
+    fn each(&self, (fx, fy): (f64, f64), half: f64, mut f: impl FnMut(i32, i32, i32)) {
+        let s = self.size as f64;
+        let r = (half * s).ceil() as i64;
+        let (cx, cy) = ((fx * s) as i64, (fy * s) as i64);
+        let last = self.size as i64 - 1;
+        for y in (cy - r).max(0)..=(cy + r).min(last) {
+            for x in (cx - r).max(0)..=(cx + r).min(last) {
+                let i = (y as usize * self.size + x as usize) * 4;
+                if i + 2 < self.px.len() {
+                    f(
+                        i32::from(self.px[i]),
+                        i32::from(self.px[i + 1]),
+                        i32::from(self.px[i + 2]),
+                    );
+                }
+            }
+        }
+    }
+
+    fn count(&self, spot: (f64, f64), half: f64, test: impl Fn(i32, i32, i32) -> bool) -> u32 {
+        let mut n = 0;
+        self.each(spot, half, |b, g, r| n += u32::from(test(b, g, r)));
+        n
+    }
+
+    /// Whether the picture shows the game's colours: while the player is dead the game greys the
+    /// screen (no team blue or red left at all) – such a picture says nothing (measured ~ 12,000 such
+    /// pixels alive, none then). A shop or menu over the map leaves the same gap.
+    pub fn valid(&self) -> bool {
+        let n = self
+            .px
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| {
+                let (b, r) = (i32::from(p[0]), i32::from(p[2]));
+                (b > r + 60 && b > 120) || (r > b + 60 && r > 120)
+            })
+            .count();
+        self.size > 16 && n as f64 >= (self.size * self.size) as f64 * 0.002
+    }
+
+    /// The ground's brightness around a spot: the middle value of a square ~ 10 % of the map wide
+    /// (an icon or the plus there moves the middle little).
+    pub fn ground(&self, spot: (f64, f64)) -> u8 {
+        let mut hist = [0u32; 256];
+        let mut n = 0u32;
+        self.each(spot, 0.051, |b, g, r| {
+            let l = (299 * r + 587 * g + 114 * b) / 1000;
+            hist[l.clamp(0, 255) as usize] += 1;
+            n += 1;
+        });
+        let mut acc = 0;
+        for (l, c) in hist.iter().enumerate() {
+            acc += c;
+            if acc * 2 >= n {
+                return l as u8;
+            }
+        }
+        0
+    }
+
+    /// The plus at a relic's spot: its light green (about 137, 180, 92), any of it – a plus half
+    /// under an icon still counts. The square is a little larger than the plus: the spots are
+    /// measured to ~ 0.5 % of the map.
+    fn relic_plus(&self, spot: (f64, f64)) -> bool {
+        let n = self.count(spot, 0.02, |b, g, r| {
+            g > 150 && g > r + 25 && g > b + 50 && r > 90
+        });
+        f64::from(n) >= (5.0 * self.area()).max(3.0)
+    }
+
+    /// The plant's leaves at its spot (pale green, ~ 4 % of the map wide).
+    fn plant_leaves(&self, spot: (f64, f64)) -> bool {
+        let n = self.count(spot, 0.035, |b, g, r| g > 140 && g > r + 20 && g > b + 40);
+        f64::from(n) >= (15.0 * self.area()).max(4.0)
+    }
+
+    /// The game's yellow hourglass at the plant's spot: it is back in 2–3 s (measured ~ 100 such
+    /// pixels at 510 px).
+    pub fn hourglass(&self, spot: (f64, f64)) -> bool {
+        let n = self.count(spot, 0.035, |b, g, r| r > 200 && g > 170 && b < 110);
+        f64::from(n) >= (20.0 * self.area()).max(5.0)
+    }
+
+    /// Something over a spot: a champion icon's team ring (blue or red) near it, the camera frame's
+    /// white line or a yellow ping right on it. Minion dots count too – when in doubt, covered: the
+    /// rules then wait instead of seeing a pickup.
+    fn covered(&self, spot: (f64, f64), thing: Thing) -> bool {
+        let half = if thing == Thing::Plant { 0.06 } else { 0.045 };
+        let ring = self.count(spot, half, |b, g, r| {
+            (b > r + 70 && b > 170) || (r > b + 80 && r > 170 && g < 110)
+        });
+        let white = self.count(spot, 0.014, |b, g, r| b > 215 && g > 215 && r > 215);
+        // the plant's own hourglass is yellow: no ping test there
+        let ping = if thing == Thing::Plant {
+            0
+        } else {
+            self.count(spot, 0.014, |b, g, r| r > 200 && g > 170 && b < 110)
+        };
+        let a = self.area();
+        f64::from(ring) >= (8.0 * a).max(3.0)
+            || f64::from(white) >= (4.0 * a).max(2.0)
+            || f64::from(ping) >= (4.0 * a).max(2.0)
+    }
+
+    /// One spot. `lit` is the ground's brightness this spot shows in sight (relics.rs learns it per
+    /// spot): darker than 2/3 of that is the fog.
+    pub fn look(&self, spot: (f64, f64), thing: Thing, lit: f64) -> Look {
+        let plus = match thing {
+            Thing::Relic => self.relic_plus(spot),
+            Thing::Plant => self.plant_leaves(spot),
+        };
+        Look {
+            plus,
+            fog: f64::from(self.ground(spot)) < lit * FOG,
+            occ: self.covered(spot, thing),
+        }
+    }
+}
+
+/// The fog: the ground darker than this share of its brightness in sight (measured 60–75 against
+/// 140–170).
+pub const FOG: f64 = 0.66;
+/// The ground's brightness in sight before a spot was seen lit (the measured low end).
+pub const LIT: f64 = 140.0;
+
+/// A recording of the minimap around the relics, to teach and test the detection (setting
+/// "relicRec"): `relic-rec/<time>.rsr.gz` in the data folder. Records, little-endian:
+///  "RSR1" once, then
+///  b'M' u16 len, JSON {"map", "mode"}
+///  b'P' f32 game time, u16 map size, u16 side, u8 n, n × side² BGRA – the squares around the spots
+///  b'F' f32 game time, u16 map size, size² BGRA – the whole minimap, every 5 s
+///  b'T' f32 game time, u8 slot, f32 seconds – a time read in the Tab strip
+/// About 70 MB a game; nothing leaves the PC.
+pub struct Rec {
+    out: flate2::write::GzEncoder<std::fs::File>,
+    whole_at: f64,
+}
+
+/// The squares recorded around each spot: half their side as a share of the map (a champion's icon
+/// near the spot stays in it).
+pub const REC_HALF: f64 = 0.06;
+
+impl Rec {
+    pub fn start(map: i64, mode: &str) -> Option<Rec> {
+        use std::io::Write;
+        let dir = crate::DATA.get()?.join("relic-rec");
+        std::fs::create_dir_all(&dir).ok()?;
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let file = std::fs::File::create(dir.join(format!("{secs}-map{map}.rsr.gz"))).ok()?;
+        let mut out = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
+        let meta = serde_json::json!({ "map": map, "mode": mode }).to_string();
+        out.write_all(b"RSR1").ok()?;
+        out.write_all(b"M").ok()?;
+        out.write_all(&(meta.len() as u16).to_le_bytes()).ok()?;
+        out.write_all(meta.as_bytes()).ok()?;
+        Some(Rec {
+            out,
+            whole_at: f64::MIN,
+        })
+    }
+
+    /// One picture: the squares around `spots`, and the whole map every 5 s.
+    pub fn frame(&mut self, t: f64, map: &Map, spots: &[(f64, f64)]) {
+        use std::io::Write;
+        let size = map.size;
+        let half = (REC_HALF * size as f64).round() as i64;
+        let side = (2 * half + 1) as usize;
+        let mut buf = Vec::with_capacity(9 + spots.len() * side * side * 4);
+        buf.push(b'P');
+        buf.extend_from_slice(&(t as f32).to_le_bytes());
+        buf.extend_from_slice(&(size as u16).to_le_bytes());
+        buf.extend_from_slice(&(side as u16).to_le_bytes());
+        buf.push(spots.len() as u8);
+        for &(fx, fy) in spots {
+            let (cx, cy) = ((fx * size as f64) as i64, (fy * size as f64) as i64);
+            for y in cy - half..=cy + half {
+                for x in cx - half..=cx + half {
+                    let i = (y * size as i64 + x) * 4;
+                    if x >= 0 && y >= 0 && (x as usize) < size && (y as usize) < size {
+                        buf.extend_from_slice(&map.px[i as usize..i as usize + 4]);
+                    } else {
+                        buf.extend_from_slice(&[0, 0, 0, 0]);
+                    }
+                }
+            }
+        }
+        let _ = self.out.write_all(&buf);
+        if t - self.whole_at >= 5.0 {
+            self.whole_at = t;
+            let mut head = vec![b'F'];
+            head.extend_from_slice(&(t as f32).to_le_bytes());
+            head.extend_from_slice(&(size as u16).to_le_bytes());
+            let _ = self.out.write_all(&head);
+            let _ = self.out.write_all(map.px);
+        }
+    }
+
+    /// A time read in the Tab strip (the truth the detection is checked against).
+    pub fn tab(&mut self, t: f64, slot: usize, secs: f64) {
+        use std::io::Write;
+        let mut b = vec![b'T'];
+        b.extend_from_slice(&(t as f32).to_le_bytes());
+        b.push(slot as u8);
+        b.extend_from_slice(&(secs as f32).to_le_bytes());
+        let _ = self.out.write_all(&b);
+    }
+}
+
+impl Drop for Rec {
+    fn drop(&mut self) {
+        let _ = self.out.try_finish();
+    }
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+
+    /// A test minimap: `size` px of a ground of brightness `l`, with things painted on.
+    pub struct Paint {
+        pub size: usize,
+        pub px: Vec<u8>,
+    }
+    impl Paint {
+        pub fn new(size: usize, l: u8) -> Self {
+            Paint {
+                size,
+                px: [l, l, l, 255].repeat(size * size),
+            }
+        }
+        /// a filled square of colour (b, g, r) at a spot, half side `half` (share of the map)
+        pub fn square(&mut self, (fx, fy): (f64, f64), half: f64, bgr: (u8, u8, u8)) -> &mut Self {
+            let s = self.size as f64;
+            let r = (half * s).round() as i64;
+            let (cx, cy) = ((fx * s) as i64, (fy * s) as i64);
+            for y in (cy - r).max(0)..=(cy + r).min(self.size as i64 - 1) {
+                for x in (cx - r).max(0)..=(cx + r).min(self.size as i64 - 1) {
+                    let i = (y as usize * self.size + x as usize) * 4;
+                    self.px[i..i + 3].copy_from_slice(&[bgr.0, bgr.1, bgr.2]);
+                }
+            }
+            self
+        }
+        /// the relic's plus: two light green bars
+        pub fn plus(&mut self, (fx, fy): (f64, f64)) -> &mut Self {
+            let s = self.size as f64;
+            let (cx, cy) = ((fx * s) as i64, (fy * s) as i64);
+            let arm = (0.008 * s).round() as i64;
+            let w = (0.002 * s).round().max(1.0) as i64;
+            for d in -arm..=arm {
+                for t in -w..=w {
+                    for (x, y) in [(cx + d, cy + t), (cx + t, cy + d)] {
+                        let i = (y as usize * self.size + x as usize) * 4;
+                        self.px[i..i + 3].copy_from_slice(&[92, 180, 137]);
+                    }
+                }
+            }
+            self
+        }
+        /// some team colour left and right on the map (the picture is "in colour")
+        pub fn colours(&mut self) -> &mut Self {
+            self.square((0.1, 0.9), 0.05, (230, 120, 20))
+                .square((0.9, 0.1), 0.05, (20, 40, 230))
+        }
+        pub fn map(&self) -> Map<'_> {
+            Map {
+                px: &self.px,
+                size: self.size,
+            }
+        }
+    }
+
+    const AT: (f64, f64) = (0.459, 0.600);
+
+    #[test]
+    fn the_plus_is_seen_in_sight_and_in_the_fog() {
+        for size in [255, 510, 700] {
+            let mut p = Paint::new(size, 160);
+            p.colours().plus(AT);
+            assert_eq!(
+                p.map().look(AT, Thing::Relic, LIT),
+                Look {
+                    plus: true,
+                    fog: false,
+                    occ: false
+                },
+                "{size} px"
+            );
+            // the fog darkens the ground; the plus stays
+            let mut p = Paint::new(size, 65);
+            p.plus(AT);
+            assert_eq!(
+                p.map().look(AT, Thing::Relic, 160.0),
+                Look {
+                    plus: true,
+                    fog: true,
+                    occ: false
+                }
+            );
+            // taken: no green
+            assert!(!Paint::new(size, 160).map().look(AT, Thing::Relic, LIT).plus);
+        }
+    }
+
+    #[test]
+    fn an_icon_or_the_camera_frame_covers_a_spot() {
+        // a champion's icon: blue ring around a face, right on the plus
+        let mut p = Paint::new(510, 160);
+        p.square(AT, 0.035, (240, 140, 40))
+            .square(AT, 0.028, (90, 110, 130));
+        let l = p.map().look(AT, Thing::Relic, LIT);
+        assert!(l.occ && !l.plus);
+        // an enemy's red ring a little off the spot, the plus half seen beside it
+        let mut p = Paint::new(510, 160);
+        p.plus(AT).square((AT.0 + 0.03, AT.1), 0.02, (40, 40, 220));
+        let l = p.map().look(AT, Thing::Relic, LIT);
+        assert!(l.occ && l.plus);
+        // the camera frame's white line across the plus
+        let mut p = Paint::new(510, 160);
+        for i in -6..=6 {
+            p.square((AT.0 + f64::from(i) / 510.0, AT.1), 0.0, (255, 255, 255));
+        }
+        assert!(p.map().look(AT, Thing::Relic, LIT).occ);
+        // a free spot: nothing over it
+        assert!(!Paint::new(510, 160).map().look(AT, Thing::Relic, LIT).occ);
+    }
+
+    #[test]
+    fn a_grey_map_says_nothing() {
+        let mut p = Paint::new(300, 120);
+        assert!(!p.map().valid());
+        p.colours();
+        assert!(p.map().valid());
+    }
+
+    #[test]
+    fn the_plant_and_its_hourglass() {
+        let at = (0.548, 0.564);
+        let mut p = Paint::new(510, 160);
+        p.square(at, 0.012, (70, 200, 120));
+        assert!(p.map().look(at, Thing::Plant, LIT).plus);
+        // the relic test would not take its leaves for a plus elsewhere
+        assert!(!p.map().look(AT, Thing::Relic, LIT).plus);
+        let mut p = Paint::new(510, 160);
+        p.square(at, 0.01, (60, 200, 240));
+        assert!(p.map().hourglass(at));
+        assert!(
+            !p.map().look(at, Thing::Plant, LIT).occ,
+            "its own yellow is no ping"
+        );
+    }
+}

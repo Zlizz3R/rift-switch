@@ -101,6 +101,19 @@ fn alerts_on() -> bool {
     with(|c| c.st.set_bool("benchAlerts"))
 }
 
+/// ARAM and its maps (the Howling Abyss 12, Butcher's Bridge 14, Koeshin's Crossing and the modes on
+/// them – Mayhem too): all have the four health relics.
+fn is_aram(map: i64, mode: &str) -> bool {
+    matches!(map, 12 | 14) || mode.to_ascii_uppercase().contains("ARAM") || mode == "KIWI"
+}
+
+/// The minimap around the relics recorded for the relic detection (setting "relicRec"; a test copy
+/// also with RS_RELIC_REC).
+fn relic_rec_on() -> bool {
+    with(|c| c.st.set_bool("relicRec"))
+        || (test_mode() && std::env::var_os("RS_RELIC_REC").is_some())
+}
+
 /// The benchmarks' window for the game's client area: (x, y, width, height), physical pixels.
 pub fn bench_spot((left, top, w, h): (i32, i32, i32, i32)) -> (i32, i32, u32, u32) {
     let u = overlay::board_unit(w, h);
@@ -559,9 +572,12 @@ async fn run() {
     let mut prices: Option<std::collections::HashMap<i64, i64>> = None;
     // the own CS read off the HUD's top right (the game's API counts it in tens), and when it was read
     let (mut hud_cs, mut hud_cs_at): (Option<f64>, i64) = (None, 0);
-    // the Howling Abyss' health relics (relics.rs): their first spawns, then what Tab shows
+    // ARAM's health relics (relics.rs): read off the minimap and Tab; made when the map is known
     let mut aram = false;
-    let mut relics = relics::Relics::aram();
+    let mut relics: Option<relics::Relics> = None;
+    // when the minimap was last read for them, and the recording for the relic detection (if on)
+    let mut eye_at = 0i64;
+    let mut rec: Option<relic_eye::Rec> = None;
     // the Rift's buffs: when each is back (game time), read from the Tab strip
     let mut buffs: [Option<f64>; 4] = [None; 4];
     // the objective alert above the minimap (a big monster within a minute), Null without one
@@ -578,6 +594,7 @@ async fn run() {
     // what the window shows now: (spot, list) – sent again only when it changes
     let mut shown: Option<((i32, i32, u32, u32), String)> = None;
     let mut hidden = true;
+    let mut win_hidden_from_capture = false;
     while game_on() && wanted() {
         // off the Rift there are no structure timers: only the benchmarks (or nothing to ask)
         if rift == Some(false) && !aram && !bench_on() {
@@ -646,9 +663,22 @@ async fn run() {
             };
             if let Some(g) = stats {
                 rift = Some(g["mapNumber"].as_i64() == Some(11));
-                aram = g["mapNumber"].as_i64() == Some(12);
+                let (map_no, mode) = (
+                    g["mapNumber"].as_i64().unwrap_or(0),
+                    g["gameMode"].as_str().unwrap_or("").to_string(),
+                );
+                aram = is_aram(map_no, &mode);
                 now = g["gameTime"].as_f64().unwrap_or(0.0);
                 clock_at = now_ms();
+                if aram && relics.is_none() {
+                    relics = Some(relics::Relics::new(map_no, &mode));
+                    if relic_rec_on() {
+                        rec = relic_eye::Rec::start(map_no, &mode);
+                    }
+                }
+                if let Some(r) = relics.as_mut() {
+                    r.begin(now);
+                }
                 list = match (&events, timers_on() && (rift == Some(true) || aram)) {
                     (Some(ev), true) => {
                         timers_from(ev["Events"].as_array().map_or(&[][..], |v| v), now, aram)
@@ -677,8 +707,8 @@ async fn run() {
                 if test_mode() && std::env::var_os("RS_TIMERS_DEMO").is_some() && timers_on() {
                     list = timers_from(&demo_events(now), now, false);
                 }
-                if aram && timers_on() {
-                    list.extend(relics.list(now));
+                if let (true, true, Some(r)) = (aram, timers_on(), relics.as_ref()) {
+                    list.extend(r.list(now));
                 }
                 if rift == Some(true) && timers_on() {
                     list.extend(buff_list(&buffs, now));
@@ -688,9 +718,42 @@ async fn run() {
                 }
             }
         }
-        // the relics: only what the game itself says. Held Tab lists their timers at the top; the
-        // minimap guess (relics::update) was taken out on 2026-12-08 – fog, icons and pings fooled it
-        // the Rift's buffs the same way: the game reports no buff kills, its Tab strip has their times
+        // the relics off the minimap: ~3 looks a second, 10 while a window is open (an icon over a
+        // spot); the game not in front is a look with no picture (relics.rs treats it like the fog).
+        // The timers' window is kept out of the picture (hide_from_capture), its labels never hide a
+        // plus.
+        let busy = relics.as_ref().is_some_and(relics::Relics::busy);
+        if aram && timers_on() && now_ms() - eye_at >= if busy { 100 } else { 330 } {
+            eye_at = now_ms();
+            let at = now + (now_ms() - clock_at) as f64 / 1000.0;
+            let rect = if front { overlay::game_rect() } else { None };
+            let shot = match rect {
+                Some(r) => {
+                    let (x, y, s) = map_spot(r, cfg.0, cfg.1);
+                    tauri::async_runtime::spawn_blocking(move || {
+                        crate::screen::grab_rect(x, y, s as i32, s as i32)
+                            .map(|px| (px, s as usize))
+                    })
+                    .await
+                    .ok()
+                    .flatten()
+                }
+                None => None,
+            };
+            if let Some(r) = relics.as_mut() {
+                let map = shot
+                    .as_ref()
+                    .map(|(px, size)| relic_eye::Map { px, size: *size });
+                r.look(at, map.as_ref());
+                if let (Some(rc), Some(m)) = (rec.as_mut(), map.as_ref()) {
+                    rc.frame(at, m, &r.spots());
+                }
+                list.retain(|t| t["heal"] != true);
+                list.extend(r.list(at));
+            }
+        }
+        // the relics' and the Rift's buffs' times from the Tab strip: the game reports no buff kills,
+        // its Tab strip has their times
         if front
             && (aram || rift == Some(true))
             && timers_on()
@@ -720,11 +783,16 @@ async fn run() {
                     .map(|w| (w.x + w.w / 2.0, w.text.clone()))
                     .collect();
                 if aram {
-                    for (slot, secs) in relics::tab_times(&words, f64::from(bw)) {
-                        relics.set_left(slot, at, secs);
+                    if let Some(r) = relics.as_mut() {
+                        for (slot, secs) in relics::tab_times(&words, f64::from(bw)) {
+                            r.set_left(slot, at, secs);
+                            if let Some(rc) = rec.as_mut() {
+                                rc.tab(at, slot, secs);
+                            }
+                        }
+                        list.retain(|t| t["heal"] != true);
+                        list.extend(r.list(at));
                     }
-                    list.retain(|t| t["heal"] != true);
-                    list.extend(relics.list(at));
                 } else {
                     for (camp, secs) in rift_tab_buffs(&words, f64::from(bw), u) {
                         buffs[camp] = Some(at + secs);
@@ -759,6 +827,13 @@ async fn run() {
             tries += 1;
             tried_at = now_ms();
             win = open();
+        }
+        // in ARAM the minimap is read: the window's labels must never be in that picture
+        if aram && !win_hidden_from_capture {
+            if let Some(w) = &win {
+                crate::screen::hide_from_capture(w);
+                win_hidden_from_capture = true;
+            }
         }
         match (want, &win) {
             (Some(spot), Some(w)) if READY.load(SeqCst) => {
@@ -874,7 +949,14 @@ async fn run() {
             }
             _ => {}
         }
-        sleep(if over { 60 } else { 250 }).await;
+        sleep(if over {
+            60
+        } else if busy {
+            100
+        } else {
+            250
+        })
+        .await;
     }
     if let Some(w) = app().get_webview_window(LABEL) {
         let _ = w.close();

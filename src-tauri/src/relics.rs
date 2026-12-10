@@ -1,15 +1,24 @@
-//! Health relic timers on the Howling Abyss (ARAM, Mayhem). The game's Live Client Data API says
-//! nothing about the relics; the only sure source is the game itself: with Tab held it lists the four
-//! relics' timers at the top of the screen. The timers' window (timers.rs) reads that strip while Tab
-//! is down and keeps each time running on the minimap after Tab is let go. Before that, the first
-//! spawns are known (inner 1:45, outer 2:30).
+//! Health relic timers in ARAM (Howling Abyss, Koeshin's Crossing, Butcher's Bridge; also Mayhem)
+//! and the plant in the middle of Butcher's Bridge. The game's Live Client Data API says nothing
+//! about them; Rift Switch reads only what the player sees: the minimap's pixels (relic_eye.rs) and
+//! the timers above the scoreboard while the player holds Tab. No memory, no input to the game.
 //!
-//! Reading the minimap's pixels instead (a relic's green plus gone = taken) was tried and taken out
-//! on 2026-12-08: the fog of war, champion icons and pings fooled it again and again.
+//! The rules (docs "Anforderung ARAM-Relikt-Timer", 2026-12-10): the plus on the minimap is the last
+//! known state, live only in sight and free. A pickup is never seen – the champion's icon always lies
+//! over the plus then; only when the spot is free again does it show whether the plus is still there.
+//! So a pickup lies in a window: from the last free look with the plus to the first free look
+//! without. The fog keeps the plus as it was; on coming back into sight a missing plus was taken
+//! some time in the fog. Tab overrides everything and teaches the respawn time D. When a time is not
+//! known for sure the display says so ("~", "≤", "?") instead of guessing.
+//!
+//! A first try (taken out 2026-12-08) took a missing plus for a pickup at once: the fog, icons and
+//! pings fooled it. Here only a window closed in sight ever starts a timer.
 use super::*;
+use crate::relic_eye::{Look, Map, Thing, LIT};
 
-/// The four relics' spots on the minimap (measured 2026-12-08 on a 510 px minimap), in the order the
-/// game's own Tab display lists their timers: blue outer, blue inner, red inner, red outer.
+/// The four relics' spots on the minimap (measured 2026-12-08 on a 510 px minimap; the same on all
+/// three ARAM maps within the screenshots' half a percent), in the order the game's own Tab display
+/// lists their timers: blue outer, blue inner, red inner, red outer.
 const SPOTS: [(f64, f64); 4] = [
     (0.376, 0.694),
     (0.459, 0.600),
@@ -18,34 +27,538 @@ const SPOTS: [(f64, f64); 4] = [
 ];
 /// When each first appears (game time): the inner ones at 1:45, the outer ones at 2:30.
 const FIRST: [f64; 4] = [150.0, 105.0, 105.0, 150.0];
+/// The plant below the middle of Butcher's Bridge (measured on captures).
+const PLANT: (f64, f64) = (0.548, 0.564);
+/// Seconds from a relic taken to the next one on its spot (measured in a Mayhem game 2026-12-08: 94 s
+/// at one look a second), the start value until Tab has taught a better one.
+pub const RELIC_BACK: f64 = 90.0;
+/// The plant: gone 57–60 s (measured 2026-12-08); the game shows a yellow hourglass for its last
+/// 2–3 s.
+pub const PLANT_BACK: f64 = 60.0;
+const PLANT_LAST: f64 = 2.5;
+/// The first seconds of a game: the loading screen, no minimap yet.
+const SETTLE: f64 = 15.0;
+/// Pictures after a grey map are trusted from this many seconds on.
+const SETTLE_GREY: f64 = 2.0;
+/// The plant's ground in sight (it lies on the dark river: 80–120, the fog ~ 60).
+const LIT_PLANT: f64 = 100.0;
+/// "Plus gone" counts only when it is gone this long without a break (rule 1).
+pub const DEBOUNCE: f64 = 0.4;
+/// A timer that ran out in sight with still no plus after this long: the timer was wrong – unknown.
+const GRACE: f64 = 5.0;
 
-/// Each relic's time back (game time); one in the past is up, or unknown.
-pub struct Relics {
-    back: [f64; 4],
+/// How sure a running timer is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Sure {
+    /// a window up to 1 s, or Tab
+    Exact,
+    /// a window of 1–5 s (2 s after the fog): "~0:45"
+    About,
+    /// a wider window: "≤0:45", the latest time
+    Latest,
 }
 
-impl Relics {
-    /// The Howling Abyss at the start: the four relics counting down to their first spawn.
-    pub fn aram() -> Self {
-        Relics { back: FIRST }
-    }
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum St {
+    /// before its first spawn (rule 9)
+    NotYet,
+    /// there: seen in sight, or the last known state in the fog
+    Up,
+    /// something lies over it since `from`, the last look it was seen
+    Covered { from: f64 },
+    /// taken: back between `lo` and `hi`; `took` the pickup's window (to learn D from Tab)
+    Down {
+        lo: f64,
+        hi: f64,
+        sure: Sure,
+        took: Option<(f64, f64)>,
+    },
+    /// its time ran out in the fog: up from `lo` on, not seen yet (rule 7)
+    Expected { lo: f64 },
+    /// not known: a start in the middle of a game, a timer that proved wrong (rule 11)
+    Unknown,
+}
 
-    /// What the game's Tab display says for a relic (`slot` in its order): back in `left` seconds.
-    pub fn set_left(&mut self, slot: usize, now: f64, left: f64) {
-        if let Some(b) = self.back.get_mut(slot) {
-            *b = now + left;
+struct Spot {
+    at: (f64, f64),
+    thing: Thing,
+    first: f64,
+    st: St,
+    /// the last look with the plus seen free in sight
+    seen: Option<f64>,
+    /// the last look was not in sight (fog, or no picture): the next look in sight is a reveal
+    blind: bool,
+    /// the first look in sight after the fog, until the plus is seen or missed there
+    reveal: Option<f64>,
+    /// the first free look without the plus (rule 1)
+    missing: Option<f64>,
+    /// the ground's brightness here in sight (the fog is darker)
+    lit: f64,
+    /// the plant: nothing shown until it was seen once
+    quiet: bool,
+}
+
+impl Spot {
+    fn new(at: (f64, f64), thing: Thing, first: f64) -> Self {
+        Spot {
+            at,
+            thing,
+            first,
+            st: if thing == Thing::Plant {
+                St::Unknown
+            } else {
+                St::NotYet
+            },
+            seen: None,
+            blind: true,
+            reveal: None,
+            missing: None,
+            lit: if thing == Thing::Plant {
+                LIT_PLANT
+            } else {
+                LIT
+            },
+            quiet: thing == Thing::Plant,
         }
     }
 
-    /// The running timers, as timers.rs lists them: [{ "heal": true, "x", "y", "until" }].
-    pub fn list(&self, now: f64) -> Vec<Value> {
-        SPOTS
-            .iter()
-            .zip(self.back)
-            .filter(|(_, back)| *back > now)
-            .map(|((x, y), back)| json!({ "heal": true, "x": x, "y": y, "until": back }))
-            .collect()
+    /// A pickup in the window [a, b] (game time): back after `d`, as sure as the window is narrow
+    /// (rule 3).
+    fn taken(&mut self, a: f64, b: f64, d: f64) {
+        let w = b - a;
+        let sure = if w <= 1.0 {
+            Sure::Exact
+        } else if w <= 5.0 {
+            Sure::About
+        } else {
+            Sure::Latest
+        };
+        self.st = St::Down {
+            lo: a + d,
+            hi: b + d,
+            sure,
+            took: Some((a, b)),
+        };
     }
+
+    /// Missing on coming back into sight at `r`: taken in the fog after `up` (the earliest it was
+    /// there), so back between max(up + D, r) and r + D (rule 5).
+    fn taken_in_fog(&mut self, up: f64, r: f64, d: f64) {
+        let (lo, hi) = ((up + d).max(r), r + d);
+        self.st = St::Down {
+            lo,
+            hi,
+            sure: if hi - lo <= 2.0 {
+                Sure::About
+            } else {
+                Sure::Latest
+            },
+            took: Some((up, r)),
+        };
+    }
+
+    /// One look at game time `t` (None: no picture – the game not in front, a grey map).
+    fn step(&mut self, t: f64, look: Option<Look>, d: f64) {
+        let Some(l) = look.filter(|l| !l.fog) else {
+            // the fog, or nothing seen: the plus there is the last known state (rules 4, 7, 8)
+            self.blind = true;
+            self.missing = None;
+            // ... but a plus drawn where none was is a respawn: the game draws it in the fog too
+            // (recorded 2026-12-08: the red outer relic's first spawn appeared in the fog)
+            let appeared = look.is_some_and(|l| l.plus && !l.occ)
+                && match self.st {
+                    St::NotYet => t >= self.first - 2.0,
+                    St::Expected { .. } | St::Unknown => true,
+                    St::Down { lo, .. } => t >= lo - 2.0,
+                    _ => false,
+                };
+            if appeared {
+                self.seen = Some(t);
+                self.quiet = false;
+                self.st = St::Up;
+                return;
+            }
+            self.st = match self.st {
+                St::Down { lo, hi, .. } if t >= hi => St::Expected { lo },
+                St::NotYet if t >= self.first => St::Expected { lo: self.first },
+                // covered when the fog came: the last look it was seen counts
+                St::Covered { from } => {
+                    self.seen = Some(from);
+                    St::Up
+                }
+                s => s,
+            };
+            return;
+        };
+        if self.blind {
+            self.blind = false;
+            self.reveal = Some(t);
+        }
+        if l.plus && self.st == St::NotYet && t < self.first - 2.0 {
+            return;
+        }
+        if l.plus {
+            self.missing = None;
+            if !l.occ {
+                // there and free: whatever was before, it is up now
+                self.seen = Some(t);
+                self.reveal = None;
+                self.quiet = false;
+                self.st = St::Up;
+            } else {
+                // there, under something: up as long as it can be seen; the window starts now
+                self.reveal = None;
+                self.quiet = false;
+                self.st = St::Covered { from: t };
+            }
+            return;
+        }
+        if l.occ {
+            // nothing to see under it: a window opens when it was up
+            self.missing = None;
+            if self.st == St::Up {
+                // (after the fog the last look it was seen: taken some time since then)
+                self.st = St::Covered {
+                    from: self.seen.unwrap_or(t),
+                };
+            }
+            return;
+        }
+        // free and no plus: only after it stays so a moment (rule 1)
+        let since = *self.missing.get_or_insert(t);
+        if t - since < DEBOUNCE {
+            return;
+        }
+        let reveal = self.reveal.take();
+        self.st = match self.st {
+            St::Covered { from } => {
+                // the window closed: taken between its start and the first free look (rule 3); a
+                // window opened in the fog follows rule 5
+                match reveal {
+                    Some(r) if self.seen.is_some_and(|s| s < r) && from < r => {
+                        self.taken_in_fog(from, r, d)
+                    }
+                    _ => self.taken(from, since, d),
+                }
+                return;
+            }
+            St::Up => {
+                match (reveal, self.seen) {
+                    // gone while in the fog (rule 5)
+                    (Some(r), Some(s)) => self.taken_in_fog(s, r, d),
+                    (Some(_), None) => self.st = St::Unknown,
+                    // gone in sight between two looks (an icon passed in between): that window
+                    (None, Some(s)) => self.taken(s, since, d),
+                    (None, None) => self.st = St::Unknown,
+                }
+                return;
+            }
+            // up again in the fog after its time, and taken again before this look
+            St::Expected { lo } => {
+                self.taken_in_fog(lo, reveal.unwrap_or(since), d);
+                return;
+            }
+            St::Down { hi, .. } if t > hi + GRACE => St::Unknown,
+            St::NotYet if t > self.first + GRACE => St::Unknown,
+            s => s,
+        };
+    }
+
+    /// The plant's hourglass (its leaves not seen): back in a moment. A running timer keeps its time
+    /// when it ends about then.
+    fn hourglass(&mut self, t: f64) {
+        if let St::Down { hi, .. } = self.st {
+            if (hi - (t + PLANT_LAST)).abs() <= PLANT_LAST {
+                return;
+            }
+        }
+        self.quiet = false;
+        self.st = St::Down {
+            lo: t + PLANT_LAST,
+            hi: t + PLANT_LAST,
+            sure: Sure::Exact,
+            took: None,
+        };
+    }
+
+    /// What the overlay shows here at `now` (None: nothing – it is up).
+    fn show(&self, now: f64) -> Option<Value> {
+        if self.quiet {
+            return None;
+        }
+        let tab_hint = self.thing == Thing::Relic;
+        let (until, mark, tab) = match self.st {
+            St::NotYet if self.first > now => (self.first, "", false),
+            St::NotYet | St::Expected { .. } => (now, "exp", false),
+            St::Down { lo, hi, sure, .. } => {
+                let (until, mark) = match sure {
+                    Sure::Exact => ((lo + hi) / 2.0, ""),
+                    Sure::About => ((lo + hi) / 2.0, "~"),
+                    Sure::Latest => (hi, "≤"),
+                };
+                if until <= now {
+                    (now, "exp", false)
+                } else {
+                    (
+                        until,
+                        mark,
+                        sure == Sure::Latest && hi - lo > 5.0 && tab_hint,
+                    )
+                }
+            }
+            St::Unknown => (now, "?", tab_hint),
+            St::Up | St::Covered { .. } => return None,
+        };
+        // due and unknown have no clock: the same entry every look (the window is not sent again)
+        let until = if matches!(mark, "exp" | "?") {
+            Value::Null
+        } else {
+            json!(until)
+        };
+        let mut v = json!({ "heal": true, "x": self.at.0, "y": self.at.1, "until": until });
+        if !mark.is_empty() {
+            v["mark"] = json!(mark);
+        }
+        if tab {
+            v["tab"] = json!(true);
+        }
+        if self.thing == Thing::Plant {
+            v["plant"] = json!(true);
+        }
+        Some(v)
+    }
+}
+
+/// The respawn time D learned for a map and mode: it lies between `lo` and `hi` (rule 10).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Learn {
+    pub lo: f64,
+    pub hi: f64,
+}
+
+impl Learn {
+    /// D to use: the middle once known within a few seconds, else the start value.
+    pub fn d(&self) -> f64 {
+        if self.hi - self.lo <= 6.0 {
+            (self.lo + self.hi) / 2.0
+        } else {
+            RELIC_BACK
+        }
+    }
+    /// One more interval from a Tab reading: the two cut; when they don't meet (a patch changed the
+    /// time) the new one wins.
+    pub fn cut(&mut self, lo: f64, hi: f64) {
+        let (a, b) = (self.lo.max(lo), self.hi.min(hi));
+        *self = if a <= b {
+            Learn { lo: a, hi: b }
+        } else {
+            Learn { lo, hi }
+        };
+    }
+}
+
+impl Default for Learn {
+    fn default() -> Self {
+        Learn {
+            lo: 0.0,
+            hi: 1000.0,
+        }
+    }
+}
+
+/// The relics (and the plant) of one ARAM game.
+pub struct Relics {
+    spots: Vec<Spot>,
+    learn: Learn,
+    /// the map and mode D is kept under ("12|ARAM")
+    key: String,
+    begun: bool,
+    /// the last look without a picture of the game's (grey map, game in the back)
+    grey_at: Option<f64>,
+}
+
+impl Relics {
+    /// An ARAM map at the start: the four relics counting down to their first spawn, and the
+    /// plant's spot (only Butcher's Bridge has one).
+    pub fn new(map: i64, mode: &str) -> Self {
+        let mut spots: Vec<Spot> = SPOTS
+            .iter()
+            .zip(FIRST)
+            .map(|(&at, f)| Spot::new(at, Thing::Relic, f))
+            .collect();
+        // the plant: Butcher's Bridge has it, but the game names that map 12 too (seen 2026-12-10) –
+        // so every ARAM map gets the spot; it stays quiet until its leaves were seen
+        spots.push(Spot::new(PLANT, Thing::Plant, 0.0));
+        let key = format!("{map}|{mode}");
+        Relics {
+            spots,
+            learn: learned().get(&key).copied().unwrap_or_default(),
+            key,
+            begun: false,
+            grey_at: None,
+        }
+    }
+
+    /// The Howling Abyss (the tests' map).
+    #[cfg(test)]
+    pub fn aram() -> Self {
+        Relics::new(12, "ARAM")
+    }
+
+    /// The first clock of this game: started late (Rift Switch came in the middle of a game), the
+    /// relics past their first spawn are unknown until seen (rule 11).
+    pub fn begin(&mut self, now: f64) {
+        if !self.begun {
+            self.begun = true;
+            for s in &mut self.spots {
+                if s.thing == Thing::Relic && now > s.first + 1.0 {
+                    s.st = St::Unknown;
+                }
+            }
+        }
+    }
+
+    /// The minimap's spots: where each relic (and the plant) lies, 0..1.
+    pub fn spots(&self) -> Vec<(f64, f64)> {
+        self.spots.iter().map(|s| s.at).collect()
+    }
+
+    /// One picture of the minimap at game time `t` (None: no picture, or not the game's).
+    pub fn look(&mut self, t: f64, map: Option<&Map>) {
+        // the first seconds show the loading screen's pictures, not the minimap; after a grey map
+        // (the player dead) the colours come back over a moment – the plus is missing meanwhile
+        // (recorded 2026-12-08: 2 s with no plus in sight, then there)
+        let map = map.filter(|m| t >= SETTLE && m.valid());
+        if map.is_none() {
+            self.grey_at = Some(t);
+        }
+        let map = map.filter(|_| self.grey_at.is_none_or(|g| t - g >= SETTLE_GREY));
+        let d = self.learn.d();
+        for s in &mut self.spots {
+            // the ground's brightness in sight: the fog only darkens, so the brightest seen lately
+            // (fading slowly, never below most of the start value)
+            if let Some(m) = map {
+                let g = f64::from(m.ground(s.at));
+                let start = if s.thing == Thing::Plant {
+                    LIT_PLANT
+                } else {
+                    LIT
+                };
+                s.lit = if g > s.lit {
+                    g.min(230.0)
+                } else {
+                    (s.lit * 0.9995).max(start * 0.8)
+                };
+            }
+            let look = map.map(|m| m.look(s.at, s.thing, s.lit));
+            let back = if s.thing == Thing::Plant {
+                PLANT_BACK
+            } else {
+                d
+            };
+            s.step(t, look, back);
+            // the hourglass: back in a moment – also when it was taken in the fog unseen
+            if s.thing == Thing::Plant
+                && !look.is_some_and(|l| l.plus)
+                && map.is_some_and(|m| m.hourglass(s.at))
+            {
+                s.hourglass(t);
+            }
+        }
+    }
+
+    /// One look already read (tests, and replays of recorded games): the spot's `Look` or no picture.
+    #[cfg(test)]
+    pub fn step(&mut self, i: usize, t: f64, look: Option<Look>) {
+        let d = if self.spots[i].thing == Thing::Plant {
+            PLANT_BACK
+        } else {
+            self.learn.d()
+        };
+        self.spots[i].step(t, look, d);
+    }
+
+    /// Whether a window is open somewhere (an icon over a spot, a plus just gone): then the minimap is
+    /// read more often, the window's ends matter.
+    pub fn busy(&self) -> bool {
+        self.spots
+            .iter()
+            .any(|s| matches!(s.st, St::Covered { .. }) || s.missing.is_some())
+    }
+
+    /// What the game's Tab display says for a relic (`slot` in its order): back in `left` seconds.
+    /// It beats every other state (rule 6) and narrows D when a pickup's window is known (rule 10).
+    pub fn set_left(&mut self, slot: usize, now: f64, left: f64) {
+        let Some(s) = self.spots.get_mut(slot).filter(|s| s.thing == Thing::Relic) else {
+            return;
+        };
+        let back = now + left;
+        if let St::Down {
+            took: Some((a, b)), ..
+        } = s.st
+        {
+            // the shown seconds are whole: ± 1 s
+            self.learn.cut(back - b - 1.0, back - a + 1.0);
+            remember(&self.key, self.learn);
+        }
+        s.quiet = false;
+        s.st = St::Down {
+            lo: back,
+            hi: back,
+            sure: Sure::Exact,
+            took: None,
+        };
+    }
+
+    /// The overlay's entries, as timers.rs lists them: [{ "heal": true, "x", "y", "until", "mark"?,
+    /// "tab"?, "plant"? }]; "mark" "~" (about), "≤" (at the latest), "exp" (due, not seen yet), "?"
+    /// (unknown); "tab": a hint to hold Tab.
+    pub fn list(&self, now: f64) -> Vec<Value> {
+        self.spots.iter().filter_map(|s| s.show(now)).collect()
+    }
+
+    /// D as learned now.
+    #[cfg(test)]
+    pub fn learned_d(&self) -> Learn {
+        self.learn
+    }
+}
+
+/// The learned D per map and mode, kept in the data folder (relic-back.json).
+fn learned() -> std::collections::HashMap<String, Learn> {
+    let Some(dir) = DATA.get() else {
+        return Default::default();
+    };
+    std::fs::read(dir.join("relic-back.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+        .and_then(|v| {
+            v.as_object().map(|o| {
+                o.iter()
+                    .filter_map(|(k, v)| {
+                        Some((
+                            k.clone(),
+                            Learn {
+                                lo: v[0].as_f64()?,
+                                hi: v[1].as_f64()?,
+                            },
+                        ))
+                    })
+                    .collect()
+            })
+        })
+        .unwrap_or_default()
+}
+
+fn remember(key: &str, l: Learn) {
+    let Some(dir) = DATA.get() else { return };
+    let mut all = learned();
+    all.insert(key.to_string(), l);
+    let v: serde_json::Map<String, Value> = all
+        .into_iter()
+        .map(|(k, l)| (k, json!([l.lo, l.hi])))
+        .collect();
+    let _ = std::fs::write(dir.join("relic-back.json"), Value::Object(v).to_string());
 }
 
 /// Where the game's relic timers stand with Tab held, as a share of the interface unit: a strip at the
@@ -56,7 +569,8 @@ pub const TAB_H: f64 = 0.03;
 
 /// The times read in that strip: (slot 0..4 in the game's order, seconds left). `words` are the
 /// reader's words with their middle's x in the strip, `w` the strip's width. Only "m:ss" counts,
-/// and no relic is ever more than 2:30 away.
+/// and no relic is ever more than 2:30 away. Each time belongs to the quarter of the strip it stands
+/// in – the game keeps a relic's place there.
 pub fn tab_times(words: &[(f64, String)], w: f64) -> Vec<(usize, f64)> {
     words
         .iter()
@@ -89,13 +603,297 @@ pub fn tab_times(words: &[(f64, String)], w: f64) -> Vec<(usize, f64)> {
 mod tests {
     use super::*;
 
+    const D: f64 = RELIC_BACK;
+    fn free(plus: bool) -> Option<Look> {
+        Some(Look {
+            plus,
+            fog: false,
+            occ: false,
+        })
+    }
+    fn icon(plus: bool) -> Option<Look> {
+        Some(Look {
+            plus,
+            fog: false,
+            occ: true,
+        })
+    }
+    fn fog(plus: bool) -> Option<Look> {
+        Some(Look {
+            plus,
+            fog: true,
+            occ: false,
+        })
+    }
+    /// relic 1 (blue inner) through looks every 0.2 s from `from` to `to`
+    fn run(r: &mut Relics, from: f64, to: f64, look: Option<Look>) {
+        let mut t = from;
+        while t <= to + 1e-9 {
+            r.step(1, t, look);
+            t += 0.2;
+        }
+    }
+    fn shown(r: &Relics, now: f64) -> Option<(f64, String, bool)> {
+        r.list(now)
+            .into_iter()
+            .find(|v| v["x"] == json!(0.459))
+            .map(|v| {
+                (
+                    v["until"].as_f64().unwrap_or(-1.0),
+                    v["mark"].as_str().unwrap_or("").to_string(),
+                    v["tab"] == true,
+                )
+            })
+    }
+    fn up(r: &mut Relics) {
+        r.begin(0.0);
+        run(r, 106.0, 120.0, free(true));
+    }
+
     #[test]
     fn the_first_spawns_count_down_from_the_start() {
-        let r = Relics::aram();
+        let mut r = Relics::aram();
+        r.begin(3.0);
         assert_eq!(r.list(10.0).len(), 4);
-        // the inner ones are up at 1:45, the outer ones at 2:30
-        assert_eq!(r.list(110.0).len(), 2);
-        assert!(r.list(151.0).is_empty());
+        assert_eq!(shown(&r, 10.0), Some((105.0, String::new(), false)));
+        // seen at 1:45: nothing shown any more
+        run(&mut r, 105.0, 106.0, free(true));
+        assert_eq!(shown(&r, 106.0), None);
+        // started in the middle of a game: unknown, with a hint to press Tab (rule 11)
+        let mut r = Relics::aram();
+        r.begin(400.0);
+        assert_eq!(shown(&r, 400.0), Some((-1.0, "?".into(), true)));
+        run(&mut r, 400.0, 401.0, free(true));
+        assert_eq!(shown(&r, 401.0), None);
+    }
+
+    #[test]
+    fn an_icon_passing_over_is_no_pickup() {
+        let mut r = Relics::aram();
+        up(&mut r);
+        run(&mut r, 120.2, 125.0, icon(false));
+        run(&mut r, 125.2, 130.0, free(true));
+        assert_eq!(shown(&r, 130.0), None);
+    }
+
+    #[test]
+    fn a_pickup_under_an_icon_starts_a_timer_as_sure_as_its_window() {
+        // a short window (0.6 s): exact
+        let mut r = Relics::aram();
+        up(&mut r);
+        run(&mut r, 120.2, 120.6, icon(false));
+        run(&mut r, 120.8, 122.0, free(false));
+        let (until, mark, tab) = shown(&r, 122.0).unwrap();
+        assert!(
+            (until - (120.4 + D)).abs() < 0.01 && mark.is_empty() && !tab,
+            "{until} {mark}"
+        );
+        // 3 s: about, the window's middle
+        let mut r = Relics::aram();
+        up(&mut r);
+        run(&mut r, 120.2, 123.0, icon(false));
+        run(&mut r, 123.2, 125.0, free(false));
+        let (until, mark, _) = shown(&r, 125.0).unwrap();
+        assert!(
+            (until - (121.6 + D)).abs() < 0.01 && mark == "~",
+            "{until} {mark}"
+        );
+        // a champion standing on it 20 s: at the latest, Tab hint
+        let mut r = Relics::aram();
+        up(&mut r);
+        run(&mut r, 120.2, 140.0, icon(false));
+        run(&mut r, 140.2, 142.0, free(false));
+        let (until, mark, tab) = shown(&r, 142.0).unwrap();
+        assert!(
+            (until - (140.2 + D)).abs() < 0.01 && mark == "≤" && tab,
+            "{until} {mark}"
+        );
+        // the plus back in sight: up, the timer gone
+        run(&mut r, 215.0, 216.0, free(true));
+        assert_eq!(shown(&r, 216.0), None);
+    }
+
+    #[test]
+    fn a_plus_seen_beside_the_icon_shortens_the_window() {
+        let mut r = Relics::aram();
+        up(&mut r);
+        // 10 s under icons, but half the plus seen until 129.6
+        run(&mut r, 120.2, 129.6, icon(true));
+        run(&mut r, 129.8, 130.0, icon(false));
+        run(&mut r, 130.2, 131.0, free(false));
+        let (until, mark, _) = shown(&r, 131.0).unwrap();
+        assert!(
+            (until - (129.9 + D)).abs() < 0.01 && mark.is_empty(),
+            "{until} {mark}"
+        );
+    }
+
+    #[test]
+    fn a_short_gap_is_no_pickup() {
+        // one look without the plus (a flicker): not gone (rule 1)
+        let mut r = Relics::aram();
+        up(&mut r);
+        r.step(1, 120.2, free(false));
+        r.step(1, 120.4, free(true));
+        assert_eq!(shown(&r, 121.0), None);
+    }
+
+    #[test]
+    fn the_fog_keeps_the_last_state_and_the_reveal_tells() {
+        // seen up at 120, fog 120–150: the plus stays as it was, no timer
+        let mut r = Relics::aram();
+        up(&mut r);
+        run(&mut r, 120.2, 150.0, fog(true));
+        assert_eq!(shown(&r, 150.0), None);
+        // back in sight, the plus there: up
+        run(&mut r, 150.2, 151.0, free(true));
+        assert_eq!(shown(&r, 151.0), None);
+        // fog again 151–200, then in sight without it: taken in 151..200 → back between 241 and 290
+        run(&mut r, 151.2, 200.0, fog(true));
+        run(&mut r, 200.2, 201.0, free(false));
+        let (until, mark, tab) = shown(&r, 201.0).unwrap();
+        assert!(
+            (until - (200.2 + D)).abs() < 0.01 && mark == "≤" && tab,
+            "{until} {mark}"
+        );
+        // a short fog (1 s): about
+        let mut r = Relics::aram();
+        up(&mut r);
+        run(&mut r, 120.2, 121.0, fog(true));
+        run(&mut r, 121.2, 122.0, free(false));
+        let (_, mark, _) = shown(&r, 122.0).unwrap();
+        assert_eq!(mark, "~");
+        // no picture at all (game in the back) works like the fog (rule 8)
+        let mut r = Relics::aram();
+        up(&mut r);
+        run(&mut r, 120.2, 160.0, None);
+        run(&mut r, 160.2, 161.0, free(false));
+        assert_eq!(shown(&r, 161.0).unwrap().1, "≤");
+    }
+
+    #[test]
+    fn a_timer_running_out_in_the_fog_is_expected() {
+        let mut r = Relics::aram();
+        up(&mut r);
+        run(&mut r, 120.2, 120.4, icon(false));
+        run(&mut r, 120.6, 121.0, free(false));
+        // fog until after its time: due, greyed 0:00
+        run(&mut r, 121.2, 215.0, fog(false));
+        assert_eq!(shown(&r, 215.0).unwrap().1, "exp");
+        // in sight with the plus: up
+        run(&mut r, 215.2, 216.0, free(true));
+        assert_eq!(shown(&r, 216.0), None);
+        // a timer that runs out in sight and no plus comes: unknown after a moment
+        let mut r = Relics::aram();
+        up(&mut r);
+        run(&mut r, 120.2, 120.4, icon(false));
+        run(&mut r, 120.6, 220.0, free(false));
+        assert_eq!(shown(&r, 220.0).unwrap().1, "?");
+    }
+
+    #[test]
+    fn a_window_closing_in_the_fog_follows_the_reveal() {
+        // covered at 120.2, the fog comes at 125, back in sight at 140 without the plus
+        let mut r = Relics::aram();
+        up(&mut r);
+        run(&mut r, 120.2, 125.0, icon(false));
+        run(&mut r, 125.2, 140.0, fog(false));
+        run(&mut r, 140.2, 141.0, free(false));
+        let (until, mark, _) = shown(&r, 141.0).unwrap();
+        // taken between 120 (last seen) and 140.2: back by 230.2 at the latest
+        assert!(
+            (until - (140.2 + D)).abs() < 0.01 && mark == "≤",
+            "{until} {mark}"
+        );
+    }
+
+    #[test]
+    fn tab_beats_everything_and_teaches_d() {
+        let mut r = Relics::aram();
+        up(&mut r);
+        // a pickup in 120.0..120.8
+        run(&mut r, 120.2, 120.6, icon(false));
+        run(&mut r, 120.8, 121.4, free(false));
+        // Tab at 130 says 1:24 → back at 214: D in 214 − 120.8 − 1 .. 214 − 120.0 + 1
+        r.set_left(1, 130.0, 84.0);
+        let l = r.learned_d();
+        assert!(
+            (l.lo - 92.2).abs() < 0.01 && (l.hi - 95.0).abs() < 0.01,
+            "{l:?}"
+        );
+        assert_eq!(shown(&r, 130.0), Some((214.0, String::new(), false)));
+        // a second pickup narrows it; the new D (the middle) is used from then on
+        run(&mut r, 214.0, 215.0, free(true));
+        run(&mut r, 215.2, 215.4, icon(false));
+        run(&mut r, 215.6, 216.4, free(false));
+        r.set_left(1, 220.0, 89.0);
+        let l = r.learned_d();
+        assert!(l.hi - l.lo <= 2.9, "{l:?}");
+        assert!((l.d() - (l.lo + l.hi) / 2.0).abs() < 1e-9);
+        // Tab over an unknown relic: exact
+        let mut r = Relics::aram();
+        r.begin(500.0);
+        r.set_left(1, 500.0, 30.0);
+        assert_eq!(shown(&r, 500.0), Some((530.0, String::new(), false)));
+    }
+
+    #[test]
+    fn learning_d_keeps_the_cut_or_starts_again() {
+        let mut l = Learn::default();
+        assert_eq!(l.d(), RELIC_BACK);
+        l.cut(92.0, 95.0);
+        l.cut(93.0, 97.0);
+        assert_eq!(l, Learn { lo: 93.0, hi: 95.0 });
+        assert_eq!(l.d(), 94.0);
+        // a patch made it 60: the old interval goes
+        l.cut(59.0, 61.0);
+        assert_eq!(l, Learn { lo: 59.0, hi: 61.0 });
+    }
+
+    #[test]
+    fn the_plant_shows_only_once_seen_and_its_hourglass_sets_it() {
+        let mut r = Relics::new(14, "ARAM");
+        r.begin(0.0);
+        assert_eq!(
+            r.list(10.0).iter().filter(|v| v["plant"] == true).count(),
+            0
+        );
+        let p = 4;
+        let mut t = 60.0;
+        while t < 62.0 {
+            r.step(p, t, free(true));
+            t += 0.2;
+        }
+        while t < 62.6 {
+            r.step(p, t, icon(false));
+            t += 0.2;
+        }
+        while t < 64.0 {
+            r.step(p, t, free(false));
+            t += 0.2;
+        }
+        let v = r
+            .list(64.0)
+            .into_iter()
+            .find(|v| v["plant"] == true)
+            .unwrap();
+        let until = v["until"].as_f64().unwrap();
+        assert!((until - (62.2 + PLANT_BACK)).abs() < 0.5, "{until}");
+        // the hourglass far from the timer's end sets it (taken again unseen); near it, the timer stays
+        r.spots[p].hourglass(100.0);
+        let v = r
+            .list(100.0)
+            .into_iter()
+            .find(|v| v["plant"] == true)
+            .unwrap();
+        assert_eq!(v["until"], json!(100.0 + PLANT_LAST));
+        r.spots[p].hourglass(101.0);
+        let v = r
+            .list(101.0)
+            .into_iter()
+            .find(|v| v["plant"] == true)
+            .unwrap();
+        assert_eq!(v["until"], json!(100.0 + PLANT_LAST));
     }
 
     #[test]
@@ -126,13 +924,59 @@ mod tests {
         .map(|(x, s)| (*x, s.to_string()))
         .collect();
         assert!(tab_times(&other, 374.0).is_empty());
-        // they set the relics' timers; one taken later reads uneven and lands on its own spot
+        // they set the relics' timers on their own spots
         let mut r = Relics::aram();
+        r.begin(400.0);
         r.set_left(3, 400.0, 30.0);
-        let l = r.list(400.0);
+        let l: Vec<Value> = r
+            .list(400.0)
+            .into_iter()
+            .filter(|v| v["mark"].is_null())
+            .collect();
         assert_eq!(l.len(), 1);
         assert_eq!(l[0]["until"], json!(430.0));
         assert_eq!(l[0]["x"], json!(0.694));
-        assert!(r.list(431.0).is_empty());
+    }
+
+    /// A recorded game through the real code: RS_FRAMES = file of (u32 game second, u32 size, size²
+    /// BGRA pixels) per look; prints every change of what the overlay shows.
+    #[test]
+    #[ignore]
+    fn replay_frames() {
+        let Some(f) = std::env::var_os("RS_FRAMES") else {
+            return;
+        };
+        let map_no = std::env::var("RS_MAP")
+            .ok()
+            .and_then(|m| m.parse().ok())
+            .unwrap_or(14);
+        let data = std::fs::read(f).unwrap();
+        let (mut r, mut at, mut shown) = (Relics::new(map_no, "ARAM"), 0usize, String::new());
+        while at + 8 <= data.len() {
+            let t = f64::from(u32::from_le_bytes(data[at..at + 4].try_into().unwrap()));
+            let size = u32::from_le_bytes(data[at + 4..at + 8].try_into().unwrap()) as usize;
+            let px = &data[at + 8..at + 8 + size * size * 4];
+            at += 8 + size * size * 4;
+            r.begin(t);
+            r.look(t, Some(&Map { px, size }));
+            let now: Vec<String> = r
+                .list(t)
+                .iter()
+                .map(|x| {
+                    format!(
+                        "{}({:.2})→{:.0}{}",
+                        if x["plant"] == true { "plant" } else { "relic" },
+                        x["x"].as_f64().unwrap(),
+                        x["until"].as_f64().unwrap_or(-1.0),
+                        x["mark"].as_str().unwrap_or("")
+                    )
+                })
+                .collect();
+            let now = now.join(" ");
+            if now != shown {
+                println!("{t:>4}: {now}");
+                shown = now;
+            }
+        }
     }
 }

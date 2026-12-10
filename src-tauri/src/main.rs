@@ -25,6 +25,7 @@ mod ops;
 mod overlay;
 mod pnotes;
 mod regions;
+mod relic_eye;
 mod relics;
 mod riot;
 mod scout;

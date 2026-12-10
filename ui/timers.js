@@ -13,11 +13,13 @@ const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
 function paint() {
   if (!state) return;
   const now = state.now + (performance.now() - state.at) / 1000;
-  for (const { el, until } of state.items) {
+  for (const { el, until, mark } of state.items) {
+    // a relic due but not seen yet ("exp"), or not known ("?"): no clock
+    if (until == null) continue;
     const left = until - now;
     el.hidden = left <= 0;
     if (left > 0) {
-      el.textContent = clock(Math.ceil(left));
+      el.firstChild.textContent = (mark === '~' || mark === '≤' ? mark : '') + clock(Math.ceil(left));
       el.classList.toggle('soon', left <= 30);
     }
   }
@@ -36,8 +38,14 @@ window.__TAURI__.event.listen('timers', e => {
       el.className = x.obj ? 't obj ' + x.obj : x.heal ? 't heal' + (x.plant ? ' plant' : '') : 't' + (x.team !== p.team ? ' foe' : '') + (x.inhib ? '' : ' nt');
       el.style.left = pct(x.x);
       el.style.top = pct(x.y);
+      // the relics (relics.rs): "~" about, "≤" at the latest, "exp" due (greyed 0:00), "?" unknown;
+      // "tab": a small Tab key beside it – a hint to hold Tab (Rift Switch never presses it)
+      el.appendChild(document.createTextNode(x.mark === 'exp' ? '0:00' : x.mark === '?' ? '?' : ''));
+      if (x.mark === 'exp') el.classList.add('exp');
+      if (x.mark === '?') el.classList.add('unk');
+      if (x.tab) { const k = document.createElement('i'); k.className = 'tab'; k.textContent = 'Tab'; el.appendChild(k); }
       map.appendChild(el);
-      return { el, until: x.until };
+      return { el, until: x.until, mark: x.mark };
     });
     state = { now: p.now || 0, at: performance.now(), items };
     paint();
