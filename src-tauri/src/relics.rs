@@ -375,6 +375,8 @@ pub struct Relics {
     begun: bool,
     /// the last look without a picture of the game's (grey map, game in the back)
     grey_at: Option<f64>,
+    /// the relic detection's net (relic_net.rs), when one is in the data folder
+    net: Option<crate::relic_net::Net>,
 }
 
 impl Relics {
@@ -396,6 +398,7 @@ impl Relics {
             key,
             begun: false,
             grey_at: None,
+            net: crate::relic_net::Net::load(),
         }
     }
 
@@ -450,7 +453,11 @@ impl Relics {
                     (s.lit * 0.9995).max(start * 0.8)
                 };
             }
-            let look = map.map(|m| m.look(s.at, s.thing, s.lit));
+            // the net (stage 2) when one lies in the data folder, else the rules (relic_eye.rs)
+            let look = map.map(|m| match (&self.net, s.thing) {
+                (Some(net), Thing::Relic) => net.look(m, s.at),
+                _ => m.look(s.at, s.thing, s.lit),
+            });
             let back = if s.thing == Thing::Plant {
                 PLANT_BACK
             } else {
