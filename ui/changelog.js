@@ -6,12 +6,12 @@
       v: '1.4.5',
       en: [
         "Builds: Overall | Matchup on top – Matchup shows only games against the enemy on your lane (the helper's pick); runes, spells and items switch together. Every tab shows its games, a red ! below 100.",
-        "Rune pages grouped by keystone: every slot shows its most played rune and, with \"or\", the others played in 15 % of the games. Click one – the import takes it.",
+        "Rune pages grouped by keystone: every slot starts with its most played rune, a thin ring marks the others played often (win rate on hover). Click one – the import takes it.",
         "Win rates everywhere as \"52% WR 140 Games\".",
       ],
       de: [
         "Builds: Overall | Matchup oben – Matchup zeigt nur Spiele gegen den Gegner auf deiner Lane (die Wahl im Helfer); Runen, Spells und Items schalten gemeinsam um. Jeder Reiter zeigt seine Spiele, unter 100 ein rotes !.",
-        "Runenseiten nach Keystone zusammengefasst: Jeder Slot zeigt seine meistgespielte Rune und mit „oder“ die anderen aus 15 % der Spiele. Ein Klick wählt sie – der Import übernimmt sie.",
+        "Runenseiten nach Keystone zusammengefasst: Jeder Slot startet mit seiner meistgespielten Rune, ein dünner Ring markiert die anderen oft gespielten (Winrate per Maus). Ein Klick wählt sie – der Import übernimmt sie.",
         "Winraten überall als „52% WR 140 Games“.",
       ],
     },

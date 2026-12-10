@@ -52,23 +52,26 @@ test('champ select builds: one entry per keystone, the choices of each slot, Ove
     assert.deepEqual(JSON.parse(JSON.stringify(app.w.eval('bld.ed'))),
       { ps: 8400, sub: 8200, prim: [8437, 8446, 8444, 8451], sec: [{ row: 1, id: 8224 }, { row: 2, id: 8234 }], shards: [5005, 5008, 5011] });
     assert.ok(!app.$('.bd-composed'));
-    // row 3: Second Wind or Bone Plating (Conditioning is rare: hidden)
-    const row = app.$$('.bd-alt-row').find(r => /Row 3/.test(r.textContent));
-    assert.ok(row && row.querySelector('.bd-or'), 'an "or" between the choices');
-    assert.deepEqual([...row.querySelectorAll('.bd-alt img')].map(i => i.title), ['N8444', 'N8473']);
-    assert.match(row.textContent, /53% WR 140 Games.*or.*48% WR 95 Games/);
-    assert.ok(!app.$$('.bd-alt-row').some(r => /Row 2/.test(r.textContent)), 'a slot with one real choice is not listed');
-    await app.click('[data-bdmore]');
-    assert.ok(app.$$('.bd-alt.rare').length >= 2, 'the rare ones behind the button');
-    await app.click('[data-bdmore]');
+    // row 3: Second Wind picked, Bone Plating a real choice (a ring), Conditioning rare (none);
+    // the numbers only in the tooltip, no list under the box
+    const alt = () => app.$$('.bd-ed .bd-r.alt img').map(i => i.title);
+    assert.ok(alt().includes('N8473') && !alt().includes('N8429'), alt().join());
+    assert.match(app.$('[data-bdr="p|2|8473"]').title, /48% WR 95 Games/);
+    assert.ok(!app.$('.bd-alts') && !app.$('.bd-ed .bd-wr'));
+    assert.ok(app.$('.bd-legend'));
+    // the other keystone has a ring too; a click on it takes its entry
+    assert.ok(app.$('[data-bdr="p|0|8439"]').classList.contains('alt'));
+    await app.click('[data-bdr="p|0|8439"]');
+    assert.equal(app.w.eval('bld.opt'), 1);
+    await app.click('[data-bdr="p|0|8437"]');
+    assert.equal(app.w.eval('bld.opt'), 0);
     // Bone Plating clicked: the page is composed now, the import takes it
-    await app.click('.bd-alt-row [data-bdr="p|2|8473"]');
+    await app.click('[data-bdr="p|2|8473"]');
     assert.ok(app.$('.bd-composed'));
     await app.click('[data-bdimport]');
     await app.settle();
     assert.deepEqual(lastCall(app, 'runes-import').args.slice(1), [8400, [8437, 8446, 8473, 8451, 8224, 8234, 5005, 5008, 5011], 8200]);
     // a second tree rune from the row of another one replaces that one
-    await app.click('.bd-alt-row [data-bdr="s|2|8234"]');
     await app.click('[data-bdr="s|1|8226"]');
     assert.deepEqual(JSON.parse(JSON.stringify(app.w.eval('bld.ed.sec'))).map(x => x.id).sort(), [8226, 8234]);
     // Matchup: the matchup's keystones and spells, the build without games against Darius greyed out

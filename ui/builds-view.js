@@ -10,7 +10,7 @@
 // the buying order: starts, item 1, boots, item 2 … item 5 (6 for marksmen), up to 8 choices each.
 // The own games only know the inventory at the end of the game: League's client hands out no
 // purchase order (its timelines hold kills, buildings and gold, no item events).
-const bld = { key: '', data: null, asked: 0, assets: null, busy: false, opt: 0, ed: null, edKey: '', more: false };
+const bld = { key: '', data: null, asked: 0, assets: null, busy: false, opt: 0, ed: null, edKey: '' };
 // "overall" or "matchup": kept while the app runs (Overall at the start)
 let bldMode = 'overall';
 // a rune counts as a real choice from this share of its keystone's games on, and 2 games
@@ -147,14 +147,29 @@ function bldEdit(g) {
   return { ps: g.ps, sub, prim: [g.k, ...g.p.map(top)], sec: bldSecPick(g, sub), shards };
 }
 const bldDone = e => e && e.ps && e.sub && e.prim.every(x => x > 0) && e.sec.length === 2 && e.shards.every(x => x > 0);
-// the editor: the tree on the left, the second tree and the shards on the right; a rune not picked is grey
+// the editor: the tree on the left, the second tree and the shards on the right; a rune not picked is
+// grey, the keystone's other real choices (from 15 % of its games) have a thin ring. Win rate and games
+// only in the tooltip.
 function bldRunesHtml(opts, small, stat) {
   const as = bld.assets || {};
   const st = as.styles || {};
   const e = bld.ed;
+  const g = opts[bld.opt] || null;
   const trees = BLD_TREES.filter(id => st[id] && Array.isArray(st[id][2]));
-  const rune = (id, on, act, cls) => `<button class="bd-r ${cls}${on ? ' on' : ''}" data-bdr="${act}" title="${esc(((as.perks || {})[id] || [])[1] || '')}">${bldIcon(as.perks, id, '') || '<i></i>'}</button>`;
-  const treeRow = (pick, act, skip) => `<div class="bd-trees">${trees.filter(id => id !== skip).map(id => `<button class="bd-tree${id === pick ? ' on' : ''}" data-bdr="${act}|${id}" title="${esc(st[id][1] || '')}">${bldIcon(st, id, '')}</button>`).join('')}</div>`;
+  // a rune's entry in a slot's list: its tooltip line, and whether it is a real choice
+  const of = (list, id) => (list || []).find(x => x[0] === id);
+  const tip = (name, x) => esc(name + (x ? ` – ${t('bd.pageN', { pct: bldPct(x[1], x[2]), n: x[1] })}` : ''));
+  const real = x => !!(x && g && bldLegit(x[1], g.n));
+  const rune = (id, on, act, cls, list) => {
+    const x = of(list, id);
+    return `<button class="bd-r ${cls}${on ? ' on' : real(x) ? ' alt' : ''}" data-bdr="${act}" title="${tip(((as.perks || {})[id] || [])[1] || '', x)}">${bldIcon(as.perks, id, '') || '<i></i>'}</button>`;
+  };
+  const treeRow = (pick, act, skip, list) => `<div class="bd-trees">${trees.filter(id => id !== skip).map(id => {
+    const x = of(list, id);
+    return `<button class="bd-tree${id === pick ? ' on' : real(x) ? ' alt' : ''}" data-bdr="${act}|${id}" title="${tip(st[id][1] || '', x)}">${bldIcon(st, id, '')}</button>`;
+  }).join('')}</div>`;
+  // the keystones offered above: one click on another one takes its entry
+  const ksList = opts.map(o => [o.k, o.n, o.w]);
   const prows = (st[e.ps] || [])[2] || [];
   const srows = ((st[e.sub] || [])[2] || []).slice(1);
   const shardRows = ((st[e.ps] || [])[3] || []);
@@ -166,38 +181,14 @@ function bldRunesHtml(opts, small, stat) {
   return `<div class="bd-rhead"><b>${t('bd.runes')}${whole ? '' : ` <i class="bd-composed" title="${esc(t('bd.composedT'))}">${t('bd.composed')}</i>`}</b><button class="btn small gold" data-bdimport ${bldDone(e) ? '' : 'disabled'} title="${esc(t(bldDone(e) ? 'bd.importT' : 'bd.incompleteT'))}">⤓ ${t('bd.import')}</button></div>
     <div class="bd-opts" title="${esc(t('bd.runesT'))}">${tabs}</div>
     <div class="bd-ed">
+      <i class="bd-legend" title="${esc(t('bd.altsT'))}"><b></b>${t('bd.legend')}</i>
       <div class="bd-col">${treeRow(e.ps, 'ps')}
-        ${prows.map((row, r) => `<div class="bd-row${r === 0 ? ' ks' : ''}">${row.map(id => rune(id, e.prim[r] === id, `p|${r}|${id}`, r === 0 ? 'big' : '')).join('')}</div>`).join('')}</div>
-      <div class="bd-col">${treeRow(e.sub, 'sub', e.ps)}
-        ${srows.map((row, i) => `<div class="bd-row">${row.map(id => rune(id, e.sec.some(s => s.id === id), `s|${i + 1}|${id}`, '')).join('')}</div>`).join('')}
-        ${shardRows.map((row, r) => `<div class="bd-row shards">${row.map(id => rune(id, e.shards[r] === id, `h|${r}|${id}`, 'shard')).join('')}</div>`).join('')}</div>
+        ${prows.map((row, r) => `<div class="bd-row${r === 0 ? ' ks' : ''}">${row.map(id => rune(id, e.prim[r] === id, `p|${r}|${id}`, r === 0 ? 'big' : '', r === 0 ? ksList : g && g.p[r - 1])).join('')}</div>`).join('')}</div>
+      <div class="bd-col">${treeRow(e.sub, 'sub', e.ps, g && g.sub)}
+        ${srows.map((row, i) => `<div class="bd-row">${row.map(id => rune(id, e.sec.some(s => s.id === id), `s|${i + 1}|${id}`, '', g && (g.sec || {})[e.sub])).join('')}</div>`).join('')}
+        ${shardRows.map((row, r) => `<div class="bd-row shards">${row.map(id => rune(id, e.shards[r] === id, `h|${r}|${id}`, 'shard', g && g.sh[r])).join('')}</div>`).join('')}</div>
     </div>
-    ${bldAltsHtml(opts[bld.opt], stat)}
     ${opts.some(o => !o.p.some(l => l.length)) ? `<p class="fine">${t('bd.ksOnly')}</p>` : ''}`;
-}
-
-// the choices of every slot of the keystone: the default (picked: gold) and the other real choices
-// beside it with "or"; slots with one real choice and the rare runes behind "Rarer ones"
-function bldAltsHtml(g, stat) {
-  if (!g) return '';
-  const as = bld.assets || {};
-  const e = bld.ed;
-  const srows = (((as.styles || {})[e.sub] || [])[2]) || [];
-  const slots = [];
-  g.p.forEach((l, r) => slots.push({ label: t('bd.slotRow', { n: r + 2 }), list: l, on: id => e.prim[r + 1] === id, act: id => `p|${r + 1}|${id}`, map: as.perks }));
-  slots.push({ label: t('bd.slotSub'), list: g.sub.filter(([id]) => id !== e.ps), on: id => e.sub === id, act: id => `sub|${id}`, map: as.styles });
-  slots.push({ label: t('bd.slotSec'), list: (g.sec || {})[e.sub] || [], on: id => e.sec.some(x => x.id === id), act: id => `s|${srows.findIndex(x => x.includes(id))}|${id}`, map: as.perks, two: true });
-  g.sh.forEach((l, r) => slots.push({ label: t('bd.slotShard', { n: r + 1 }), list: l, on: id => e.shards[r] === id, act: id => `h|${r}|${id}`, map: as.perks }));
-  const rows = slots.map(sl => {
-    const real = sl.list.filter(([, n]) => bldLegit(n, g.n));
-    const shown = bld.more ? sl.list : real;
-    // one real choice (two in the second tree): nothing to choose – only with the rarer ones
-    if (!shown.length || (!bld.more && real.length <= (sl.two ? 2 : 1))) return '';
-    const btns = shown.map(([id, n, w]) => `<button class="bd-alt${sl.on(id) ? ' on' : ''}${bldLegit(n, g.n) ? '' : ' rare'}" data-bdr="${sl.act(id)}">${bldIcon(sl.map, id, '') || '<i></i>'}${stat(n, w)}</button>`);
-    return `<div class="bd-alt-row"><b>${esc(sl.label)}</b><div class="bd-alt-opts">${btns.join(`<i class="bd-or">${t('bd.or')}</i>`)}</div></div>`;
-  }).join('');
-  const rare = slots.some(sl => sl.list.some(([, n]) => !bldLegit(n, g.n)) || sl.list.filter(([, n]) => bldLegit(n, g.n)).length <= (sl.two ? 2 : 1));
-  return `<div class="bd-alts" title="${esc(t('bd.altsT'))}">${rows}${rare ? `<button class="btn small bd-alt-more" data-bdmore>${t(bld.more ? 'bd.altsLess' : 'bd.altsMore')}</button>` : ''}</div>`;
 }
 
 // "Overall · 900 Games | Matchup vs. Darius · 64 Games", red below 100 games
@@ -338,7 +329,6 @@ $('liveBody').addEventListener('click', async e => {
   // Overall | Matchup: the whole card switches (the matchup came with the overall values)
   const mb = e.target.closest('[data-bdmode]');
   if (mb && !mb.disabled) { bldMode = mb.dataset.bdmode; return renderLive(true); }
-  if (e.target.closest('[data-bdmore]')) { bld.more = !bld.more; return renderLive(true); }
   // another build style: kept per champion, the builds asked again (runes and items follow it)
   const sb = e.target.closest('[data-bdstyle]');
   if (sb) {
@@ -360,7 +350,8 @@ $('liveBody').addEventListener('click', async e => {
     const [kind, a, b] = rb.dataset.bdr.split('|');
     const ed = bld.ed, st = (bld.assets || {}).styles || {};
     const groups = bldGroups(bld.view || bld.data, bld.assets);
-    if (kind === 'opt') { bld.opt = +a; bld.ed = bldEdit(groups[+a]); }
+    const ks = kind === 'p' && a === '0' ? groups.findIndex(x => x.k === +b) : -1;
+    if (kind === 'opt' || ks >= 0) { bld.opt = ks >= 0 ? ks : +a; bld.ed = bldEdit(groups[bld.opt]); return renderLive(true); }
     if (kind === 'ps' && +a !== ed.ps) {
       ed.ps = +a; ed.prim = [0, 0, 0, 0];
       if (ed.sub === ed.ps) { ed.sub = BLD_TREES.find(x => x !== ed.ps && st[x]) || 0; ed.sec = []; }
