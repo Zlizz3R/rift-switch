@@ -13,10 +13,11 @@
 //! strip follows the game window's client area.
 //!
 //! The scoreboard can be dragged elsewhere, and so can each row within its team: with Tab held the
-//! players' names are read off the screen once (`read_board`), and the strip follows the board, each
-//! row comparing the two players standing in it (as Blitz does – user's wish 2026-12-11).
+//! players' names are read off the screen (`read_board`), and the strip follows the board, each
+//! row comparing the two players standing in it (as Blitz does – user's wish 2026-12-11). While the
+//! board is dragged the strip goes with the mouse (`follow_drags`).
 use super::*;
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicIsize, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicIsize, AtomicU64, Ordering::SeqCst};
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
 /// The window's page has loaded (events sent before are lost).
@@ -27,7 +28,7 @@ const H: f64 = 250.0;
 /// The scoreboard in units of the game's height (`board_unit`), from the top: the strip is centred on
 /// the line between the teams, spans the header (the teams' total) and the five rows;
 /// overlay.html places the numbers on the rows inside it.
-const STRIP_W: f64 = 0.24;
+const STRIP_W: f64 = 0.30;
 /// The line between the teams is a little left of the window's centre (measured on a screenshot,
 /// moved a little right after a real game: 0.0012 heights).
 const LINE_DX: f64 = -0.0012;
@@ -59,6 +60,225 @@ pub struct Board {
 
 /// The board as last read (this game).
 static BOARD: std::sync::Mutex<Option<Board>> = std::sync::Mutex::new(None);
+
+/// Following a drag of the scoreboard (Tab held, the left button pressed on the board): the strip goes
+/// with the mouse every few milliseconds once the board is seen to move with it – a band of its header
+/// found where the mouse took it – as Blitz's strip does (user 2026-12-11: ours hung in the air for a
+/// second, then jumped). A row dragged instead leaves the board in its place: nothing moves. Looked at
+/// only while Tab is held.
+static FOLLOW_ON: AtomicBool = AtomicBool::new(false);
+/// A drag is being followed: the run loop reads no board meanwhile.
+static DRAGGING: AtomicBool = AtomicBool::new(false);
+/// A drag that ended: how far the board went (followed), or None when no board went with the mouse
+/// (rows dragged) – the run loop takes it and reads the board again soon.
+static DRAG_END: std::sync::Mutex<Option<Option<(i32, i32)>>> = std::sync::Mutex::new(None);
+/// The game's height unit (`board_unit`) as last placed, as f64 bits: the board's measures for the
+/// follower.
+static UNIT: AtomicU64 = AtomicU64::new(0);
+/// The header band compared (game heights): over the kill score, under the plate; a quarter of the
+/// board's width.
+const BAND_TOP: f64 = 0.238;
+const BAND_H: f64 = 0.024;
+const BAND_W: f64 = 0.24;
+
+/// How unlike two pictures are where `a` (`aw` × `ah`, BGRA) lies in `b` (`bw` wide) at (`ox`,
+/// `oy`): the mean difference of the colours, every second pixel; None when `a` doesn't fit there.
+#[allow(clippy::too_many_arguments)]
+pub fn band_diff(
+    a: &[u8],
+    aw: i32,
+    ah: i32,
+    b: &[u8],
+    bw: i32,
+    bh: i32,
+    ox: i32,
+    oy: i32,
+) -> Option<f64> {
+    if aw <= 0 || ah <= 0 || ox < 0 || oy < 0 || ox + aw > bw || oy + ah > bh {
+        return None;
+    }
+    let (mut sum, mut n) = (0u64, 0u64);
+    for y in (0..ah).step_by(2) {
+        for x in (0..aw).step_by(2) {
+            let i = ((y * aw + x) * 4) as usize;
+            let j = (((oy + y) * bw + ox + x) * 4) as usize;
+            for c in 0..3 {
+                sum += u64::from(a.get(i + c)?.abs_diff(*b.get(j + c)?));
+            }
+            n += 3;
+        }
+    }
+    (n > 0).then(|| sum as f64 / n as f64)
+}
+
+/// Whether the board goes with the mouse: the header band as it was at the press (`band`, `bw` × `bh`)
+/// looked for in `now` (the band's place grown by `pad` on every side) at the mouse's recent moves
+/// (`moves`; the game draws the board a frame or two behind the mouse) and where it was. Some(true):
+/// it moves; Some(false): it stays (a row dragged); None: not clear yet.
+pub fn board_moved(
+    band: &[u8],
+    bw: i32,
+    bh: i32,
+    now: &[u8],
+    pad: i32,
+    moves: &[(i32, i32)],
+) -> Option<bool> {
+    let (nw, nh) = (bw + 2 * pad, bh + 2 * pad);
+    let stay = band_diff(band, bw, bh, now, nw, nh, pad, pad)?;
+    let best = moves
+        .iter()
+        .filter(|m| **m != (0, 0))
+        .filter_map(|&(dx, dy)| band_diff(band, bw, bh, now, nw, nh, pad + dx, pad + dy))
+        .fold(f64::MAX, f64::min);
+    if best < 10.0 && stay > best * 2.0 + 6.0 {
+        Some(true)
+    } else if stay < 6.0 {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// Moves the strip (and the spot Tab shows it at) without waiting for the window's thread.
+fn move_strip(x: i32, y: i32) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
+    };
+    SPOT_X.store(x, SeqCst);
+    SPOT_Y.store(y, SeqCst);
+    let h = WIN.load(SeqCst);
+    if h == 0 || !ON_SCREEN.load(SeqCst) {
+        return;
+    }
+    // SAFETY: the handle of the live overlay window; SetWindowPos copies its arguments
+    unsafe {
+        let _ = SetWindowPos(
+            HWND(h as _),
+            HWND::default(),
+            x,
+            y,
+            0,
+            0,
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
+        );
+    }
+}
+
+/// A press on the board being watched.
+struct Drag {
+    /// the mouse and the strip at the press
+    at: (i32, i32),
+    spot: (i32, i32),
+    /// the header band then, and where on the screen (x, y, w, h)
+    band: Vec<u8>,
+    rect: (i32, i32, i32, i32),
+    /// the mouse's last moves from the press
+    moves: std::collections::VecDeque<(i32, i32)>,
+    follows: Option<bool>,
+    checked: std::time::Instant,
+    delta: (i32, i32),
+}
+
+/// A press: on the board (its frame, roughly), the header band as it is now.
+fn start_drag() -> Option<Drag> {
+    let u = f64::from_bits(UNIT.load(SeqCst));
+    if u.is_nan() || u <= 100.0 || !SPOT_OK.load(SeqCst) {
+        return None;
+    }
+    let at = cursor()?;
+    let spot = (SPOT_X.load(SeqCst), SPOT_Y.load(SeqCst));
+    let line = f64::from(spot.0) + STRIP_W / 2.0 * u;
+    // the board's place: the game's top plus its shift
+    let top = f64::from(spot.1) - STRIP_TOP * u;
+    let (x, y) = (f64::from(at.0), f64::from(at.1));
+    if (x - line).abs() > 0.55 * u || y < top + 0.20 * u || y > top + 0.66 * u {
+        return None;
+    }
+    let rect = (
+        (line - BAND_W / 2.0 * u).round() as i32,
+        (top + BAND_TOP * u).round() as i32,
+        (BAND_W * u).round() as i32,
+        (BAND_H * u).round() as i32,
+    );
+    let band = crate::screen::grab_rect(rect.0, rect.1, rect.2, rect.3)?;
+    Some(Drag {
+        at,
+        spot,
+        band,
+        rect,
+        moves: [(0, 0)].into(),
+        follows: None,
+        checked: std::time::Instant::now(),
+        delta: (0, 0),
+    })
+}
+
+/// Whether the board goes with the mouse now (see `board_moved`).
+fn check_drag(d: &Drag) -> Option<bool> {
+    let pad = d
+        .moves
+        .iter()
+        .map(|m| m.0.abs().max(m.1.abs()))
+        .max()?
+        .min(600)
+        + 2;
+    let (x, y, w, h) = d.rect;
+    let now = crate::screen::grab_rect(x - pad, y - pad, w + 2 * pad, h + 2 * pad)?;
+    let moves: Vec<(i32, i32)> = d.moves.iter().copied().collect();
+    board_moved(&d.band, w, h, &now, pad, &moves)
+}
+
+/// The follower's thread (while the overlay runs): every 4 ms while Tab is held, else every 30 ms.
+fn follow_drags() {
+    let mut drag: Option<Drag> = None;
+    let mut was = false;
+    while FOLLOW_ON.load(SeqCst) {
+        let shown = ON_SCREEN.load(SeqCst);
+        let down = shown && left_button_down();
+        if down && !was {
+            drag = start_drag();
+        }
+        if let (true, Some(d)) = (down, drag.as_mut()) {
+            if let Some(c) = cursor() {
+                let delta = (c.0 - d.at.0, c.1 - d.at.1);
+                if d.moves.back() != Some(&delta) {
+                    d.moves.push_back(delta);
+                    if d.moves.len() > 16 {
+                        d.moves.pop_front();
+                    }
+                }
+                let far = delta.0.abs().max(delta.1.abs()) >= 10;
+                if d.follows.is_none() && far && d.checked.elapsed().as_millis() >= 25 {
+                    d.checked = std::time::Instant::now();
+                    d.follows = check_drag(d);
+                    if d.follows == Some(true) {
+                        DRAGGING.store(true, SeqCst);
+                    }
+                }
+                if d.follows == Some(true) && delta != d.delta {
+                    d.delta = delta;
+                    move_strip(d.spot.0 + delta.0, d.spot.1 + delta.1);
+                }
+            }
+        }
+        if !down && was {
+            if let Some(d) = drag.take() {
+                // a click without a move changes nothing
+                if d.follows.is_some() || d.moves.len() > 1 {
+                    *DRAG_END
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                        Some((d.follows == Some(true)).then_some(d.delta));
+                }
+            }
+            DRAGGING.store(false, SeqCst);
+        }
+        was = down;
+        std::thread::sleep(std::time::Duration::from_millis(if shown { 4 } else { 30 }));
+    }
+    DRAGGING.store(false, SeqCst);
+}
 
 fn board() -> Option<Board> {
     BOARD
@@ -397,6 +617,8 @@ async fn run() {
     TAB.store(false, SeqCst);
     let (id_tx, id_rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || hook_thread(id_tx));
+    FOLLOW_ON.store(true, SeqCst);
+    std::thread::spawn(follow_drags);
     let hook_id = id_rx
         .recv_timeout(std::time::Duration::from_secs(2))
         .unwrap_or(0);
@@ -436,6 +658,7 @@ async fn run() {
         if front && now_ms() - placed_at > 1000 {
             placed_at = now_ms();
             if let (Some(w), Some(r)) = (&win, game_rect()) {
+                UNIT.store(board_unit(r.2, r.3).to_bits(), SeqCst);
                 let mut spot = board_spot(r);
                 if let Some(b) = board() {
                     spot.0 += b.dx;
@@ -464,7 +687,25 @@ async fn run() {
             held_at = Some(now_ms());
             read_now = true;
         }
-        if let (Some(s), false) = (held_at, reading) {
+        // a drag ended: the board moved by the mouse (placed again at once), read again soon
+        let ended = DRAG_END
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        if let Some(moved) = ended {
+            if let Some((ddx, ddy)) = moved {
+                let mut b = BOARD
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                let b = b.get_or_insert_with(Board::default);
+                b.dx += ddx;
+                b.dy += ddy;
+                placed_at = 0;
+            }
+            read_at = now_ms() - 1200;
+        }
+        let dragging = DRAGGING.load(SeqCst);
+        if let (Some(s), false, false) = (held_at, reading, dragging) {
             let gap = if read_now { 1000 } else { 1500 };
             if now_ms() - s >= 150 && now_ms() - read_at >= gap {
                 read_now = false;
@@ -489,7 +730,8 @@ async fn run() {
         }
         if let Ok(b) = brx.try_recv() {
             reading = false;
-            if let Some(b) = b.filter(|b| board().as_ref() != Some(b)) {
+            // read while a drag went on: an old place
+            if let Some(b) = b.filter(|b| !dragging && board().as_ref() != Some(b)) {
                 *BOARD
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(b);
@@ -523,6 +765,7 @@ async fn run() {
         sleep(if hook { 100 } else { 15 }).await;
     }
     end_hook(hook_id);
+    FOLLOW_ON.store(false, SeqCst);
     WIN.store(0, SeqCst);
     if let Some(w) = app().get_webview_window(LABEL) {
         let _ = w.close();
@@ -1039,9 +1282,9 @@ mod tests {
     #[test]
     fn the_strip_sits_on_the_middle_of_the_scoreboard() {
         // 5120×1440 (the screenshots): centred on the line between the teams
-        assert_eq!(board_spot((0, 0, 5120, 1440)), (2385, 259, 346, 691));
+        assert_eq!(board_spot((0, 0, 5120, 1440)), (2342, 259, 432, 691));
         // 1920×1080 on a second screen to the right
-        assert_eq!(board_spot((1920, 0, 1920, 1080)), (2749, 194, 259, 518));
+        assert_eq!(board_spot((1920, 0, 1920, 1080)), (2717, 194, 324, 518));
         // 16:10 (1920×1200): still the height
         assert_eq!(board_spot((0, 0, 1920, 1200)).3, 576);
         // narrower than 16:10 (4:3): the width
@@ -1205,6 +1448,52 @@ mod tests {
         // "Me" is too short to be told from other words: its row stays to be filled
         // nothing like the board: nothing
         assert!(read_board(&words[..2], &players, w, h).is_none());
+    }
+
+    /// Dragging: the header band found where the mouse took it – the board goes with it; found where
+    /// it was – a row was dragged; unlike both – not clear yet
+    #[test]
+    fn a_dragged_board_is_told_from_a_dragged_row() {
+        // a band with some pattern (numbers, icons): 40 × 10
+        let (bw, bh) = (40, 10);
+        let px = |x: i32, y: i32| -> [u8; 4] {
+            let v = ((x * 37 + y * 91) % 200) as u8 + if (x / 5 + y / 3) % 2 == 0 { 40 } else { 0 };
+            [v, v / 2, 255 - v, 255]
+        };
+        let band: Vec<u8> = (0..bh)
+            .flat_map(|y| (0..bw).flat_map(move |x| px(x, y)))
+            .collect();
+        let pad = 20;
+        // the screen around it, the band drawn at (dx, dy) from its old place on a dark ground
+        let screen = |dx: i32, dy: i32| -> Vec<u8> {
+            let (w, h) = (bw + 2 * pad, bh + 2 * pad);
+            let mut v = vec![0u8; (w * h * 4) as usize];
+            for y in 0..bh {
+                for x in 0..bw {
+                    let i = (((pad + dy + y) * w + pad + dx + x) * 4) as usize;
+                    v[i..i + 4].copy_from_slice(&px(x, y));
+                }
+            }
+            v
+        };
+        // the board one frame behind the mouse: found at an earlier move
+        let moves = [(0, 0), (4, 1), (9, 2), (13, 3)];
+        assert_eq!(
+            board_moved(&band, bw, bh, &screen(9, 2), pad, &moves),
+            Some(true)
+        );
+        // the board stayed: a row dragged
+        assert_eq!(
+            board_moved(&band, bw, bh, &screen(0, 0), pad, &moves),
+            Some(false)
+        );
+        // somewhere else (clamped at the screen's edge): not clear
+        assert_eq!(
+            board_moved(&band, bw, bh, &screen(-15, 7), pad, &moves),
+            None
+        );
+        // the band out of the picture: nothing to say
+        assert_eq!(band_diff(&band, bw, bh, &screen(0, 0), bw, bh, 5, 0), None);
     }
 
     /// A board dragged by a row: the area read first still holds all its names, and the board read

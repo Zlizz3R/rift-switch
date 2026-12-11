@@ -1,46 +1,54 @@
 // The Tab overlay (overlay.rs): down the middle of League's scoreboard, the gold difference of each row
-// (lane pair, or the two players in a row the player dragged; blue is the left column, red the right) and of
-// the teams in its header, with each team's gold beside it – from the value of the items.
-// A small diamond on the line between the teams points to the side with more (blue left: yours, red
-// right: theirs), the number sits right under it.
+// (lane pair, or the two players in a row the player dragged; blue is the left column, red the right) and,
+// on a plate on the board's top edge, each team's gold with the difference between them – from the value
+// of the items. Each difference is a gem pointing to the column with more gold, in its team's colour
+// (grey and "=" when even).
 const box = document.getElementById('box');
-// in game heights (overlay.rs board_spot): the strip starts 0.18 down and is 0.48 tall; the teams'
-// total goes just above the kill score (0.249), the rows' centres are 0.318 + 0.0696 each (measured on screenshots)
-const TOP = 0.18, TALL = 0.48, TOTAL = 0.200, ROW0 = 0.318, ROW = 0.0696;
+// in game heights (overlay.rs board_spot): the strip starts 0.18 down and is 0.48 tall; the plate sits on
+// the board's top edge (0.221), the rows' centres are 0.318 + 0.0696 each (measured on screenshots); a
+// row's gem hangs under its items, on the line between the teams (the right player's spells and the
+// left one's trinket count stay free)
+const TOP = 0.18, TALL = 0.48, PLATE = 0.221, ROW0 = 0.318, ROW = 0.0696, BELOW = 0.028;
 const at = u => ((u - TOP) / TALL * 100).toFixed(2) + '%';
 // built as elements with .style set from here: the app's CSP drops style="" attributes in HTML (Tauri
 // hashes the inline <style>, so 'unsafe-inline' no longer counts)
-function el(cls, top, html) {
+function el(cls, top) {
   const x = document.createElement('div');
   x.className = cls;
-  x.style.top = top;
-  x.innerHTML = html;
+  if (top) x.style.top = top;
   return x;
 }
-// right: your team is the right column (red side) – the diamond points to the column with more gold
-function gd(diff, mid, tot, right) {
-  const cls = (diff > 0 ? 'up' : diff < 0 ? 'down' : 'even') + (tot ? ' tot' : '');
-  // drawn, not a text arrow: in the half of the diamond on the side with more gold, pointing there
-  const leftMore = right ? diff < 0 : diff > 0;
-  const shape = diff === 0 ? '<circle cx="5" cy="5" r="1.6"/>' : leftMore ? '<path d="M1 5 4.6 1.9 4.6 8.1Z"/>' : '<path d="M9 5 5.4 1.9 5.4 8.1Z"/>';
-  const arr = `<svg viewBox="0 0 10 10">${shape}</svg>`;
-  // the teams' total: diamond and number above the kill score
-  return [el('dm ' + cls, at(tot ? mid : mid - 0.008), `<b>${arr}</b>`),
-    el('nb ' + cls, at(mid + (tot ? 0.025 : 0.021)), String(Math.abs(Math.round(diff))))];
+// "850", "2550", "12.4k"
+const num = n => { n = Math.abs(Math.round(n)); return n < 10000 ? String(n) : (n / 1000).toFixed(1) + 'k'; };
+// a difference as a gem; left: how much more the left column has (below 0: the right one)
+function gem(left, cls, top) {
+  const side = left > 0 ? 'l' : left < 0 ? 'r' : 'e';
+  const g = el(`gem ${cls} ${side}`, top);
+  const t = document.createElement('span');
+  t.textContent = side === 'e' ? '=' : num(left);
+  g.append(document.createElement('i'), t);
+  return g;
 }
-// each team's gold on the difference's line: blue left, red right ("38.4k")
-function teams(d) {
-  if (d.blue == null || d.red == null) return [];
+// each team's gold on the plate ("38.4k", a coin beside it), the difference in its middle
+function plate(d) {
+  if (d.blue == null || d.red == null) return [gem((d.right ? -1 : 1) * (d.total || 0), 'tot', at(PLATE))];
   const k = n => (n / 1000).toFixed(1) + 'k';
-  return [['blue', '14%', d.blue], ['red', '86%', d.red]].map(([c, x, n]) => {
-    const e = el('nb tg ' + c, at(TOTAL + 0.025), k(n));
-    e.style.left = x;
-    return e;
-  });
+  const p = el('plate', at(PLATE));
+  const side = (c, n) => {
+    const s = el('tg ' + c);
+    const coin = el('coin');
+    const v = document.createElement('b');
+    v.textContent = k(n);
+    if (c === 'l') s.append(coin, v); else s.append(v, coin);
+    return s;
+  };
+  p.append(document.createElement('i'), side('l', d.blue), side('r', d.red));
+  return [p, gem(d.blue - d.red, 'tot', at(PLATE))];
 }
 function render(d) {
-  const parts = (d.rows || []).slice(0, 5).flatMap((r, i) => gd(r.diff, ROW0 + i * ROW, false, d.right));
-  box.replaceChildren(...parts, ...gd(d.total || 0, TOTAL, true, d.right), ...teams(d));
+  // right: your team is the right column – the rows' differences are yours minus theirs
+  const rows = (d.rows || []).slice(0, 5).map((r, i) => gem((d.right ? -1 : 1) * r.diff, 'row', at(ROW0 + i * ROW + BELOW)));
+  box.replaceChildren(...rows, ...plate(d));
 }
 window.__TAURI__.event.listen('overlay', e => {
   const p = e.payload || {};
