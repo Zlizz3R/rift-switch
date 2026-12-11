@@ -2,6 +2,28 @@
 // x, y = the badge's centre, size = its height – fractions of the window (x of the width, y and size
 // of the height). Positions are set through .style – the window's CSP drops style="" attributes.
 const row = document.getElementById('row');
+
+// The letter on a canvas the badge's size: the same font size on every badge, its ink (measured)
+// exactly in the middle – S, A, B, C, D sit differently in a font's line box. A span where there is
+// no canvas.
+function letterOf(ch, px) {
+  const dpr = window.devicePixelRatio || 1;
+  const c = document.createElement('canvas');
+  c.width = c.height = Math.max(1, Math.round(px * dpr));
+  const g = c.getContext && c.getContext('2d');
+  if (!g) { const s = document.createElement('span'); s.textContent = ch; return s; }
+  g.scale(dpr, dpr);
+  g.font = '900 ' + (px * 0.6).toFixed(1) + 'px "Segoe UI", system-ui, sans-serif';
+  const m = g.measureText(ch);
+  const x = px / 2 - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2;
+  const y = px / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+  // a light edge under it, then the letter dark on the face
+  g.fillStyle = 'rgba(255, 255, 255, .45)';
+  g.fillText(ch, x, y + px * 0.025);
+  g.fillStyle = ch === 'C' || ch === 'D' ? '#151820' : '#10141c';
+  g.fillText(ch, x, y);
+  return c;
+}
 window.__TAURI__.event.listen('augcards', e => {
   const p = e.payload || {};
   row.textContent = '';
@@ -11,14 +33,11 @@ window.__TAURI__.event.listen('augcards', e => {
       const el = document.createElement('div');
       el.className = 'b ' + b.tier;
       // the gem's rim and face (CSS), the letter on top
-      const letter = document.createElement('span');
-      letter.textContent = b.tier;
-      el.append(document.createElement('i'), letter);
       const px = Math.max(14, b.size * h);
+      el.append(document.createElement('i'), letterOf(b.tier, px));
       el.style.left = (b.x * 100).toFixed(3) + '%';
       el.style.top = (b.y * 100).toFixed(3) + '%';
       el.style.height = px.toFixed(1) + 'px';
-      el.style.fontSize = (px * 0.66).toFixed(1) + 'px';
       row.appendChild(el);
     }
   }

@@ -26,7 +26,7 @@ window.__TAURI__.event.listen('skillhint', e => {
     arrow.style.width = pct(w * 0.7);
     arrow.style.height = pct(h * 0.42);
     // the priority above R (not with the trinket)
-    // "Lv1 Q · Q › E › W" (the first point, then the max order; the whole order where it counts)
+    // "Lv1 Q · Max: Q › E › W" (the first point, then the max order; the whole order where it counts)
     prio.textContent = trinket ? '' : (p.prio || '');
     prio.style.left = pct(g.x + 3 * g.step);
   }

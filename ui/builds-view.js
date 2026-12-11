@@ -268,12 +268,13 @@ function bldWhere() {
 }
 
 // a mistake in here never stops the rest of Live from showing
-function buildsHtml() {
-  try { return bldCardHtml(); } catch (e) { console.warn('builds', e); return ''; }
+// o (Live+ in a game): { inGame, champ, where } – no runes, spells or item set there
+function buildsHtml(o = {}) {
+  try { return bldCardHtml(o); } catch (e) { console.warn('builds', e); return ''; }
 }
-function bldCardHtml() {
-  const champ = csMine();
-  const where = bldWhere();
+function bldCardHtml(o = {}) {
+  const champ = o.champ || csMine();
+  const where = o.where || bldWhere();
   if (!champ || !where) return '';
   const role = where.role;
   bldLoad(champ, role);
@@ -300,10 +301,10 @@ function bldCardHtml() {
   if (opts.length && bld.edKey !== edKey) { bld.edKey = edKey; bld.opt = 0; bld.mine = -1; bld.ed = bldEdit(opts[0]); }
   // ARAM: Mayhem has no rune pages (augments instead): none offered there
   const noRunes = !!((liveData || {}).champSelect || {}).noRunes;
-  const runes = !noRunes && opts.length && bld.ed && bldHasTrees(as) ? bldRunesHtml(opts, small, stat) : '';
+  const runes = !o.inGame && !noRunes && opts.length && bld.ed && bldHasTrees(as) ? bldRunesHtml(opts, small, stat) : '';
   // ...the augment tiers in their place
   if (noRunes) bldAugLoad(champ);
-  const augs = noRunes ? bldAugHtml(name) : '';
+  const augs = noRunes && !o.inGame ? bldAugHtml(name) : '';
   // boots and items: best win rate first (pulled towards 50 % while there are few games)
   const rate = ([, n, w]) => (w + 2.5) / (n + 5);
   const row = list => [...(list || [])].sort((a, b) => rate(b) - rate(a)).slice(0, 8).map(([id, n, w]) =>
@@ -341,14 +342,14 @@ function bldCardHtml() {
   const none = k => bldMode === 'matchup' && d.vs && d.muStyles && !d.muStyles[k];
   const styleTabs = styleList.length > 1 ? `<div class="bd-styles" title="${esc(t('bd.styleT'))}">${[['', allN, allW], ...styleList].map(([k, n, w]) =>
     `<button class="bd-style${(d.style || '') === k ? ' on' : ''}${none(k) ? ' none' : ''}" data-bdstyle="${esc(k)}"${none(k) ? ` title="${esc(t('bd.styleNoneT'))}"` : ''}>${esc(t('bd.style.' + (k || 'all')))}<small>${bldPct(n, w)}% WR</small></button>`).join('')}</div>` : '';
-  return `<div class="live-card builds">${head}
+  return `<div class="live-card builds${o.inGame ? ' in-game' : ''}">${head}
     ${bldModeHtml(d)}
     ${styleTabs}
     <p class="fine">${mu ? t('bd.subMu', { n: view.n, name: vsName, lane: lanes, patches: bldPatches(d.patches) }) : riot ? t('bd.subRiot', { n: d.n, lane: lanes, patches: bldPatches(d.patches) }) : t('bd.sub', { n: d.n, lane: lanes, patches: bldPatches(d.patches), days: d.days || 90 })}</p>
     ${muNote}
     ${runes ? `<div class="bd-runes">${runes}</div>` : ''}
     ${augs}
-    ${spells.length ? `<div class="h-sub" title="${esc(t('bd.spellsT'))}">${t('bd.spells')}<button class="btn small bd-swap" data-bdswap title="${esc(t('bd.swapT'))}">⇄</button></div><div class="bd-starts bd-spells">${spells.map(([raw, n, w]) => bldSpellOrder(raw)).map((ids, i) => [ids, spells[i][1], spells[i][2]]).map(([ids, n, w]) => `<button type="button" class="bd-start" data-bdspells="${ids.join(',')}" title="${esc(t('bd.spellsPutT'))}">${ids.map(id => bldIcon(as.spells, id, 'bd-ic') || '<i class="bd-ic"></i>').join('')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(n, w), n })}</span></button>`).join('')}</div>` : ''}
+    ${spells.length && !o.inGame ? `<div class="h-sub" title="${esc(t('bd.spellsT'))}">${t('bd.spells')}<button class="btn small bd-swap" data-bdswap title="${esc(t('bd.swapT'))}">⇄</button></div><div class="bd-starts bd-spells">${spells.map(([raw, n, w]) => bldSpellOrder(raw)).map((ids, i) => [ids, spells[i][1], spells[i][2]]).map(([ids, n, w]) => `<button type="button" class="bd-start" data-bdspells="${ids.join(',')}" title="${esc(t('bd.spellsPutT'))}">${ids.map(id => bldIcon(as.spells, id, 'bd-ic') || '<i class="bd-ic"></i>').join('')}<span class="bd-wr">${t('bd.pageN', { pct: bldPct(n, w), n })}</span></button>`).join('')}</div>` : ''}
     ${purchase}
     ${skillHtml}
     ${bldSeqHtml(d.seq)}

@@ -24,12 +24,12 @@ test('the relics show how sure their time is', () => {
     p.on.timers({ payload: { show: true, now: 100, team: 100, list: [
       { heal: true, x: 0.376, y: 0.694, until: 145 },
       { heal: true, x: 0.459, y: 0.6, until: 130, mark: '~' },
-      { heal: true, x: 0.588, y: 0.471, until: 190, mark: '≤', tab: true },
+      { heal: true, x: 0.588, y: 0.471, until: 190, mark: '~', tab: true },
       { heal: true, x: 0.694, y: 0.388, until: null, mark: 'exp' },
       { heal: true, plant: true, x: 0.548, y: 0.564, until: null, mark: '?' },
     ] } });
     const t = [...p.w.document.querySelectorAll('.t')];
-    assert.deepEqual(t.map(e => e.textContent), ['0:45', '~0:30', '≤1:30Tab', '0:00', '?']);
+    assert.deepEqual(t.map(e => e.textContent), ['0:45', '~0:30', '~1:30Tab', '0:00', '?']);
     assert.ok(t[2].querySelector('.tab'));
     assert.ok(t[3].classList.contains('exp') && !t[3].hidden);
     assert.ok(t[4].classList.contains('unk') && t[4].classList.contains('plant'));

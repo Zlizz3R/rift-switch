@@ -9,7 +9,7 @@
 //! So a pickup lies in a window: from the last free look with the plus to the first free look
 //! without. The fog keeps the plus as it was; on coming back into sight a missing plus was taken
 //! some time in the fog. Tab overrides everything and teaches the respawn time D. When a time is not
-//! known for sure the display says so ("~", "≤", "?") instead of guessing.
+//! known for sure the display says so ("~", "?") instead of guessing.
 //!
 //! A first try (taken out 2026-12-08) took a missing plus for a pickup at once: the fog, icons and
 //! pings fooled it. Here only a window closed in sight ever starts a timer.
@@ -60,7 +60,8 @@ pub enum Sure {
     Exact,
     /// a window of 1–5 s (2 s after the fog): "~0:45"
     About,
-    /// a wider window: "≤0:45", the latest time
+    /// a wider window: "~0:45" too, the latest time, with the Tab hint ("≤" until 2026-12-11 – read
+    /// as confusing)
     Latest,
 }
 
@@ -423,7 +424,7 @@ impl Spot {
                 let (until, mark) = match sure {
                     Sure::Exact => ((lo + hi) / 2.0, ""),
                     Sure::About => ((lo + hi) / 2.0, "~"),
-                    Sure::Latest => (hi, "≤"),
+                    Sure::Latest => (hi, "~"),
                 };
                 if until <= now {
                     (now, "exp", false)
@@ -680,7 +681,7 @@ impl Relics {
     }
 
     /// The overlay's entries, as timers.rs lists them: [{ "heal": true, "x", "y", "until", "mark"?,
-    /// "tab"?, "plant"? }]; "mark" "~" (about), "≤" (at the latest), "exp" (due, not seen yet), "?"
+    /// "tab"?, "plant"? }]; "mark" "~" (about or at the latest), "exp" (due, not seen yet), "?"
     /// (unknown); "tab": a hint to hold Tab.
     pub fn list(&self, now: f64) -> Vec<Value> {
         self.spots.iter().filter_map(|s| s.show(now)).collect()
@@ -930,7 +931,7 @@ mod tests {
         run(&mut r, 140.2, 142.0, free(false));
         let (until, mark, tab) = shown(&r, 142.0).unwrap();
         assert!(
-            (until - (140.2 + D)).abs() < 0.01 && mark == "≤" && tab,
+            (until - (140.2 + D)).abs() < 0.01 && mark == "~" && tab,
             "{until} {mark}"
         );
         // the plus back in sight: up, the timer gone
@@ -987,7 +988,7 @@ mod tests {
         run(&mut r, 200.2, 201.0, free(false));
         let (until, mark, tab) = shown(&r, 201.0).unwrap();
         assert!(
-            (until - (200.2 + D)).abs() < 0.01 && mark == "≤" && tab,
+            (until - (200.2 + D)).abs() < 0.01 && mark == "~" && tab,
             "{until} {mark}"
         );
         // a short fog (1 s): about
@@ -1002,7 +1003,7 @@ mod tests {
         up(&mut r);
         run(&mut r, 120.2, 160.0, None);
         run(&mut r, 160.2, 161.0, free(false));
-        assert_eq!(shown(&r, 161.0).unwrap().1, "≤");
+        assert_eq!(shown(&r, 161.0).unwrap().1, "~");
     }
 
     #[test]
@@ -1035,7 +1036,7 @@ mod tests {
         run(&mut r, 125.2, 126.0, fog(false));
         let (until, mark, _) = shown(&r, 126.0).unwrap();
         assert!(
-            (until - (125.2 + D)).abs() < 0.01 && mark == "≤",
+            (until - (125.2 + D)).abs() < 0.01 && mark == "~",
             "{until} {mark}"
         );
         // covered, the fog draws the plus: up (the last state), nothing shown

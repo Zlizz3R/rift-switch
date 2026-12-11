@@ -491,6 +491,12 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
             Value::Null
         }
         "live" => live::snapshot(data()).await,
+        // Live+: the enemies' summoner spells; a click starts (or takes away) a cooldown
+        "foe-spells" => crate::spells::state().await,
+        "foe-spell" => {
+            let n = |i: usize| a(i).as_u64().unwrap_or(99) as usize;
+            crate::spells::used(n(0), n(1), a(2).as_bool().unwrap_or(true)).await
+        }
         "champions" => live::champions(data()).await,
         "champ-damage" => {
             let ids: Vec<i64> = a(0)
@@ -943,6 +949,12 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
             if ops::allowed_url(&u) {
                 open_path(&u);
             }
+            Value::Null
+        }
+        // the benchmarks' block in their window, measured by their page (timers.rs drags it)
+        "bench-box" => {
+            let n = |i: usize| a(i).as_f64().unwrap_or(0.0).clamp(0.0, 1.0);
+            crate::timers::set_bench_box([n(0), n(1), n(2), n(3)]);
             Value::Null
         }
         "set-setting" => {

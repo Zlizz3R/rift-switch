@@ -17,8 +17,10 @@
   .b i { position: absolute; inset: 5%; clip-path: inherit; background: var(--rim); }
   .b i::after { content: ""; position: absolute; inset: 9%; clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
     background: linear-gradient(160deg, var(--hi) 0%, var(--mid) 48%, var(--lo) 52%, var(--lo2) 100%); }
-  .b span { position: absolute; inset: 0; display: grid; place-items: center; color: #10141c;
-    text-shadow: 0 .04em 0 rgba(255, 255, 255, .45); }
+  /* the letter drawn on a canvas, its ink centred by its measured bounds (a font's line box puts
+     capitals off centre) and always the same size (augcards.js) */
+  .b canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .b span { position: absolute; inset: 0; display: grid; place-items: center; color: #10141c; }
   .S { --rim: #fff1b8; --hi: #fff3c4; --mid: #ffd34d; --lo: #f0b323; --lo2: #b97a0c; }
   .A { --rim: #c9f7d6; --hi: #c8f8d6; --mid: #6fdc8c; --lo: #3cbf66; --lo2: #1f7f40; }
   .B { --rim: #c6e6ff; --hi: #cfe9ff; --mid: #6cbcff; --lo: #3a93e6; --lo2: #1d5ea6; }

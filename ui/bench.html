@@ -7,12 +7,22 @@
   /* see-through, a slim column at the top right under the game's FPS/ping line (timers.rs): CS and
      gold a minute, KDA, kill participation – a short label above "yours v theirs" (the lane
      opponent's, or a target). Fixed widths and tabular digits, the gear a cell of its own at the
-     bottom: nothing moves. The gear's menu opens to the left of the column. */
+     bottom: nothing moves. The gear's menu opens to the left of the column.
+     Or a row (gear menu: horizontal), the menu under it; dragged anywhere, any size (timers.rs
+     BenchLayout). Everything counts in em: bench.js sets the font size by the window's width (the
+     window is 40 em wide for a column, 34 for a row). "flip": no room on that side – the menu on the
+     other (a column at the left edge, a row at the bottom). */
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
-  #col { display: none; position: absolute; top: 0; right: 0; width: 15vw; flex-direction: column; gap: 0.5vw;
-    font: 700 2.5vw/1.1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #fff;
+  html { font-size: 2.5vw; }
+  #col { display: none; position: absolute; top: 0; right: 0; width: 6em; flex-direction: column; gap: .2em;
+    font: 700 1rem/1.1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #fff;
     text-shadow: 0 0 .15em #000; white-space: nowrap; }
   #col.on { display: flex; }
+  body.flip:not(.h) #col { right: auto; left: 0; }
+  body.h #col { width: auto; flex-direction: row; align-items: stretch; }
+  body.h #col > * { width: 5.4em; }
+  body.h #col > #gear { width: 1.6em; display: flex; align-items: center; justify-content: center; }
+  body.h.flip #col { top: auto; bottom: 0; }
   #wait { font: 600 .62em/1.2 "Segoe UI", system-ui, sans-serif; color: #c8d2e0; text-align: center;
     background: rgba(8, 12, 18, .78); border-radius: .3em; padding: .15em .2em; }
   .c { background: rgba(8, 12, 18, .78); border-radius: .3em; padding: .12em .3em .18em; text-align: center; }
@@ -24,10 +34,22 @@
   .up { color: #6fdc8c; } .near { color: #ffd36b; } .down { color: #ff7a7a; }
   #gear { background: rgba(8, 12, 18, .78); border-radius: .3em; text-align: center; color: #c8d2e0; opacity: .75;
     font: 700 1em/1.3 "Segoe UI Symbol", "Segoe UI", sans-serif; }
-  #menu { display: none; position: absolute; top: 0; right: calc(15vw + 0.75vw); background: rgba(8, 12, 18, .95);
+  #menu { display: none; position: absolute; top: 0; right: 6.3rem; background: rgba(8, 12, 18, .95);
     border: 1px solid #2c3646; border-radius: .4em; padding: .3em .55em; color: #e6ebf2;
-    font: 600 2.3vw/1.55 "Segoe UI", system-ui, sans-serif; }
+    font: 600 .92rem/1.55 "Segoe UI", system-ui, sans-serif; }
   #menu.on { display: block; }
+  body.flip:not(.h) #menu { right: auto; left: 6.3rem; }
+  body.h #menu { top: 2.9rem; right: 0; }
+  body.h.flip #menu { top: auto; bottom: 2.9rem; }
+  /* the size: − 100 % + */
+  #menu .size { display: flex; align-items: center; gap: .35em; white-space: nowrap; }
+  #menu .size b { display: inline-block; min-width: 1.4em; text-align: center; border: 1px solid #3a4658; border-radius: .25em; font-weight: 700; }
+  #menu .size b.hov { background: rgba(232, 198, 106, .2); }
+  #menu .size span { min-width: 3em; text-align: center; font-variant-numeric: tabular-nums; }
+  #menu .act { border-radius: .25em; padding: 0 .25em; margin: 0 -.25em; color: #c8d2e0; }
+  #menu .act.hov { background: rgba(232, 198, 106, .2); }
+  /* a hint at the bottom: hold and drag the block */
+  #menu small { display: block; color: #8b96a8; font-size: .8em; line-height: 1.3; margin-top: .15em; }
   /* hover, like on a web page: the gear and the menu's entries light up */
   #gear.hov { opacity: 1; color: #fff; box-shadow: 0 0 0 .08em #e8c66a; }
   #menu label { border-radius: .25em; padding: 0 .25em; margin: 0 -.25em; }

@@ -242,7 +242,7 @@ pub fn kind_of(alias: &str) -> Kind {
     }
 }
 
-/// The hint's label: the first point and the max order without R ("Lv1 Q · Q › E › W"); for the
+/// The hint's label: the first point and the max order without R ("Lv1 Q · Max: Q › E › W"); for the
 /// champions whose whole order counts the order of the four (R first, not Udyr's).
 pub fn label(seq: &str, max: &str, kind: Kind) -> String {
     let max: String = max.chars().filter(|c| "QWE".contains(*c)).collect();
@@ -259,9 +259,10 @@ pub fn label(seq: &str, max: &str, kind: Kind) -> String {
         .map(String::from)
         .collect::<Vec<_>>()
         .join(" › ");
+    // "Max:" before the order: four letters in a row read as one sequence (user, 2026-12-11)
     match first {
-        Some(f) => format!("Lv1 {f} · {order}"),
-        None => order,
+        Some(f) => format!("Lv1 {f} · Max: {order}"),
+        None => format!("Max: {order}"),
     }
 }
 
@@ -748,8 +749,11 @@ mod tests {
         assert_eq!(pick_by_max(seq, "QEW", &me(10, 5, 1, 2, 1)), Some(2));
         assert_eq!(pick_by_max(seq, "QEW", &me(10, 5, 1, 3, 1)), None);
         // the label: first point, then the max order without R
-        assert_eq!(label(seq, "QEW", Kind::Normal), "Lv1 Q · Q › E › W");
-        assert_eq!(label("WQEQQ", "QEW", Kind::Normal), "Lv1 W · Q › E › W");
+        assert_eq!(label(seq, "QEW", Kind::Normal), "Lv1 Q · Max: Q › E › W");
+        assert_eq!(
+            label("WQEQQ", "QEW", Kind::Normal),
+            "Lv1 W · Max: Q › E › W"
+        );
         // the whole order for the champions where it counts
         assert_eq!(label("QWERQQ", "QWE", Kind::Udyr), "Q › W › E › R");
         assert_eq!(label(seq, "QEW", Kind::FreeR), "R › Q › E › W");

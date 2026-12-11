@@ -68,6 +68,11 @@ impl Net {
 
     /// The net in the data folder, if one lies there.
     pub fn load() -> Option<Net> {
+        // (the replay tests: RS_NET = a net file to try)
+        #[cfg(test)]
+        if let Some(f) = std::env::var_os("RS_NET") {
+            return Net::from_json(&std::fs::read_to_string(f).ok()?);
+        }
         let dir = crate::DATA.get()?;
         Net::from_json(&std::fs::read_to_string(dir.join("relic-net.json")).ok()?)
     }

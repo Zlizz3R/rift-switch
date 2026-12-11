@@ -98,6 +98,8 @@ async fn run() {
     let mut tiers: Option<HashMap<String, String>> = None;
     let mut mayhem: Option<bool> = None;
     let mut shown: Option<String> = None;
+    // the badges' line (top, letter height) while a choice is shown: every badge as big and as high
+    let mut line: Option<(f64, f64)> = None;
     let mut misses = 0;
     // the window is made once; when that fails, three more tries five seconds apart
     let (mut tries, mut tried_at) = (0, 0);
@@ -189,16 +191,24 @@ async fn run() {
         .ok()
         .flatten()
         .unwrap_or_default();
-        // each known title gets a badge just above it, sized by its letters
-        let badges: Vec<Value> = titles(&words)
+        // each known title gets a badge above it – all on one line and one size (the titles' middle
+        // values: a title's own box grows with letters like g or y, user 2026-12-11), kept while shown
+        let found: Vec<(f64, f64, f64, &str)> = titles(&words)
             .iter()
-            .filter_map(|t| {
-                let tier = match_tier(&t.text, names)?;
-                let size = 1.7 * t.h;
-                Some(json!({ "tier": tier, "x": t.cx / f64::from(bw),
-                    "y": (t.top - 1.3 * t.h) / f64::from(bh), "size": size / f64::from(bh) }))
-            })
+            .filter_map(|t| Some((t.cx, t.top, t.h, match_tier(&t.text, names)?)))
             .collect();
+        if shown.is_none() {
+            line = badge_line(&found);
+        }
+        let badges: Vec<Value> = line.map_or(vec![], |(top, h)| {
+            found
+                .iter()
+                .map(|&(cx, _, _, tier)| {
+                    json!({ "tier": tier, "x": cx / f64::from(bw),
+                        "y": (top - 1.3 * h) / f64::from(bh), "size": 1.7 * h / f64::from(bh) })
+                })
+                .collect()
+        });
         trace(&format!(
             "{now:.1} may={may} read {} words in {} ms, {} titles, {} badges",
             words.len(),
@@ -238,6 +248,22 @@ async fn run() {
     RUNNING.store(false, SeqCst);
 }
 
+/// One line for all badges: the middle top and the middle letter height of the titles read (cx, top,
+/// height, tier); None without any.
+pub fn badge_line(found: &[(f64, f64, f64, &str)]) -> Option<(f64, f64)> {
+    if found.is_empty() {
+        return None;
+    }
+    let mid = |mut v: Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v[v.len() / 2]
+    };
+    Some((
+        mid(found.iter().map(|f| f.1).collect()),
+        mid(found.iter().map(|f| f.2).collect()),
+    ))
+}
+
 fn hide(win: &Option<WebviewWindow>) {
     if let Some(w) = win {
         let _ = app().emit_to(LABEL, "augcards", json!({ "show": false }));
@@ -262,6 +288,18 @@ fn open() -> Option<WebviewWindow> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_badge_on_one_line_and_one_size() {
+        // "Typhoon" reads taller (its y) than "Mad Scientist"
+        let found = [
+            (100.0, 40.0, 20.0, "S"),
+            (300.0, 40.0, 26.0, "A"),
+            (500.0, 41.0, 20.0, "B"),
+        ];
+        assert_eq!(badge_line(&found), Some((40.0, 20.0)));
+        assert_eq!(badge_line(&[]), None);
+    }
 
     fn word(x: f64, y: f64, text: &str, line: usize) -> Word {
         Word {

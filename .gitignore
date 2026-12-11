@@ -18,3 +18,6 @@ tools/ai-export.js
 
 # exports of the app (accounts, maybe logins) never go into the repository
 *rift-switch-backup*.json
+
+# the relic / buff detection's working data (squares, icons from Data Dragon, nets in training)
+tools/relic-net/work/

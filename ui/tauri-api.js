@@ -9,6 +9,8 @@
     getState: () => call('get-state'),
     getHistory: puuid => call('get-history', puuid),
     live: () => call('live'),
+    foeSpells: () => call('foe-spells'),
+    foeSpell: (foe, spell, on) => call('foe-spell', foe, spell, on),
     champions: () => call('champions'),
     rankedGames: puuid => call('ranked-games', puuid),
     dashboard: () => call('dashboard'),

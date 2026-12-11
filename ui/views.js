@@ -640,6 +640,14 @@ function renderLive(force) {
   if (helper.dragging) return;
   const d = liveData || {};
   $('liveSub').textContent = !d.clientUp ? t('app.closed') : phaseName(d.phase);
+  // Live | Live+ (live-plus.js): the second tab has the game's enemy spells and the own build
+  const tab = typeof lpTab === 'function' ? lpTab() : 'main';
+  document.querySelectorAll('#liveTabs [data-lt]').forEach(b => b.classList.toggle('on', b.dataset.lt === tab));
+  if (tab === 'plus') {
+    const html = livePlusHtml(d);
+    if ($('liveBody').dataset.html !== html) { $('liveBody').innerHTML = html; $('liveBody').dataset.html = html; }
+    return;
+  }
   const parts = [];
   const pens = penaltiesHtml();
   // a game on: the ten players first (all of them on screen), the penalties below

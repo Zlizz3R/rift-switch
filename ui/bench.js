@@ -13,6 +13,29 @@ const SWITCHES = [['benchCs', 'CS per minute', 'CS pro Minute'], ['benchGold', '
   ['benchTrinket', 'Trinket reminder', 'Trinket-Erinnerung']];
 let opts = {};
 let built = '';
+// where it is, which way and how big (timers.rs BenchLayout; the menu changes it, dragging moves it)
+let layout = {};
+// the page's font size: the window is 40 em wide for a column, 34 for a row (timers.rs)
+let horiz = false;
+function fit() {
+  document.documentElement.style.fontSize = (innerWidth / (horiz ? 34 : 40)) + 'px';
+}
+addEventListener('resize', () => { fit(); sendBox(); });
+// the block's box in the window: timers.rs drags it by a press inside it
+let boxSent = '';
+function sendBox() {
+  if (!row.classList.contains('on')) return;
+  const r = row.getBoundingClientRect();
+  const b = [r.left / innerWidth, r.top / innerHeight, r.width / innerWidth, r.height / innerHeight];
+  const k = b.map(x => x.toFixed(4)).join();
+  if (k === boxSent) return;
+  boxSent = k;
+  T.core.invoke('call', { ch: 'bench-box', args: b }).catch(() => {});
+}
+function saveLayout(l) {
+  layout = l;
+  T.core.invoke('call', { ch: 'set-setting', args: ['benchLayout', l] }).catch(() => {});
+}
 const cells = {};
 
 function build() {
@@ -57,6 +80,39 @@ function paintMenu() {
     line.append(box, document.createTextNode(label));
     menu.appendChild(line);
   }
+  // the layout: a row instead of the column, the size, back home; how to move it
+  menu.appendChild(document.createElement('hr'));
+  const h = document.createElement('label');
+  h.dataset.k = 'horiz';
+  const hb = document.createElement('input');
+  hb.type = 'checkbox';
+  hb.checked = !!layout.horiz;
+  h.append(hb, document.createTextNode('Horizontal'));
+  menu.appendChild(h);
+  const size = document.createElement('div');
+  size.className = 'size';
+  const pct = Math.round((layout.size || 1) * 100);
+  size.append(document.createTextNode(opts.de ? 'Größe' : 'Size'));
+  const less = document.createElement('b');
+  less.dataset.act = 'smaller';
+  less.textContent = '−';
+  const val = document.createElement('span');
+  val.textContent = pct + ' %';
+  const more = document.createElement('b');
+  more.dataset.act = 'bigger';
+  more.textContent = '+';
+  size.append(less, val, more);
+  menu.appendChild(size);
+  if (layout.x != null) {
+    const back = document.createElement('div');
+    back.className = 'act';
+    back.dataset.act = 'home';
+    back.textContent = opts.de ? 'Zurück unter den Ping' : 'Back under the ping';
+    menu.appendChild(back);
+  }
+  const tip = document.createElement('small');
+  tip.textContent = opts.de ? 'Verschieben: gedrückt halten und ziehen' : 'Move: hold and drag';
+  menu.appendChild(tip);
 }
 
 // hover (timers.rs sends where the mouse is – the game keeps it): the gear and the menu's entries light
@@ -70,6 +126,8 @@ T.event.listen('bench-hover', e => {
   if (gear) gear.classList.toggle('hov', !!(el && el.closest('#gear')));
   const line = el && menu.classList.contains('on') ? el.closest('#menu label') : null;
   menu.querySelectorAll('label').forEach(l => l.classList.toggle('hov', l === line));
+  const act = el && menu.classList.contains('on') ? el.closest('#menu [data-act]') : null;
+  menu.querySelectorAll('[data-act]').forEach(a => a.classList.toggle('hov', a === act));
   const k = line ? line.dataset.k : null;
   if (k === hintKey) return;
   hintKey = k;
@@ -86,11 +144,26 @@ T.event.listen('bench-click', e => {
     menu.classList.toggle('on', open);
     return;
   }
+  const act = el && el.closest('#menu [data-act]');
+  if (act) {
+    const s = layout.size || 1;
+    const l = Object.assign({}, layout);
+    if (act.dataset.act === 'smaller') l.size = Math.max(0.6, Math.round((s - 0.1) * 10) / 10);
+    if (act.dataset.act === 'bigger') l.size = Math.min(2, Math.round((s + 0.1) * 10) / 10);
+    if (act.dataset.act === 'home') { delete l.x; delete l.y; }
+    saveLayout(l);
+    paintMenu();
+    return;
+  }
   const line = el && el.closest('#menu label');
   if (line) {
     const k = line.dataset.k;
     const box = line.querySelector('input');
     box.checked = !box.checked;
+    if (k === 'horiz') {
+      saveLayout(Object.assign({}, layout, { horiz: box.checked }));
+      return;
+    }
     opts[k] = box.checked;
     T.core.invoke('call', { ch: 'set-setting', args: [k, box.checked] }).catch(() => {});
     build();
@@ -106,7 +179,13 @@ T.event.listen('bench', e => {
   row.classList.toggle('on', !!b);
   if (!b) { menu.classList.remove('on'); return; }
   opts = b.opts || {};
+  if (opts.layout && typeof opts.layout === 'object') layout = opts.layout;
+  horiz = !!p.horiz;
+  document.body.classList.toggle('h', horiz);
+  document.body.classList.toggle('flip', !!p.flip);
+  fit();
   build();
+  requestAnimationFrame(sendBox);
   // before 2:00: the cells empty and a small note (the values swing too much before)
   let note = document.getElementById('wait');
   if (b.wait && !note) {

@@ -287,3 +287,35 @@ pub fn hide_from_capture(w: &WebviewWindow) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    /// A picture's lines as the reader reads them, 1x to 3x (BGRA rows): RS_OCR_PIC=file,w,h
+    #[test]
+    #[ignore]
+    fn read_a_picture() {
+        let v = std::env::var("RS_OCR_PIC").unwrap();
+        let p: Vec<&str> = v.split(',').collect();
+        let (w, h): (i32, i32) = (p[1].parse().unwrap(), p[2].parse().unwrap());
+        let px = std::fs::read(p[0]).unwrap();
+        for k in 1..=3 {
+            let t = std::time::Instant::now();
+            let words = super::read_words_scaled(px.clone(), w, h, k).unwrap_or_default();
+            let ms = t.elapsed().as_millis();
+            let mut lines: Vec<(usize, String)> = vec![];
+            for x in &words {
+                match lines.last_mut() {
+                    Some((l, s)) if *l == x.line => {
+                        s.push(' ');
+                        s.push_str(&x.text);
+                    }
+                    _ => lines.push((x.line, x.text.clone())),
+                }
+            }
+            println!("k{k} {ms} ms");
+            for (_, s) in lines {
+                println!("  {s}");
+            }
+        }
+    }
+}

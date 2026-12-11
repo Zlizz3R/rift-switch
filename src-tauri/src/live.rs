@@ -466,7 +466,9 @@ pub(crate) async fn in_game() -> Option<Value> {
     one.extend(hidden(&gd["teamOne"]));
     two.extend(hidden(&gd["teamTwo"]));
     fill_missing(&mut one, &mut two, &gd["playerChampionSelections"]);
-    Some(json!({ "queueId": gd["queue"]["id"], "teamOne": one, "teamTwo": two, "party": party() }))
+    Some(
+        json!({ "queueId": gd["queue"]["id"], "mode": map_kind(&s), "teamOne": one, "teamTwo": two, "party": party() }),
+    )
 }
 
 static CLASH: Mutex<Option<(i64, Value)>> = Mutex::new(None);
@@ -965,11 +967,11 @@ pub async fn game_assets(data_dir: &Path) -> Value {
     }
     let file = data_dir.join("assets.json");
     // (a cache without the augments is from before they were shown, one before "v": 3 has no item
-    // kinds, prices or rune trees: read again)
+    // kinds, prices or rune trees, one before 4 no spell cooldowns: read again)
     if let Some(c) = cached(&file, |c| {
         c["items"].as_object().is_some_and(|o| !o.is_empty())
             && c.get("augments").is_some()
-            && c["v"] == 3
+            && c["v"] == 4
     }) {
         *ASSETS.lock().unwrap() = Some(c.clone());
         return c;
@@ -1029,7 +1031,22 @@ pub async fn game_assets(data_dir: &Path) -> Value {
             })
             .collect(),
     );
-    let out = json!({ "v": 3, "at": now_ms(), "items": items_map, "spells": map(spells.as_ref()), "perks": map(perks.as_ref()),
+    // summoner spells: [icon, name, cooldown] (Live+ counts the enemies' down)
+    let spells_map = Value::Object(
+        spells
+            .as_ref()
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|x| {
+                Some((
+                    x["id"].as_i64()?.to_string(),
+                    json!([asset_url(x["iconPath"].as_str()?), x["name"], x["cooldown"]]),
+                ))
+            })
+            .collect(),
+    );
+    let out = json!({ "v": 4, "at": now_ms(), "items": items_map, "spells": spells_map, "perks": map(perks.as_ref()),
         "styles": styles_of(styles.as_ref()), "augments": augments_of(augs.as_ref()) });
     if out["items"].as_object().is_none_or(|o| o.is_empty()) {
         *ASSETS_FAILED.lock().unwrap() = now_ms();

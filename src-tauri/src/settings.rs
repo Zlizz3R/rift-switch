@@ -12,7 +12,7 @@ pub fn defaults() -> Obj {
     let mut d = json!({
         "autostart": false, "startMinimized": false, "askedStart": false, "updateCheck": true, "autoAccept": false, "matchNotify": false, "autoPlay": true, "confirmSwitch": true,
         "sort": "level", "lang": "en", "theme": "dark", "champPool": null, "lane": "top", "laneChosen": false, "tile": null,
-        "streamer": false, "streamerHide": null, "streamerGame": false, "tabOverlay": true, "skillHint": true, "objTimers": true, "relicRec": false, "bench": true, "augCards": true, "loadRanks": true, "runesAuto": false, "spellsAuto": false, "statsAuto": false, "streamerMe": "off", "uiScale": "100", "layout": "tiles", "seenVersion": "", "uiTabs": null,
+        "streamer": false, "streamerHide": null, "streamerGame": false, "tabOverlay": true, "skillHint": true, "objTimers": true, "relicRec": false, "bench": true, "augCards": true, "spellPings": true, "loadRanks": true, "runesAuto": false, "spellsAuto": false, "statsAuto": false, "streamerMe": "off", "uiScale": "100", "layout": "tiles", "seenVersion": "", "uiTabs": null,
         "othersLimit": "5000", "tagsLong": false, "tagTier": "2", "autoLoad": true, "ovLayout": null, "showcase": null, "highlights": null
     })
     .as_object()
@@ -32,6 +32,8 @@ pub fn defaults() -> Obj {
     }
     // the build style picked per champion in Live › Builds: { "77": "ap" } (builds.rs)
     d.insert("buildStyle".into(), Value::Null);
+    // the benchmarks' place, way and size in the game (timers.rs BenchLayout)
+    d.insert("benchLayout".into(), Value::Null);
     d
 }
 
@@ -326,6 +328,15 @@ pub fn clean_setting(key: &str, value: &Value) -> Option<Value> {
         },
         // Overview → At a glance: { order: [card …], hidden: [card …], size: { card: 1–4 } }
         "ovLayout" => ov_layout(value),
+        "benchLayout" => {
+            let l = crate::timers::bench_layout_of(value);
+            let mut o = json!({ "horiz": l.horiz, "size": (l.size * 10.0).round() / 10.0 });
+            if let Some((x, y)) = l.at {
+                o["x"] = json!(x);
+                o["y"] = json!(y);
+            }
+            o
+        }
         "showcase" => showcase(value),
         "highlights" => highlights(value),
         "champPool" => match value.as_array() {

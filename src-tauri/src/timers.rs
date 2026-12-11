@@ -24,11 +24,8 @@ const BENCH_LABEL: &str = "bench";
 const HUD_TOP_W: f64 = 0.36;
 const HUD_TOP_H: f64 = 0.032;
 static BENCH_READY: AtomicBool = AtomicBool::new(false);
-/// Its place in interface units (measured 2026-12-09, 5120×1440: the ping line ends 60 px down at
-/// the right edge): width (the column at the right, room for the gear's menu left of it), height,
-/// top, right gap.
-const BENCH_W: f64 = 0.48;
-const BENCH_H: f64 = 0.24;
+/// Its home in interface units (measured 2026-12-09, 5120×1440: the ping line ends 60 px down at
+/// the right edge): top, right gap.
 const BENCH_TOP: f64 = 0.05;
 const BENCH_RIGHT: f64 = 0.006;
 /// Seconds until a structure is back.
@@ -103,6 +100,14 @@ fn bench_opts() -> Value {
         }
         // the menu in German when the app is
         o.insert("de".into(), json!(c.st.lang() == "de"));
+        // where it is, which way and how big (the gear's menu changes it, dragging moves it)
+        o.insert(
+            "layout".into(),
+            c.st.settings
+                .get("benchLayout")
+                .cloned()
+                .unwrap_or(Value::Null),
+        );
         Value::Object(o)
     })
 }
@@ -125,16 +130,111 @@ fn relic_rec_on() -> bool {
         || (test_mode() && std::env::var_os("RS_RELIC_REC").is_some())
 }
 
-/// The benchmarks' window for the game's client area: (x, y, width, height), physical pixels.
-pub fn bench_spot((left, top, w, h): (i32, i32, i32, i32)) -> (i32, i32, u32, u32) {
+/// The benchmarks' layout (setting "benchLayout": their gear's menu changes it, dragging them moves
+/// them; user 2026-12-11): their block's top right corner in shares of the game's area (None: home,
+/// under the ping), a row instead of a column, and the size (0.6–2).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BenchLayout {
+    pub at: Option<(f64, f64)>,
+    pub horiz: bool,
+    pub size: f64,
+}
+
+pub fn bench_layout_of(v: &Value) -> BenchLayout {
+    BenchLayout {
+        at: match (v["x"].as_f64(), v["y"].as_f64()) {
+            (Some(x), Some(y)) => Some((x.clamp(0.0, 1.0), y.clamp(0.0, 1.0))),
+            _ => None,
+        },
+        horiz: v["horiz"] == true,
+        size: v["size"].as_f64().unwrap_or(1.0).clamp(0.6, 2.0),
+    }
+}
+
+fn bench_layout() -> BenchLayout {
+    with(|c| bench_layout_of(c.st.settings.get("benchLayout").unwrap_or(&Value::Null)))
+}
+
+/// The page's font size in interface units at size 1 (bench.html counts in it), and the window in it:
+/// a column 6 wide at the window's right with the menu left of it (40 × 20), or a row at its top right
+/// with the menu under it (34 × 20, the row 2.6 high).
+const BENCH_EM: f64 = 0.012;
+const BENCH_V: (f64, f64) = (40.0, 20.0);
+const BENCH_HZ: (f64, f64) = (34.0, 20.0);
+const BENCH_COL: f64 = 6.0;
+const BENCH_ROW: f64 = 2.6;
+
+/// The block's corner (top right, physical pixels) for a layout: home under the ping, or where it
+/// was put.
+fn bench_corner((left, top, w, h): (i32, i32, i32, i32), l: &BenchLayout) -> (f64, f64) {
     let u = overlay::board_unit(w, h);
-    let (bw, bh) = ((BENCH_W * u).round(), (BENCH_H * u).round());
-    (
-        (f64::from(left + w) - bw - BENCH_RIGHT * u).round() as i32,
-        (f64::from(top) + BENCH_TOP * u).round() as i32,
-        bw as u32,
-        bh as u32,
+    l.at.map_or(
+        (
+            f64::from(left + w) - BENCH_RIGHT * u,
+            f64::from(top) + BENCH_TOP * u,
+        ),
+        |(fx, fy)| {
+            (
+                f64::from(left) + fx * f64::from(w),
+                f64::from(top) + fy * f64::from(h),
+            )
+        },
     )
+}
+
+/// The benchmarks' window for the game's client area, a layout and the block's corner (physical
+/// pixels): (x, y, width, height), and "flip" – the menu on the other side where there is no room for
+/// it (a column at the left edge: the menu right of it; a row at the bottom: the menu above it).
+pub fn bench_spot(
+    (left, top, w, h): (i32, i32, i32, i32),
+    l: &BenchLayout,
+    (ax, ay): (f64, f64),
+) -> ((i32, i32, u32, u32), bool) {
+    let em = BENCH_EM * overlay::board_unit(w, h) * l.size;
+    let (ww, wh) = if l.horiz { BENCH_HZ } else { BENCH_V };
+    let (ww, wh) = (ww * em, wh * em);
+    let (x, y, flip) = if l.horiz {
+        let flip = ay + wh > f64::from(top + h);
+        (
+            ax - ww,
+            if flip { ay + BENCH_ROW * em - wh } else { ay },
+            flip,
+        )
+    } else {
+        let flip = ax - ww < f64::from(left);
+        (if flip { ax - BENCH_COL * em } else { ax - ww }, ay, flip)
+    };
+    (
+        (
+            x.round() as i32,
+            y.round() as i32,
+            ww.round().max(1.0) as u32,
+            wh.round().max(1.0) as u32,
+        ),
+        flip,
+    )
+}
+
+/// The block's box in its window (shares: x, y, width, height), as its page measured it ("bench-box").
+static BENCH_BOX: std::sync::Mutex<Option<[f64; 4]>> = std::sync::Mutex::new(None);
+pub(crate) fn set_bench_box(b: [f64; 4]) {
+    *BENCH_BOX
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(b);
+}
+fn bench_box() -> Option<[f64; 4]> {
+    *BENCH_BOX
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// A press on the benchmarks' block: where it went down, the block's corner then, where the corner
+/// is now (None: not moved yet – let go so, it was a click) and the press in the window's shares.
+struct BenchDrag {
+    from: (i32, i32),
+    start: (f64, f64),
+    corner: Option<(f64, f64)>,
+    press: (f64, f64),
 }
 
 /// Where a point (physical pixels) lies in the window, as shares of its width and height (None:
@@ -153,7 +253,8 @@ fn wanted() -> bool {
     timers_on() || bench_on()
 }
 /// The benchmark strip's height in minimap sizes.
-const STRIP: f64 = 0.1;
+/// (0.1 until 2026-12-11; the user found the alerts too small)
+const STRIP: f64 = 0.16;
 
 /// A new game phase: the timers come with the game (and go after it).
 pub(crate) fn on_phase(p: &str) {
@@ -591,6 +692,7 @@ async fn run() {
     let mut relics: Option<relics::Relics> = None;
     // when the minimap was last read for them, and the recording for the relic detection (if on)
     let mut eye_at = 0i64;
+    let mut rift_rec_tried = false;
     let mut rec: Option<relic_eye::Rec> = None;
     // the Rift's buffs: when each is back (game time), read from the Tab strip
     let mut buffs: [Option<f64>; 4] = [None; 4];
@@ -603,6 +705,7 @@ async fn run() {
     let mut bench_win: Option<WebviewWindow> = None;
     let mut bench_shown: Option<((i32, i32, u32, u32), String)> = None;
     let mut bench_raised_at = 0i64;
+    let mut bench_drag: Option<BenchDrag> = None;
     // where the mouse was over each window at the last look (sent to the page when it changes)
     let mut timers_hov: Option<(f64, f64)> = None;
     let mut bench_hov: Option<(f64, f64)> = None;
@@ -694,6 +797,12 @@ async fn run() {
                         rec = relic_eye::Rec::start(map_no, &mode);
                     }
                 }
+                // the Rift: the squares around the four buffs, to teach a buff detection (one try a
+                // game)
+                if rift == Some(true) && !rift_rec_tried && relic_rec_on() {
+                    rift_rec_tried = true;
+                    rec = relic_eye::Rec::start(map_no, &mode);
+                }
                 if let Some(r) = relics.as_mut() {
                     r.begin(now);
                 }
@@ -770,6 +879,34 @@ async fn run() {
                 list.extend(r.list(at));
             }
         }
+        // recording on the Rift: the buffs' squares ~3 times a second, the whole map every 5 s
+        if rift == Some(true) && front && rec.is_some() && now_ms() - eye_at >= 330 {
+            eye_at = now_ms();
+            let at = now + (now_ms() - clock_at) as f64 / 1000.0;
+            if let Some(r) = overlay::game_rect() {
+                let (x, y, s) = map_spot(r, cfg.0, cfg.1);
+                let shot = tauri::async_runtime::spawn_blocking(move || {
+                    crate::screen::grab_rect(x, y, s as i32, s as i32)
+                })
+                .await
+                .ok()
+                .flatten();
+                if let (Some(px), Some(rc)) = (shot, rec.as_mut()) {
+                    let spots: Vec<(f64, f64)> = BUFF_CAMPS
+                        .iter()
+                        .map(|&(x, y)| (x / WORLD, 1.0 - y / WORLD))
+                        .collect();
+                    rc.frame(
+                        at,
+                        &relic_eye::Map {
+                            px: &px,
+                            size: s as usize,
+                        },
+                        &spots,
+                    );
+                }
+            }
+        }
         // the relics' and the Rift's buffs' times from the Tab strip: the game reports no buff kills,
         // its Tab strip has their times
         if front
@@ -824,6 +961,10 @@ async fn run() {
                 } else {
                     for (camp, secs) in rift_tab_buffs(&words, f64::from(bw), u) {
                         buffs[camp] = Some(at + secs);
+                        // the truth for a buff detection: slots 10–13 (the camps in BUFF_CAMPS' order)
+                        if let Some(rc) = rec.as_mut() {
+                            rc.tab(at, 10 + camp, secs);
+                        }
                     }
                     list.retain(|t| t["obj"] != "buff");
                     list.extend(buff_list(&buffs, at));
@@ -928,16 +1069,28 @@ async fn run() {
             _ => {}
         }
         // the benchmarks: their own window top right, under the ping
-        let bench_want = match (front, &bench_now) {
-            (true, Some(_)) => overlay::game_rect().map(bench_spot),
+        let layout = bench_layout();
+        let game = overlay::game_rect();
+        let bench_want = match (front, &bench_now, game) {
+            (true, Some(_), Some(r)) => {
+                let corner = bench_drag
+                    .as_ref()
+                    .and_then(|d| d.corner)
+                    .unwrap_or_else(|| bench_corner(r, &layout));
+                Some(bench_spot(r, &layout, corner))
+            }
             _ => None,
         };
         if bench_want.is_some() && bench_win.is_none() {
             bench_win = open_bench();
         }
         match (bench_want, &bench_win) {
-            (Some(spot), Some(w)) if BENCH_READY.load(SeqCst) => {
-                let key = bench_now.as_ref().map(Value::to_string).unwrap_or_default();
+            (Some((spot, flip)), Some(w)) if BENCH_READY.load(SeqCst) => {
+                let key = format!(
+                    "{}{flip}{}",
+                    bench_now.as_ref().map(Value::to_string).unwrap_or_default(),
+                    layout.horiz
+                );
                 if bench_shown.as_ref().map(|s| s.0) != Some(spot) {
                     let _ = w.set_position(tauri::PhysicalPosition::new(spot.0, spot.1));
                     let _ = w.set_size(tauri::PhysicalSize::new(spot.2, spot.3));
@@ -946,7 +1099,7 @@ async fn run() {
                     let _ = app().emit_to(
                         BENCH_LABEL,
                         "bench",
-                        json!({ "show": true, "b": bench_now }),
+                        json!({ "show": true, "b": bench_now, "flip": flip, "horiz": layout.horiz }),
                     );
                     if bench_shown.is_none() {
                         overlay::show_quietly(w, true);
@@ -962,12 +1115,70 @@ async fn run() {
                         hov.map(|(x, y)| json!({ "x": x, "y": y })),
                     );
                 }
-                {
-                    if let Some((fx, fy)) = click.and_then(|c| share_in(spot, c)) {
-                        let _ =
-                            app().emit_to(BENCH_LABEL, "bench-click", json!({ "x": fx, "y": fy }));
+                // a press on the block: dragged, it moves it (saved where it is let go); let go
+                // where it went down, a click. Elsewhere in the window (the menu) a click at once.
+                let in_block = |c: (i32, i32)| {
+                    share_in(spot, c).filter(|&(fx, fy)| {
+                        bench_box().is_some_and(|b| {
+                            fx >= b[0] && fx <= b[0] + b[2] && fy >= b[1] && fy <= b[1] + b[3]
+                        })
+                    })
+                };
+                let bench_click = |(fx, fy): (f64, f64)| {
+                    let _ = app().emit_to(BENCH_LABEL, "bench-click", json!({ "x": fx, "y": fy }));
+                };
+                if let Some(c) = click {
+                    match (in_block(c), game) {
+                        (Some(p), Some(r))
+                            if bench_drag.is_none() && overlay::left_button_down() =>
+                        {
+                            bench_drag = Some(BenchDrag {
+                                from: c,
+                                start: bench_corner(r, &layout),
+                                corner: None,
+                                press: p,
+                            });
+                        }
+                        _ => {
+                            if let Some(p) = share_in(spot, c) {
+                                bench_click(p);
+                            }
+                        }
                     }
                 }
+                if let (Some(d), Some((left, top, gw, gh))) = (bench_drag.as_mut(), game) {
+                    if overlay::left_button_down() {
+                        if let Some(m) = mouse {
+                            let (dx, dy) = (m.0 - d.from.0, m.1 - d.from.1);
+                            if d.corner.is_some() || dx.abs() + dy.abs() > 5 {
+                                // the whole block stays on the game's area
+                                let b = bench_box().unwrap_or([0.8, 0.0, 0.2, 0.6]);
+                                let bw = b[2] * f64::from(spot.2);
+                                let bh = b[3] * f64::from(spot.3);
+                                let (l, t) = (f64::from(left), f64::from(top));
+                                d.corner = Some((
+                                    (d.start.0 + f64::from(dx)).clamp(l + bw, l + f64::from(gw)),
+                                    (d.start.1 + f64::from(dy))
+                                        .clamp(t, (t + f64::from(gh) - bh).max(t)),
+                                ));
+                            }
+                        }
+                    } else if let Some(d) = bench_drag.take() {
+                        match d.corner {
+                            Some((cx, cy)) => {
+                                let v = json!({
+                                    "x": (cx - f64::from(left)) / f64::from(gw),
+                                    "y": (cy - f64::from(top)) / f64::from(gh),
+                                    "horiz": layout.horiz, "size": layout.size
+                                });
+                                with(|c| c.st.settings.insert("benchLayout".into(), v));
+                                crate::save();
+                            }
+                            None => bench_click(d.press),
+                        }
+                    }
+                }
+                over |= bench_drag.is_some();
                 if now_ms() - bench_raised_at > 300 {
                     bench_raised_at = now_ms();
                     overlay::keep_on_top(w);
@@ -981,7 +1192,9 @@ async fn run() {
             }
             _ => {}
         }
-        sleep(if over {
+        sleep(if bench_drag.is_some() {
+            15
+        } else if over {
             60
         } else if busy {
             100
@@ -1329,6 +1542,31 @@ mod tests {
             println!("k{k} words {words:?}");
             println!("k{k} buffs {:?}", rift_tab_buffs(&words, f64::from(w), u));
         }
+    }
+
+    #[test]
+    fn the_benchmarks_go_where_they_are_put() {
+        let r = (0, 0, 1920, 1080);
+        let home = bench_layout_of(&Value::Null);
+        assert_eq!(
+            home,
+            BenchLayout {
+                at: None,
+                horiz: false,
+                size: 1.0
+            }
+        );
+        // home: under the ping, the column at the window's right, the menu left of it
+        let c = bench_corner(r, &home);
+        assert_eq!(bench_spot(r, &home, c), ((1395, 54, 518, 259), false));
+        // put at the left edge, 1.5 times as big: the menu opens right of the column
+        let l = bench_layout_of(&json!({ "x": 0.05, "y": 0.5, "size": 1.5 }));
+        let ((x, y, w, _), flip) = bench_spot(r, &l, bench_corner(r, &l));
+        assert!(flip && x == -21 && y == 540 && w == 778, "{x} {y} {w}");
+        // a row at the bottom: the menu above it
+        let l = bench_layout_of(&json!({ "x": 0.9, "y": 0.95, "horiz": true }));
+        assert!(bench_spot(r, &l, bench_corner(r, &l)).1);
+        assert_eq!(bench_layout_of(&json!({ "size": 9 })).size, 2.0);
     }
 
     #[test]

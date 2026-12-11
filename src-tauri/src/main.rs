@@ -35,6 +35,7 @@ mod secrets;
 mod sessions;
 mod settings;
 mod skillhint;
+mod spells;
 mod store;
 mod timers;
 mod tray;

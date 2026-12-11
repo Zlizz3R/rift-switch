@@ -20,7 +20,7 @@ function paint() {
     // "off": the game's own timer takes over that long before (objectives, timers.rs)
     el.hidden = left <= (off || 0);
     if (!el.hidden) {
-      el.firstChild.textContent = (mark === '~' || mark === '≤' ? mark : '') + clock(Math.ceil(left));
+      el.firstChild.textContent = (mark === '~' ? mark : '') + clock(Math.ceil(left));
       el.classList.toggle('soon', left <= 30);
     }
   }
@@ -39,7 +39,7 @@ window.__TAURI__.event.listen('timers', e => {
       el.className = x.obj ? 't obj ' + x.obj : x.heal ? 't heal' + (x.plant ? ' plant' : '') : 't' + (x.team !== p.team ? ' foe' : '') + (x.inhib ? '' : ' nt');
       el.style.left = pct(x.x);
       el.style.top = pct(x.y);
-      // the relics (relics.rs): "~" about, "≤" at the latest, "exp" due (greyed 0:00), "?" unknown;
+      // the relics (relics.rs): "~" about or at the latest, "exp" due (greyed 0:00), "?" unknown;
       // "tab": a small Tab key beside it – a hint to hold Tab (Rift Switch never presses it)
       el.appendChild(document.createTextNode(x.mark === 'exp' ? '0:00' : x.mark === '?' ? '?' : ''));
       if (x.mark === 'exp') el.classList.add('exp');
