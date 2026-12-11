@@ -390,3 +390,24 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+#[cfg(test)]
+mod timing {
+    /// How long the full read of a data folder takes (RS_TIME_DATA=<data folder>; only reads).
+    #[test]
+    #[ignore]
+    fn time_a_full_read() {
+        let Some(d) = std::env::var_os("RS_TIME_DATA") else {
+            return;
+        };
+        let d = std::path::PathBuf::from(d);
+        let kinds = crate::builds::kinds(&d);
+        let t = std::time::Instant::now();
+        let (a, _) = super::build_all(
+            &[d.join("matches"), d.join("matches-others")],
+            crate::now_ms(),
+            kinds,
+        );
+        println!("build_all {:?} ({} samples)", t.elapsed(), a["n"]);
+    }
+}

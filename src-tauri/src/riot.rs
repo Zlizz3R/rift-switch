@@ -2248,6 +2248,10 @@ pub async fn close_league_only() {
 /// Brings up the Riot Client window (started without arguments it just shows itself).
 pub fn show_riot_client() {
     use std::os::windows::process::CommandExt;
+    // as Explorer's child: the Riot Client and League stand apart from Rift Switch in Task Manager
+    if crate::winsys::spawn_outside(std::path::Path::new(&riot_client_exe()), &[]) {
+        return;
+    }
     let _ = std::process::Command::new(riot_client_exe())
         .creation_flags(0x0000_0008 | 0x0000_0200)
         .stdin(std::process::Stdio::null())
@@ -2259,6 +2263,13 @@ pub fn show_riot_client() {
 pub fn launch_league(pl: &str) -> bool {
     use std::os::windows::process::CommandExt;
     let pl = if pl == "pbe" { "pbe" } else { "live" };
+    let line = format!("--launch-patchline={pl}");
+    if crate::winsys::spawn_outside(
+        std::path::Path::new(&riot_client_exe()),
+        &["--launch-product=league_of_legends", &line],
+    ) {
+        return true;
+    }
     std::process::Command::new(riot_client_exe())
         .args([
             "--launch-product=league_of_legends",

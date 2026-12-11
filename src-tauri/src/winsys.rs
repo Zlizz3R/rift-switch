@@ -279,3 +279,106 @@ pub fn clear_clipboard_if(seq: u32) {
         let _ = CloseClipboard();
     }
 }
+
+/// Starts a program the way the Windows shell would: Explorer's child, not ours. The Riot Client and
+/// League then stand on their own in Task Manager (and its numbers) instead of under Rift Switch
+/// (seen 2026-12-11: League's 1.7 GB counted as Rift Switch's). False when it couldn't – the caller
+/// starts it plainly then.
+pub fn spawn_outside(exe: &Path, args: &[&str]) -> bool {
+    use windows::core::{PCWSTR, PWSTR};
+    use windows::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows::Win32::System::Threading::{
+        CreateProcessW, DeleteProcThreadAttributeList, InitializeProcThreadAttributeList,
+        OpenProcess, UpdateProcThreadAttribute, CREATE_NEW_PROCESS_GROUP, DETACHED_PROCESS,
+        EXTENDED_STARTUPINFO_PRESENT, LPPROC_THREAD_ATTRIBUTE_LIST, PROCESS_CREATE_PROCESS,
+        PROCESS_INFORMATION, PROC_THREAD_ATTRIBUTE_PARENT_PROCESS, STARTUPINFOEXW,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{GetShellWindow, GetWindowThreadProcessId};
+    // "exe" arg arg … (the arguments here have no spaces)
+    let mut line: Vec<u16> = std::iter::once(format!("\"{}\"", exe.display()))
+        .chain(args.iter().map(|a| a.to_string()))
+        .collect::<Vec<_>>()
+        .join(" ")
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    unsafe {
+        let shell = GetShellWindow();
+        if shell.0.is_null() {
+            return false;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(shell, Some(&mut pid));
+        if pid == 0 {
+            return false;
+        }
+        let Ok(parent) = OpenProcess(PROCESS_CREATE_PROCESS, false, pid) else {
+            return false;
+        };
+        let mut size = 0usize;
+        let _ = InitializeProcThreadAttributeList(
+            LPPROC_THREAD_ATTRIBUTE_LIST::default(),
+            1,
+            0,
+            &mut size,
+        );
+        let mut buf = vec![0u8; size.max(64)];
+        let list = LPPROC_THREAD_ATTRIBUTE_LIST(buf.as_mut_ptr().cast());
+        let mut ok = InitializeProcThreadAttributeList(list, 1, 0, &mut size).is_ok();
+        if ok {
+            ok = UpdateProcThreadAttribute(
+                list,
+                0,
+                PROC_THREAD_ATTRIBUTE_PARENT_PROCESS as usize,
+                Some(std::ptr::from_ref(&parent).cast()),
+                std::mem::size_of::<HANDLE>(),
+                None,
+                None,
+            )
+            .is_ok();
+        }
+        if ok {
+            let mut si = STARTUPINFOEXW::default();
+            si.StartupInfo.cb = std::mem::size_of::<STARTUPINFOEXW>() as u32;
+            si.lpAttributeList = list;
+            let mut pi = PROCESS_INFORMATION::default();
+            ok = CreateProcessW(
+                PCWSTR::null(),
+                PWSTR(line.as_mut_ptr()),
+                None,
+                None,
+                false,
+                EXTENDED_STARTUPINFO_PRESENT | CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS,
+                None,
+                PCWSTR::null(),
+                &si.StartupInfo,
+                &mut pi,
+            )
+            .is_ok();
+            if ok {
+                let _ = CloseHandle(pi.hProcess);
+                let _ = CloseHandle(pi.hThread);
+            }
+            DeleteProcThreadAttributeList(list);
+        }
+        let _ = CloseHandle(parent);
+        ok
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// A program started "outside" has Explorer as its parent (RS_SPAWN_TEST=1: starts ping for 4 s)
+    #[test]
+    #[ignore]
+    fn started_as_explorers_child() {
+        if std::env::var_os("RS_SPAWN_TEST").is_none() {
+            return;
+        }
+        let ok = super::spawn_outside(
+            std::path::Path::new(r"C:\Windows\System32\PING.EXE"),
+            &["-n", "6", "127.0.0.1"],
+        );
+        assert!(ok);
+    }
+}

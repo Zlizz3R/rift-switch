@@ -630,9 +630,10 @@ document.addEventListener('click', async e => {
 setInterval(() => {
   for (const el of document.querySelectorAll('[data-until]')) {
     const u = Number(el.dataset.until);
-    if (u <= Date.now()) { el.textContent = '✓'; continue; }
-    el.textContent = el.dataset.fmt === 'wait' ? t('pen.wait', { t: leftText(u) })
+    // written only when it changed (each write makes the page lay out and draw again)
+    const s = u <= Date.now() ? '✓' : el.dataset.fmt === 'wait' ? t('pen.wait', { t: leftText(u) })
       : u - Date.now() < 86400000 ? t('pen.left', { t: leftText(u) }) : leftText(u);
+    if (el.textContent !== s) el.textContent = s;
   }
 }, 1000);
 

@@ -40,10 +40,15 @@ if ($Summary) {
     return
 }
 
+# never part of an app's tree: the Riot Client and League (started by Rift Switch's account switch they
+# were its children until 2026-12-11 – and an older Rift Switch still starts them so)
+$foreign = '^(RiotClient|Riot Client|League|LeagueClient|LeagueCrashHandler|RiotClientCrashHandler|Crashpad|vgc|vgtray)'
 function Get-Trees {
     $all = Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name
     $kids = @{}
+    $names = @{}
     foreach ($p in $all) {
+        $names[[int]$p.ProcessId] = $p.Name
         if (-not $kids.ContainsKey([int]$p.ParentProcessId)) { $kids[[int]$p.ParentProcessId] = @() }
         $kids[[int]$p.ParentProcessId] += [int]$p.ProcessId
     }
@@ -57,7 +62,7 @@ function Get-Trees {
         while ($todo.Count) {
             $id = $todo.Dequeue()
             if (-not $seen.Add($id)) { continue }
-            if ($kids.ContainsKey($id)) { foreach ($k in $kids[$id]) { $todo.Enqueue($k) } }
+            if ($kids.ContainsKey($id)) { foreach ($k in $kids[$id]) { if (-not ($names[$k] -match $foreign)) { $todo.Enqueue($k) } } }
         }
         $trees[$app] = @($seen)
     }

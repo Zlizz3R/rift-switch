@@ -3,6 +3,17 @@
 (function (root) {
   const CHANGELOG = [
     {
+      v: '1.4.6',
+      en: [
+        'Lighter window: no blur effects behind dialogs and cards – the changelog and other long boxes scroll smoothly again, with far less CPU.',
+        "League and the Riot Client start as programs of their own: Task Manager no longer counts them as part of Rift Switch.",
+      ],
+      de: [
+        'Leichteres Fenster: keine Unschärfe mehr hinter Dialogen und Karten – Changelog und andere lange Boxen scrollen wieder flüssig, mit viel weniger CPU.',
+        'League und der Riot Client starten als eigene Programme: der Task-Manager zählt sie nicht mehr zu Rift Switch.',
+      ],
+    },
+    {
       v: '1.4.5',
       en: [
         "Live+: a second tab in Live for the game – the enemies' summoner spells (click one when it's used and its cooldown runs, Ionian Boots counted; the first ping in the team chat starts it too), the matchup links and your build without runes.",

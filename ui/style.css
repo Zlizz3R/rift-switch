@@ -123,7 +123,7 @@ h1 span { font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 6
 
 /* ---------- drawer ---------- */
 .drawer { position: absolute; top: 0; bottom: 0; left: 60px; width: 300px; padding: 22px 20px;
-  background: rgba(16,20,29,.97); border-right: 1px solid var(--line); backdrop-filter: blur(10px);
+  background: rgba(16,20,29,.97); border-right: 1px solid var(--line);
   transform: translateX(-102%); transition: transform .22s cubic-bezier(.2,.8,.2,1); z-index: 5;
   box-shadow: 20px 0 40px rgba(0,0,0,.35); visibility: hidden; }
 .drawer.open { transform: none; visibility: visible; }
@@ -147,7 +147,7 @@ h1 span { font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 6
 .btn.gold { color: var(--bg); border-color: transparent; background: linear-gradient(135deg, var(--gold2), var(--gold)); }
 .btn.gold:hover { filter: brightness(1.08); }
 .overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center;
-  background: rgba(5,7,11,.66); backdrop-filter: blur(4px); }
+  background: rgba(5,7,11,.8); }
 .overlay[hidden] { display: none; }
 .card { width: 360px; text-align: center; padding: 26px 26px 22px; border-radius: 16px;
   background: var(--panel); border: 1px solid #2c3548; box-shadow: 0 30px 70px rgba(0,0,0,.5); }
@@ -2430,7 +2430,7 @@ html[data-theme="light"] .ov-art { filter: invert(1) hue-rotate(180deg); }
 .ov-nm .sub { margin-top: 4px; font-size: 13px; color: #b9bfcc; }
 .ov-ranks { display: flex; flex-wrap: wrap; gap: 10px; }
 .ov-rank { --tc: #59647a; display: flex; align-items: center; gap: 10px; min-width: 200px; padding: 8px 16px 8px 10px; border-radius: 12px;
-  background: rgba(10,13,20,.62); border: 1px solid rgba(255,255,255,.07); box-shadow: inset 3px 0 0 var(--tc); backdrop-filter: blur(8px); }
+  background: rgba(10,13,20,.8); border: 1px solid rgba(255,255,255,.07); box-shadow: inset 3px 0 0 var(--tc); }
 .ov-rank.t-iron { --tc: #8c7c72; } .ov-rank.t-bronze { --tc: #b0764f; } .ov-rank.t-silver { --tc: #9aaab6; } .ov-rank.t-gold { --tc: #d9ad4c; }
 .ov-rank.t-platinum { --tc: #3fb4a4; } .ov-rank.t-emerald { --tc: #2ec27e; } .ov-rank.t-diamond { --tc: #7b96ff; } .ov-rank.t-master { --tc: #bf6be6; }
 .ov-rank.t-grandmaster { --tc: #e65c62; } .ov-rank.t-challenger { --tc: #f4c874; }
@@ -2445,7 +2445,7 @@ span.ov-crest { border-radius: 50%; border: 2px dashed #3a4560; width: 40px; hei
 .ov-rank.none b { color: var(--muted); font-weight: 600; }
 .ov-side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; flex: none; }
 .ov-hero .pl-search input { width: 280px; height: 34px; padding: 0 64px 0 32px; border-radius: 10px; font-size: 13px;
-  background: rgba(10,13,20,.66); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(8px); user-select: text; }
+  background: rgba(10,13,20,.82); border: 1px solid rgba(255,255,255,.1); user-select: text; }
 .ov-hero .pl-search input:focus { width: 320px; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(200,170,110,.14); }
 .ov-hero .pl-search > svg { left: 11px; width: 14px; height: 14px; }
 .ov-hero .pl-search kbd { position: absolute; right: 8px; font: 600 10px/1 "Segoe UI", system-ui, sans-serif; color: var(--muted); padding: 3px 6px; border-radius: 5px;
@@ -2458,7 +2458,7 @@ span.ov-crest { border-radius: 50%; border: 2px dashed #3a4560; width: 40px; hei
 .ov-who .pl-open { flex: 0 1 auto; margin: 0 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ov-who .pl-open .chip { background: rgba(10,13,20,.55); }
 .ov-who .pl-note, .ov-who .pl-prog { flex-basis: 100%; max-width: 760px; }
-.ov-hero .ov-accs { position: relative; margin: 16px 0 0; flex-wrap: wrap; background: rgba(10,13,20,.5); backdrop-filter: blur(6px); }
+.ov-hero .ov-accs { position: relative; margin: 16px 0 0; flex-wrap: wrap; background: rgba(10,13,20,.72); }
 .ov-accs button img { width: 18px; height: 18px; border-radius: 50%; margin: -2px 6px 0 -4px; vertical-align: middle; }
 .ov-tabs { margin: 14px 0 0 !important; border-bottom: 0 !important; flex-wrap: wrap; }
 .ov-tabs [data-dt], .ov-tabs [data-pltab] { padding: 10px 14px 12px; font-size: 13px; font-weight: 600; letter-spacing: .2px; }
@@ -2469,7 +2469,7 @@ span.ov-crest { border-radius: 50%; border: 2px dashed #3a4560; width: 40px; hei
    scrolling. top: -26px – a sticky box keeps main's padding free above it, so this cancels it. The
    active tab looks like the active page above: the gold tint and the line at the bottom. */
 .subnav { position: sticky; top: -26px; z-index: 6; margin: -26px -30px 0 !important; padding: 0 30px; min-height: 48px; display: flex; align-items: center;
-  gap: 4px; flex-wrap: wrap; background: rgba(11,14,20,.96); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line) !important; }
+  gap: 4px; flex-wrap: wrap; background: rgba(11,14,20,.97); border-bottom: 1px solid var(--line) !important; }
 .subnav + .ov-hero { margin-top: 0; }
 .subnav [data-dt], .subnav [data-pltab], .subnav [data-ct], .subnav [data-lt] { position: relative; height: 32px; padding: 0 13px; border-radius: 9px; border: 0; margin: 0;
   font-size: 13px; font-weight: 600; letter-spacing: .2px; color: var(--muted); transition: background .15s, color .15s; }
@@ -2583,7 +2583,7 @@ p.pl-with { color: var(--muted); }
 .pg-hero h1 > span[data-i18n] { font-size: inherit; font-weight: inherit; color: var(--text); margin-left: 0; }
 .pg-hero .sub { color: #b9bfcc; margin-top: 4px; }
 .pg-hero .title-row h1 { font-size: 24px; }
-.pg-hero .search, .pg-hero #sort, .pg-hero .seg, .pg-hero .tool-btn { background-color: rgba(10,13,20,.66); backdrop-filter: blur(6px); }
+.pg-hero .search, .pg-hero #sort, .pg-hero .seg, .pg-hero .tool-btn { background-color: rgba(10,13,20,.82); }
 .pg-hero .add-cat { background: rgba(10,13,20,.45); }
 
 /* ---------- depth for every box: a soft light from above, a gold hairline, a shadow ---------- */
@@ -2655,7 +2655,7 @@ main { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org
 /* restored 27.11.2026 (lost with At a glance's CSS in de3e7a2) */
 /* ---------- Overview head: the showcase (showcase.js) – favourites over the splash art ---------- */
 .ov-show { --sh: 64px; position: relative; display: flex; flex-wrap: wrap; gap: 10px; width: fit-content; max-width: 100%; margin: 16px 0 0; padding: 10px 12px;
-  border-radius: 14px; background: rgba(10,13,20,.5); border: 1px solid rgba(200,170,110,.18); backdrop-filter: blur(6px);
+  border-radius: 14px; background: rgba(10,13,20,.72); border: 1px solid rgba(200,170,110,.18);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 8px 24px rgba(0,0,0,.3); }
 .ov-show[hidden] { display: none; }
 .ov-show.s-1 { --sh: 44px; gap: 7px; padding: 7px 9px; }
