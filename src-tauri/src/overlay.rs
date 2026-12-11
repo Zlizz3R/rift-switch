@@ -76,15 +76,17 @@ fn name_key(s: &str) -> String {
         .collect()
 }
 
-/// Where the names stand on a board as read: (x, y, width, height) in the client area – the board
-/// a little around them (it may have been dragged a little since).
+/// Where the names stand on a board as read: (x, y, width, height) in the client area – a row more
+/// above and below and a margin to the sides, so a board dragged by up to a row still shows all its
+/// names here (with part of them only, the rows read were taken for the first ones: the strip stood
+/// a row too low, user 2026-12-11).
 fn names_area(b: &Board, w: i32, h: i32) -> (i32, i32, i32, i32) {
     let u = board_unit(w, h);
     let line = f64::from(w) / 2.0 + LINE_DX * u + f64::from(b.dx);
-    let x0 = (line - (NAME_L + 0.03) * u).max(0.0);
-    let x1 = (line + (NAME_R + 0.16) * u).min(f64::from(w));
-    let y0 = ((ROW0 - NAME_DY - 0.04) * u + f64::from(b.dy)).max(0.0);
-    let y1 = ((ROW0 + 4.0 * ROW - NAME_DY + 0.04) * u + f64::from(b.dy)).min(f64::from(h));
+    let x0 = (line - (NAME_L + 0.08) * u).max(0.0);
+    let x1 = (line + (NAME_R + 0.21) * u).min(f64::from(w));
+    let y0 = ((ROW0 - NAME_DY - ROW - 0.03) * u + f64::from(b.dy)).max(0.0);
+    let y1 = ((ROW0 + 5.0 * ROW - NAME_DY + 0.03) * u + f64::from(b.dy)).min(f64::from(h));
     (
         x0 as i32,
         y0 as i32,
@@ -93,9 +95,14 @@ fn names_area(b: &Board, w: i32, h: i32) -> (i32, i32, i32, i32) {
     )
 }
 
+/// Two reads of the board in the same place (a few pixels apart: the reader's jitter).
+fn same_spot(a: &Board, b: &Board, u: f64) -> bool {
+    f64::from((a.dx - b.dx).abs().max((a.dy - b.dy).abs())) <= 0.02 * u
+}
+
 /// The scoreboard on the screen now (Tab held), the game's client area `r`: first only where it
-/// was read last (a twentieth of a 5120 × 1440 picture: ~15 ms instead of 200), the whole picture
-/// when it is not there any more.
+/// was read last (a fifteenth of a 5120 × 1440 picture: ~20 ms instead of 200); the whole picture
+/// when it is not there any more or was dragged (a dragged board may stand partly outside that area).
 fn look_for_board(
     r: (i32, i32, i32, i32),
     players: &Value,
@@ -103,6 +110,7 @@ fn look_for_board(
 ) -> Option<Board> {
     let (left, top, w, h) = r;
     let names = |b: &Board| b.blue.iter().chain(&b.red).flatten().count();
+    let mut moved = None;
     if let Some(b) = known.filter(|b| names(b) >= 3) {
         let (x0, y0, cw, ch) = names_area(b, w, h);
         let words = crate::screen::grab_rect(left + x0, top + y0, cw, ch)
@@ -113,12 +121,17 @@ fn look_for_board(
                 x.y += f64::from(y0);
             }
             if let Some(nb) = read_board(&words, players, w, h) {
-                return Some(nb);
+                if same_spot(b, &nb, board_unit(w, h)) {
+                    return Some(nb);
+                }
+                moved = Some(nb);
             }
         }
     }
-    let px = crate::screen::grab_rect(left, top, w, h)?;
-    read_board(&crate::screen::read_words(px, w, h)?, players, w, h)
+    let whole = crate::screen::grab_rect(left, top, w, h)
+        .and_then(|px| crate::screen::read_words(px, w, h))
+        .and_then(|words| read_board(&words, players, w, h));
+    whole.or(moved)
 }
 
 fn board_has(col: &[Option<String>; 5], id: &str) -> bool {
@@ -443,15 +456,17 @@ async fn run() {
         // the game is asked only while it is in front (its answers cost it time too)
         let shown = ON_SCREEN.load(SeqCst);
         // Tab held a moment (the scoreboard drawn): where it is and who stands in which row, read
-        // once a press and at most every 2.5 s – a picture of the game read in a thread of its own
+        // at a press (at most once a second) and every 1.5 s while held – the strip follows a board
+        // dragged with Tab down; a picture of the game read in a thread of its own
         if !shown {
             held_at = None;
         } else if held_at.is_none() {
             held_at = Some(now_ms());
             read_now = true;
         }
-        if let (Some(s), true, false) = (held_at, read_now, reading) {
-            if now_ms() - s >= 150 && now_ms() - read_at >= 2500 {
+        if let (Some(s), false) = (held_at, reading) {
+            let gap = if read_now { 1000 } else { 1500 };
+            if now_ms() - s >= 150 && now_ms() - read_at >= gap {
                 read_now = false;
                 if let Some(r) = game_rect() {
                     reading = true;
@@ -1190,5 +1205,35 @@ mod tests {
         // "Me" is too short to be told from other words: its row stays to be filled
         // nothing like the board: nothing
         assert!(read_board(&words[..2], &players, w, h).is_none());
+    }
+
+    /// A board dragged by a row: the area read first still holds all its names, and the board read
+    /// there counts as moved – the whole picture is read (user 2026-12-11: the strip a row too low)
+    #[test]
+    fn a_dragged_board_is_read_again() {
+        let (w, h) = (5120, 1440);
+        let u = board_unit(w, h);
+        let b = Board {
+            dx: 40,
+            dy: -60,
+            ..Board::default()
+        };
+        let (x0, y0, cw, ch) = names_area(&b, w, h);
+        let inside = |y: f64| (f64::from(y0)..=f64::from(y0 + ch)).contains(&y);
+        let name_y = |row: f64| (ROW0 + row * ROW - NAME_DY) * u + f64::from(b.dy);
+        // dragged a row up or down: its first and last names still in
+        assert!(inside(name_y(-1.0)) && inside(name_y(5.0)));
+        let line = f64::from(w) / 2.0 + LINE_DX * u + f64::from(b.dx);
+        assert!(f64::from(x0) < line - NAME_L * u - 0.05 * u);
+        assert!(f64::from(x0 + cw) > line + NAME_R * u + 0.2 * u);
+        // a few pixels: the same place; a row: dragged
+        let at = |dx: i32, dy: i32| Board {
+            dx,
+            dy,
+            ..Board::default()
+        };
+        assert!(same_spot(&b, &at(43, -57), u));
+        assert!(!same_spot(&b, &at(40, -60 + (ROW * u) as i32), u));
+        assert!(!same_spot(&b, &at(140, -60), u));
     }
 }
