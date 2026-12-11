@@ -7,10 +7,16 @@
       en: [
         'Lighter window: no blur effects behind dialogs and cards – the changelog and other long boxes scroll smoothly again, with far less CPU.',
         "League and the Riot Client start as programs of their own: Task Manager no longer counts them as part of Rift Switch.",
+        'Live+: the chat is read only when a ping shows up – far less CPU in a game. Pings like "Garen Ignite" are recognised more reliably.',
+        'Benchmarks: dragging them is smooth now.',
+        'Skill hint: gone the moment you spend the point (click or Ctrl+Q/W/E/R).',
       ],
       de: [
         'Leichteres Fenster: keine Unschärfe mehr hinter Dialogen und Karten – Changelog und andere lange Boxen scrollen wieder flüssig, mit viel weniger CPU.',
         'League und der Riot Client starten als eigene Programme: der Task-Manager zählt sie nicht mehr zu Rift Switch.',
+        'Live+: der Chat wird nur gelesen, wenn ein Ping auftaucht – viel weniger CPU im Spiel. Pings wie „Garen Ignite“ werden zuverlässiger erkannt.',
+        'Benchmarks: lassen sich jetzt flüssig ziehen.',
+        'Skill-Hinweis: verschwindet sofort, sobald du den Punkt vergibst (Klick oder Strg+Q/W/E/R).',
       ],
     },
     {

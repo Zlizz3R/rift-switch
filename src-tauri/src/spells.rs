@@ -20,6 +20,10 @@ const CHAT_W: f64 = 0.75;
 const CHAT_Y: (f64, f64) = (0.28, 0.90);
 /// A look at the chat every so many milliseconds
 const LOOK_MS: u64 = 1200;
+/// The reader (about 45–90 ms of a core) runs only when the chat shows a ping's colours, and on every
+/// so many looks regardless (a typed "Nami Flash", other colours) – before 2026-12-11 it ran on every look:
+/// alone about 4 % of a core all game.
+const READ_EVERY: u32 = 5;
 /// Ionian Boots of Lucidity: 10 summoner spell haste
 const IONIAN: i64 = 3158;
 
@@ -253,11 +257,13 @@ async fn run() {
     // lines already counted (the chat shows a line for a while): text → when last seen (ms)
     let mut seen: HashMap<String, i64> = HashMap::new();
     let mut refreshed = 0i64;
+    let mut looks = 0u32;
     while crate::watcher::game_on() {
         sleep(LOOK_MS).await;
         if !pings_on() || !overlay::game_shown() {
             continue;
         }
+        looks = looks.wrapping_add(1);
         if now_ms() - refreshed > 5000 {
             refreshed = now_ms();
             if refresh().await.is_none() {
@@ -286,7 +292,7 @@ async fn run() {
         let Some(r) = overlay::game_rect() else {
             continue;
         };
-        let lines = read_chat(r).await;
+        let lines = read_chat(r, looks.is_multiple_of(READ_EVERY)).await;
         let now = now_ms();
         seen.retain(|_, at| now - *at < 30_000);
         for line in lines {
@@ -317,20 +323,50 @@ async fn run() {
     RUNNING.store(false, SeqCst);
 }
 
-/// The chat's lines as read off the screen.
-async fn read_chat((left, top, w, h): (i32, i32, i32, i32)) -> Vec<String> {
+/// The chat's lines as read off the screen – read only when `always` or when a ping's colours are there.
+async fn read_chat((left, top, w, h): (i32, i32, i32, i32), always: bool) -> Vec<String> {
     let u = overlay::board_unit(w, h);
     let bw = ((CHAT_W * u).round() as i32).min(w);
     let y0 = (f64::from(h) * CHAT_Y.0).round() as i32;
     let bh = (f64::from(h) * CHAT_Y.1).round() as i32 - y0;
     let words = tauri::async_runtime::spawn_blocking(move || {
-        grab_rect(left, top + y0, bw, bh).and_then(|px| read_words(px, bw, bh))
+        let px = grab_rect(left, top + y0, bw, bh)?;
+        let band = (h / 68).max(12) as usize;
+        if !always && !ping_colours(&px, bw as usize, band) {
+            return None;
+        }
+        read_words(px, bw, bh)
     })
     .await
     .ok()
     .flatten()
     .unwrap_or_default();
     lines_of(&words)
+}
+
+/// A ping's colours somewhere in the picture (BGRA, `w` wide): in one band of `band` rows the red of
+/// the enemy's name and the gold of the spell, at least 10 pixels each. Measured on a 1920×1080 chat
+/// over snow and presents: every ping line 22+ of both, the ground none of the red.
+fn ping_colours(px: &[u8], w: usize, band: usize) -> bool {
+    let rows = px.len() / (w * 4).max(1);
+    let mut red = vec![0u32; rows];
+    let mut gold = vec![0u32; rows];
+    for (y, row) in px.chunks_exact(w * 4).enumerate() {
+        for p in row.as_chunks::<4>().0 {
+            let (b, g, r) = (i32::from(p[0]), i32::from(p[1]), i32::from(p[2]));
+            if r >= 170 && g <= 110 && b <= 120 && r - g.max(b) >= 80 {
+                red[y] += 1;
+            } else if r >= 180 && (140..=195).contains(&g) && b <= 130 && r - b >= 75 && r - g >= 10
+            {
+                gold[y] += 1;
+            }
+        }
+    }
+    let step = (band / 2).max(1);
+    (0..rows).step_by(step).any(|y0| {
+        let y1 = (y0 + band).min(rows);
+        red[y0..y1].iter().sum::<u32>() >= 10 && gold[y0..y1].iter().sum::<u32>() >= 10
+    })
 }
 
 /// Words to lines (the reader's own lines).
@@ -354,11 +390,14 @@ fn lines_of(words: &[Word]) -> Vec<String> {
 pub fn ping_of(line: &str, foes: &[(String, Vec<String>)]) -> Option<(usize, usize, Option<f64>)> {
     let text = norm(line);
     let text = text.trim_end_matches(|c: char| c.is_ascii_digit());
-    let tail: Vec<char> = text.chars().collect();
+    let tail: Vec<char> = text.chars().map(alike).collect();
     let mut best: Option<(usize, usize, usize)> = None;
     for (i, (champ, spells)) in foes.iter().enumerate() {
         for (j, spell) in spells.iter().enumerate() {
-            let want = norm(&format!("{champ}{spell}"));
+            let want: String = norm(&format!("{champ}{spell}"))
+                .chars()
+                .map(alike)
+                .collect();
             let n = want.chars().count();
             if n < 4 {
                 continue;
@@ -379,6 +418,16 @@ pub fn ping_of(line: &str, foes: &[(String, Vec<String>)]) -> Option<(usize, usi
     }
     let (i, j, _) = best?;
     Some((i, j, written_time(line)))
+}
+
+/// Letters the reader mixes up in the chat's small font count as one: I, l and 1 ("Ignite" read
+/// as "lgnlte" is two edits where one is allowed – Garen Ignite pings went unseen 2026-12-11), 0 and o.
+fn alike(c: char) -> char {
+    match c {
+        'l' | '1' | '|' => 'i',
+        '0' => 'o',
+        c => c,
+    }
 }
 
 /// "01:18 …" in front of a line: the game second (None without one).
@@ -432,6 +481,64 @@ mod tests {
         assert_eq!(ping_of("01 : 17 Qvitlaren (Ill Heal", &f), None);
         assert_eq!(ping_of("Type /help for a list of commands", &f), None);
         assert_eq!(ping_of("01:18 Qvitlaren (Nami): gg", &f), None);
+    }
+
+    /// I, l and 1 mixed up (and O and 0) are no edit: "Garen Ignite" read as "Garen lgnlte"
+    #[test]
+    fn letters_the_reader_mixes_up() {
+        let f = vec![("Garen".into(), vec!["Flash".into(), "Ignite".into()])];
+        for line in [
+            "12:05 Someone (Ahri): Garen Ignite",
+            "12:05 Someone (Ahri): Garen lgnlte",
+            "12:05 Someone (Ahri): Garen 1gnite",
+            "Garen Ign|te",
+        ] {
+            assert_eq!(ping_of(line, &f).map(|p| p.1), Some(1), "{line}");
+        }
+        assert_eq!(ping_of("12:05 Someone (Ahri): Garen lgnore", &f), None);
+    }
+
+    /// A picture (BGRA) of snow-like ground with blocks of the ping's red and gold in it.
+    fn picture(w: usize, h: usize, blocks: &[(usize, usize, [u8; 3])]) -> Vec<u8> {
+        let mut px = [235u8, 230, 225, 255].repeat(w * h);
+        for &(x0, y0, [r, g, b]) in blocks {
+            for y in y0..y0 + 8 {
+                for x in x0..x0 + 6 {
+                    let i = (y * w + x) * 4;
+                    px[i..i + 4].copy_from_slice(&[b, g, r, 255]);
+                }
+            }
+        }
+        px
+    }
+
+    #[test]
+    fn the_reader_runs_only_where_a_pings_colours_are() {
+        let (red, gold) = ([212, 60, 71], [205, 170, 95]);
+        // name and spell on one line
+        let both = picture(200, 60, &[(20, 30, red), (60, 30, gold)]);
+        assert!(ping_colours(&both, 200, 16));
+        // only gold (the "/help" line) or red and gold far apart: no ping
+        let gold_only = picture(200, 60, &[(20, 30, gold), (60, 30, gold)]);
+        assert!(!ping_colours(&gold_only, 200, 16));
+        let apart = picture(200, 60, &[(20, 2, red), (60, 50, gold)]);
+        assert!(!ping_colours(&apart, 200, 16));
+        assert!(!ping_colours(&picture(200, 60, &[]), 200, 16));
+    }
+
+    /// On a real chat picture (RS_CHAT_PIC=<bgra file>,<width>): read or not
+    #[test]
+    #[ignore]
+    fn ping_colours_on_a_picture() {
+        let Ok(v) = std::env::var("RS_CHAT_PIC") else {
+            return;
+        };
+        let (file, w) = v.split_once(',').unwrap();
+        let px = std::fs::read(file).unwrap();
+        let w: usize = w.parse().unwrap();
+        let t = std::time::Instant::now();
+        let hit = ping_colours(&px, w, 16);
+        println!("ping colours: {hit} ({:?})", t.elapsed());
     }
 
     #[test]

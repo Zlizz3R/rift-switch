@@ -40,6 +40,10 @@ const TRINKET_AGAIN_MS: i64 = 60_000;
 const TRINKET_HELD_MS: i64 = 3000;
 /// The slot number the page takes for the trinket.
 const TRINKET_SLOT: usize = 4;
+/// A level-up button clicked or Ctrl+Q/W/E/R: the hint goes at once and the game is asked again this
+/// much later (it has the point by then) – before 2026-12-11 the hint stayed until the next question,
+/// up to 0.6 s and more after the point was spent.
+const QUIET_MS: i64 = 700;
 
 /// The trinket reminder (setting "benchTrinket", in the benchmarks' gear menu).
 fn trinket_on() -> bool {
@@ -90,6 +94,10 @@ async fn run() {
     let (mut last_read, mut same) = (None::<(u32, u32)>, 0u32);
     // since when the count reads as it does, and how long the one before held
     let (mut charges_since, mut held) = (now_ms(), 0i64);
+    // clicks and level-up keys seen so far, and until when the hint stays away after one
+    let mut seen = (0u64, 0u64);
+    overlay::input_since(&mut seen);
+    let mut quiet_until = 0i64;
     while game_on() && wanted() {
         // no order for this champion (no official games yet): no level-up hint, the trinket still
         let no_order = ask.seq.as_deref() == Some("");
@@ -98,8 +106,24 @@ async fn run() {
             scale_at = now_ms();
             scale = hud_scale();
         }
-        // the game is asked only while it is in front; every 600 ms is enough for a level-up
-        if front && !no_order && now_ms() - asked_at > 600 {
+        // the point spent (a level-up button clicked, Ctrl+Q/W/E/R): the hint goes now
+        let (click, key) = overlay::input_since(&mut seen);
+        let skill_shown = !hidden && shown.is_some_and(|s| s.0 < TRINKET_SLOT);
+        if skill_shown
+            && front
+            && (key
+                || click
+                    .zip(overlay::game_rect())
+                    .is_some_and(|(c, r)| level_button_at(r, scale, c).is_some()))
+        {
+            quiet_until = now_ms() + QUIET_MS;
+            next = None;
+            asked_at = 0;
+        }
+        // the game is asked only while it is in front; every 600 ms is enough for a level-up (every
+        // 300 ms while the hint shows: spent another way, it goes sooner)
+        let every = if skill_shown { 300 } else { 600 };
+        if front && !no_order && now_ms() >= quiet_until && now_ms() - asked_at > every {
             asked_at = now_ms();
             next = next_skill(&mut ask).await;
         }
@@ -637,6 +661,25 @@ pub fn hint_spot((left, top, w, h): (i32, i32, i32, i32), scale: f64) -> (i32, i
     )
 }
 
+/// The level-up button (0-3, Q to R) at a point of the screen (physical pixels), with a little room
+/// around each.
+pub fn level_button_at(
+    (left, top, w, h): (i32, i32, i32, i32),
+    scale: f64,
+    (x, y): (i32, i32),
+) -> Option<usize> {
+    let u = overlay::board_unit(w, h);
+    let cx = f64::from(left) + f64::from(w) / 2.0;
+    let (step, size) = (lerp(STEP, scale) * u, lerp(SIZE, scale) * u);
+    let qx = cx + lerp(Q_DX, scale) * u;
+    let by = f64::from(top + h) - lerp(Q_UP, scale) * u;
+    let room = size * 0.65;
+    if (f64::from(y) - by).abs() > room {
+        return None;
+    }
+    (0..4usize).find(|&i| (f64::from(x) - (qx + i as f64 * step)).abs() <= room)
+}
+
 /// The window's height: two sizes above the buttons' middle (the arrow) down past the trinket.
 fn hint_height(step: f64, size: f64) -> f64 {
     (2.0 * size + (TRINKET_DY + TRINKET_SIZE / 2.0 + 0.08) * step).max(2.5 * size)
@@ -953,5 +996,21 @@ mod tests {
         assert!((g["y"].as_f64().unwrap() - 2.0 * s / hint_height(st, s)).abs() < 1e-9);
         assert_eq!(role_of("KIWI", "TOP"), "aram");
         assert_eq!(role_of("CLASSIC", "UTILITY"), "support");
+    }
+
+    /// A click on a level-up button: which one; on the ability bar below or beside them: none
+    #[test]
+    fn a_click_on_a_level_up_button() {
+        let r = (0, 0, 1920, 1200);
+        let u: f64 = 1200.0;
+        let (qx, by) = (960.0 - 0.1246 * u, 1200.0 - 0.1005 * u);
+        let at = |x: f64, y: f64| level_button_at(r, 0.0, (x.round() as i32, y.round() as i32));
+        assert_eq!(at(qx, by), Some(0));
+        assert_eq!(at(qx + 3.0 * 0.0405 * u, by + 5.0), Some(3));
+        assert_eq!(at(qx + 0.0405 * u, by), Some(1));
+        // the skills' icons a row lower, between two buttons, past R
+        assert_eq!(at(qx, by + 0.0405 * u), None);
+        assert_eq!(at(qx + 0.5 * 0.0405 * u, by), None);
+        assert_eq!(at(qx + 5.0 * 0.0405 * u, by), None);
     }
 }

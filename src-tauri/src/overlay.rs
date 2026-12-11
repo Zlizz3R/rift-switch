@@ -399,31 +399,78 @@ pub(crate) fn cursor() -> Option<(i32, i32)> {
 /// pixels). A thread of its own looks every 15 ms – the overlays' loops look only every 250 ms, and a
 /// quick click fell between two looks (the alert's × never closed, 2026-12-09).
 pub(crate) fn take_click() -> Option<(i32, i32)> {
-    use std::sync::atomic::AtomicI64;
-    static STARTED: AtomicBool = AtomicBool::new(false);
-    // x << 32 | y, or i64::MIN for none
-    static CLICK: AtomicI64 = AtomicI64::new(i64::MIN);
-    if !STARTED.swap(true, SeqCst) {
-        std::thread::spawn(|| {
-            use windows::Win32::Foundation::POINT;
-            use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
-            let mut was = false;
-            loop {
-                let down = left_button_down();
-                if down && !was {
-                    let mut p = POINT::default();
-                    // SAFETY: plain Win32 call
-                    if unsafe { GetCursorPos(&mut p) }.is_ok() {
-                        CLICK.store((i64::from(p.x) << 32) | i64::from(p.y as u32), SeqCst);
-                    }
-                }
-                was = down;
-                std::thread::sleep(std::time::Duration::from_millis(15));
-            }
-        });
-    }
+    watch_input();
     let v = CLICK.swap(i64::MIN, SeqCst);
-    (v != i64::MIN).then_some(((v >> 32) as i32, v as u32 as i32))
+    (v != i64::MIN).then(|| unpack(v))
+}
+
+/// Clicks and level-up keys (Ctrl+Q/W/E/R) since the caller's last look (`seen`: its counts then):
+/// where the last of those clicks was, and whether such a key went down. Any number of callers –
+/// `take_click` has one.
+pub(crate) fn input_since(seen: &mut (u64, u64)) -> (Option<(i32, i32)>, bool) {
+    watch_input();
+    let (c, k) = (CLICK_N.load(SeqCst), LEVEL_KEY_N.load(SeqCst));
+    let click = (c != seen.0).then(|| unpack(CLICK_AT.load(SeqCst)));
+    let key = k != seen.1;
+    *seen = (c, k);
+    (click, key)
+}
+
+// x << 32 | y; CLICK is i64::MIN when taken
+static CLICK: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(i64::MIN);
+static CLICK_AT: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+static CLICK_N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static LEVEL_KEY_N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn unpack(v: i64) -> (i32, i32) {
+    ((v >> 32) as i32, v as u32 as i32)
+}
+
+/// The thread that looks at the mouse button and the level-up keys: every 15 ms in a game, every
+/// half second else (no overlay then – before 2026-12-11 every 15 ms for good once a game had begun).
+fn watch_input() {
+    static STARTED: AtomicBool = AtomicBool::new(false);
+    if STARTED.swap(true, SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| {
+        use windows::Win32::Foundation::POINT;
+        use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL};
+        use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+        let held = |vk: i32| {
+            // SAFETY: plain Win32 call without pointers kept
+            unsafe { GetAsyncKeyState(vk) as u16 & 0x8000 != 0 }
+        };
+        let (mut was, mut keys_was) = (false, false);
+        // in a game or not: asked about once a second (it takes the app's state for a moment)
+        let (mut fast, mut asked) = (false, std::time::Instant::now());
+        loop {
+            if asked.elapsed().as_millis() >= 1000 || !fast {
+                fast = crate::watcher::game_on();
+                asked = std::time::Instant::now();
+            }
+            let down = left_button_down();
+            if down && !was {
+                let mut p = POINT::default();
+                // SAFETY: plain Win32 call
+                if unsafe { GetCursorPos(&mut p) }.is_ok() {
+                    let v = (i64::from(p.x) << 32) | i64::from(p.y as u32);
+                    CLICK.store(v, SeqCst);
+                    CLICK_AT.store(v, SeqCst);
+                    CLICK_N.fetch_add(1, SeqCst);
+                }
+            }
+            was = down;
+            // Ctrl with Q, W, E or R: League's keys for a skill point
+            let keys = held(i32::from(VK_CONTROL.0)) && b"QWER".iter().any(|&k| held(i32::from(k)));
+            if keys && !keys_was {
+                LEVEL_KEY_N.fetch_add(1, SeqCst);
+            }
+            keys_was = keys;
+            let ms = if fast { 15 } else { 500 };
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+        }
+    });
 }
 
 /// Keeps a shown overlay right over the game without moving or activating it. The game in front:
@@ -632,6 +679,31 @@ pub fn lane_gold(players: &Value, me: &str, prices: &HashMap<i64, i64>) -> Optio
         .map(|(x, y)| json!({ "diff": gold(x) - gold(y) }))
         .collect();
     Some(json!({ "total": total, "rows": rows, "right": mine == "CHAOS" }))
+}
+
+/// Moves the window only (its size, place in the stack and page stay): one asynchronous call, nothing
+/// for the page to lay out or draw again – dragging the benchmarks no longer judders (2026-12-11:
+/// position and size set every 15 ms made the page lay out and draw itself on the CPU each time).
+pub(crate) fn move_to(w: &WebviewWindow, x: i32, y: i32) {
+    use windows::Win32::{
+        Foundation::HWND,
+        UI::WindowsAndMessaging::{
+            SetWindowPos, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
+        },
+    };
+    let Ok(h) = w.hwnd() else { return };
+    // SAFETY: the window handle of a live Tauri window
+    unsafe {
+        let _ = SetWindowPos(
+            HWND(h.0 as _),
+            HWND::default(),
+            x,
+            y,
+            0,
+            0,
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
+        );
+    }
 }
 
 #[cfg(test)]

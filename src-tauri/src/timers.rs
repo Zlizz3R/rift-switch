@@ -1091,9 +1091,15 @@ async fn run() {
                     bench_now.as_ref().map(Value::to_string).unwrap_or_default(),
                     layout.horiz
                 );
-                if bench_shown.as_ref().map(|s| s.0) != Some(spot) {
-                    let _ = w.set_position(tauri::PhysicalPosition::new(spot.0, spot.1));
-                    let _ = w.set_size(tauri::PhysicalSize::new(spot.2, spot.3));
+                let was = bench_shown.as_ref().map(|s| s.0);
+                if was != Some(spot) {
+                    // only moved (dragging): the window alone, the page stays as it is
+                    if was.is_some_and(|o| (o.2, o.3) == (spot.2, spot.3)) {
+                        overlay::move_to(w, spot.0, spot.1);
+                    } else {
+                        let _ = w.set_position(tauri::PhysicalPosition::new(spot.0, spot.1));
+                        let _ = w.set_size(tauri::PhysicalSize::new(spot.2, spot.3));
+                    }
                 }
                 if bench_shown.as_ref().map(|s| &s.1) != Some(&key) {
                     let _ = app().emit_to(
@@ -1105,7 +1111,12 @@ async fn run() {
                         overlay::show_quietly(w, true);
                     }
                 }
-                let hov = mouse.and_then(|c| share_in(spot, c));
+                // while dragging the page hears nothing of the mouse (it would draw itself each time)
+                let hov = if bench_drag.is_some() {
+                    bench_hov
+                } else {
+                    mouse.and_then(|c| share_in(spot, c))
+                };
                 over |= hov.is_some();
                 if hov != bench_hov {
                     bench_hov = hov;
