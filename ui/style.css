@@ -788,9 +788,12 @@ button.bd-start:hover { border-color: var(--gold, #c8aa6e); }
 .aw-wr.lo { color: #ef5b5b; }
 .aw-wr.few { color: var(--muted, #8a93a3); }
 .aw-offer { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 2px 0 8px; }
-.aw-card { position: relative; width: 170px; height: 220px; border-radius: 12px; overflow: hidden; border: 2px solid rgba(255,255,255,.14); background: #0d1119; }
+.aw-card { position: relative; width: 200px; height: 260px; border-radius: 12px; overflow: hidden; border: 2px solid rgba(255,255,255,.14); background: #0d1119; }
 .aw-card.lo { border-color: rgba(239,91,91,.55); }
 .aw-card.hi { border-color: rgba(79,212,138,.6); }
+/* the best of the offered: framed in gold */
+.aw-card.top { border-color: var(--gold, #c8aa6e); box-shadow: 0 0 0 2px rgba(200,170,110,.35), 0 0 18px rgba(200,170,110,.25); }
+.aw-tools { display: flex; align-items: center; gap: 10px; }
 .aw-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
 .aw-art.icon { object-position: center; }
 .aw-card > span { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 40px 6px 10px; background: linear-gradient(transparent, rgba(8,10,16,.92) 45%); }

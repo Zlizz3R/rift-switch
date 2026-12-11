@@ -377,9 +377,34 @@ async fn champ_select() -> Option<Value> {
         .collect();
     let (mode, no_runes) = game_kind().await;
     let mine = my_champ(&cs, &me);
-    // ARAM: before the own champion is there, League offers a few to pick from – the pickable ones
-    // then (in other modes that list is every owned champion: left out)
-    let offer: Vec<i64> = if mode.as_deref() == Some("aram") && mine.as_i64().unwrap_or(0) == 0 {
+    // ARAM: League offers two or three champions to pick from ("subset" picks) until the own pick is
+    // locked in – that list (the user saw no cards while picking, 2026-12-11); else, before the own
+    // champion is there, the pickable ones (in other modes every owned champion: left out)
+    let picked = cs["actions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|a| a.as_array().into_iter().flatten())
+        .any(|a| {
+            a["actorCellId"] == cs["localPlayerCellId"]
+                && a["type"] == "pick"
+                && a["completed"] == true
+        });
+    let subset: Vec<i64> = if cs["allowSubsetChampionPicks"] == true && !picked {
+        lcu("/lol-lobby-team-builder/champ-select/v1/subset-champion-list", 3000, "GET")
+            .await
+            .and_then(|v| v.as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(Value::as_i64)
+            .filter(|id| *id > 0)
+            .collect()
+    } else {
+        vec![]
+    };
+    let offer: Vec<i64> = if !subset.is_empty() {
+        subset
+    } else if mode.as_deref() == Some("aram") && mine.as_i64().unwrap_or(0) == 0 {
         lcu("/lol-champ-select/v1/pickable-champion-ids", 3000, "GET")
             .await
             .and_then(|v| v.as_array().cloned())

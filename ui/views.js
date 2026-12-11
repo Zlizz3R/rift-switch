@@ -698,7 +698,9 @@ function renderLive(force) {
   if (!liveData) parts.push(`<div class="live-card"><p class="fine">${t('live.loading')}</p></div>`);
   else if (!post && !last && !csCard && (!parts.length || (parts.length === 1 && pens))) parts.push(`<div class="live-card"><p class="fine">${t('live.nothing')}</p></div>`);
   // champ select: the helper and the builds to the right of the ten players (below on a narrow window)
-  if (csCard) parts.push(`<div class="cs-split"><div class="cs-left">${csCard}${typeof aramRatesHtml === 'function' ? aramRatesHtml(d.champSelect) : ''}${helperByPhase(d)}</div><div class="cs-right">${typeof buildsHtml === 'function' ? buildsHtml() : ''}</div></div>`);
+  // ARAM: no lanes, no laner – no helper (its random skin is on the win rates card)
+  const aram = csCard && d.champSelect.mode === 'aram';
+  if (csCard) parts.push(`<div class="cs-split"><div class="cs-left">${csCard}${typeof aramRatesHtml === 'function' ? aramRatesHtml(d.champSelect) : ''}${aram ? '' : helperByPhase(d)}</div><div class="cs-right">${typeof buildsHtml === 'function' ? buildsHtml() : ''}</div></div>`);
   else parts.push(helperByPhase(d));
   // keep focus/scroll of the helper's inputs: only replace when something changed
   const html = parts.join('');

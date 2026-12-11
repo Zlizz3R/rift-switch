@@ -480,9 +480,9 @@ $('liveBody').addEventListener('change', async e => {
 // has them, else ARAM's.
 const aramR = { role: '', data: null, asked: 0 };
 const ARAM_MIN = 20;
-// the tiles show a tier (S-D, by the win rate against the mode's average) or the win rate – the switch
-// is kept in localStorage
-let aramTier = (() => { try { return localStorage.getItem('rs.aramTier') !== '0'; } catch { return true; } })();
+// the tiles show the win rate (first) or a tier (S-D, by the win rate against the mode's average) – the
+// switch is kept in localStorage
+let aramTier = (() => { try { return localStorage.getItem('rs.aramTier') === '1'; } catch { return false; } })();
 // S from 3 points above the average, A from 1, B down to 1 below, C down to 3 below, D under that
 function aramTierOf(p, avg) {
   const d = p - avg;
@@ -526,12 +526,16 @@ function aramRatesHtml(cs) {
   };
   // the champions offered to pick from (before the own one is there): big cards
   const offer = (cs.offer || []).filter(id => id > 0);
+  // the best of them (enough games, clearly ahead): framed
+  const ranked = offer.map(id => of(id)).filter(x => x && x[0] >= ARAM_MIN).map(pct).sort((a, b) => b - a);
+  const top = ranked.length && (ranked.length === 1 || ranked[0] >= ranked[1] + 1) ? ranked[0] : null;
   const cards = offer.length ? `<div class="aw-offer">${offer.map(id => {
     const x = of(id);
     const c = champById(id) || {};
+    const isTop = top != null && x && x[0] >= ARAM_MIN && pct(x) === top && offer.length > 1;
     const alias = c.alias ? String(c.alias).toLowerCase().replace(/[^a-z0-9]/g, '') : '';
     const art = alias && typeof sumArtUrl === 'function' ? `<img class="aw-art" src="${esc(sumArtUrl(alias, 'uncentered'))}" alt="">` : `<img class="aw-art icon" src="${champIcon(id)}" alt="">`;
-    return `<div class="aw-card${tone(x)}" title="${tip(id, x)}">${art}<span><b>${esc(c.name || '')}</b><i class="aw-wr${tone(x)}">${x ? pct(x) + '% WR' : '–'}</i>${tier(x) ? `<em class="aw-tier t-${tier(x)}">${tier(x)}</em>` : ''}<small>${x ? t('bd.games', { n: x[0] }) : ''}</small></span></div>`;
+    return `<div class="aw-card${tone(x)}${isTop ? ' top' : ''}" title="${tip(id, x)}">${art}<span><b>${esc(c.name || '')}</b><i class="aw-wr${tone(x)}">${x ? pct(x) + '% WR' : '–'}</i>${tier(x) ? `<em class="aw-tier t-${tier(x)}">${tier(x)}</em>` : ''}<small>${x ? t('bd.games', { n: x[0] }) : ''}</small></span></div>`;
   }).join('')}</div>` : '';
   const team = (cs.team || []).filter(p => p.championId);
   const teamRow = team.length ? `<div class="aw-sec"><div class="h-sub" title="${esc(t('aw.teamT'))}">${t('aw.team')}</div><div class="aw-row">${team.map(p =>
@@ -540,8 +544,10 @@ function aramRatesHtml(cs) {
   const benchRow = cs.benchOn || bench.length ? `<div class="aw-sec"><div class="h-sub" title="${esc(t('aw.benchT'))}">${t('aw.bench')}</div><div class="aw-row">${bench.map(id => tile(id, `data-awswap="${id}"`, '')).join('')}${'<i class="aw-ch empty"></i>'.repeat(Math.max(0, 10 - bench.length))}</div></div>` : '';
   const none = aramR.data && !Object.keys(rates).length ? `<p class="fine">${t('aw.none')}</p>` : '';
   if (!cards && !teamRow && !benchRow) return '';
-  const sw = `<div class="aw-mode" title="${esc(t('aw.tierT'))}"><button type="button" data-awtier="1" class="${aramTier ? 'on' : ''}">${t('aw.tier')}</button><button type="button" data-awtier="0" class="${aramTier ? '' : 'on'}">%</button></div>`;
-  return `<div class="live-card aram-wr"><div class="lc-head"><h3>${t('aw.title', { mode })}</h3>${sw}</div>
+  const sw = `<div class="aw-mode" title="${esc(t('aw.tierT'))}"><button type="button" data-awtier="0" class="${aramTier ? '' : 'on'}">%</button><button type="button" data-awtier="1" class="${aramTier ? 'on' : ''}">${t('aw.tier')}</button></div>`;
+  // ARAM has no champ select helper: its random skin sits here
+  const rnd = `<button class="btn small rnd-skin" id="rndSkin" title="${esc(t('live.rndSkinT'))}">${t('live.rndSkin')}</button>`;
+  return `<div class="live-card aram-wr"><div class="lc-head"><h3>${t('aw.title', { mode })}</h3><span class="aw-tools">${rnd}${sw}</span></div>
     ${cards ? `<div class="h-sub">${t('aw.pick')}</div>${cards}` : ''}${none}<div class="aw-cols">${teamRow}${benchRow}</div></div>`;
 }
 $('liveBody').addEventListener('click', async e => {

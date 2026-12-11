@@ -29,16 +29,22 @@ test('ARAM champ select: win rates of the offered champions, the team and the be
     assert.equal(cards.length, 2);
     assert.match(cards[0].textContent, /Kha'Zix.*44% WR/);
     assert.ok(cards[0].classList.contains('lo') && !cards[1].classList.contains('lo'));
-    // tiles: tiers by default, against the average
+    // the better of the two framed
+    assert.ok(cards[1].classList.contains('top') && !cards[0].classList.contains('top'));
+    // ARAM: no champ select helper, its random skin on this card
+    assert.ok(app.$('.aram-wr #rndSkin'));
+    assert.equal(app.$$('.cs-left .live-card').length, 2);
+    // tiles: win rates by default; tiers against the average on the switch
+    assert.deepEqual(app.$$('.aw-ch .aw-wr').map(b => b.textContent), ['54%', '90%', '52%']);
+    await app.click('[data-awtier="1"]');
     const tiers = () => app.$$('.aw-ch .aw-tier').map(b => b.textContent);
     assert.deepEqual(tiers(), ['S', 'A']);
     assert.match(app.$('[data-awtrade="7"]').title, /Lux – 54% WR 100 Games/);
     // Garen: too few games – the win rate, faded; no trade offered: not clickable
     assert.ok(app.$('.aw-ch:disabled .aw-wr.few'));
-    // win rates instead
+    // win rates again
     await app.click('[data-awtier="0"]');
     assert.deepEqual(app.$$('.aw-ch .aw-wr').map(b => b.textContent), ['54%', '90%', '52%']);
-    await app.click('[data-awtier="1"]');
     // a click on the bench swaps, on a teammate asks for a trade
     await app.click('[data-awswap="1"]');
     await app.settle();
