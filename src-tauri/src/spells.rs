@@ -560,7 +560,7 @@ fn plain_letter(c: char) -> char {
     use std::sync::OnceLock;
     static PLAIN: OnceLock<HashMap<char, char>> = OnceLock::new();
     let m = PLAIN.get_or_init(|| {
-        use windows::Win32::Globalization::{NormalizeString, NormalizationD};
+        use windows::Win32::Globalization::{NormalizationD, NormalizeString};
         let mut m: HashMap<char, char> = (0xC0u32..0x250)
             .chain(0x1E00..0x1F00)
             .filter_map(char::from_u32)
@@ -570,12 +570,21 @@ fn plain_letter(c: char) -> char {
                 let mut out = [0u16; 8];
                 // SAFETY: both buffers are slices of the given length
                 let n = unsafe { NormalizeString(NormalizationD, src, Some(&mut out)) };
-                let b = char::from_u32(u32::from(out[0])).filter(|b| n > 0 && b.is_ascii_alphabetic())?;
+                let b = char::from_u32(u32::from(out[0]))
+                    .filter(|b| n > 0 && b.is_ascii_alphabetic())?;
                 Some((c, b.to_ascii_lowercase()))
             })
             .collect();
         // letters Windows keeps whole
-        for (a, b) in [('ł', 'l'), ('đ', 'd'), ('ı', 'i'), ('ø', 'o'), ('ß', 's'), ('æ', 'a'), ('œ', 'o')] {
+        for (a, b) in [
+            ('ł', 'l'),
+            ('đ', 'd'),
+            ('ı', 'i'),
+            ('ø', 'o'),
+            ('ß', 's'),
+            ('æ', 'a'),
+            ('œ', 'o'),
+        ] {
             m.insert(a, b);
         }
         m
@@ -612,12 +621,18 @@ mod tests {
     /// A German game: the game's names (with their marks) against a line the reader left them off
     #[test]
     fn pings_in_a_german_game() {
-        let f = vec![("Nami".to_string(), vec!["Entzünden".to_string(), "Blitz".to_string()])];
+        let f = vec![(
+            "Nami".to_string(),
+            vec!["Entzünden".to_string(), "Blitz".to_string()],
+        )];
         assert_eq!(
             ping_of("01:17 Qvitlaren (Illaoi): Nami – Entzunden", &f),
             Some((0, 0, Some(77.0)))
         );
-        assert_eq!(ping_of("01:17 Qvitlaren (Illaoi): Nami – Blitz", &f), Some((0, 1, Some(77.0))));
+        assert_eq!(
+            ping_of("01:17 Qvitlaren (Illaoi): Nami – Blitz", &f),
+            Some((0, 1, Some(77.0)))
+        );
         assert_eq!(alike('Ř'), 'r');
         assert_eq!(alike('ồ'), 'o');
         assert_eq!(alike('ł'), 'l');

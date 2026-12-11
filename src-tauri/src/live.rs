@@ -408,13 +408,17 @@ async fn champ_select() -> Option<Value> {
         });
     let subset: Vec<i64> = if cs["allowSubsetChampionPicks"] == true && !picked {
         card_order(
-            lcu("/lol-lobby-team-builder/champ-select/v1/subset-champion-list", 3000, "GET")
-                .await
-                .and_then(|v| v.as_array().cloned())
-                .unwrap_or_default()
-                .iter()
-                .filter_map(Value::as_i64)
-                .collect(),
+            lcu(
+                "/lol-lobby-team-builder/champ-select/v1/subset-champion-list",
+                3000,
+                "GET",
+            )
+            .await
+            .and_then(|v| v.as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(Value::as_i64)
+            .collect(),
         )
     } else {
         vec![]

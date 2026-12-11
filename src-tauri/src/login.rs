@@ -677,7 +677,10 @@ pub(crate) async fn do_tool(what: String) -> Value {
         // restarted, then League anew – the Riot Client stays signed in (tried 2026-12-11: a game
         // that hung on its way out went with the service, the next League connected)
         "fixVanguard" => {
-            log_error("vanguard", "fixing a Vanguard error: its service restarted, League anew");
+            log_error(
+                "vanguard",
+                "fixing a Vanguard error: its service restarted, League anew",
+            );
             let pl = riot::patchline();
             let fixed = riot::restart_vanguard().await;
             riot::quit_league().await;
@@ -704,7 +707,10 @@ pub(crate) async fn do_tool(what: String) -> Value {
                 return json!({ "ok": false });
             }
             if vanguard {
-                log_error("restart", "League showed a Vanguard error – Vanguard's service restarted");
+                log_error(
+                    "restart",
+                    "League showed a Vanguard error – Vanguard's service restarted",
+                );
                 riot::restart_vanguard().await;
             }
             let pl = with(|c| {

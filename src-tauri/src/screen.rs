@@ -157,7 +157,11 @@ pub(crate) async fn follow_locale() {
     }
     ASKED.store(now, Ordering::Relaxed);
     let l = crate::riot::lcu("/riotclient/region-locale", 2000, "GET").await;
-    if let Some(l) = l.as_ref().and_then(|v| v["locale"].as_str()).filter(|l| !l.is_empty()) {
+    if let Some(l) = l
+        .as_ref()
+        .and_then(|v| v["locale"].as_str())
+        .filter(|l| !l.is_empty())
+    {
         if let Ok(mut g) = LOCALE.lock() {
             l.clone_into(&mut g);
         }

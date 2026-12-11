@@ -1287,37 +1287,62 @@ mod tests {
     /// it, marks the reader left off
     #[test]
     fn relic_pings_in_other_languages() {
-        let p = |loc: &str, l: &str| chat_ping_in(l, words(loc)).map(|x| (x.allied, x.inner, x.left));
+        let p =
+            |loc: &str, l: &str| chat_ping_in(l, words(loc)).map(|x| (x.allied, x.inner, x.left));
         assert_eq!(
-            p("de_DE", "07:24 Zlizz3R (Lissandra): Verbündetes inneres Relikt – Erscheint in 0:47"),
+            p(
+                "de_DE",
+                "07:24 Zlizz3R (Lissandra): Verbündetes inneres Relikt – Erscheint in 0:47"
+            ),
             Some((true, true, Some(47.0)))
         );
         assert_eq!(
-            p("de_DE", "07:24 Zlizz3R (Lissandra): Gegnerisches auBeres Relikt - Lebendig"),
+            p(
+                "de_DE",
+                "07:24 Zlizz3R (Lissandra): Gegnerisches auBeres Relikt - Lebendig"
+            ),
             Some((false, false, None))
         );
         assert_eq!(
-            p("fr_FR", "07:24 Zlizz3R (Lissandra): Relique ennemie interieure - Apparition dans 1:05"),
+            p(
+                "fr_FR",
+                "07:24 Zlizz3R (Lissandra): Relique ennemie interieure - Apparition dans 1:05"
+            ),
             Some((false, true, Some(65.0)))
         );
         assert_eq!(
-            p("ko_KR", "07:24 Zlizz3R (Lissandra): 아군 바깥쪽 유물 - 0:47 후 재생성"),
+            p(
+                "ko_KR",
+                "07:24 Zlizz3R (Lissandra): 아군 바깥쪽 유물 - 0:47 후 재생성"
+            ),
             Some((true, false, Some(47.0)))
         );
         assert_eq!(
-            p("hu_HU", "07:24 Zlizz3R (Lissandra): Ellenséges külső ereklye – 0:30 múlva újjáéled"),
+            p(
+                "hu_HU",
+                "07:24 Zlizz3R (Lissandra): Ellenséges külső ereklye – 0:30 múlva újjáéled"
+            ),
             Some((false, false, Some(30.0)))
         );
         assert_eq!(
-            p("hu_HU", "07:24 Zlizz3R (Lissandra): Szövetséges belső ereklye – él"),
+            p(
+                "hu_HU",
+                "07:24 Zlizz3R (Lissandra): Szövetséges belső ereklye – él"
+            ),
             Some((true, true, None))
         );
         assert_eq!(
-            p("ru_RU", "07:24 Zlizz3R (Lissandra): Вторая реликвия противников – жив"),
+            p(
+                "ru_RU",
+                "07:24 Zlizz3R (Lissandra): Вторая реликвия противников – жив"
+            ),
             Some((false, false, None))
         );
         assert_eq!(
-            p("zh_CN", "07:24 Zlizz3R (Lissandra): 敌方内侧圣物 - 0:47秒内刷新"),
+            p(
+                "zh_CN",
+                "07:24 Zlizz3R (Lissandra): 敌方内侧圣物 - 0:47秒内刷新"
+            ),
             Some((false, true, Some(47.0)))
         );
         // another English, an unknown language: English; Mexico's Spanish for Argentina's
@@ -1326,7 +1351,10 @@ mod tests {
         assert_eq!(words("es_AR").spawning, "Regenerándose en");
         // a German line in an English game: nothing
         assert_eq!(
-            p("en_US", "07:24 Zlizz3R (Lissandra): Verbündetes inneres Relikt – Erscheint in 0:47"),
+            p(
+                "en_US",
+                "07:24 Zlizz3R (Lissandra): Verbündetes inneres Relikt – Erscheint in 0:47"
+            ),
             None
         );
     }
