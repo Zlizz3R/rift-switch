@@ -9,6 +9,17 @@ use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static READY: AtomicBool = AtomicBool::new(false);
+/// All ten players' ranks are there (or the loading screen is over).
+static ALL_THERE: AtomicBool = AtomicBool::new(true);
+/// When this loading screen's ranks were first asked for.
+static STARTED: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+
+/// The ranks first: while the loading screen's ranks are still coming, the scout (the players' games
+/// for Live's cards) waits – the client answers one thing at a time, and the cards can be read in the
+/// game's first minutes, the loading screen only while it is up (user 2026-12-11). At most 90 s.
+pub(crate) fn ranks_first() -> bool {
+    RUNNING.load(SeqCst) && !ALL_THERE.load(SeqCst) && now_ms() - STARTED.load(SeqCst) < 90_000
+}
 const LABEL: &str = "loadranks";
 
 fn wanted() -> bool {
@@ -123,7 +134,7 @@ pub fn look_alike(s: &str) -> String {
 async fn run() {
     let mut win: Option<WebviewWindow> = None;
     let mut players: Vec<(String, Value)> = vec![];
-    // the players asked again every few seconds until all ten are there with their ranks: the
+    // the players asked again every 1.5 s until all ten are there with their ranks: the
     // client answers slowly while the loading screen is up (the first answer had a few, user
     // 2026-12-11)
     let mut asked = 0i64;
@@ -131,6 +142,8 @@ async fn run() {
     // reads in a row that gave the same labels: three, and the screen is read no more
     let mut same = 0;
     let started = now_ms();
+    STARTED.store(started, SeqCst);
+    ALL_THERE.store(false, SeqCst);
     // the loading screen lasts a minute or two; the game's clock running ends it
     while game_on() && wanted() && now_ms() - started < 600_000 {
         sleep(500).await;
@@ -138,7 +151,7 @@ async fn run() {
         if riot::live_game_started().await {
             break;
         }
-        if (players.is_empty() || !complete(&players)) && now_ms() - asked > 3000 {
+        if (players.is_empty() || !complete(&players)) && now_ms() - asked > 1500 {
             asked = now_ms();
             if let Some(g) = crate::live::in_game().await {
                 let now = players_of(&g);
@@ -147,6 +160,9 @@ async fn run() {
                     same = 0;
                 }
             }
+        }
+        if complete(&players) {
+            ALL_THERE.store(true, SeqCst);
         }
         if players.is_empty() {
             continue;
@@ -206,6 +222,7 @@ async fn run() {
     if let Some(w) = app().get_webview_window(LABEL) {
         let _ = w.close();
     }
+    ALL_THERE.store(true, SeqCst);
     RUNNING.store(false, SeqCst);
 }
 

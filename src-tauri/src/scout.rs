@@ -279,6 +279,10 @@ pub(crate) async fn scout_round() -> bool {
             (puuids_of(&[&cs["myTeam"]]), riot::HISTORY_MAX)
         }
         "GameStart" | "InProgress" | "Reconnect" => {
+            // the loading screen's ranks first (loadranks.rs): the client is theirs until they came
+            if crate::loadranks::ranks_first() {
+                return false;
+            }
             let running = scout(|s| s.running);
             // not in the loading screen: there League still answers at full speed
             if !running && riot::live_game_started().await {
