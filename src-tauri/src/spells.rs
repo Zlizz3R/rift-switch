@@ -68,7 +68,8 @@ fn pings_on() -> bool {
 }
 
 /// The spell in the game's raw name ("GeneratedTip_SummonerSpell_SummonerFlash_DisplayName",
-/// "…_S12_SummonerTeleportUpgrade_…"): its id in the game data, 0 when unknown.
+/// "…_S12_SummonerTeleportUpgrade_…"): its id in the game data, 0 when unknown. A raw name without
+/// the "Summoner…" part is searched whole (Neeko's Flash came as text in Mayhem, user 2026-12-11).
 pub fn spell_id(raw: &str) -> i64 {
     const KEYS: [(&str, i64); 12] = [
         ("Flash", 4),
@@ -88,13 +89,46 @@ pub fn spell_id(raw: &str) -> i64 {
         .split('_')
         .find(|p| p.starts_with("Summoner") && *p != "SummonerSpell")
         .unwrap_or("");
-    KEYS.iter()
-        .find(|(k, _)| key.contains(k))
-        .map_or(0, |x| x.1)
+    let found = |s: &str| KEYS.iter().find(|(k, _)| s.contains(k)).map(|x| x.1);
+    found(key)
+        .or_else(|| {
+            raw.split('_')
+                .filter(|p| !matches!(*p, "GeneratedTip" | "SummonerSpell" | "DisplayName"))
+                .find_map(found)
+        })
+        .unwrap_or(0)
 }
 
-/// Cooldowns by spell id: the game data's (live.rs game_assets), else these.
-async fn cooldowns() -> HashMap<i64, f64> {
+/// The spell by its shown name ("Flash", "Blitz"): the game data's names (the client's language), then
+/// the English ones; 0 when none fits.
+fn spell_by_name(name: &str, names: &HashMap<String, i64>) -> i64 {
+    const EN: [(&str, i64); 11] = [
+        ("flash", 4),
+        ("heal", 7),
+        ("ignite", 14),
+        ("barrier", 21),
+        ("exhaust", 3),
+        ("cleanse", 1),
+        ("ghost", 6),
+        ("teleport", 12),
+        ("smite", 11),
+        ("clarity", 13),
+        ("mark", 32),
+    ];
+    let n = name.trim().to_lowercase();
+    if n.is_empty() {
+        return 0;
+    }
+    names
+        .get(&n)
+        .copied()
+        .or_else(|| EN.iter().find(|(k, _)| *k == n).map(|x| x.1))
+        .unwrap_or(0)
+}
+
+/// Cooldowns by spell id: the game data's (live.rs game_assets), else these; and the game data's
+/// spell names (lower case) to their ids.
+async fn cooldowns() -> (HashMap<i64, f64>, HashMap<String, i64>) {
     let mut m: HashMap<i64, f64> = [
         (4, 300.0),
         (7, 240.0),
@@ -110,29 +144,45 @@ async fn cooldowns() -> HashMap<i64, f64> {
     ]
     .into_iter()
     .collect();
+    let mut names = HashMap::new();
     if let Some(dir) = crate::DATA.get() {
         let a = live::game_assets(dir).await;
         for (id, v) in a["spells"].as_object().into_iter().flatten() {
-            if let (Ok(id), Some(cd)) = (id.parse::<i64>(), v[2].as_f64()) {
-                if cd > 0.0 {
-                    m.insert(id, cd);
-                }
+            let Ok(id) = id.parse::<i64>() else { continue };
+            if let Some(cd) = v[2].as_f64().filter(|cd| *cd > 0.0) {
+                m.insert(id, cd);
+            }
+            if let Some(n) = v[1].as_str().filter(|n| !n.is_empty()) {
+                names.entry(n.to_lowercase()).or_insert(id);
             }
         }
     }
-    m
+    (m, names)
 }
 
 /// One enemy out of the game's player list.
-fn foe_of(p: &Value, cds: &HashMap<i64, f64>) -> Foe {
+fn foe_of(p: &Value, cds: &HashMap<i64, f64>, names: &HashMap<String, i64>) -> Foe {
     let spells = ["summonerSpellOne", "summonerSpellTwo"]
         .iter()
         .map(|k| {
             let s = &p["summonerSpells"][k];
-            let id = spell_id(s["rawDisplayName"].as_str().unwrap_or(""));
+            let name = s["displayName"].as_str().unwrap_or("");
+            let raw = s["rawDisplayName"].as_str().unwrap_or("");
+            let mut id = spell_id(raw);
+            if id == 0 {
+                id = spell_by_name(name, names);
+                // once per name: the list is read every few seconds
+                static SEEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
+                if let Ok(mut seen) = SEEN.lock() {
+                    if !seen.iter().any(|s| s == raw) {
+                        seen.push(raw.to_string());
+                        crate::log_error("spells", &format!("raw spell name {raw:?} → {id}"));
+                    }
+                }
+            }
             Spell {
                 id,
-                name: s["displayName"].as_str().unwrap_or("").to_string(),
+                name: name.to_string(),
                 base: cds.get(&id).copied().unwrap_or(0.0),
                 ready_at: None,
             }
@@ -176,11 +226,11 @@ async fn refresh() -> Option<()> {
         .and_then(|p| p["team"].as_str())
         .unwrap_or("ORDER")
         .to_string();
-    let cds = cooldowns().await;
+    let (cds, names) = cooldowns().await;
     let mut foes: Vec<Foe> = list
         .iter()
         .filter(|p| p["team"].as_str().is_some_and(|t| t != mine))
-        .map(|p| foe_of(p, &cds))
+        .map(|p| foe_of(p, &cds, &names))
         .collect();
     let mut g = GAME.lock().ok()?;
     let g = g.get_or_insert_with(Game::default);
@@ -701,6 +751,15 @@ mod tests {
             6
         );
         assert_eq!(spell_id(""), 0);
+        // without the "Summoner…" part: the whole raw name
+        assert_eq!(spell_id("GeneratedTip_Spell_NeekoFlash_DisplayName"), 4);
+        assert_eq!(spell_id("GeneratedTip_SummonerSpell_DisplayName"), 0);
+        // by the shown name: the game data's, then English
+        let names: HashMap<String, i64> = [("blitz".to_string(), 4)].into_iter().collect();
+        assert_eq!(spell_by_name("Blitz", &names), 4);
+        assert_eq!(spell_by_name("Mark", &names), 32);
+        assert_eq!(spell_by_name("", &names), 0);
+        assert_eq!(spell_by_name("Hexflash", &names), 0);
     }
 
     #[test]
@@ -710,7 +769,7 @@ mod tests {
             "summonerSpells": { "summonerSpellOne": { "displayName": "Flash", "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName" },
                 "summonerSpellTwo": { "displayName": "Heal", "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerHeal_DisplayName" } } });
         let cds: HashMap<i64, f64> = [(4, 300.0), (7, 240.0)].into_iter().collect();
-        let f = foe_of(&p, &cds);
+        let f = foe_of(&p, &cds, &HashMap::new());
         assert_eq!(f.alias, "Nami");
         assert_eq!(f.haste, 10.0);
         assert_eq!(f.spells[0].name, "Flash");
