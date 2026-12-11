@@ -814,11 +814,12 @@ pub struct ChatPing {
     pub left: Option<f64>,
 }
 
-/// The letters of a line as compared: letters and digits only, small, I, l and 1 alike.
+/// The letters of a line as compared: letters and digits only, small, without their marks, I, l and
+/// 1 alike.
 fn folded(s: &str) -> Vec<char> {
     s.chars()
-        .filter(|c| c.is_alphanumeric())
         .flat_map(char::to_lowercase)
+        .filter(|c| c.is_alphanumeric())
         .map(crate::spells::alike)
         .collect()
 }
@@ -826,7 +827,7 @@ fn folded(s: &str) -> Vec<char> {
 /// Where `pat` (folded) stands in `text` with at most `most` letters wrong: (start, end, edits) of
 /// the best place.
 fn find_near(text: &[char], pat: &str, most: usize) -> Option<(usize, usize, usize)> {
-    let pat: String = pat.chars().map(crate::spells::alike).collect();
+    let pat: String = folded(pat).into_iter().collect();
     let n = pat.chars().count();
     let mut best: Option<(usize, usize, usize)> = None;
     for len in [n, n + 1, n.saturating_sub(1)] {
@@ -844,80 +845,260 @@ fn find_near(text: &[char], pat: &str, most: usize) -> Option<(usize, usize, usi
     best
 }
 
-/// The seconds at the end of a line ("in 0:47"; O for 0 and I or l for 1 as read, spaces around the
-/// colon); at most 2:30, the longest a relic is away.
+/// The time a relic is back in ("0:47"; O for 0 and I or l for 1 as read, spaces around the colon),
+/// wherever it stands behind the name (some languages put it before their words); at most 2:30, the
+/// longest a relic is away.
 fn spawn_left(line: &str) -> Option<f64> {
-    let s: Vec<char> = line
-        .trim_end_matches(|c: char| !c.is_alphanumeric())
-        .chars()
-        .collect();
+    let s: Vec<char> = line.chars().collect();
+    // the written time in front is not it
+    let first = s.iter().position(|c| c.is_alphabetic())?;
+    (first..s.len())
+        .rev()
+        .filter(|&i| s[i] == ':')
+        .find_map(|i| time_at(&s, i))
+}
+
+/// "m:ss" around the colon at `i`.
+fn time_at(s: &[char], i: usize) -> Option<f64> {
     let digit = |c: char| match c {
         'O' | 'o' => Some(0),
         'I' | 'l' | '|' => Some(1),
         c => c.to_digit(10),
     };
-    let n = s.len();
-    if n < 4 {
+    let mut k = i + 1;
+    while s.get(k) == Some(&' ') {
+        k += 1;
+    }
+    let (hi, lo) = (digit(*s.get(k)?)?, digit(*s.get(k + 1)?)?);
+    if s.get(k + 2).is_some_and(char::is_ascii_digit) {
         return None;
     }
-    let (lo, hi) = (digit(s[n - 1])?, digit(s[n - 2])?);
-    let mut k = n - 3;
-    while k > 0 && s[k] == ' ' {
-        k -= 1;
+    let mut j = i;
+    while j > 0 && s[j - 1] == ' ' {
+        j -= 1;
     }
-    if s[k] != ':' || k == 0 {
+    if j == 0 {
         return None;
     }
-    k -= 1;
-    while k > 0 && s[k] == ' ' {
-        k -= 1;
-    }
-    let m = digit(s[k])?;
+    let m = digit(s[j - 1])?;
     // a digit before the minutes: no time of this kind
-    if k > 0 && s[k - 1].is_ascii_digit() {
+    if j >= 2 && s[j - 2].is_ascii_digit() {
         return None;
     }
     let secs = m * 60 + hi * 10 + lo;
     (hi < 6 && secs <= 150).then_some(f64::from(secs))
 }
 
-/// A line of the chat as a relic's ping (None: no such line, or not read well enough to be sure).
+/// The game's words in a relic's ping, per language: the four relics (allied inner, allied outer,
+/// enemy inner, enemy outer), "Alive" and "Spawning in". Out of the game's own text
+/// (`game_dynamicmenutext_[timers]_alliedinnerrelic` …, `game_ping_[jungle]_alive` / `_notalive`;
+/// read from CommunityDragon's copy, 2026-12-11).
+struct Words {
+    locales: &'static [&'static str],
+    relics: [&'static str; 4],
+    alive: &'static str,
+    spawning: &'static str,
+}
+
+#[rustfmt::skip]
+const WORDS: [Words; 23] = [
+    Words {
+        locales: &["en_us", "en_gb", "en_au", "en_ph", "en_sg"],
+        relics: ["Allied Inner Relic", "Allied Outer Relic", "Enemy Inner Relic", "Enemy Outer Relic"],
+        alive: "Alive",
+        spawning: "Spawning in",
+    },
+    Words {
+        locales: &["ar_ae"],
+        relics: ["تحفة داخلية لدى الحلفاء", "تحفة خارجية لدى الحلفاء", "تحفة داخلية لدى الأعداء", "تحفة خارجية لدى الأعداء"],
+        alive: "على قيد الحياة",
+        spawning: "التولّد خلال",
+    },
+    Words {
+        locales: &["cs_cz"],
+        relics: ["Spojenecká vnitřní relikvie", "Spojenecká vnější relikvie", "Nepřátelská vnitřní relikvie", "Nepřátelská vnější relikvie"],
+        alive: "naživu",
+        spawning: "zrodí se za",
+    },
+    Words {
+        locales: &["de_de"],
+        relics: ["Verbündetes inneres Relikt", "Verbündetes äußeres Relikt", "Gegnerisches inneres Relikt", "Gegnerisches äußeres Relikt"],
+        alive: "Lebendig",
+        spawning: "Erscheint in",
+    },
+    Words {
+        locales: &["el_gr"],
+        relics: ["Συμμαχικό Εσωτερικό Κειμήλιο", "Συμμαχικό Εξωτερικό Κειμήλιο", "Εχθρικό Εσωτερικό Κειμήλιο", "Εχθρικό Εξωτερικό Κειμήλιο"],
+        alive: "Ζει",
+        spawning: "Επιστροφή σε",
+    },
+    Words {
+        locales: &["es_es"],
+        relics: ["Reliquia interior aliada", "Reliquia exterior aliada", "Reliquia interior enemiga", "Reliquia exterior enemiga"],
+        alive: "Con vida",
+        spawning: "Aparece en",
+    },
+    Words {
+        locales: &["es_mx", "es_ar"],
+        relics: ["Reliquia Interior Aliada", "Reliquia Exterior Aliada", "Reliquia Interior Enemiga", "Reliquia Exterior Enemiga"],
+        alive: "Con vida",
+        spawning: "Regenerándose en",
+    },
+    Words {
+        locales: &["fr_fr"],
+        relics: ["Relique alliée intérieure", "Relique alliée extérieure", "Relique ennemie intérieure", "Relique ennemie extérieure"],
+        alive: "En vie",
+        spawning: "Apparition dans",
+    },
+    Words {
+        locales: &["hu_hu"],
+        relics: ["Szövetséges belső ereklye", "Szövetséges külső ereklye", "Ellenséges belső ereklye", "Ellenséges külső ereklye"],
+        alive: "él",
+        spawning: "múlva újjáéled",
+    },
+    Words {
+        locales: &["id_id"],
+        relics: ["Inner Relic Sekutu", "Outer Relic Sekutu", "Inner Relic Musuh", "Outer Relic Musuh"],
+        alive: "Hidup",
+        spawning: "Spawn dalam",
+    },
+    Words {
+        locales: &["it_it"],
+        relics: ["Reliquia alleata interna", "Reliquia alleata esterna", "Reliquia nemica interna", "Reliquia nemica esterna"],
+        alive: "Vivo",
+        spawning: "Generazione in",
+    },
+    Words {
+        locales: &["ja_jp"],
+        relics: ["味方陣営の内側の遺宝", "味方陣営の外側の遺宝", "敵陣営の内側の遺宝", "敵陣営の外側の遺宝"],
+        alive: "生存中",
+        spawning: "復活まで",
+    },
+    Words {
+        locales: &["ko_kr"],
+        relics: ["아군 안쪽 유물", "아군 바깥쪽 유물", "적 안쪽 유물", "적 바깥쪽 유물"],
+        alive: "생존",
+        spawning: "후 재생성",
+    },
+    Words {
+        locales: &["pl_pl"],
+        relics: ["Wewnętrzny Sojuszniczy Relikt", "Zewnętrzny Sojuszniczy Relikt", "Wewnętrzny Wrogi Relikt", "Zewnętrzny Wrogi Relikt"],
+        alive: "odrodzone",
+        spawning: "odrodzi się za",
+    },
+    Words {
+        locales: &["pt_br"],
+        relics: ["Relíquia Interior Aliada", "Relíquia Exterior Aliada", "Relíquia Interior Inimiga", "Relíquia Exterior Inimiga"],
+        alive: "Vive",
+        spawning: "Surgirá em",
+    },
+    Words {
+        locales: &["ro_ro"],
+        relics: ["Artifact interior aliat", "Artifact exterior aliat", "Artifact interior inamic", "Artifact exterior inamic"],
+        alive: "în viață",
+        spawning: "se regenerează în",
+    },
+    Words {
+        locales: &["ru_ru"],
+        relics: ["Первая реликвия союзников", "Вторая реликвия союзников", "Первая реликвия противников", "Вторая реликвия противников"],
+        alive: "жив",
+        spawning: "возродится через",
+    },
+    Words {
+        locales: &["th_th"],
+        relics: ["Relic ด้านในของฝ่ายเรา", "Relic ด้านนอกของฝ่ายเรา", "Relic ด้านในของฝ่ายศัตรู", "Relic ด้านนอกของฝ่ายศัตรู"],
+        alive: "ยังมีชีวิตอยู่",
+        spawning: "ออกมาใหม่ใน",
+    },
+    Words {
+        locales: &["tr_tr"],
+        relics: ["Dost İç Yadigâr", "Dost Dış Yadigâr", "Rakip İç Yadigâr", "Rakip Dış Yadigâr"],
+        alive: "Canlı",
+        spawning: "sonra dirilecek",
+    },
+    Words {
+        locales: &["vi_vn"],
+        relics: ["Cổ Vật Trong Đồng Minh", "Cổ Vật Ngoài Đồng Minh", "Cổ Vật Trong Đối Phương", "Cổ Vật Ngoài Đối Phương"],
+        alive: "Còn sống",
+        spawning: "Xuất hiện trong",
+    },
+    Words {
+        locales: &["zh_cn"],
+        relics: ["友方内侧圣物", "友方外侧圣物", "敌方内侧圣物", "敌方外侧圣物"],
+        alive: "存活",
+        spawning: "秒内刷新",
+    },
+    Words {
+        locales: &["zh_tw"],
+        relics: ["友軍內部遺跡聖物", "友軍外部遺跡聖物", "敵軍內部遺跡聖物", "敵軍外部遺跡聖物"],
+        alive: "存活",
+        spawning: "後重生",
+    },
+    Words {
+        locales: &["zh_my"],
+        relics: ["友军内部遗迹圣物", "友军外部遗迹圣物", "敌军内部遗迹圣物", "敌军外部遗迹圣物"],
+        alive: "存活",
+        spawning: "后重生",
+    },
+];
+
+/// The words of the game's language ("de_DE"): that one, else one of its language, else English.
+fn words(locale: &str) -> &'static Words {
+    let l = locale.to_ascii_lowercase();
+    let lang = l.split('_').next().unwrap_or("");
+    WORDS
+        .iter()
+        .find(|w| w.locales.contains(&l.as_str()))
+        .or_else(|| {
+            WORDS
+                .iter()
+                .find(|w| w.locales.iter().any(|x| x.split('_').next() == Some(lang)))
+        })
+        .unwrap_or(&WORDS[0])
+}
+
+/// Letters that may be read wrong in a word of n letters (none in the shortest: two Chinese
+/// characters are a whole word).
+fn may_miss(n: usize) -> usize {
+    match n {
+        0..=3 => 0,
+        4..=7 => 1,
+        n => (n / 6).max(2),
+    }
+}
+
+/// A line of the chat as a relic's ping, in the game's language (None: no such line, or not read
+/// well enough to be sure).
 pub fn chat_ping(line: &str) -> Option<ChatPing> {
+    chat_ping_in(line, words(&crate::screen::game_locale()))
+}
+
+fn chat_ping_in(line: &str, w: &Words) -> Option<ChatPing> {
     let at = crate::spells::written_time(line)?;
     let text = folded(line);
-    let (r0, r1, _) = find_near(&text, "relic", 1)?;
-    // what stands right before "Relic": one of four, at most two letters wrong, the best clearly
-    let before = &text[..r0];
-    let mut fits: Vec<(usize, bool, bool)> = [
-        ("alliedinner", true, true),
-        ("alliedouter", true, false),
-        ("enemyinner", false, true),
-        ("enemyouter", false, false),
-    ]
-    .iter()
-    .filter_map(|&(w, allied, inner)| {
-        let w: String = w.chars().map(crate::spells::alike).collect();
-        let n = w.chars().count();
-        let e = [n, n + 1, n - 1]
-            .iter()
-            .filter(|&&l| l <= before.len())
-            .map(|&l| {
-                let tail: String = before[before.len() - l..].iter().collect();
-                crate::screen::edits(&tail, &w)
-            })
-            .min()?;
-        Some((e, allied, inner))
-    })
-    .collect();
+    // which relic: one of four, the best clearly
+    let mut fits: Vec<(usize, usize, bool, bool)> = w
+        .relics
+        .iter()
+        .zip([(true, true), (true, false), (false, true), (false, false)])
+        .filter_map(|(name, (allied, inner))| {
+            let most = may_miss(folded(name).len());
+            find_near(&text, name, most).map(|(_, end, e)| (e, end, allied, inner))
+        })
+        .collect();
     fits.sort_by_key(|f| f.0);
-    let (e, allied, inner) = *fits.first()?;
-    if e > 2 || fits.get(1).is_some_and(|f| f.0 == e) {
+    let &(e, end, allied, inner) = fits.first()?;
+    if fits.get(1).is_some_and(|f| f.0 == e) {
         return None;
     }
-    let after = &text[r1..];
+    let after = &text[end..];
+    let spawning = find_near(after, w.spawning, may_miss(folded(w.spawning).len())).is_some();
     let left = match spawn_left(line) {
-        Some(s) if find_near(after, "spawning", 2).is_some() => Some(s),
-        _ if find_near(after, "alive", 1).is_some() => None,
+        Some(s) if spawning => Some(s),
+        // "Alive" only where "Spawning in" is not (Hungarian "él" is in "újjáéled")
+        _ if !spawning && find_near(after, w.alive, may_miss(folded(w.alive).len())).is_some() => {
+            None
+        }
         _ => return None,
     };
     Some(ChatPing {
@@ -1100,6 +1281,54 @@ mod tests {
         };
         assert_eq!(slots(true), [0, 1, 2, 3]);
         assert_eq!(slots(false), [3, 2, 1, 0]);
+    }
+
+    /// Relic pings in other languages: the game's words for each, the time where the language puts
+    /// it, marks the reader left off
+    #[test]
+    fn relic_pings_in_other_languages() {
+        let p = |loc: &str, l: &str| chat_ping_in(l, words(loc)).map(|x| (x.allied, x.inner, x.left));
+        assert_eq!(
+            p("de_DE", "07:24 Zlizz3R (Lissandra): Verbündetes inneres Relikt – Erscheint in 0:47"),
+            Some((true, true, Some(47.0)))
+        );
+        assert_eq!(
+            p("de_DE", "07:24 Zlizz3R (Lissandra): Gegnerisches auBeres Relikt - Lebendig"),
+            Some((false, false, None))
+        );
+        assert_eq!(
+            p("fr_FR", "07:24 Zlizz3R (Lissandra): Relique ennemie interieure - Apparition dans 1:05"),
+            Some((false, true, Some(65.0)))
+        );
+        assert_eq!(
+            p("ko_KR", "07:24 Zlizz3R (Lissandra): 아군 바깥쪽 유물 - 0:47 후 재생성"),
+            Some((true, false, Some(47.0)))
+        );
+        assert_eq!(
+            p("hu_HU", "07:24 Zlizz3R (Lissandra): Ellenséges külső ereklye – 0:30 múlva újjáéled"),
+            Some((false, false, Some(30.0)))
+        );
+        assert_eq!(
+            p("hu_HU", "07:24 Zlizz3R (Lissandra): Szövetséges belső ereklye – él"),
+            Some((true, true, None))
+        );
+        assert_eq!(
+            p("ru_RU", "07:24 Zlizz3R (Lissandra): Вторая реликвия противников – жив"),
+            Some((false, false, None))
+        );
+        assert_eq!(
+            p("zh_CN", "07:24 Zlizz3R (Lissandra): 敌方内侧圣物 - 0:47秒内刷新"),
+            Some((false, true, Some(47.0)))
+        );
+        // another English, an unknown language: English; Mexico's Spanish for Argentina's
+        assert_eq!(words("en_GB").relics[0], "Allied Inner Relic");
+        assert_eq!(words("xx_XX").relics[0], "Allied Inner Relic");
+        assert_eq!(words("es_AR").spawning, "Regenerándose en");
+        // a German line in an English game: nothing
+        assert_eq!(
+            p("en_US", "07:24 Zlizz3R (Lissandra): Verbündetes inneres Relikt – Erscheint in 0:47"),
+            None
+        );
     }
 
     /// The chat's word on a relic: a timer from "Spawning in", up from "Alive" – a pickup seen after

@@ -784,6 +784,9 @@ async fn run() {
                 }
             };
             ended = ended || game_ended(events.as_ref());
+            if stats.is_some() {
+                crate::screen::follow_locale().await;
+            }
             if let Some(g) = stats {
                 rift = Some(g["mapNumber"].as_i64() == Some(11));
                 let (map_no, mode) = (

@@ -139,24 +139,77 @@ pub(crate) fn read_words_scaled(px: Vec<u8>, w: i32, h: i32, k: i32) -> Option<V
     )
 }
 
+/// The game's language ("de_DE", the League client's): the reader reads in it, the chat's words are
+/// its (relics.rs). Empty: not known yet (English).
+static LOCALE: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+pub(crate) fn game_locale() -> String {
+    LOCALE.lock().map(|l| l.clone()).unwrap_or_default()
+}
+
+/// Asks the League client for its language (at most every 5 minutes): called when a game is on.
+pub(crate) async fn follow_locale() {
+    use std::sync::atomic::{AtomicI64, Ordering};
+    static ASKED: AtomicI64 = AtomicI64::new(0);
+    let now = crate::now_ms();
+    if now - ASKED.load(Ordering::Relaxed) < 300_000 {
+        return;
+    }
+    ASKED.store(now, Ordering::Relaxed);
+    let l = crate::riot::lcu("/riotclient/region-locale", 2000, "GET").await;
+    if let Some(l) = l.as_ref().and_then(|v| v["locale"].as_str()).filter(|l| !l.is_empty()) {
+        if let Ok(mut g) = LOCALE.lock() {
+            l.clone_into(&mut g);
+        }
+    }
+}
+
+/// The reader's language for the game's ("de_DE" → "de-DE", Chinese by its script).
+fn ocr_tag(locale: &str) -> String {
+    match locale.to_ascii_lowercase().as_str() {
+        "zh_cn" | "zh_my" => "zh-Hans-CN".into(),
+        "zh_tw" => "zh-Hant-TW".into(),
+        l => l.replace('_', "-"),
+    }
+}
+
+/// A reader in the game's language if Windows has one, else English, else the user's.
+fn make_engine(locale: &str) -> Option<windows::Media::Ocr::OcrEngine> {
+    use windows::core::HSTRING;
+    use windows::Media::Ocr::OcrEngine;
+    [ocr_tag(locale), "en-US".into()]
+        .iter()
+        .filter(|t| !t.is_empty())
+        .find_map(|t| {
+            windows::Globalization::Language::CreateLanguage(&HSTRING::from(t.as_str()))
+                .ok()
+                .and_then(|l| OcrEngine::TryCreateFromLanguage(&l).ok())
+        })
+        .or_else(|| OcrEngine::TryCreateFromUserProfileLanguages().ok())
+}
+
 thread_local! {
-    /// the reader, made once per thread (making one costs more than a read)
-    static ENGINE: Option<windows::Media::Ocr::OcrEngine> = {
-        use windows::core::HSTRING;
-        use windows::Media::Ocr::OcrEngine;
-        // the cards are in English when the game is: an English reader if Windows has one
-        windows::Globalization::Language::CreateLanguage(&HSTRING::from("en-US"))
-            .ok()
-            .and_then(|l| OcrEngine::TryCreateFromLanguage(&l).ok())
-            .or_else(|| OcrEngine::TryCreateFromUserProfileLanguages().ok())
-    };
+    /// the reader, made once per thread and language (making one costs more than a read)
+    static ENGINE: std::cell::RefCell<Option<(String, Option<windows::Media::Ocr::OcrEngine>)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+fn engine() -> Option<windows::Media::Ocr::OcrEngine> {
+    let want = game_locale();
+    ENGINE.with(|e| {
+        let mut e = e.borrow_mut();
+        if e.as_ref().is_none_or(|(l, _)| *l != want) {
+            *e = Some((want.clone(), make_engine(&want)));
+        }
+        e.as_ref().and_then(|(_, x)| x.clone())
+    })
 }
 
 /// One picture no bigger than the reader takes; `line0` keeps line numbers apart between strips.
 fn read_part(px: &[u8], w: i32, h: i32, line0: usize) -> Option<Vec<Word>> {
     use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
     use windows::Security::Cryptography::CryptographicBuffer;
-    let engine = ENGINE.with(Clone::clone)?;
+    let engine = engine()?;
     let buf = CryptographicBuffer::CreateFromByteArray(px).ok()?;
     let bmp = SoftwareBitmap::CreateCopyFromBuffer(&buf, BitmapPixelFormat::Bgra8, w, h).ok()?;
     let res = engine.RecognizeAsync(&bmp).ok()?.get().ok()?;

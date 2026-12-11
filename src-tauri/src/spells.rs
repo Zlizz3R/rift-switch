@@ -165,6 +165,7 @@ fn cooldown(base: f64, haste: f64) -> f64 {
 async fn refresh() -> Option<()> {
     let stats = riot::live_client("/liveclientdata/gamestats").await?;
     let now = stats["gameTime"].as_f64()?;
+    crate::screen::follow_locale().await;
     let list = riot::live_client("/liveclientdata/playerlist").await?;
     let list = list.as_array()?;
     let me = riot::live_client("/liveclientdata/activeplayername").await;
@@ -493,12 +494,43 @@ pub fn ping_of(line: &str, foes: &[(String, Vec<String>)]) -> Option<(usize, usi
 
 /// Letters the reader mixes up in the chat's small font count as one: I, l and 1 ("Ignite" read
 /// as "lgnlte" is two edits where one is allowed – Garen Ignite pings went unseen 2026-12-11), 0 and o.
+/// Letters with marks count as theirs without ("ä" as "a", "ř" as "r", "ồ" as "o"): the reader may
+/// leave a mark off, and a game in German or Czech pings with them.
 pub(crate) fn alike(c: char) -> char {
     match c {
         'l' | '1' | '|' => 'i',
         '0' => 'o',
-        c => c,
+        c if c.is_ascii() => c,
+        c => plain_letter(c),
     }
+}
+
+/// A Latin letter without its marks (Windows takes them apart: "ä" = "a" + "̈"); others as they are.
+fn plain_letter(c: char) -> char {
+    use std::sync::OnceLock;
+    static PLAIN: OnceLock<HashMap<char, char>> = OnceLock::new();
+    let m = PLAIN.get_or_init(|| {
+        use windows::Win32::Globalization::{NormalizeString, NormalizationD};
+        let mut m: HashMap<char, char> = (0xC0u32..0x250)
+            .chain(0x1E00..0x1F00)
+            .filter_map(char::from_u32)
+            .filter_map(|c| {
+                let mut src = [0u16; 2];
+                let src = c.encode_utf16(&mut src);
+                let mut out = [0u16; 8];
+                // SAFETY: both buffers are slices of the given length
+                let n = unsafe { NormalizeString(NormalizationD, src, Some(&mut out)) };
+                let b = char::from_u32(u32::from(out[0])).filter(|b| n > 0 && b.is_ascii_alphabetic())?;
+                Some((c, b.to_ascii_lowercase()))
+            })
+            .collect();
+        // letters Windows keeps whole
+        for (a, b) in [('ł', 'l'), ('đ', 'd'), ('ı', 'i'), ('ø', 'o'), ('ß', 's'), ('æ', 'a'), ('œ', 'o')] {
+            m.insert(a, b);
+        }
+        m
+    });
+    m.get(&c).copied().unwrap_or(c)
 }
 
 /// "01:18 …" in front of a line: the game second (None without one).
@@ -525,6 +557,21 @@ mod tests {
             ("Illaoi".into(), vec!["Flash".into(), "Teleport".into()]),
             ("Nami".into(), vec!["Heal".into(), "Flash".into()]),
         ]
+    }
+
+    /// A German game: the game's names (with their marks) against a line the reader left them off
+    #[test]
+    fn pings_in_a_german_game() {
+        let f = vec![("Nami".to_string(), vec!["Entzünden".to_string(), "Blitz".to_string()])];
+        assert_eq!(
+            ping_of("01:17 Qvitlaren (Illaoi): Nami – Entzunden", &f),
+            Some((0, 0, Some(77.0)))
+        );
+        assert_eq!(ping_of("01:17 Qvitlaren (Illaoi): Nami – Blitz", &f), Some((0, 1, Some(77.0))));
+        assert_eq!(alike('Ř'), 'r');
+        assert_eq!(alike('ồ'), 'o');
+        assert_eq!(alike('ł'), 'l');
+        assert_eq!(alike('ж'), 'ж');
     }
 
     /// The lines as Windows read them off a 1920×1080 chat (2026-12-11), misreadings included.
