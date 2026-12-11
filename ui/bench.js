@@ -103,13 +103,13 @@ function paintMenu() {
   more.textContent = '+';
   size.append(less, val, more);
   menu.appendChild(size);
-  if (layout.x != null) {
-    const back = document.createElement('div');
-    back.className = 'act';
-    back.dataset.act = 'home';
-    back.textContent = opts.de ? 'Zurück unter den Ping' : 'Back under the ping';
-    menu.appendChild(back);
-  }
+  // always there (greyed while it is under the ping): an entry that went away once clicked looked
+  // like a switch gone missing (user, 2026-12-11)
+  const back = document.createElement('div');
+  back.className = 'act' + (layout.x == null ? ' off' : '');
+  back.dataset.act = 'home';
+  back.textContent = '\u21ba ' + (opts.de ? 'Zurück unter den Ping' : 'Back under the ping');
+  menu.appendChild(back);
   const tip = document.createElement('small');
   tip.textContent = opts.de ? 'Verschieben: gedrückt halten und ziehen' : 'Move: hold and drag';
   menu.appendChild(tip);
@@ -126,7 +126,7 @@ T.event.listen('bench-hover', e => {
   if (gear) gear.classList.toggle('hov', !!(el && el.closest('#gear')));
   const line = el && menu.classList.contains('on') ? el.closest('#menu label') : null;
   menu.querySelectorAll('label').forEach(l => l.classList.toggle('hov', l === line));
-  const act = el && menu.classList.contains('on') ? el.closest('#menu [data-act]') : null;
+  const act = el && menu.classList.contains('on') ? el.closest('#menu [data-act]:not(.off)') : null;
   menu.querySelectorAll('[data-act]').forEach(a => a.classList.toggle('hov', a === act));
   const k = line ? line.dataset.k : null;
   if (k === hintKey) return;
@@ -145,6 +145,7 @@ T.event.listen('bench-click', e => {
     return;
   }
   const act = el && el.closest('#menu [data-act]');
+  if (act && act.classList.contains('off')) return;
   if (act) {
     const s = layout.size || 1;
     const l = Object.assign({}, layout);
