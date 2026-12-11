@@ -40,8 +40,11 @@ window.__TAURI__.event.listen('loadranks', e => {
   all.textContent = '';
   if (p.show && Array.isArray(p.labels)) {
     const W = all.clientWidth || innerWidth, H = all.clientHeight || innerHeight;
+    // one size for all: the names share one font, but each name's box is as high as its letters
+    // (g, y, Ä …) or a line read with it – the plates came out of different sizes
+    const hs = p.labels.map(l => l.h).sort((a, b) => a - b);
+    const px = Math.max(11, hs[Math.floor(hs.length / 2)] * H);
     for (const l of p.labels) {
-      const px = Math.max(11, l.h * H);
       const plate = document.createElement('div');
       plate.className = 'plate';
       plate.append(cell('solo', 'SOLO/DUO', l.solo, p.lang), cell('flex', 'FLEX', l.flex, p.lang));

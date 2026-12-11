@@ -14,7 +14,9 @@
     padding: .18em; border-radius: .35em; background: linear-gradient(180deg, rgba(14, 20, 30, .92), rgba(6, 9, 14, .92));
     border: 1px solid rgba(200, 170, 110, .45); box-shadow: 0 .1em .4em rgba(0, 0, 0, .6);
     font-family: "Segoe UI", system-ui, sans-serif; white-space: nowrap; line-height: 1; }
-  .q { display: flex; align-items: center; gap: .3em; padding: .12em .4em .12em .25em; border-radius: .25em; background: rgba(255, 255, 255, .04); }
+  /* one height ranked or not (no crest for unranked) */
+  .q { display: flex; align-items: center; gap: .3em; padding: .12em .4em .12em .25em; border-radius: .25em; background: rgba(255, 255, 255, .04);
+    height: 1.7em; }
   .q + .q { border-left: 1px solid rgba(200, 170, 110, .25); }
   .q img { width: 1.7em; height: 1.7em; object-fit: contain; filter: drop-shadow(0 0 .1em #000); }
   .q span { display: flex; flex-direction: column; gap: .12em; }
