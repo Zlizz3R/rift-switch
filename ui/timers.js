@@ -8,7 +8,8 @@ const T = window.__TAURI__;
 let state = null;
 let tick = null;
 const pct = v => (v * 100).toFixed(3) + '%';
-const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+// under a minute the seconds alone ("59", "9"), else "1:05"
+const clock = s => (s < 60 ? String(s) : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`);
 
 function paint() {
   if (!state) return;
@@ -22,6 +23,8 @@ function paint() {
     if (!el.hidden) {
       el.firstChild.textContent = (mark === '~' ? mark : '') + clock(Math.ceil(left));
       el.classList.toggle('soon', left <= 30);
+      // the last ten seconds: gold, every timer
+      el.classList.toggle('last', left <= 10);
     }
   }
   // twice a second: the shown second never lags more than half a second behind the game
@@ -39,9 +42,9 @@ window.__TAURI__.event.listen('timers', e => {
       el.className = x.obj ? 't obj ' + x.obj : x.heal ? 't heal' + (x.plant ? ' plant' : '') : 't' + (x.team !== p.team ? ' foe' : '') + (x.inhib ? '' : ' nt');
       el.style.left = pct(x.x);
       el.style.top = pct(x.y);
-      // the relics (relics.rs): "~" about or at the latest, "exp" due (greyed 0:00), "?" unknown;
+      // the relics (relics.rs): "~" about or at the latest, "exp" due (greyed 0), "?" unknown;
       // "tab": a small Tab key beside it – a hint to hold Tab (Rift Switch never presses it)
-      el.appendChild(document.createTextNode(x.mark === 'exp' ? '0:00' : x.mark === '?' ? '?' : ''));
+      el.appendChild(document.createTextNode(x.mark === 'exp' ? '0' : x.mark === '?' ? '?' : ''));
       if (x.mark === 'exp') el.classList.add('exp');
       if (x.mark === '?') el.classList.add('unk');
       if (x.tab) { const k = document.createElement('i'); k.className = 'tab'; k.textContent = 'Tab'; el.appendChild(k); }

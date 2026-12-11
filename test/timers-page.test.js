@@ -29,7 +29,7 @@ test('the relics show how sure their time is', () => {
       { heal: true, plant: true, x: 0.548, y: 0.564, until: null, mark: '?' },
     ] } });
     const t = [...p.w.document.querySelectorAll('.t')];
-    assert.deepEqual(t.map(e => e.textContent), ['0:45', '~0:30', '~1:30Tab', '0:00', '?']);
+    assert.deepEqual(t.map(e => e.textContent), ['45', '~30', '~1:30Tab', '0', '?']);
     assert.ok(t[2].querySelector('.tab'));
     assert.ok(t[3].classList.contains('exp') && !t[3].hidden);
     assert.ok(t[4].classList.contains('unk') && t[4].classList.contains('plant'));
