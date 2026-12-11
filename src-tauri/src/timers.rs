@@ -716,6 +716,8 @@ async fn run() {
     let mut hidden = true;
     let mut win_hidden_from_capture = false;
     while game_on() && wanted() {
+        // the chat's relic pings are read for the relics' timers (spells.rs)
+        relics::set_chat_wanted(aram && timers_on() && relics.is_some());
         // off the Rift there are no structure timers: only the benchmarks (or nothing to ask)
         if rift == Some(false) && !aram && !bench_on() {
             sleep(5000).await;
@@ -793,6 +795,7 @@ async fn run() {
                 clock_at = now_ms();
                 if aram && relics.is_none() {
                     relics = Some(relics::Relics::new(map_no, &mode));
+                    relics::chat_reset();
                     if relic_rec_on() {
                         rec = relic_eye::Rec::start(map_no, &mode);
                     }
@@ -872,6 +875,13 @@ async fn run() {
                     .as_ref()
                     .map(|(px, size)| relic_eye::Map { px, size: *size });
                 r.look(at, map.as_ref());
+                // the relics' pings in the chat (spells.rs reads it): their times, exact
+                for (slot, when, left) in relics::take_chat() {
+                    match left {
+                        Some(l) => r.set_left(slot, when, l),
+                        None => r.set_up(slot, when),
+                    }
+                }
                 if let (Some(rc), Some(m)) = (rec.as_mut(), map.as_ref()) {
                     rc.frame(at, m, &r.spots());
                 }
@@ -1224,6 +1234,7 @@ async fn run() {
     if let Some(w) = app().get_webview_window(BENCH_LABEL) {
         let _ = w.close();
     }
+    relics::set_chat_wanted(false);
     RUNNING.store(false, SeqCst);
 }
 

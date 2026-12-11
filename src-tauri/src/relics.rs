@@ -18,14 +18,16 @@ use crate::relic_eye::{Look, Map, Thing, LIT};
 
 /// The four relics' spots on the minimap (measured 2026-12-08 on a 510 px minimap; the same on all
 /// three ARAM maps within the screenshots' half a percent), in the order the game's own Tab display
-/// lists their timers: blue outer, blue inner, red inner, red outer.
+/// lists their timers: blue by its base, blue towards the middle, red towards the middle, red by its
+/// base. The game's chat calls the ones by a base "Inner", the two in the middle "Outer" (pings
+/// read against Tab 2026-12-11).
 const SPOTS: [(f64, f64); 4] = [
     (0.376, 0.694),
     (0.459, 0.600),
     (0.588, 0.471),
     (0.694, 0.388),
 ];
-/// When each first appears (game time): the inner ones at 1:45, the outer ones at 2:30.
+/// When each first appears (game time): the two in the middle at 1:45, the ones by the bases at 2:30.
 const FIRST: [f64; 4] = [150.0, 105.0, 105.0, 150.0];
 /// The plant below the middle of Butcher's Bridge (measured on captures).
 const PLANT: (f64, f64) = (0.548, 0.564);
@@ -44,6 +46,15 @@ const SETTLE_GREY: f64 = 2.0;
 const LIT_PLANT: f64 = 100.0;
 /// "Plus gone" counts only when it is gone this long without a break (rule 1).
 pub const DEBOUNCE: f64 = 0.4;
+/// Gone from one look to the next with nothing seen over it, or with only a ping over it before: no
+/// pickup is that quick (a champion's icon lies over the plus a while then) – something not known
+/// hides it, so it counts only when gone this long. The ping wheel held over the minimap did so for up
+/// to a second (pings on the relics, 2026-12-11: six false pickups in half a minute).
+pub const HIDDEN: f64 = 2.0;
+/// Darker than the fog ever is (0.30 of the ground in sight at the least, four ARAM games measured
+/// 2026-12-11): something dark lies over the minimap – the ping wheel's disc (0.11–0.21), the grey
+/// while the player is dead. Such a look says nothing, like no picture.
+pub const DARK: f64 = 0.25;
 /// A spawn comes a moment late at most: due and not there after this, it was taken (or is not known).
 const DUE_SLACK: f64 = 2.0;
 /// A pickup read under an icon: the plus free again within this long – it was only hidden.
@@ -99,6 +110,11 @@ struct Spot {
     reveal: Option<f64>,
     /// the first free look without the plus (rule 1)
     missing: Option<f64>,
+    /// that look came right after one with the plus free (or a dark one): gone so suddenly it is
+    /// only hidden until HIDDEN
+    sudden: bool,
+    /// the last look showed the plus free, only a ping over it, or was too dark to tell
+    hid: bool,
     /// in sight without a break since then (None: in the fog now)
     sight: Option<f64>,
     /// seen under an icon, then gone under it at this look: the pickup's moment, once the icon goes
@@ -130,6 +146,8 @@ impl Spot {
             blind: true,
             reveal: None,
             missing: None,
+            sudden: false,
+            hid: false,
             sight: None,
             gone: None,
             tab_miss: 0,
@@ -188,6 +206,18 @@ impl Spot {
         };
     }
 
+    /// The plus not there at this look: since when, once it was gone long enough to count (rule 1;
+    /// HIDDEN when it went suddenly).
+    fn gone_for(&mut self, t: f64) -> Option<f64> {
+        if self.missing.is_none() {
+            self.missing = Some(t);
+            self.sudden = self.hid;
+        }
+        let since = self.missing?;
+        let need = if self.sudden { HIDDEN } else { DEBOUNCE };
+        (t - since >= need).then_some(since)
+    }
+
     /// One look at game time `t` (None: no picture – the game not in front, a grey map).
     fn step(&mut self, t: f64, look: Option<Look>, d: f64) {
         let Some(l) = look.filter(|l| !l.fog) else {
@@ -222,8 +252,7 @@ impl Spot {
             }
             if let St::Up | St::Covered { .. } = self.st {
                 // gone in the fog: taken between the last look it was drawn and this one
-                let since = *self.missing.get_or_insert(t);
-                if t - since >= DEBOUNCE {
+                if let Some(since) = self.gone_for(t) {
                     let from = match self.st {
                         St::Covered { from } => from.max(self.seen.unwrap_or(from)),
                         _ => self.seen.unwrap_or(since),
@@ -344,10 +373,9 @@ impl Spot {
             return;
         }
         // free and no plus: only after it stays so a moment (rule 1)
-        let since = *self.missing.get_or_insert(t);
-        if t - since < DEBOUNCE {
+        let Some(since) = self.gone_for(t) else {
             return;
-        }
+        };
         let reveal = self.reveal.take();
         self.st = match self.st {
             St::Covered { from } => {
@@ -575,8 +603,9 @@ impl Relics {
                 (Some(net), Thing::Relic) => net.look(m, s.at),
                 _ => m.look(s.at, s.thing, s.lit),
             });
+            let dark = map.is_some_and(|m| f64::from(m.ground(s.at)) < s.lit * DARK);
             // (only from a free spot: icons there are darker or brighter than the ground)
-            if let (Some(m), false) = (map, look.is_some_and(|l| l.occ)) {
+            if let (Some(m), false) = (map, dark || look.is_some_and(|l| l.occ)) {
                 let g = f64::from(m.ground(s.at));
                 let start = if s.thing == Thing::Plant {
                     LIT_PLANT
@@ -594,7 +623,8 @@ impl Relics {
             } else {
                 d
             };
-            s.step(t, look, back);
+            s.step(t, look.filter(|_| !dark), back);
+            s.hid = dark || look.is_some_and(|l| (l.plus && !l.occ) || l.ping);
             // the hourglass: back in a moment – also when it was taken in the fog unseen
             if s.thing == Thing::Plant
                 && !look.is_some_and(|l| l.plus)
@@ -666,9 +696,16 @@ impl Relics {
             took: Some((a, b)), ..
         } = s.st
         {
-            // the shown seconds are whole: ± 1 s
-            self.learn.cut(back - b - 1.0, back - a + 1.0);
-            remember(&self.key, self.learn);
+            // a pickup seen after it was back is the next one (a chat line read late): it stays
+            if a >= back {
+                return;
+            }
+            // the shown seconds are whole: ± 1 s; a pickup seen after `now` was none (it was away
+            // then): nothing to learn from it
+            if a < now {
+                self.learn.cut(back - b - 1.0, back - a + 1.0);
+                remember(&self.key, self.learn);
+            }
         }
         s.quiet = false;
         s.guess = false;
@@ -678,6 +715,28 @@ impl Relics {
             sure: Sure::Exact,
             took: None,
         };
+    }
+
+    /// A ping in the chat says the relic in `slot` was there at `at`: up – unless a pickup was seen
+    /// since (a line stays in the chat for minutes), or it is up anyway.
+    pub fn set_up(&mut self, slot: usize, at: f64) {
+        let Some(s) = self.spots.get_mut(slot).filter(|s| s.thing == Thing::Relic) else {
+            return;
+        };
+        match s.st {
+            St::Up | St::Covered { .. } => return,
+            St::Down {
+                took: Some((a, _)), ..
+            } if a >= at => return,
+            _ => {}
+        }
+        s.tab_miss = 0;
+        s.missing = None;
+        s.gone = None;
+        s.seen = Some(at);
+        s.quiet = false;
+        s.guess = false;
+        s.st = St::Up;
     }
 
     /// The overlay's entries, as timers.rs lists them: [{ "heal": true, "x", "y", "until", "mark"?,
@@ -741,6 +800,203 @@ fn remember(key: &str, l: Learn) {
     let _ = std::fs::write(dir.join("relic-back.json"), Value::Object(v).to_string());
 }
 
+/// A relic's ping in the chat as the reader made of it: "07:24 Zlizz3R (Lissandra): Allied Inner
+/// Relic - Spawning in 0:47", "… Enemy Inner Relic - Alive". The game's own words with the exact
+/// time – a truth like Tab's whenever anyone in the team pings a relic (user's idea, 2026-12-11).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ChatPing {
+    /// the game time written in front (when it was pinged)
+    pub at: f64,
+    pub allied: bool,
+    /// the game's "Inner": by the base ("Outer": towards the middle)
+    pub inner: bool,
+    /// back in so many seconds from `at`; None: there
+    pub left: Option<f64>,
+}
+
+/// The letters of a line as compared: letters and digits only, small, I, l and 1 alike.
+fn folded(s: &str) -> Vec<char> {
+    s.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .map(crate::spells::alike)
+        .collect()
+}
+
+/// Where `pat` (folded) stands in `text` with at most `most` letters wrong: (start, end, edits) of
+/// the best place.
+fn find_near(text: &[char], pat: &str, most: usize) -> Option<(usize, usize, usize)> {
+    let pat: String = pat.chars().map(crate::spells::alike).collect();
+    let n = pat.chars().count();
+    let mut best: Option<(usize, usize, usize)> = None;
+    for len in [n, n + 1, n.saturating_sub(1)] {
+        if len == 0 || len > text.len() {
+            continue;
+        }
+        for s in 0..=text.len() - len {
+            let w: String = text[s..s + len].iter().collect();
+            let e = crate::screen::edits(&w, &pat);
+            if e <= most && best.is_none_or(|b| e < b.2) {
+                best = Some((s, s + len, e));
+            }
+        }
+    }
+    best
+}
+
+/// The seconds at the end of a line ("in 0:47"; O for 0 and I or l for 1 as read, spaces around the
+/// colon); at most 2:30, the longest a relic is away.
+fn spawn_left(line: &str) -> Option<f64> {
+    let s: Vec<char> = line
+        .trim_end_matches(|c: char| !c.is_alphanumeric())
+        .chars()
+        .collect();
+    let digit = |c: char| match c {
+        'O' | 'o' => Some(0),
+        'I' | 'l' | '|' => Some(1),
+        c => c.to_digit(10),
+    };
+    let n = s.len();
+    if n < 4 {
+        return None;
+    }
+    let (lo, hi) = (digit(s[n - 1])?, digit(s[n - 2])?);
+    let mut k = n - 3;
+    while k > 0 && s[k] == ' ' {
+        k -= 1;
+    }
+    if s[k] != ':' || k == 0 {
+        return None;
+    }
+    k -= 1;
+    while k > 0 && s[k] == ' ' {
+        k -= 1;
+    }
+    let m = digit(s[k])?;
+    // a digit before the minutes: no time of this kind
+    if k > 0 && s[k - 1].is_ascii_digit() {
+        return None;
+    }
+    let secs = m * 60 + hi * 10 + lo;
+    (hi < 6 && secs <= 150).then_some(f64::from(secs))
+}
+
+/// A line of the chat as a relic's ping (None: no such line, or not read well enough to be sure).
+pub fn chat_ping(line: &str) -> Option<ChatPing> {
+    let at = crate::spells::written_time(line)?;
+    let text = folded(line);
+    let (r0, r1, _) = find_near(&text, "relic", 1)?;
+    // what stands right before "Relic": one of four, at most two letters wrong, the best clearly
+    let before = &text[..r0];
+    let mut fits: Vec<(usize, bool, bool)> = [
+        ("alliedinner", true, true),
+        ("alliedouter", true, false),
+        ("enemyinner", false, true),
+        ("enemyouter", false, false),
+    ]
+    .iter()
+    .filter_map(|&(w, allied, inner)| {
+        let w: String = w.chars().map(crate::spells::alike).collect();
+        let n = w.chars().count();
+        let e = [n, n + 1, n - 1]
+            .iter()
+            .filter(|&&l| l <= before.len())
+            .map(|&l| {
+                let tail: String = before[before.len() - l..].iter().collect();
+                crate::screen::edits(&tail, &w)
+            })
+            .min()?;
+        Some((e, allied, inner))
+    })
+    .collect();
+    fits.sort_by_key(|f| f.0);
+    let (e, allied, inner) = *fits.first()?;
+    if e > 2 || fits.get(1).is_some_and(|f| f.0 == e) {
+        return None;
+    }
+    let after = &text[r1..];
+    let left = match spawn_left(line) {
+        Some(s) if find_near(after, "spawning", 2).is_some() => Some(s),
+        _ if find_near(after, "alive", 1).is_some() => None,
+        _ => return None,
+    };
+    Some(ChatPing {
+        at,
+        allied,
+        inner,
+        left,
+    })
+}
+
+/// The slot (SPOTS' order) of a relic the chat names; `blue`: the player's team is blue (ORDER).
+pub fn chat_slot(p: &ChatPing, blue: bool) -> usize {
+    match (p.allied == blue, p.inner) {
+        (true, true) => 0,
+        (true, false) => 1,
+        (false, false) => 2,
+        (false, true) => 3,
+    }
+}
+
+/// Pings read off the chat, on their way to the relics' loop (timers.rs): a ping counts once it
+/// was read alike twice (the reader misreads a digit now and then), once, and only while fresh –
+/// a line stays in the chat for minutes and must not overrule what happened since.
+struct ChatState {
+    /// (slot, written time, left or -1) → reads
+    reads: std::collections::HashMap<(usize, i64, i64), u8>,
+    ready: Vec<(usize, f64, Option<f64>)>,
+}
+static CHAT: std::sync::Mutex<Option<ChatState>> = std::sync::Mutex::new(None);
+/// The relics' loop runs (an ARAM game with relic timers): the chat is wanted.
+static CHAT_WANTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_chat_wanted(on: bool) {
+    CHAT_WANTED.store(on, std::sync::atomic::Ordering::SeqCst);
+}
+pub fn chat_wanted() -> bool {
+    CHAT_WANTED.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// A line read off the chat at game time `now` (spells.rs); `blue`: the player's team.
+pub fn chat_line(now: f64, line: &str, blue: bool) {
+    let Some(p) = chat_ping(line) else { return };
+    // written within the last minute (the clock's own second of slack)
+    if p.at > now + 2.0 || p.at < now - 60.0 {
+        return;
+    }
+    let slot = chat_slot(&p, blue);
+    let key = (slot, p.at as i64, p.left.map_or(-1, |l| l as i64));
+    let mut c = CHAT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let c = c.get_or_insert_with(|| ChatState {
+        reads: std::collections::HashMap::new(),
+        ready: vec![],
+    });
+    c.reads.retain(|k, _| (k.1 as f64) > now - 180.0);
+    let n = c.reads.entry(key).or_insert(0);
+    *n = n.saturating_add(1);
+    if *n == 2 {
+        c.ready.push((slot, p.at, p.left));
+    }
+}
+
+/// The pings ready since the last call: (slot, when, back in so many seconds or None: there).
+pub fn take_chat() -> Vec<(usize, f64, Option<f64>)> {
+    CHAT.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .as_mut()
+        .map(|c| std::mem::take(&mut c.ready))
+        .unwrap_or_default()
+}
+
+/// A new game: what the last one's chat said goes.
+pub fn chat_reset() {
+    *CHAT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+}
+
 /// Where the game's relic timers stand with Tab held, as a share of the interface unit: a strip at the
 /// top of the screen, centred, `TAB_W` wide and `TAB_H` high (measured 2026-12-08: four times
 /// "1:32 0:47 | 0:47 1:32", 80 px apart on a 1440 px high screen).
@@ -784,11 +1040,115 @@ mod tests {
     use super::*;
 
     const D: f64 = RELIC_BACK;
+
+    /// Relic pings as the reader made them of the chat in an ARAM game (2026-12-11), misreadings
+    /// included; the ones read too badly say nothing.
+    #[test]
+    fn relic_pings_in_the_chat() {
+        let p = |l: &str| chat_ping(l).map(|x| (x.at, x.allied, x.inner, x.left));
+        assert_eq!(
+            p("07:24 Zlizz3R (Lissandra): Allied Inner Relic - Spawning in 0:47"),
+            Some((444.0, true, true, Some(47.0)))
+        );
+        assert_eq!(
+            p("07:25 Zlizz3R (Lissandra): Enemy Outer Relic - Spawning in 0:52"),
+            Some((445.0, false, false, Some(52.0)))
+        );
+        assert_eq!(
+            p("07:26 Zlizz3R (Lissandra): Enemy Inner Relic - Alive"),
+            Some((446.0, false, true, None))
+        );
+        // misread a little
+        assert_eq!(
+            p("01 :33 Zlizz3R (Lissahdra): Allied Inner Relic - Spawning in 0:57"),
+            Some((93.0, true, true, Some(57.0)))
+        );
+        assert_eq!(
+            p("03:58 Zlizz3R (Lissandra): Enemy Outer Relic - Spayming in 0:57"),
+            Some((238.0, false, false, Some(57.0)))
+        );
+        assert_eq!(
+            p("07:26 Zlizz3R (Lissandra): Enemy InnereRelic - Alive"),
+            Some((446.0, false, true, None))
+        );
+        assert_eq!(
+            p("07:25 Zlizz3R (Lissahdra): Allied Outer Relic - Spawning in O: 19"),
+            Some((445.0, true, false, Some(19.0)))
+        );
+        // read too badly: nothing
+        for l in [
+            "01 :33VZlizz3fQLissandra): Allied11hh FRelic - Spawning in 0:57",
+            "07:24 Zlizz3R (Lissandra): Allied Inner Relic Spawning in047",
+            "0 4 Zlizz3R (Lissandra): Allied Inner Relic - Spawning in 0:47",
+            "QI:30 Zlizz3R (Liyahdra): Allied Outer Relic - Spawning in 0:15",
+            "01 Zlizz3R (Lissandra): Allied Outer Relic Spawning in",
+            "07:25 Zlizz3R (Lissandra): Allied Outer Relic - Spawning in 0.01",
+            "06:41 Gekkoin (Ezreal) has slain tempete2feu (Lux) for a double kill!",
+        ] {
+            assert_eq!(p(l), None, "{l}");
+        }
+        // which spot: "Inner" by the base, "Outer" towards the middle – for a blue player and a red one
+        let ping = |allied, inner| ChatPing {
+            at: 0.0,
+            allied,
+            inner,
+            left: None,
+        };
+        let slots = |blue| {
+            [(true, true), (true, false), (false, false), (false, true)]
+                .map(|(a, i)| chat_slot(&ping(a, i), blue))
+        };
+        assert_eq!(slots(true), [0, 1, 2, 3]);
+        assert_eq!(slots(false), [3, 2, 1, 0]);
+    }
+
+    /// The chat's word on a relic: a timer from "Spawning in", up from "Alive" – a pickup seen after
+    /// the line stays
+    #[test]
+    fn a_relic_ping_sets_the_timer() {
+        let mut r = Relics::new(12, "ARAM");
+        r.begin(300.0);
+        r.set_left(1, 300.0, 47.0);
+        assert_eq!(
+            r.states().split(" | ").nth(1),
+            Some("Down { lo: 347.0, hi: 347.0, sure: Exact, took: None }")
+        );
+        r.set_up(1, 301.0);
+        assert_eq!(r.states().split(" | ").nth(1), Some("Up"));
+        // a pickup seen at 400: a line from 390 changes nothing, one from 410 does
+        r.spots[2].taken(400.0, 400.5, D);
+        r.set_up(2, 390.0);
+        assert!(r.states().split(" | ").nth(2).unwrap().starts_with("Down"));
+        r.set_left(2, 300.0, 50.0);
+        assert!(r.states().split(" | ").nth(2).unwrap().contains("lo: 490"));
+        r.set_up(2, 410.0);
+        assert_eq!(r.states().split(" | ").nth(2), Some("Up"));
+    }
+
+    /// A ping counts once read alike twice, once, and only while it is fresh
+    #[test]
+    fn a_relic_ping_counts_once_read_twice() {
+        chat_reset();
+        let line = "07:24 Zlizz3R (Lissandra): Allied Inner Relic - Spawning in 0:47";
+        chat_line(445.0, line, true);
+        assert!(take_chat().is_empty());
+        chat_line(446.0, line, true);
+        assert_eq!(take_chat(), vec![(0, 444.0, Some(47.0))]);
+        chat_line(447.0, line, true);
+        assert!(take_chat().is_empty());
+        // a line still in the chat a few minutes on: nothing
+        let old = "03:59 Zlizz3R (Lissandra): Enemy Inner Relic - Alive";
+        chat_line(450.0, old, true);
+        chat_line(451.0, old, true);
+        assert!(take_chat().is_empty());
+        chat_reset();
+    }
     fn free(plus: bool) -> Option<Look> {
         Some(Look {
             plus,
             fog: false,
             occ: false,
+            ping: false,
         })
     }
     fn icon(plus: bool) -> Option<Look> {
@@ -796,6 +1156,7 @@ mod tests {
             plus,
             fog: false,
             occ: true,
+            ping: false,
         })
     }
     fn fog(plus: bool) -> Option<Look> {
@@ -803,6 +1164,7 @@ mod tests {
             plus,
             fog: true,
             occ: false,
+            ping: false,
         })
     }
     /// relic 1 (blue inner) through looks every 0.2 s from `from` to `to`
@@ -1324,12 +1686,25 @@ mod tests {
                 // the chat: a line as read, the new lines as seen (since 2026-12-11)
                 b'C' => {
                     let n = u16_at(&data, at + 4);
-                    println!(
-                        "{:7.1} chat {}",
+                    let (t, line) = (
                         f32_at(&data, at),
-                        String::from_utf8_lossy(&data[at + 6..at + 6 + n])
+                        String::from_utf8_lossy(&data[at + 6..at + 6 + n]).to_string(),
                     );
                     at += 6 + n;
+                    // the relics' pings in it, as the app takes them (RS_TEAM=red: the player red)
+                    // (the recording holds a line once; the app reads it every few seconds while it stands)
+                    let blue = std::env::var("RS_TEAM").map_or(true, |v| v != "red");
+                    chat_line(t, &line, blue);
+                    chat_line(t, &line, blue);
+                    if let Some(r) = r.as_mut() {
+                        for (slot, when, left) in take_chat() {
+                            println!("{t:7.1} chat: relic {slot} {when:.0} {left:?}");
+                            match left {
+                                Some(l) => r.set_left(slot, when, l),
+                                None => r.set_up(slot, when),
+                            }
+                        }
+                    }
                 }
                 b'H' => {
                     let (w, h) = (u16_at(&data, at + 4), u16_at(&data, at + 6));

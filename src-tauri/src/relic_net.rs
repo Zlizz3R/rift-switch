@@ -119,6 +119,7 @@ impl Net {
             plus: p[0] >= 0.5,
             fog: p[1] >= 0.5,
             occ: p[2] >= 0.5 || unsure,
+            ping: false,
         }
     }
 }

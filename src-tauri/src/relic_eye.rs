@@ -17,6 +17,9 @@ pub struct Look {
     pub fog: bool,
     /// something lies over the spot: an icon, the camera frame's line, a ping
     pub occ: bool,
+    /// what lies over it is only a ping (yellow or pink, no champion's ring, no label): no pickup
+    /// under it
+    pub ping: bool,
 }
 
 /// What kind of thing sits at a spot.
@@ -153,10 +156,12 @@ impl Map<'_> {
     }
 
     /// Something over a spot: a champion icon's team ring (blue or red) near it, a white blob (a
-    /// label) or a yellow ping right on it. Minion dots count too – when in doubt, covered: the rules
+    /// label), a yellow ping right on it or a pink one near it (the danger ping's triangle: 170–225
+    /// such pixels at 510 px; four ARAM games without pings had none – 2026-12-11, where pings on
+    /// the relics had read as pickups). Minion dots count too – when in doubt, covered: the rules
     /// then wait instead of seeing a pickup. The camera frame's white line is no cover: 1–2 px, the
     /// plus stays plain to see beside it (recorded 2026-12-10).
-    fn covered(&self, spot: (f64, f64), thing: Thing) -> bool {
+    fn covered(&self, spot: (f64, f64), thing: Thing) -> (bool, bool) {
         let half = if thing == Thing::Plant { 0.06 } else { 0.045 };
         let ring = self.count(spot, half, |b, g, r| {
             (b > r + 70 && b > 170) || (r > b + 80 && r > 170 && g < 110)
@@ -176,10 +181,14 @@ impl Map<'_> {
         } else {
             self.count(spot, 0.014, |b, g, r| r > 200 && g > 170 && b < 110)
         };
+        let pink = self.count(spot, half, |b, g, r| {
+            r > 180 && b > 140 && r - g > 80 && b - g > 50
+        });
         let a = self.area();
-        f64::from(ring) >= (8.0 * a).max(3.0)
-            || f64::from(white) >= (4.0 * a).max(2.0)
-            || f64::from(ping) >= (4.0 * a).max(2.0)
+        let icon = f64::from(ring) >= (8.0 * a).max(3.0) || f64::from(white) >= (4.0 * a).max(2.0);
+        let pinged =
+            f64::from(ping) >= (4.0 * a).max(2.0) || f64::from(pink) >= (24.0 * a).max(6.0);
+        (icon || pinged, pinged && !icon)
     }
 
     /// One spot. `lit` is the ground's brightness this spot shows in sight (relics.rs learns it per
@@ -191,11 +200,12 @@ impl Map<'_> {
             Thing::Relic => self.relic_plus(spot),
             Thing::Plant => self.plant_leaves(spot),
         };
-        let occ = self.covered(spot, thing);
+        let (occ, ping) = self.covered(spot, thing);
         Look {
             plus,
             fog: !occ && f64::from(self.ground(spot)) < lit * FOG,
             occ,
+            ping,
         }
     }
 }
@@ -458,7 +468,8 @@ pub mod tests {
                 Look {
                     plus: true,
                     fog: false,
-                    occ: false
+                    occ: false,
+                    ping: false
                 },
                 "{size} px"
             );
@@ -470,7 +481,8 @@ pub mod tests {
                 Look {
                     plus: true,
                     fog: true,
-                    occ: false
+                    occ: false,
+                    ping: false
                 }
             );
             // taken: no green
@@ -505,6 +517,19 @@ pub mod tests {
         assert!(p.map().look(AT, Thing::Relic, LIT).occ);
         // a free spot: nothing over it
         assert!(!Paint::new(510, 160).map().look(AT, Thing::Relic, LIT).occ);
+        // the danger ping's pink triangle (255, 105, 222) over the plus: covered, not taken
+        let mut p = Paint::new(510, 160);
+        p.square(AT, 0.012, (222, 105, 255));
+        let l = p.map().look(AT, Thing::Relic, LIT);
+        assert!(l.occ && l.ping && !l.plus);
+        // a ping on a champion's icon: the icon counts
+        p.square((AT.0 + 0.03, AT.1), 0.02, (40, 40, 220));
+        let l = p.map().look(AT, Thing::Relic, LIT);
+        assert!(l.occ && !l.ping);
+        // a pale pink ground is no cover
+        let mut p = Paint::new(510, 160);
+        p.square(AT, 0.04, (225, 190, 235));
+        assert!(!p.map().look(AT, Thing::Relic, LIT).occ);
     }
 
     #[test]

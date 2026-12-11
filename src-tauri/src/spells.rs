@@ -50,6 +50,8 @@ struct Foe {
 #[derive(Default)]
 struct Game {
     foes: Vec<Foe>,
+    /// the player's team is blue (ORDER) – which relic the chat's "Allied" and "Enemy" mean
+    blue: bool,
     /// the game clock, and when it was read (ms)
     now: f64,
     read_at: i64,
@@ -195,6 +197,7 @@ async fn refresh() -> Option<()> {
         }
     }
     g.foes = foes;
+    g.blue = mine == "ORDER";
     g.now = now;
     g.read_at = now_ms();
     Some(())
@@ -265,7 +268,10 @@ async fn run() {
         // a recording (relic_eye.rs, setting relicRec) takes the chat's new lines – read on every look
         let recording = crate::relic_eye::chat_wanted();
         let pings = pings_on();
-        if !(pings || recording) || !overlay::game_shown() {
+        // the relics' timers take the relics' pings (relics.rs): every 5th look is enough – the line
+        // says when it was written
+        let relic_pings = crate::relics::chat_wanted();
+        if !(pings || recording || relic_pings) || !overlay::game_shown() {
             continue;
         }
         looks = looks.wrapping_add(1);
@@ -291,7 +297,7 @@ async fn run() {
                 })
                 .unwrap_or_default()
         };
-        if names.is_empty() && !recording {
+        if names.is_empty() && !recording && !relic_pings {
             continue;
         }
         let Some(r) = overlay::game_rect() else {
@@ -301,9 +307,17 @@ async fn run() {
             read_chat(r, recording || looks.is_multiple_of(READ_EVERY), recording).await;
         let now = now_ms();
         seen.retain(|_, at| now - *at < 30_000);
-        let clock = GAME.lock().unwrap().as_ref().map(Game::clock);
+        let (clock, blue) = GAME
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map_or((None, true), |g| (Some(g.clock()), g.blue));
         let mut fresh: Vec<usize> = vec![];
         for (n, line) in lines_of(&words) {
+            // a relic's ping counts once read alike twice: every read goes there
+            if let (true, Some(t)) = (relic_pings, clock) {
+                crate::relics::chat_line(t, &line, blue);
+            }
             let key = norm(&line);
             if key.len() < 4 || seen.insert(key, now).is_some() {
                 continue;
@@ -479,7 +493,7 @@ pub fn ping_of(line: &str, foes: &[(String, Vec<String>)]) -> Option<(usize, usi
 
 /// Letters the reader mixes up in the chat's small font count as one: I, l and 1 ("Ignite" read
 /// as "lgnlte" is two edits where one is allowed – Garen Ignite pings went unseen 2026-12-11), 0 and o.
-fn alike(c: char) -> char {
+pub(crate) fn alike(c: char) -> char {
     match c {
         'l' | '1' | '|' => 'i',
         '0' => 'o',
@@ -488,7 +502,7 @@ fn alike(c: char) -> char {
 }
 
 /// "01:18 …" in front of a line: the game second (None without one).
-fn written_time(line: &str) -> Option<f64> {
+pub(crate) fn written_time(line: &str) -> Option<f64> {
     let head: String = line.chars().take_while(|c| !c.is_alphabetic()).collect();
     let d: Vec<u32> = head.chars().filter_map(|c| c.to_digit(10)).collect();
     if !(3..=4).contains(&d.len()) || !head.contains(':') {
