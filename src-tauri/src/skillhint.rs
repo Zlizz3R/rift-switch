@@ -259,13 +259,20 @@ pub enum Kind {
     Normal,
     /// Udyr: R is a stance like the others (four skills to 6)
     Udyr,
-    /// R from level 1 without a point (Jayce, Nidalee, Elise, Karma): the whole order counts
+    /// R from level 1 without a point, more ranks at 6, 11 and 16 with one (Nidalee, Elise, Karma: R
+    /// 4 ranks, basic skills 5): the whole order counts
     FreeR,
+    /// Jayce: R from level 1 and never more (1 rank), his basic skills go to 6 – R is never a point
+    /// (the hint told R at 6, user 2026-12-11)
+    NoR,
 }
+/// By Riot's data (Data Dragon 16.24 `maxrank`: Jayce 6 6 6 1, Elise/Nidalee/Karma 5 5 5 4, Udyr
+/// 6 6 6 6; every other champion 5 5 5 3 but Aphelios and Yuumi).
 pub fn kind_of(alias: &str) -> Kind {
     match alias.to_lowercase().as_str() {
         "udyr" => Kind::Udyr,
-        "jayce" | "nidalee" | "elise" | "karma" => Kind::FreeR,
+        "jayce" => Kind::NoR,
+        "nidalee" | "elise" | "karma" => Kind::FreeR,
         _ => Kind::Normal,
     }
 }
@@ -275,9 +282,11 @@ pub fn kind_of(alias: &str) -> Kind {
 /// order counts the order of the four (R first, not Udyr's).
 pub fn label(seq: &str, max: &str, kind: Kind, level: i64) -> String {
     let max: String = max.chars().filter(|c| "QWE".contains(*c)).collect();
-    if kind != Kind::Normal || max.len() != 3 {
+    // Jayce reads like most (his R is no point)
+    if !matches!(kind, Kind::Normal | Kind::NoR) || max.len() != 3 {
         return prio(seq, kind == Kind::Udyr)
             .chars()
+            .filter(|c| kind != Kind::NoR || *c != 'R')
             .map(String::from)
             .collect::<Vec<_>>()
             .join(" › ");
@@ -335,15 +344,18 @@ pub fn pick_by_max(seq: &str, max: &str, me: &Value) -> Option<usize> {
 
 /// The highest rank each skill (Q, W, E, R) can have at a level: a basic skill's rank n needs level
 /// 2n-1 (at most 5), R comes at 6, 11 and 16 – Udyr's R is a basic skill (his four go to 6); R from
-/// level 1 has a rank more and basic skills up to 6.
+/// level 1 has a rank more (its basic skills to 5); Jayce's R stays at 1, his basic skills go to 6.
 pub fn rank_caps(level: usize, kind: Kind) -> [usize; 4] {
     let basic = |max: usize| level.div_ceil(2).min(max);
     if kind == Kind::Udyr {
         return [basic(6); 4];
     }
+    if kind == Kind::NoR {
+        return [basic(6), basic(6), basic(6), 1];
+    }
     if kind == Kind::FreeR {
         let r = 1 + [6, 11, 16].iter().filter(|&&l| level >= l).count();
-        return [basic(6), basic(6), basic(6), r];
+        return [basic(5), basic(5), basic(5), r];
     }
     let r = [6, 11, 16].iter().filter(|&&l| level >= l).count();
     [basic(5), basic(5), basic(5), r]
@@ -487,13 +499,14 @@ pub fn pick_next(seq: &str, me: &Value, kind: Kind) -> Option<usize> {
         .map(|k| me["abilities"][k]["abilityLevel"].as_u64().unwrap_or(0) as usize)
         .collect();
     // R from level 1 is no point spent
-    let given = usize::from(kind == Kind::FreeR && rank[3] > 0);
+    let given = usize::from(matches!(kind, Kind::FreeR | Kind::NoR) && rank[3] > 0);
     if rank.iter().sum::<usize>() >= level + given {
         return None;
     }
     let caps = rank_caps(level, kind);
     let free = |i: usize| rank[i] < caps[i];
-    if !udyr && free(3) {
+    let no_r = kind == Kind::NoR;
+    if !udyr && !no_r && free(3) {
         return Some(3);
     }
     let mut planned = [0usize; 4];
@@ -507,7 +520,7 @@ pub fn pick_next(seq: &str, me: &Value, kind: Kind) -> Option<usize> {
     prio(seq, udyr)
         .chars()
         .filter_map(|c| "QWER".find(c))
-        .find(|&i| free(i))
+        .find(|&i| free(i) && !(no_r && i == 3))
 }
 
 /// The order skills go up in, for the hint's label: R first (not Udyr's), then the basic skills by
@@ -746,8 +759,21 @@ mod tests {
         assert_eq!(pick_next(seq, &me(6, 3, 1, 1, 1), n), None);
         // nothing at all to go by: nothing
         assert_eq!(pick_next("", &me(1, 0, 0, 0, 0), n), None);
-        // R from level 1 is no point spent: Jayce at 2 with Q and R has a point free
+        // R from level 1 is no point spent: Elise at 2 with Q and R has a point free
         assert_eq!(pick_next("QWE", &me(2, 1, 0, 0, 1), Kind::FreeR), Some(1));
+        // and her R goes up at 6 with a point
+        assert_eq!(pick_next(seq, &me(6, 3, 1, 1, 1), Kind::FreeR), Some(3));
+        // Jayce: never R – at 6 the order goes on (Q at its cap for the level: E), past its end by
+        // priority (user, 2026-12-11)
+        let jayce = Kind::NoR;
+        assert_eq!(pick_next(seq, &me(2, 1, 0, 0, 1), jayce), Some(1));
+        assert_eq!(pick_next(seq, &me(6, 3, 1, 1, 1), jayce), Some(2));
+        assert_eq!(pick_next("QWEQ", &me(6, 3, 1, 1, 1), jayce), Some(1));
+        // all 18 points in his basic skills: Q at 6 from level 11
+        assert_eq!(pick_next("", &me(11, 5, 3, 2, 1), jayce), None);
+        assert_eq!(pick_next("QEW", &me(11, 5, 3, 2, 1), jayce), Some(0));
+        assert_eq!(pick_next("QEW", &me(18, 6, 6, 5, 1), jayce), Some(2));
+        assert_eq!(pick_next("QEW", &me(18, 6, 6, 6, 1), jayce), None);
     }
 
     #[test]
@@ -774,7 +800,10 @@ mod tests {
         assert_eq!(rank_caps(6, Kind::Udyr), [3; 4]);
         assert_eq!(rank_caps(10, n), [5, 5, 5, 1]);
         assert_eq!(rank_caps(6, Kind::FreeR), [3, 3, 3, 2]);
-        assert_eq!(kind_of("Jayce"), Kind::FreeR);
+        assert_eq!(rank_caps(18, Kind::FreeR), [5, 5, 5, 4]);
+        assert_eq!(rank_caps(18, Kind::NoR), [6, 6, 6, 1]);
+        assert_eq!(kind_of("Jayce"), Kind::NoR);
+        assert_eq!(kind_of("Elise"), Kind::FreeR);
         assert_eq!(kind_of("Darius"), Kind::Normal);
     }
 
@@ -810,6 +839,9 @@ mod tests {
         // the whole order for the champions where it counts
         assert_eq!(label("QWERQQ", "QWE", Kind::Udyr, 5), "Q › W › E › R");
         assert_eq!(label(seq, "QEW", Kind::FreeR, 1), "R › Q › E › W");
+        // Jayce like most: no R in it
+        assert_eq!(label(seq, "QEW", Kind::NoR, 1), "Lv1 Q · Max: Q › E › W");
+        assert_eq!(label(seq, "", Kind::NoR, 1), "Q › E › W");
     }
 
     #[test]
