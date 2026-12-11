@@ -219,11 +219,93 @@ const REMOTE_MIN: u64 = 20;
 /// Downloaded again after an hour (the job runs every hour), tried at most every 30 minutes.
 const REMOTE_AGE_MS: i64 = 3600 * 1000;
 static REMOTE_TRIED: std::sync::Mutex<i64> = std::sync::Mutex::new(0);
-type Cached = Option<(std::time::SystemTime, std::sync::Arc<Value>)>;
+type Cached = Option<(std::time::SystemTime, std::sync::Arc<Remote>)>;
 static REMOTE: std::sync::Mutex<Cached> = std::sync::Mutex::new(None);
 
+/// The official counts as kept: each champion's positions as their JSON text, parsed when asked, and
+/// each position's games and wins read once for the win rates. The whole file parsed took 515 MB for
+/// its 13 MB (mostly the matchups), held from the first champ select on: Rift Switch at ~600 MB in a
+/// game (user, measured 2026-12-11); as text it is the file's size.
+pub struct Remote {
+    at: Value,
+    champs: HashMap<String, Vec<RemoteCell>>,
+}
+struct RemoteCell {
+    role: String,
+    n: u64,
+    w: u64,
+    raw: Box<serde_json::value::RawValue>,
+}
+impl RemoteCell {
+    fn value(&self) -> Value {
+        serde_json::from_str(self.raw.get()).unwrap_or(Value::Null)
+    }
+}
+#[derive(serde::Deserialize)]
+struct RemoteFile {
+    #[serde(default)]
+    v: Value,
+    #[serde(default)]
+    source: Value,
+    #[serde(default)]
+    at: Value,
+    champs: Option<HashMap<String, HashMap<String, Box<serde_json::value::RawValue>>>>,
+}
+#[derive(serde::Deserialize)]
+struct Counts {
+    #[serde(default)]
+    n: u64,
+    #[serde(default)]
+    w: u64,
+}
+impl Remote {
+    /// A file from the stats job (counts only, the format the app knows); None for anything else.
+    pub fn parse(text: &str) -> Option<Remote> {
+        let f: RemoteFile = serde_json::from_str(text).ok()?;
+        if f.v != 1 || f.source != "riot-api" {
+            return None;
+        }
+        let champs = f
+            .champs?
+            .into_iter()
+            .map(|(id, roles)| {
+                let cells = roles
+                    .into_iter()
+                    .map(|(role, raw)| {
+                        let c = serde_json::from_str::<Counts>(raw.get())
+                            .unwrap_or(Counts { n: 0, w: 0 });
+                        RemoteCell {
+                            role,
+                            n: c.n,
+                            w: c.w,
+                            raw,
+                        }
+                    })
+                    .collect();
+                (id, cells)
+            })
+            .collect();
+        Some(Remote { at: f.at, champs })
+    }
+    /// A champion's position (Null when the counts have none).
+    fn cell(&self, champ: i64, role: &str) -> Value {
+        self.champs
+            .get(&champ.to_string())
+            .and_then(|c| c.iter().find(|c| c.role == role))
+            .map_or(Value::Null, RemoteCell::value)
+    }
+    /// The champion's most played position on Summoner's Rift.
+    fn busiest(&self, champ: i64) -> Option<&RemoteCell> {
+        self.champs
+            .get(&champ.to_string())?
+            .iter()
+            .filter(|c| c.role != "aram")
+            .max_by_key(|c| c.n)
+    }
+}
+
 /// The downloaded file, read once per change of the file.
-fn remote(data: &Path) -> Option<std::sync::Arc<Value>> {
+fn remote(data: &Path) -> Option<std::sync::Arc<Remote>> {
     let f = data.join(REMOTE_FILE);
     let t = std::fs::metadata(&f).and_then(|m| m.modified()).ok()?;
     let mut c = REMOTE.lock().unwrap_or_else(|e| e.into_inner());
@@ -232,34 +314,27 @@ fn remote(data: &Path) -> Option<std::sync::Arc<Value>> {
             return Some(v.clone());
         }
     }
-    let v: Value = serde_json::from_str(&std::fs::read_to_string(&f).ok()?).ok()?;
-    let v = std::sync::Arc::new(v);
+    let v = std::sync::Arc::new(Remote::parse(&std::fs::read_to_string(&f).ok()?)?);
     *c = Some((t, v.clone()));
     Some(v)
-}
-
-/// A file from the stats job? (counts only, the format the app knows)
-pub fn remote_ok(v: &Value) -> bool {
-    v["v"] == 1 && v["source"] == "riot-api" && v["champs"].is_object()
 }
 
 /// Every champion's games and wins on one position of the official counts – { "rates": {champ:
 /// [n, w]}, "at" } – for Live's win rates in ARAM ("aram") and ARAM: Mayhem ("mayhem").
 pub fn rates(data: &Path, role: &str) -> Value {
-    let Some(r) = remote(data).filter(|r| remote_ok(r)) else {
+    let Some(r) = remote(data) else {
         return json!({ "rates": {} });
     };
     rates_of(&r, role)
 }
-fn rates_of(r: &Value, role: &str) -> Value {
+fn rates_of(r: &Remote, role: &str) -> Value {
     let mut out = Map::new();
-    for (id, c) in r["champs"].as_object().into_iter().flatten() {
-        let n = c[role]["n"].as_u64().unwrap_or(0);
-        if n > 0 {
-            out.insert(id.clone(), json!([n, c[role]["w"].as_u64().unwrap_or(0)]));
+    for (id, cells) in &r.champs {
+        if let Some(c) = cells.iter().find(|c| c.role == role && c.n > 0) {
+            out.insert(id.clone(), json!([c.n, c.w]));
         }
     }
-    json!({ "rates": out, "at": r["at"].clone() })
+    json!({ "rates": out, "at": r.at.clone() })
 }
 
 /// Fetches the stats job's file when the one here is older than an hour (in the background; until
@@ -299,13 +374,12 @@ pub async fn refresh_remote(data: std::path::PathBuf) {
     {
         return;
     }
-    match serde_json::from_str::<Value>(&text) {
-        Ok(v) if remote_ok(&v) => {
-            if let Err(e) = crate::store::write_atomic(&f, text.as_bytes()) {
-                crate::log_error("builds", &e.to_string());
-            }
+    if Remote::parse(&text).is_some() {
+        if let Err(e) = crate::store::write_atomic(&f, text.as_bytes()) {
+            crate::log_error("builds", &e.to_string());
         }
-        _ => crate::log_error("builds", "the stats file was not understood"),
+    } else {
+        crate::log_error("builds", "the stats file was not understood");
     }
 }
 
@@ -401,15 +475,16 @@ pub fn of(data: &Path, champ: i64, role: &str) -> Value {
 
 /// `of`, and with `vs` the matchup against that enemy (`with_matchup`; the stored games have none).
 pub fn of_vs(data: &Path, champ: i64, role: &str, vs: Option<i64>) -> Value {
-    let r = remote(data).filter(|r| remote_ok(r));
+    let r = remote(data);
     let local = local_of(data, champ, role);
     let own = local["n"].as_u64().unwrap_or(0);
     let mut out = local;
+    // this position as the official counts have it (parsed here: they are kept as text)
+    let here = r.as_ref().map_or(Value::Null, |r| r.cell(champ, role));
     if let Some(r) = &r {
-        let cell = &r["champs"][champ.to_string()][role];
-        let n = cell["n"].as_u64().unwrap_or(0);
+        let n = here["n"].as_u64().unwrap_or(0);
         if n >= REMOTE_MIN || n > own {
-            let mut c = cell.clone();
+            let mut c = here.clone();
             // the matchups are many: never sent whole
             let mu = c
                 .as_object_mut()
@@ -421,7 +496,7 @@ pub fn of_vs(data: &Path, champ: i64, role: &str, vs: Option<i64>) -> Value {
                 out = with_matchup(out, &mu, vs, pick.as_deref());
             }
             out["source"] = json!("riot");
-            out["at"] = r["at"].clone();
+            out["at"] = r.at.clone();
             out["hasItems"] = json!(true);
             out["min"] = json!(MIN_GAMES);
         }
@@ -437,14 +512,7 @@ pub fn of_vs(data: &Path, champ: i64, role: &str, vs: Option<i64>) -> Value {
     // the official counts even with few games – this position, else the champion's most played one on
     // Summoner's Rift (ARAM takes no spells from there: Smite or Teleport don't fit it)
     if let (Some(r), true) = (&r, out.is_object()) {
-        let champ_cells = &r["champs"][champ.to_string()];
-        let busiest = champ_cells
-            .as_object()
-            .into_iter()
-            .flatten()
-            .filter(|(k, _)| k.as_str() != "aram")
-            .max_by_key(|(_, c)| c["n"].as_u64().unwrap_or(0))
-            .map(|(_, c)| c);
+        let busiest = r.busiest(champ).map(RemoteCell::value);
         for k in ["skills", "seq", "spells"] {
             let has = |c: &Value| {
                 c[k].as_array().is_some_and(|a| !a.is_empty())
@@ -456,9 +524,9 @@ pub fn of_vs(data: &Path, champ: i64, role: &str, vs: Option<i64>) -> Value {
             let elsewhere = if k == "spells" && role == "aram" {
                 None
             } else {
-                busiest
+                busiest.as_ref()
             };
-            if let Some(c) = [Some(&champ_cells[role]), elsewhere]
+            if let Some(c) = [Some(&here), elsewhere]
                 .into_iter()
                 .flatten()
                 .find(|c| has(c))
@@ -595,10 +663,12 @@ pub fn role_label(role: &str) -> &'static str {
 
 /// The position a champion is played on most in the table (blind pick: Riot names none).
 pub fn main_role(data: &Path, champ: i64) -> Option<String> {
-    let v: Value = match remote(data).filter(|r| remote_ok(r)) {
-        Some(r) if r["champs"][champ.to_string()].is_object() => (*r).clone(),
-        _ => serde_json::from_str(&std::fs::read_to_string(data.join("builds.json")).ok()?).ok()?,
-    };
+    // (this cloned the whole parsed file each time: half a gigabyte for a moment)
+    if let Some(c) = remote(data).and_then(|r| r.busiest(champ).map(|c| c.role.clone())) {
+        return Some(c);
+    }
+    let v: Value =
+        serde_json::from_str(&std::fs::read_to_string(data.join("builds.json")).ok()?).ok()?;
     v["champs"][champ.to_string()]
         .as_object()?
         .iter()
@@ -741,8 +811,8 @@ mod tests {
 
     #[test]
     fn every_champions_win_rate_in_a_mode() {
-        let r = json!({ "at": 5, "champs": { "33": { "aram": { "n": 69, "w": 38 }, "top": { "n": 9, "w": 4 } },
-            "86": { "top": { "n": 3, "w": 1 } }, "1": { "aram": { "n": 0, "w": 0 } } } });
+        let r = Remote::parse(&json!({ "v": 1, "source": "riot-api", "at": 5, "champs": { "33": { "aram": { "n": 69, "w": 38 }, "top": { "n": 9, "w": 4 } },
+            "86": { "top": { "n": 3, "w": 1 } }, "1": { "aram": { "n": 0, "w": 0 } } } }).to_string()).unwrap();
         assert_eq!(
             rates_of(&r, "aram"),
             json!({ "rates": { "33": [69, 38] }, "at": 5 })
@@ -963,7 +1033,9 @@ mod tests {
         // the order 1-18 the same way
         assert_eq!(o["seq"], "QWEQQRQ");
         assert!(o["spells"].is_null());
-        assert!(!remote_ok(&json!({ "v": 1, "champs": {} })));
+        assert!(Remote::parse(&json!({ "v": 1, "champs": {} }).to_string()).is_none());
+        assert!(Remote::parse(&json!({ "v": 1, "source": "riot-api" }).to_string()).is_none());
+        assert!(Remote::parse("not json").is_none());
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(v["champs"]["1"]["top"]["boots"], json!([]));
         assert_eq!(v["champs"]["1"]["top"]["patches"], json!({}));
@@ -999,5 +1071,46 @@ mod tests {
         let none = with_matchup(with_style(cell, None), &mu, 24, None);
         assert_eq!(none["muN"], json!(0));
         assert!(none["matchup"].is_null());
+    }
+}
+
+#[cfg(test)]
+mod memory_probe {
+    /// What the official counts cost in memory once parsed (RS_DATA=<data folder>): the process's
+    /// private bytes before and after
+    #[test]
+    #[ignore]
+    fn riot_builds_in_memory() {
+        let Some(d) = std::env::var_os("RS_DATA") else {
+            return;
+        };
+        let private = || {
+            let o = std::process::Command::new("powershell")
+                .args([
+                    "-NoProfile",
+                    "-Command",
+                    &format!(
+                        "(Get-Process -Id {}).PrivateMemorySize64",
+                        std::process::id()
+                    ),
+                ])
+                .output()
+                .unwrap();
+            String::from_utf8_lossy(&o.stdout)
+                .trim()
+                .parse::<f64>()
+                .unwrap()
+                / 1048576.0
+        };
+        let before = private();
+        let t = std::fs::read_to_string(std::path::Path::new(&d).join(super::REMOTE_FILE)).unwrap();
+        let read = private();
+        let v: serde_json::Value = serde_json::from_str(&t).unwrap();
+        let parsed = private();
+        drop(v);
+        let r = super::Remote::parse(&t).unwrap();
+        drop(t);
+        let kept = private();
+        println!("before {before:.0} MB, text {read:.0}, parsed whole {parsed:.0}, kept as text {kept:.0} ({} champs)", r.champs.len());
     }
 }

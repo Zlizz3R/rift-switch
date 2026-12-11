@@ -14,7 +14,7 @@ tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
 tokio = { version = "1", features = ["time", "sync", "macros", "process", "rt"] }
 reqwest = { version = "0.12", default-features = false, features = ["native-tls", "gzip"] }
 flate2 = "1"
