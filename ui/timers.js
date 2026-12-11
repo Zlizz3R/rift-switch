@@ -5,6 +5,10 @@
 const map = document.getElementById('map');
 const strip = document.getElementById('strip');
 const T = window.__TAURI__;
+// the alert's own window (timers.rs ALERT_LABEL): only the alert, under the FPS line; the timers'
+// window shows none (above the minimap it covered the teammates' health bars, user 2026-12-11)
+const SOLO = location.hash === '#alert';
+document.body.classList.toggle('solo', SOLO);
 let state = null;
 let tick = null;
 const pct = v => (v * 100).toFixed(3) + '%';
@@ -54,9 +58,8 @@ window.__TAURI__.event.listen('timers', e => {
     state = { now: p.now || 0, at: performance.now(), items };
     paint();
   }
-  map.classList.toggle('on', !!p.show);
-  strip.classList.toggle('flip', !!p.flip);
-  paintAlert(p.show ? p.alert : null);
+  map.classList.toggle('on', !!p.show && !SOLO);
+  if (SOLO) paintAlert(p.show ? p.alert : null);
 });
 
 // The alert strip above the minimap: a big monster within a minute ("Drache 0:42"), with a × to
@@ -91,7 +94,7 @@ T.event.listen('bench-hint', e => {
   hintDe = !!(e.payload || {}).de;
   map.classList.toggle('hint', hint === 'objTimers');
   strip.classList.toggle('hint', hint === 'benchAlerts');
-  paintAlert(lastAlert);
+  if (SOLO) paintAlert(lastAlert);
 });
 let lastAlert = null;
 

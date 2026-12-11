@@ -8,9 +8,9 @@ const { JSDOM } = require('jsdom');
 
 const UI = path.join(__dirname, '..', 'ui');
 
-function page() {
+function page(hash = '') {
   const html = fs.readFileSync(path.join(UI, 'timers.html'), 'utf8').replace(/<script src="timers.js"><\/script>/, '');
-  const dom = new JSDOM(html, { pretendToBeVisual: true, runScripts: 'dangerously', url: 'http://tauri.localhost/' });
+  const dom = new JSDOM(html, { pretendToBeVisual: true, runScripts: 'dangerously', url: 'http://tauri.localhost/timers.html' + hash });
   const w = dom.window;
   const on = {};
   w.__TAURI__ = { event: { listen: (name, f) => { on[name] = f; return Promise.resolve(() => {}); } } };
@@ -37,4 +37,28 @@ test('the relics show how sure their time is', () => {
     p.on.timers({ payload: { show: true, now: 100, team: 100, list: [{ x: 0.3, y: 0.3, until: 160, team: 100, inhib: true }] } });
     assert.equal(p.w.document.querySelector('.t').textContent, '1:00');
   } finally { p.close(); }
+});
+
+test('the objective alert shows in its own window only, and a click closes it', () => {
+  const alert = { text: 'Dragon 0:19', key: 'dragon@600' };
+  // the timers' window on the minimap: never the alert (it covered the teammates' health bars)
+  const m = page();
+  try {
+    m.on.timers({ payload: { show: true, now: 100, team: 100, list: [], alert } });
+    assert.ok(!m.w.document.getElementById('strip').classList.contains('on'));
+  } finally { m.close(); }
+  const a = page('#alert');
+  try {
+    assert.ok(a.w.document.body.classList.contains('solo'));
+    a.on.timers({ payload: { show: true, alert } });
+    const strip = a.w.document.getElementById('strip');
+    assert.ok(strip.classList.contains('on'));
+    assert.match(strip.textContent, /Dragon 0:19/);
+    // a click on it: closed, also when the same spawn is sent again
+    a.w.document.elementFromPoint = () => strip.querySelector('.alert');
+    a.on['timers-click']({ payload: { x: 0.9, y: 0.5 } });
+    assert.ok(!strip.classList.contains('on'));
+    a.on.timers({ payload: { show: true, alert } });
+    assert.ok(!strip.classList.contains('on'));
+  } finally { a.close(); }
 });

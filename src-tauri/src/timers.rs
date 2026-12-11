@@ -24,6 +24,11 @@ const BENCH_LABEL: &str = "bench";
 const HUD_TOP_W: f64 = 0.36;
 const HUD_TOP_H: f64 = 0.032;
 static BENCH_READY: AtomicBool = AtomicBool::new(false);
+/// The objective alert's own window: under the FPS line beside the benchmarks (above the minimap it
+/// covered the teammates' health bars and the enemies' death timers, user 2026-12-11). The timers'
+/// page in its alert mode.
+const ALERT_LABEL: &str = "alert";
+static ALERT_READY: AtomicBool = AtomicBool::new(false);
 /// Its home in interface units (measured 2026-12-09, 5120×1440: the ping line ends 60 px down at
 /// the right edge): top, right gap.
 const BENCH_TOP: f64 = 0.05;
@@ -706,8 +711,12 @@ async fn run() {
     let mut bench_shown: Option<((i32, i32, u32, u32), String)> = None;
     let mut bench_raised_at = 0i64;
     let mut bench_drag: Option<BenchDrag> = None;
+    // the alert's window and what it shows
+    let mut alert_win: Option<WebviewWindow> = None;
+    let mut alert_shown: Option<((i32, i32, u32, u32), String)> = None;
+    let mut alert_raised_at = 0i64;
     // where the mouse was over each window at the last look (sent to the page when it changes)
-    let mut timers_hov: Option<(f64, f64)> = None;
+    let mut alert_hov: Option<(f64, f64)> = None;
     let mut bench_hov: Option<(f64, f64)> = None;
     let mut grabbed_at = 0i64;
     let mut raised_at = 0i64;
@@ -1001,15 +1010,10 @@ async fn run() {
             alert = Value::Null;
         }
         let strip = alerts_on() && rift == Some(true);
-        let want = match (front, list.is_empty() && alert.is_null()) {
+        let want = match (front, list.is_empty()) {
             (true, false) => overlay::game_rect().map(|r| {
                 let (x, y, s) = map_spot(r, cfg.0, cfg.1);
-                let b = if strip {
-                    (f64::from(s) * STRIP).round() as u32
-                } else {
-                    0
-                };
-                (x, y - b as i32, s, s + b)
+                (x, y, s, s)
             }),
             _ => None,
         };
@@ -1027,11 +1031,7 @@ async fn run() {
         }
         match (want, &win) {
             (Some(spot), Some(w)) if READY.load(SeqCst) => {
-                let key = format!(
-                    "{}{}",
-                    serde_json::to_string(&list).unwrap_or_default(),
-                    alert
-                );
+                let key = serde_json::to_string(&list).unwrap_or_default();
                 if shown.as_ref().map(|s| s.0) != Some(spot) {
                     let _ = w.set_position(tauri::PhysicalPosition::new(spot.0, spot.1));
                     let _ = w.set_size(tauri::PhysicalSize::new(spot.2, spot.3));
@@ -1040,35 +1040,12 @@ async fn run() {
                     let _ = app().emit_to(
                         LABEL,
                         "timers",
-                        json!({ "show": true, "now": now + (now_ms() - clock_at) as f64 / 1000.0, "team": team.unwrap_or(100), "list": list,
-                            "alert": alert, "flip": cfg.1 }),
+                        json!({ "show": true, "now": now + (now_ms() - clock_at) as f64 / 1000.0, "team": team.unwrap_or(100), "list": list }),
                     );
                     if hidden {
                         overlay::show_quietly(w, true);
                     }
                     hidden = false;
-                }
-                // a click on the strip (the alert's ×)
-                let b = f64::from(spot.3.saturating_sub(spot.2)) / f64::from(spot.3.max(1));
-                // the mouse over the strip: the page lights up what is under it
-                let hov = mouse
-                    .and_then(|c| share_in(spot, c))
-                    .filter(|p| strip && p.1 < b);
-                over |= hov.is_some();
-                if hov != timers_hov {
-                    timers_hov = hov;
-                    let _ = app().emit_to(
-                        LABEL,
-                        "timers-hover",
-                        hov.map(|(x, y)| json!({ "x": x, "y": y })),
-                    );
-                }
-                if strip {
-                    if let Some((fx, fy)) =
-                        click.and_then(|c| share_in(spot, c)).filter(|p| p.1 < b)
-                    {
-                        let _ = app().emit_to(LABEL, "timers-click", json!({ "x": fx, "y": fy }));
-                    }
                 }
                 // back on top now and then: the game can come over it
                 if now_ms() - raised_at > 300 {
@@ -1088,6 +1065,61 @@ async fn run() {
         // the benchmarks: their own window top right, under the ping
         let layout = bench_layout();
         let game = overlay::game_rect();
+        // the objective alert: its own window under the FPS line, beside the benchmarks
+        let alert_want = match (front && strip && !alert.is_null() && !ended, game) {
+            (true, Some(r)) => {
+                let (_, _, s) = map_spot(r, cfg.0, cfg.1);
+                Some(alert_spot(r, s, bench_on().then_some(&layout)))
+            }
+            _ => None,
+        };
+        if alert_want.is_some() && alert_win.is_none() {
+            alert_win = open_alert();
+        }
+        match (alert_want, &alert_win) {
+            (Some(spot), Some(w)) if ALERT_READY.load(SeqCst) => {
+                let key = alert.to_string();
+                if alert_shown.as_ref().map(|s| s.0) != Some(spot) {
+                    let _ = w.set_position(tauri::PhysicalPosition::new(spot.0, spot.1));
+                    let _ = w.set_size(tauri::PhysicalSize::new(spot.2, spot.3));
+                }
+                if alert_shown.as_ref().map(|s| &s.1) != Some(&key) {
+                    let _ = app().emit_to(
+                        ALERT_LABEL,
+                        "timers",
+                        json!({ "show": true, "alert": alert }),
+                    );
+                    if alert_shown.is_none() {
+                        overlay::show_quietly(w, true);
+                    }
+                }
+                // the mouse over it: the page lights up its ×; a click closes it
+                let hov = mouse.and_then(|c| share_in(spot, c));
+                over |= hov.is_some();
+                if hov != alert_hov {
+                    alert_hov = hov;
+                    let _ = app().emit_to(
+                        ALERT_LABEL,
+                        "timers-hover",
+                        hov.map(|(x, y)| json!({ "x": x, "y": y })),
+                    );
+                }
+                if let Some((fx, fy)) = click.and_then(|c| share_in(spot, c)) {
+                    let _ = app().emit_to(ALERT_LABEL, "timers-click", json!({ "x": fx, "y": fy }));
+                }
+                if now_ms() - alert_raised_at > 300 {
+                    alert_raised_at = now_ms();
+                    overlay::keep_on_top(w);
+                }
+                alert_shown = Some((spot, key));
+            }
+            (_, Some(w)) if alert_shown.is_some() => {
+                let _ = app().emit_to(ALERT_LABEL, "timers", json!({ "show": false }));
+                overlay::show_quietly(w, false);
+                alert_shown = None;
+            }
+            _ => {}
+        }
         let bench_want = match (front, &bench_now, game) {
             (true, Some(_), Some(r)) => {
                 let corner = bench_drag
@@ -1237,6 +1269,9 @@ async fn run() {
     if let Some(w) = app().get_webview_window(BENCH_LABEL) {
         let _ = w.close();
     }
+    if let Some(w) = app().get_webview_window(ALERT_LABEL) {
+        let _ = w.close();
+    }
     relics::set_chat_wanted(false);
     RUNNING.store(false, SeqCst);
 }
@@ -1294,6 +1329,42 @@ fn open_bench() -> Option<WebviewWindow> {
         &BENCH_READY,
         false,
     )
+}
+
+/// The alert's window: the timers' page in its alert mode.
+fn open_alert() -> Option<WebviewWindow> {
+    overlay::overlay_window(
+        ALERT_LABEL,
+        "timers.html#alert",
+        "Rift Switch alert",
+        (200.0, 40.0),
+        &ALERT_READY,
+        false,
+    )
+}
+
+/// The alert's window (x, y, width, height; physical pixels) for the game's client area and the
+/// minimap's size (it keeps the size it had above the minimap: as wide, 0.16 of it high): under the
+/// FPS line at the right edge – left of the benchmarks' column, or under their row, while they stand
+/// at home (`bench`: their layout while they are on).
+pub fn alert_spot(
+    (left, top, w, h): (i32, i32, i32, i32),
+    s: u32,
+    bench: Option<&BenchLayout>,
+) -> (i32, i32, u32, u32) {
+    let u = overlay::board_unit(w, h);
+    let (ww, wh) = (f64::from(s), (f64::from(s) * STRIP).round().max(1.0));
+    let mut x = f64::from(left + w) - BENCH_RIGHT * u - ww;
+    let mut y = f64::from(top) + BENCH_TOP * u;
+    if let Some(l) = bench.filter(|l| l.at.is_none()) {
+        let em = BENCH_EM * u * l.size;
+        if l.horiz {
+            y += BENCH_ROW * em + 0.004 * u;
+        } else {
+            x -= BENCH_COL * em + 0.006 * u;
+        }
+    }
+    (x.round() as i32, y.round() as i32, ww as u32, wh as u32)
 }
 
 /// The window: see-through, clicks go through, no focus; moved over the minimap when a timer runs.
@@ -1622,6 +1693,38 @@ mod tests {
         );
         assert_eq!(l[0]["obj"], json!("buff"));
         assert_eq!(l[0]["until"], json!(300.0));
+    }
+
+    #[test]
+    fn the_alert_stands_under_the_fps_line_beside_the_benchmarks() {
+        let r = (0, 0, 5120, 1440);
+        let home = BenchLayout {
+            at: None,
+            horiz: false,
+            size: 1.0,
+        };
+        // no benchmarks: at the right edge, under the FPS line (0.05 of 1440 = 72 px down)
+        let (x, y, w, h) = alert_spot(r, 510, None);
+        assert_eq!((y, w, h), (72, 510, 82));
+        assert_eq!(x + w as i32, 5120 - 9);
+        // their column at home: left of it
+        let (x2, y2, _, _) = alert_spot(r, 510, Some(&home));
+        assert!(x2 + 510 < 5120 - 9 - 100);
+        assert_eq!(y2, 72);
+        // their row: under it, at the edge
+        let row = BenchLayout {
+            horiz: true,
+            ..home
+        };
+        let (x3, y3, _, _) = alert_spot(r, 510, Some(&row));
+        assert_eq!(x3, x);
+        assert!(y3 > 72 + 40);
+        // moved somewhere else: the edge again
+        let moved = BenchLayout {
+            at: Some((0.5, 0.5)),
+            ..home
+        };
+        assert_eq!(alert_spot(r, 510, Some(&moved)), (x, y, w, h));
     }
 
     #[test]

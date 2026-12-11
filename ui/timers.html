@@ -42,6 +42,9 @@
     font: 700 max(6vw, 13px)/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #fff;
     text-shadow: 0 0 .15em #000; white-space: nowrap; }
   #strip.on { display: flex; }
+  /* the alert's own window: the strip fills it, against its right edge */
+  body.solo #map { display: none !important; }
+  body.solo #strip { height: 100vh; }
   #strip.flip { justify-content: flex-start; }
   #strip .alert { display: inline-flex; justify-content: space-between; align-items: center; gap: .5em;
     min-width: 9.5em; background: rgba(120, 90, 20, .92); border-radius: .3em; padding: .25em .5em; }
