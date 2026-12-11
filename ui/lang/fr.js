@@ -1511,6 +1511,7 @@
     'gs.autoSaved': "Les réglages modifiés en partie sont gardés dans « {name} ».",
     'bd.title': "Builds : {name}",
     'bd.loading': "Lecture des parties enregistrées…",
+    'bd.loadingName': "Chargement du build de {name}…",
     'bd.none': "Aucune partie enregistrée de {name} en {lane} pour l'instant.",
     'bd.sub': "{n} parties enregistrées en {lane}, patch {patches}, {days} derniers jours.",
     'bd.runes': "Pages de runes",

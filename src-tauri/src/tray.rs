@@ -542,8 +542,34 @@ pub(crate) fn soon_tick(ms: u64) {
         KICK.notify_one();
     });
 }
+/// The own champion in a champion select session (picked, else hovered), 0 without one.
+pub fn cs_champion(s: &Value) -> i64 {
+    let me = &s["localPlayerCellId"];
+    s["myTeam"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|c| !me.is_null() && c["cellId"] == *me)
+        .map(|c| {
+            c["championId"]
+                .as_i64()
+                .filter(|x| *x > 0)
+                .or(c["championPickIntent"].as_i64())
+                .unwrap_or(0)
+        })
+        .unwrap_or(0)
+}
 pub(crate) fn on_lcu_event(ev: events::Event) {
     match ev.uri.as_str() {
+        // champion select: another own champion – Live asks again at once (the page shows it and
+        // starts loading its build)
+        "/lol-champ-select/v1/session" => {
+            static LAST: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+            let id = cs_champion(&ev.data);
+            if LAST.swap(id, std::sync::atomic::Ordering::Relaxed) != id {
+                emit("cs-champ", json!(id));
+            }
+        }
         "/lol-gameflow/v1/gameflow-phase" => {
             if let Some(p) = ev.data.as_str() {
                 // a game just ended: the settings changed in it are kept (gamecfg.rs)
@@ -699,5 +725,24 @@ mod geo_tests {
             &left,
             &[(-1920, 0, 1920, 1080), (0, 0, 2560, 1440)]
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_own_champion_of_a_champ_select() {
+        let s = |id: i64, intent: i64| {
+            json!({ "localPlayerCellId": 2, "myTeam": [
+                { "cellId": 1, "championId": 99, "championPickIntent": 0 },
+                { "cellId": 2, "championId": id, "championPickIntent": intent } ] })
+        };
+        assert_eq!(cs_champion(&s(103, 0)), 103);
+        // hovered, not locked
+        assert_eq!(cs_champion(&s(0, 222)), 222);
+        assert_eq!(cs_champion(&s(0, 0)), 0);
+        assert_eq!(cs_champion(&json!(null)), 0);
     }
 }

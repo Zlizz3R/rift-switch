@@ -1507,6 +1507,7 @@
     'gs.autoSaved': "游戏中更改的设置已保存到“{name}”。",
     'bd.title': "出装：{name}",
     'bd.loading': "正在读取已保存的对局…",
+    'bd.loadingName': "正在加载 {name} 的出装…",
     'bd.none': "还没有 {name} 在 {lane} 的已保存对局。",
     'bd.sub': "{lane} 共 {n} 场已保存对局，版本 {patches}，最近 {days} 天。",
     'bd.runes': "符文页",

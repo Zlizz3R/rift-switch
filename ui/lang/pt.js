@@ -1510,6 +1510,7 @@
     'gs.autoSaved': "As definições mudadas no jogo ficam guardadas em «{name}».",
     'bd.title': "Builds: {name}",
     'bd.loading': "Lendo as partidas salvas…",
+    'bd.loadingName': "Carregando a build de {name}…",
     'bd.none': "Ainda não há partidas salvas de {name} em {lane}.",
     'bd.sub': "{n} partidas salvas em {lane}, patch {patches}, últimos {days} dias.",
     'bd.runes': "Páginas de runas",

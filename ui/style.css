@@ -2822,3 +2822,7 @@ html.still *, html.still *::before, html.still *::after { animation-play-state: 
 .lp-sp.down img { filter: grayscale(1) brightness(.45); }
 .lp-sp b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #fff; text-shadow: 0 1px 2px #000; }
 .builds.in-game .bd-set { display: none; }
+/* the build card while it loads: the champion, a spinner, one line */
+.bd-wait { display: flex; align-items: center; gap: 12px; padding: 10px 0 4px; color: var(--muted); }
+.bd-wait .ch { width: 44px; height: 44px; border-radius: 10px; }
+.bd-wait .spinner { width: 20px; height: 20px; margin: 0; border-width: 2px; }

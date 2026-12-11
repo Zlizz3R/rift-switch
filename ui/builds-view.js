@@ -281,7 +281,8 @@ function bldCardHtml(o = {}) {
   const name = esc((champById(champ) || {}).name || '');
   const head = `<div class="lc-head"><h3>${t('bd.title', { name })} <button class="help-btn" data-help="builds" title="${esc(t('help.open'))}">?</button></h3></div>`;
   const d = bld.data;
-  if (!d) return `<div class="live-card builds">${head}<p class="fine">${t('bd.loading')}</p></div>`;
+  // loading (2–3 s): the champion is known – its face and a spinner, so the wait is plain
+  if (!d) return `<div class="live-card builds">${head}<div class="bd-wait"><img class="ch" src="${champIcon(champ)}" alt=""><span class="spinner"></span><span>${t('bd.loadingName', { name })}</span></div></div>`;
   const lanes = esc(where.label);
   if (!d.n) return `<div class="live-card builds">${head}<p class="fine">${t('bd.none', { name, lane: lanes })}</p></div>`;
   const as = bld.assets || {};

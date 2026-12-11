@@ -518,6 +518,9 @@ async function pollLive() {
 // the client's phase changed (its event reaches the state at once): Live reads again right away –
 // the end screen's numbers stand the moment the game is over, not up to 15 s later
 let livePhaseSeen = '';
+// champion select: another own champion (picked or hovered) – read again at once (its build card
+// shows it loading right away instead of up to 3 s later)
+if (api.onCsChamp) api.onCsChamp(() => { if (view === 'live') pollLive(); });
 api.onState(s => {
   const ph = (s && s.live && s.live.phase) || '';
   if (ph === livePhaseSeen) return;
