@@ -192,7 +192,9 @@ fn start_drag() -> Option<Drag> {
     // the board's place: the game's top plus its shift
     let top = f64::from(spot.1) - STRIP_TOP * u;
     let (x, y) = (f64::from(at.0), f64::from(at.1));
-    if (x - line).abs() > 0.55 * u || y < top + 0.20 * u || y > top + 0.66 * u {
+    // the board with its side panels and the ornament over its top edge (it is dragged by any of it;
+    // a press out at a side was missed: ±0.55, user 2026-12-11)
+    if (x - line).abs() > 0.70 * u || y < top + 0.10 * u || y > top + 0.70 * u {
         return None;
     }
     let rect = (
@@ -730,8 +732,17 @@ async fn run() {
         }
         if let Ok(b) = brx.try_recv() {
             reading = false;
-            // read while a drag went on: an old place
-            if let Some(b) = b.filter(|b| !dragging && board().as_ref() != Some(b)) {
+            // read while a drag went on: an old place; a few pixels off the place known: the reader's
+            // jitter, the place kept (the strip hopped to and fro every 1.5 s, user 2026-12-11)
+            let b = b.filter(|_| !dragging).map(|mut b| {
+                if let Some(old) = board() {
+                    if same_spot(&old, &b, f64::from_bits(UNIT.load(SeqCst))) {
+                        (b.dx, b.dy) = (old.dx, old.dy);
+                    }
+                }
+                b
+            });
+            if let Some(b) = b.filter(|b| board().as_ref() != Some(b)) {
                 *BOARD
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(b);

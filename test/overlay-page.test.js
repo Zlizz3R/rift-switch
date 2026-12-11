@@ -31,10 +31,18 @@ test('the scoreboard: gems point to the column with more gold, the teams on a pl
     const tot = p.doc.querySelector('.gem.tot');
     assert.equal(tot.textContent, '1300');
     assert.ok(tot.classList.contains('r'));
+    // the left column yours: your leads blue, theirs red
+    assert.deepEqual(rows.map(g => g.classList.contains('me') ? 'me' : g.classList.contains('foe') ? 'foe' : '-'), ['me', 'foe', '-', 'me']);
+    assert.ok(tot.classList.contains('foe'));
+    assert.ok(p.doc.querySelector('.plate .tg.l').classList.contains('me'));
     assert.ok(p.doc.getElementById('box').classList.contains('on'));
     // your team the right column: more for you is more for the right column
     p.on.overlay({ payload: { show: true, d: { rows: [{ diff: 850 }], blue: 500, red: 500, total: 0, right: true } } });
     assert.ok(p.doc.querySelector('.gem.row').classList.contains('r'));
+    // and blue all the same: it is yours (on the red side your lead showed red, user 2026-12-11)
+    assert.ok(p.doc.querySelector('.gem.row').classList.contains('me'));
+    assert.ok(p.doc.querySelector('.plate .tg.r').classList.contains('me'));
+    assert.ok(p.doc.querySelector('.plate .tg.l').classList.contains('foe'));
     assert.equal(p.doc.querySelector('.gem.tot').textContent, '=');
     p.on.overlay({ payload: { show: false } });
     assert.ok(!p.doc.getElementById('box').classList.contains('on'));

@@ -22,8 +22,9 @@
     background: linear-gradient(160deg, var(--hi) 0%, var(--mid) 46%, var(--lo) 54%, var(--lo2) 100%); }
   .gem span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #0b0f17; padding-top: .15vh; }
   .gem.l span { padding-left: 1.1vh; } .gem.r span { padding-right: 1.1vh; }
-  .gem.l { --rim: #d8edff; --hi: #d6ecff; --mid: #78c2ff; --lo: #3b94e8; --lo2: #1c5ca6; }
-  .gem.r { --rim: #ffdcd8; --hi: #ffd9d4; --mid: #ff8b81; --lo: #e4544c; --lo2: #a12a25; }
+  /* your team blue, theirs red, whichever column is yours */
+  .gem.me { --rim: #d8edff; --hi: #d6ecff; --mid: #78c2ff; --lo: #3b94e8; --lo2: #1c5ca6; }
+  .gem.foe { --rim: #ffdcd8; --hi: #ffd9d4; --mid: #ff8b81; --lo: #e4544c; --lo2: #a12a25; }
   .gem.e { --rim: #e9edf2; --hi: #f1f3f6; --mid: #c3c9d4; --lo: #a3abb8; --lo2: #6c7482; }
   /* the teams' gold: a plate on the board's top edge, gold-rimmed like League's frames; the teams'
      difference a bigger gem in its middle */
@@ -35,7 +36,8 @@
   .plate > i { position: absolute; inset: .3vh; clip-path: var(--cp); background: linear-gradient(180deg, #172a35 0%, #0b161e 60%, #060c11 100%); }
   .tg { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; gap: .9vh;
     font: 700 3vh/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; text-shadow: 0 0 .3vh #000; }
-  .tg.l { left: 5%; color: #8cc8ff; } .tg.r { right: 5%; color: #ff9590; }
+  .tg.l { left: 5%; } .tg.r { right: 5%; }
+  .tg.me { color: #8cc8ff; } .tg.foe { color: #ff9590; }
   .coin { flex: none; width: 2.5vh; height: 2.5vh; border-radius: 50%;
     background: radial-gradient(circle at 35% 30%, #fff7cc 0, #f4cb4e 42%, #b37a12 100%); box-shadow: inset 0 0 0 .22vh rgba(110, 72, 8, .7); }
 </style>
