@@ -49,6 +49,9 @@ function repoOf(url) {
 // { state: 'done' | 'failed' | 'waiting', why, url }
 function releaseState(v, release, latest, runs) {
   const tag = 'v' + v;
+  // a tag pushed again (a run failed at GitHub): only the newest run of each workflow counts – GitHub
+  // lists the newest first
+  runs = (runs || []).filter((r, i, all) => all.findIndex(x => x.name === r.name) === i);
   const bad = (runs || []).find(r => r.status === 'completed' && r.conclusion && r.conclusion !== 'success');
   if (bad) return { state: 'failed', why: `"${bad.name}" ended with ${bad.conclusion}`, url: bad.html_url };
   if (release && !release.draft) {
@@ -60,7 +63,8 @@ function releaseState(v, release, latest, runs) {
   const run = (runs || []).find(r => r.name === 'Release');
   return { state: 'waiting', why: run ? `the release workflow is ${run.status.replace('_', ' ')}` : 'the release workflow has not started yet', url: run && run.html_url };
 }
-async function waitForRelease(v, { minutes = 45, every = 30 } = {}) {
+// (every 90 s: GitHub allows 60 questions an hour without signing in, three per look)
+async function waitForRelease(v, { minutes = 45, every = 90 } = {}) {
   const repo = repoOf(sh('git remote get-url origin', { quiet: true }));
   if (!repo) fail('origin is not a GitHub repository – look at the Releases tab yourself.');
   const api = async p => {

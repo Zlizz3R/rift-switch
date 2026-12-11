@@ -30,4 +30,6 @@ test('release: done only when GitHub shows it as the latest release, with its in
   assert.deepEqual(releaseState('1.3.7', rel, 'v1.3.7', [run('Release', 'completed', 'success')]), { state: 'done', url: 'https://r' });
   // a failed run: said at once, with its link
   assert.deepEqual(releaseState('1.3.7', null, 'v1.3.6', [run('Release', 'completed', 'failure')]), { state: 'failed', why: '"Release" ended with failure', url: 'https://x/Release' });
+  // the tag pushed again after a failure at GitHub: the new run (listed first) counts, not the old one
+  assert.equal(releaseState('1.3.7', null, 'v1.3.6', [run('Release', 'in_progress'), run('Release', 'completed', 'failure')]).state, 'waiting');
 });
