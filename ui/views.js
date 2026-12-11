@@ -646,6 +646,7 @@ function renderLive(force) {
   $('liveSub').textContent = !d.clientUp ? t('app.closed') : phaseName(d.phase);
   // Live | Live+ (live-plus.js): the second tab has the game's enemy spells and the own build
   const tab = typeof lpTab === 'function' ? lpTab() : 'main';
+  $('liveTabs').hidden = !d.inGame;
   document.querySelectorAll('#liveTabs [data-lt]').forEach(b => b.classList.toggle('on', b.dataset.lt === tab));
   if (tab === 'plus') {
     const html = livePlusHtml(d);

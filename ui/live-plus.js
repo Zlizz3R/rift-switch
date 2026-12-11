@@ -2,7 +2,10 @@
 // first ping in the team chat too (spells.rs) – and the own build, skill order and the matchup's links
 // (no runes: they can't change in the game).
 const lp = { tab: null, data: null, timer: null, assets: null };
-const lpTab = () => lp.tab || ((S.settings && S.settings.uiTabs) || {}).live || 'main';
+// the tab picked last (kept in the settings); Live+ only while a game is on – without one the tabs
+// are gone and Live shows, the next game opens Live+ again if it was on last
+const lpSaved = () => lp.tab || ((S.settings && S.settings.uiTabs) || {}).live || 'main';
+const lpTab = () => (liveData && liveData.inGame ? lpSaved() : 'main');
 function lpSetTab(tab) {
   lp.tab = tab;
   const tabs = { ...((S.settings && S.settings.uiTabs) || {}), live: tab };
@@ -12,7 +15,7 @@ function lpSetTab(tab) {
 }
 $('liveTabs').addEventListener('click', e => {
   const b = e.target.closest('[data-lt]');
-  if (b && b.dataset.lt !== lpTab()) lpSetTab(b.dataset.lt);
+  if (b && b.dataset.lt !== lpSaved()) lpSetTab(b.dataset.lt);
 });
 const lpTime = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 // the own card of the running game, its lane ("top" … "support", the helper's names) and the enemy
