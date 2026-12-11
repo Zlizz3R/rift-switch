@@ -1,6 +1,6 @@
 [package]
 name = "rift-switch"
-version = "1.4.5"
+version = "1.4.6"
 description = "A fast, light League of Legends account switcher for Windows"
 authors = ["Zlizz3R"]
 license = "MIT"
