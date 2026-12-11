@@ -316,6 +316,39 @@ pub async fn lcu_json(path: &str, method: &str, body: &Value) -> Option<Value> {
     Some(serde_json::from_slice(&b).unwrap_or(Value::Bool(true)))
 }
 
+/// Champion select: the own pick – the champion set on the own open pick action and locked in, as a
+/// click on its card in League does (ARAM's offered champions). false: no open pick of one's own.
+pub async fn pick_champion(champ: i64) -> bool {
+    let Some(cs) = lcu("/lol-champ-select/v1/session", 3000, "GET").await else {
+        return false;
+    };
+    let me = &cs["localPlayerCellId"];
+    let act = cs["actions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|a| a.as_array().into_iter().flatten())
+        .filter(|a| a["actorCellId"] == *me && a["type"] == "pick" && a["completed"] != true)
+        .max_by_key(|a| a["isInProgress"] == true)
+        .and_then(|a| a["id"].as_i64());
+    let Some(act) = act else {
+        crate::log_error("pick", "no open pick action of one's own");
+        return false;
+    };
+    // as League's card does it: the champion and "completed" in one go
+    let ok = lcu_json(
+        &format!("/lol-champ-select/v1/session/actions/{act}"),
+        "PATCH",
+        &json!({ "championId": champ, "completed": true }),
+    )
+    .await
+    .is_some();
+    if !ok {
+        crate::log_error("pick", "League didn't take the champion");
+    }
+    ok
+}
+
 // ---------- replays ----------
 
 /// A replay through the League client, as its own match history does it: the client must know the

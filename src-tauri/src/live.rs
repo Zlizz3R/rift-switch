@@ -333,6 +333,22 @@ fn id_of(v: &Value) -> String {
     }
 }
 
+/// The offered champions in the order League shows their cards (its champ select page,
+/// rcp-fe-lol-champ-select 16.24): a random ("bravery") card goes last; of three the last is the
+/// "lucky card" and stands in the middle (the first slides left, the second right). The random card
+/// itself is left out (no champion to show).
+fn card_order(mut ids: Vec<i64>) -> Vec<i64> {
+    if let Some(i) = ids.iter().position(|id| *id <= 0) {
+        let b = ids.remove(i);
+        ids.push(b);
+    }
+    if ids.len() == 3 {
+        ids.swap(1, 2);
+    }
+    ids.retain(|id| *id > 0);
+    ids
+}
+
 async fn champ_select() -> Option<Value> {
     let cs = lcu("/lol-champ-select/v1/session", 3000, "GET").await?;
     let my = cs["myTeam"].as_array()?;
@@ -391,14 +407,15 @@ async fn champ_select() -> Option<Value> {
                 && a["completed"] == true
         });
     let subset: Vec<i64> = if cs["allowSubsetChampionPicks"] == true && !picked {
-        lcu("/lol-lobby-team-builder/champ-select/v1/subset-champion-list", 3000, "GET")
-            .await
-            .and_then(|v| v.as_array().cloned())
-            .unwrap_or_default()
-            .iter()
-            .filter_map(Value::as_i64)
-            .filter(|id| *id > 0)
-            .collect()
+        card_order(
+            lcu("/lol-lobby-team-builder/champ-select/v1/subset-champion-list", 3000, "GET")
+                .await
+                .and_then(|v| v.as_array().cloned())
+                .unwrap_or_default()
+                .iter()
+                .filter_map(Value::as_i64)
+                .collect(),
+        )
     } else {
         vec![]
     };
@@ -1084,6 +1101,18 @@ pub async fn game_assets(data_dir: &Path) -> Value {
 
 #[cfg(test)]
 mod tests {
+    /// The offered champions as League lays out their cards: of three the third in the middle
+    /// (Nidalee, Locke, Tryndamere in League – listed Nidalee, Tryndamere, Locke; user 2026-12-11)
+    #[test]
+    fn offered_cards_in_leagues_order() {
+        use super::card_order;
+        assert_eq!(card_order(vec![76, 23, 950]), vec![76, 950, 23]);
+        assert_eq!(card_order(vec![79, 876]), vec![79, 876]);
+        // a random card goes last (and is not shown): the other two keep their places
+        assert_eq!(card_order(vec![-3, 79, 876]), vec![79, 876]);
+        assert_eq!(card_order(vec![79, -3, 876]), vec![79, 876]);
+        assert!(card_order(vec![]).is_empty());
+    }
     #[test]
     fn the_map_decides_the_builds_practice_tool_is_summoners_rift() {
         use serde_json::json;

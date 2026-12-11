@@ -67,6 +67,7 @@
     augTiers: champ => call('aug-tiers', champ),
     champRates: role => call('champ-rates', role),
     benchSwap: champ => call('bench-swap', champ),
+    csPick: champ => call('cs-pick', champ),
     trade: id => call('trade', id),
     runesImport: (name, ps, rp, sub) => call('runes-import', name, ps, rp, sub),
     findPlayer: q => call('find-player', q),

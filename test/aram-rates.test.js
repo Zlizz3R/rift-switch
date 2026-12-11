@@ -17,7 +17,7 @@ test('ARAM champ select: win rates of the offered champions, the team and the be
   const live = { clientUp: true, phase: 'ChampSelect', region: 'EUW', me: 'x', champSelect: cs };
   // average 50 %: Kha'Zix 44 % (D), Briar 51 % (B), Lux 54 % (S), Annie 52 % (A), Garen few games
   const rates = { 121: [100, 44], 233: [100, 51], 99: [100, 54], 1: [100, 52], 86: [10, 9], 33: [100, 49] };
-  const app = await boot({ state: st, replies: { champions: champs, live, builds: { n: 0 }, 'mh-assets': {}, 'champ-rates': role => ({ rates: role === 'aram' ? rates : {} }), 'bench-swap': { ok: true }, trade: { ok: true } } });
+  const app = await boot({ state: st, replies: { champions: champs, live, builds: { n: 0 }, 'mh-assets': {}, 'champ-rates': role => ({ rates: role === 'aram' ? rates : {} }), 'bench-swap': { ok: true }, trade: { ok: true }, 'cs-pick': { ok: true } } });
   try {
     await app.click('#navLive');
     await new Promise(r => setTimeout(r, 150));
@@ -31,6 +31,10 @@ test('ARAM champ select: win rates of the offered champions, the team and the be
     assert.ok(cards[0].classList.contains('lo') && !cards[1].classList.contains('lo'));
     // the better of the two framed
     assert.ok(cards[1].classList.contains('top') && !cards[0].classList.contains('top'));
+    // a click on a card picks it
+    await app.click('[data-awpick="233"]');
+    await app.settle();
+    assert.deepEqual(lastCall(app, 'cs-pick').args, [233]);
     // ARAM: no champ select helper, its random skin on this card
     assert.ok(app.$('.aram-wr #rndSkin'));
     assert.equal(app.$$('.cs-left .live-card').length, 2);

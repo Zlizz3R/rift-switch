@@ -745,6 +745,11 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
                 .is_some();
             json!({ "ok": ok })
         }
+        // ARAM: one of the offered champions picked (a click on its card in Live)
+        "cs-pick" => {
+            let id = a(0).as_i64().unwrap_or(0);
+            json!({ "ok": id > 0 && riot::pick_champion(id).await })
+        }
         // ARAM: a teammate asked to trade champions (the trade id League lists for that cell)
         "trade" => {
             let id = a(0).as_i64().unwrap_or(0);

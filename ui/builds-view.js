@@ -535,7 +535,8 @@ function aramRatesHtml(cs) {
     const isTop = top != null && x && x[0] >= ARAM_MIN && pct(x) === top && offer.length > 1;
     const alias = c.alias ? String(c.alias).toLowerCase().replace(/[^a-z0-9]/g, '') : '';
     const art = alias && typeof sumArtUrl === 'function' ? `<img class="aw-art" src="${esc(sumArtUrl(alias, 'uncentered'))}" alt="">` : `<img class="aw-art icon" src="${champIcon(id)}" alt="">`;
-    return `<div class="aw-card${tone(x)}${isTop ? ' top' : ''}" title="${tip(id, x)}">${art}<span><b>${esc(c.name || '')}</b><i class="aw-wr${tone(x)}">${x ? pct(x) + '% WR' : '–'}</i>${tier(x) ? `<em class="aw-tier t-${tier(x)}">${tier(x)}</em>` : ''}<small>${x ? t('bd.games', { n: x[0] }) : ''}</small></span></div>`;
+    // a click picks it (and locks it in), like its card in League
+    return `<button type="button" class="aw-card${tone(x)}${isTop ? ' top' : ''}" data-awpick="${id}" title="${tip(id, x)}">${art}<span><b>${esc(c.name || '')}</b><i class="aw-wr${tone(x)}">${x ? pct(x) + '% WR' : '–'}</i>${tier(x) ? `<em class="aw-tier t-${tier(x)}">${tier(x)}</em>` : ''}<small>${x ? t('bd.games', { n: x[0] }) : ''}</small></span></button>`;
   }).join('')}</div>` : '';
   const team = (cs.team || []).filter(p => p.championId);
   const teamRow = team.length ? `<div class="aw-sec"><div class="h-sub" title="${esc(t('aw.teamT'))}">${t('aw.team')}</div><div class="aw-row">${team.map(p =>
@@ -556,6 +557,16 @@ $('liveBody').addEventListener('click', async e => {
     aramTier = tb.dataset.awtier === '1';
     try { localStorage.setItem('rs.aramTier', aramTier ? '1' : '0'); } catch { /* private mode */ }
     return renderLive(true);
+  }
+  const pk = e.target.closest('[data-awpick]');
+  if (pk && !aramR.busy) {
+    aramR.busy = true;
+    pk.disabled = true;
+    try {
+      const r = await api.csPick(+pk.dataset.awpick);
+      if (!(r && r.ok)) toast(t('aw.failed'), true);
+    } finally { aramR.busy = false; pk.disabled = false; }
+    return;
   }
   const sw = e.target.closest('[data-awswap], [data-awtrade]');
   if (!sw || aramR.busy) return;
