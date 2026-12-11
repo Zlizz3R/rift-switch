@@ -2,12 +2,15 @@
 # with all its child processes (WebView2 / Electron), into a CSV, and a summary at the end.
 #
 #   powershell -ExecutionPolicy Bypass -File tools\measure-load.ps1 [-Minutes 30] [-Out load.csv]
+#   powershell -ExecutionPolicy Bypass -File tools\measure-load.ps1 -Summary load.csv
 #
-# Stops after -Minutes or with Ctrl+C (the summary is printed either way). CPU in % of the whole PC
+# Stops after -Minutes or with Ctrl+C (the summary is printed either way). Every second goes into the
+# CSV at once, so a measurement stopped any other way is kept too (-Summary prints its numbers). CPU in % of the whole PC
 # (all cores) and in % of one core; memory = private bytes (what the app holds for itself).
 param(
     [double]$Minutes = 30,
-    [string]$Out = "load-$(Get-Date -Format 'yyyyMMdd-HHmmss').csv"
+    [string]$Out = "load-$(Get-Date -Format 'yyyyMMdd-HHmmss').csv",
+    [string]$Summary = ''
 )
 
 $cores = [Environment]::ProcessorCount
@@ -15,6 +18,26 @@ $cores = [Environment]::ProcessorCount
 $apps = [ordered]@{
     'Rift Switch' = @('rift-switch')
     'Blitz'       = @('Blitz')
+}
+
+# the numbers of a measurement: in a game and over all, per app (CPU and memory, average and peak)
+function Show-Summary($rows, $file) {
+    "$($rows.Count) seconds measured ($cores logical cores) -> $file"
+    foreach ($part in @(@{ n = 'in a game'; r = @($rows | Where-Object { [int]$_.game -eq 1 }) }, @{ n = 'all'; r = $rows })) {
+        if (-not $part.r.Count) { continue }
+        "-- $($part.n) ($($part.r.Count) s)"
+        foreach ($app in $apps.Keys) {
+            $c = $part.r | ForEach-Object { [double]$_."$app cpu % core" } | Measure-Object -Average -Maximum
+            $m = $part.r | ForEach-Object { [double]$_."$app mem MB" } | Measure-Object -Average -Maximum
+            '{0,-12} CPU avg {1,6:N1} % of a core ({2:N2} % of the PC), peak {3,6:N1} %   memory avg {4,5:N0} MB, peak {5,5:N0} MB' -f `
+                $app, $c.Average, ($c.Average / $cores), $c.Maximum, $m.Average, $m.Maximum
+        }
+    }
+}
+if ($Summary) {
+    $rows = @(Import-Csv $Summary)
+    if ($rows.Count) { Show-Summary $rows $Summary } else { "Nothing in $Summary" }
+    return
 }
 
 function Get-Trees {
@@ -75,24 +98,18 @@ try {
             $row["$app cpu % core"] = [math]::Round($core, 1)
             $row["$app mem MB"] = [math]::Round($mem / 1MB)
         }
-        if ($lastAt) { $rows.Add([pscustomobject]$row) }
+        if ($lastAt) {
+            $o = [pscustomobject]$row
+            $rows.Add($o)
+            # into the file at once: a measurement stopped from outside is kept
+            $o | Export-Csv -NoTypeInformation -Encoding utf8 -Append $Out
+        }
         $lastAt = $now
         Start-Sleep -Milliseconds 1000
     }
 } finally {
     if ($rows.Count) {
-        $rows | Export-Csv -NoTypeInformation -Encoding utf8 $Out
         ''
-        "$($rows.Count) seconds measured ($cores logical cores) -> $Out"
-        foreach ($part in @(@{ n = 'in a game'; r = @($rows | Where-Object game -eq 1) }, @{ n = 'all'; r = $rows })) {
-            if (-not $part.r.Count) { continue }
-            "-- $($part.n) ($($part.r.Count) s)"
-            foreach ($app in $apps.Keys) {
-                $c = $part.r | Measure-Object "$app cpu % core" -Average -Maximum
-                $m = $part.r | Measure-Object "$app mem MB" -Average -Maximum
-                '{0,-12} CPU avg {1,6:N1} % of a core ({2:N2} % of the PC), peak {3,6:N1} %   memory avg {4,5:N0} MB, peak {5,5:N0} MB' -f `
-                    $app, $c.Average, ($c.Average / $cores), $c.Maximum, $m.Average, $m.Maximum
-            }
-        }
+        Show-Summary $rows $Out
     }
 }
