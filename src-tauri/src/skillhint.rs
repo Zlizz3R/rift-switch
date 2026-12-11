@@ -70,6 +70,8 @@ struct Ask {
     kind: Kind,
     // the game clock has run (past the loading screen)
     started: bool,
+    // the champion's level at the last question
+    level: i64,
 }
 
 async fn run() {
@@ -82,6 +84,7 @@ async fn run() {
         max: String::new(),
         kind: Kind::Normal,
         started: false,
+        level: 1,
     };
     let (mut scale, mut scale_at) = (hud_scale(), now_ms());
     let (mut next, mut asked_at): (Option<usize>, i64) = (None, 0);
@@ -189,7 +192,7 @@ async fn run() {
                         LABEL,
                         "skillhint",
                         json!({ "show": true, "slot": slot, "geo": hint_geo(scale),
-                            "prio": label(ask.seq.as_deref().unwrap_or(""), &ask.max, ask.kind) }),
+                            "prio": label(ask.seq.as_deref().unwrap_or(""), &ask.max, ask.kind, ask.level) }),
                     );
                     if hidden {
                         // a moment for the page to draw the new frame: the window showed its last
@@ -235,6 +238,7 @@ async fn next_skill(ask: &mut Ask) -> Option<usize> {
         ask.started = true;
     }
     let me = riot::live_client("/liveclientdata/activeplayer").await?;
+    ask.level = me["level"].as_i64().unwrap_or(1);
     if ask.seq.is_none() {
         let (seq, max, alias) = order_for_game(&me).await.unwrap_or_default();
         ask.seq = Some(seq);
@@ -266,9 +270,10 @@ pub fn kind_of(alias: &str) -> Kind {
     }
 }
 
-/// The hint's label: the first point and the max order without R ("Lv1 Q · Max: Q › E › W"); for the
-/// champions whose whole order counts the order of the four (R first, not Udyr's).
-pub fn label(seq: &str, max: &str, kind: Kind) -> String {
+/// The hint's label: the first point and the max order without R ("Lv1 Q · Max: Q › E › W"; the first
+/// point only at level 1 – later it says nothing, user 2026-12-11); for the champions whose whole
+/// order counts the order of the four (R first, not Udyr's).
+pub fn label(seq: &str, max: &str, kind: Kind, level: i64) -> String {
     let max: String = max.chars().filter(|c| "QWE".contains(*c)).collect();
     if kind != Kind::Normal || max.len() != 3 {
         return prio(seq, kind == Kind::Udyr)
@@ -277,7 +282,10 @@ pub fn label(seq: &str, max: &str, kind: Kind) -> String {
             .collect::<Vec<_>>()
             .join(" › ");
     }
-    let first = seq.chars().next().filter(|c| "QWE".contains(*c));
+    let first = seq
+        .chars()
+        .next()
+        .filter(|c| level <= 1 && "QWE".contains(*c));
     let order = max
         .chars()
         .map(String::from)
@@ -792,14 +800,16 @@ mod tests {
         assert_eq!(pick_by_max(seq, "QEW", &me(10, 5, 1, 2, 1)), Some(2));
         assert_eq!(pick_by_max(seq, "QEW", &me(10, 5, 1, 3, 1)), None);
         // the label: first point, then the max order without R
-        assert_eq!(label(seq, "QEW", Kind::Normal), "Lv1 Q · Max: Q › E › W");
+        assert_eq!(label(seq, "QEW", Kind::Normal, 1), "Lv1 Q · Max: Q › E › W");
         assert_eq!(
-            label("WQEQQ", "QEW", Kind::Normal),
+            label("WQEQQ", "QEW", Kind::Normal, 1),
             "Lv1 W · Max: Q › E › W"
         );
+        // from level 2 the first point is past
+        assert_eq!(label("WQEQQ", "QEW", Kind::Normal, 2), "Max: Q › E › W");
         // the whole order for the champions where it counts
-        assert_eq!(label("QWERQQ", "QWE", Kind::Udyr), "Q › W › E › R");
-        assert_eq!(label(seq, "QEW", Kind::FreeR), "R › Q › E › W");
+        assert_eq!(label("QWERQQ", "QWE", Kind::Udyr, 5), "Q › W › E › R");
+        assert_eq!(label(seq, "QEW", Kind::FreeR, 1), "R › Q › E › W");
     }
 
     #[test]

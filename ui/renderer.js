@@ -879,6 +879,9 @@ function renderMain() {
   renderLogin(S.login);
   const st = S.settings || {};
   document.querySelectorAll('[data-setting]').forEach(cb => (cb.checked = !!st[cb.dataset.setting]));
+  // recording the minimap and chat is for teaching the detection on the developer's PC: the switch
+  // shows only where it is on (to turn it off) – nobody else turns it on (user, 2026-12-11)
+  document.querySelector('[data-setting="relicRec"]').closest('label').style.display = st.relicRec ? '' : 'none';
   document.querySelectorAll('[data-streamme]').forEach(b => b.classList.toggle('on', b.dataset.streamme === (st.streamerMe || 'off')));
   // "stay in the tray" belongs to starting with Windows
   document.querySelector('[data-setting="startMinimized"]').disabled = !st.autostart;
