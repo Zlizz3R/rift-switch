@@ -96,6 +96,15 @@ def records(path):
             px = np.frombuffer(data, np.uint8, size * size * 4, at).reshape(size, size, 4)
             at += size * size * 4
             yield ('F', float(t), size, px[..., [2, 1, 0]])
+        elif tag == b'C':  # a chat line as read (since 2026-12-11)
+            t, n = struct.unpack_from('<fH', data, at); at += 6
+            yield ('C', float(t), data[at:at + n].decode('utf-8', 'replace'))
+            at += n
+        elif tag == b'H':  # the chat's new lines as seen (BGRA)
+            t, w, h = struct.unpack_from('<fHH', data, at); at += 8
+            px = np.frombuffer(data, np.uint8, w * h * 4, at).reshape(h, w, 4)
+            at += w * h * 4
+            yield ('H', float(t), px[..., [2, 1, 0]])
         else:
             raise ValueError('bad record at %d' % at)
 

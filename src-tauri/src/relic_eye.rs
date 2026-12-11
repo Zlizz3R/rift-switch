@@ -213,6 +213,9 @@ pub const LIT: f64 = 140.0;
 ///  b'P' f32 game time, u16 map size, u16 side, u8 n, n × side² BGRA – the squares around the spots
 ///  b'F' f32 game time, u16 map size, size² BGRA – the whole minimap, every 5 s
 ///  b'T' f32 game time, u8 slot, f32 seconds – a time read in the Tab strip
+///  b'C' f32 game time, u16 len, UTF-8 – a new line in the chat as read (since 2026-12-11: pings of
+///       the relics there say their times – a truth like the Tab strip's)
+///  b'H' f32 game time, u16 width, u16 height, width × height BGRA – the chat's new lines as seen
 /// About 70 MB a game; nothing leaves the PC.
 pub struct Rec {
     out: flate2::write::GzEncoder<std::fs::File>,
@@ -223,7 +226,63 @@ pub struct Rec {
 /// near the spot stays in it).
 pub const REC_HALF: f64 = 0.06;
 
+/// The chat while a recording runs: spells.rs reads it, the recording's loop (timers.rs) writes what
+/// it put here – records ready to write.
+static CHAT: std::sync::Mutex<Vec<u8>> = std::sync::Mutex::new(Vec::new());
+static CHAT_WANTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A recording runs and wants the chat.
+pub fn chat_wanted() -> bool {
+    CHAT_WANTED.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+fn chat_push(rec: &[u8]) {
+    let mut q = CHAT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    // a recording's loop that stopped looking: no more than 8 MB wait
+    if chat_wanted() && q.len() + rec.len() <= 8 << 20 {
+        q.extend_from_slice(rec);
+    }
+}
+
+/// A new line in the chat, as read, at game time `t`.
+pub fn chat_line(t: f64, line: &str) {
+    let text = &line.as_bytes()[..line.len().min(1000)];
+    let mut b = vec![b'C'];
+    b.extend_from_slice(&(t as f32).to_le_bytes());
+    b.extend_from_slice(&(text.len() as u16).to_le_bytes());
+    b.extend_from_slice(text);
+    chat_push(&b);
+}
+
+/// The chat's new lines as seen (BGRA, `w` × `h`).
+pub fn chat_picture(t: f64, w: usize, h: usize, px: &[u8]) {
+    if w == 0 || h == 0 || w > 4000 || h > 2000 || px.len() != w * h * 4 {
+        return;
+    }
+    let mut b = vec![b'H'];
+    b.extend_from_slice(&(t as f32).to_le_bytes());
+    b.extend_from_slice(&(w as u16).to_le_bytes());
+    b.extend_from_slice(&(h as u16).to_le_bytes());
+    b.extend_from_slice(px);
+    chat_push(&b);
+}
+
 impl Rec {
+    /// What the chat reader put aside since the last call, into the file.
+    pub fn chat(&mut self) {
+        use std::io::Write;
+        let q = std::mem::take(
+            &mut *CHAT
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
+        if !q.is_empty() {
+            let _ = self.out.write_all(&q);
+        }
+    }
+
     pub fn start(map: i64, mode: &str) -> Option<Rec> {
         use std::io::Write;
         let dir = crate::DATA.get()?.join("relic-rec");
@@ -238,6 +297,10 @@ impl Rec {
         out.write_all(b"M").ok()?;
         out.write_all(&(meta.len() as u16).to_le_bytes()).ok()?;
         out.write_all(meta.as_bytes()).ok()?;
+        CHAT.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+        CHAT_WANTED.store(true, std::sync::atomic::Ordering::SeqCst);
         Some(Rec {
             out,
             whole_at: f64::MIN,
@@ -293,6 +356,8 @@ impl Rec {
 
 impl Drop for Rec {
     fn drop(&mut self) {
+        CHAT_WANTED.store(false, std::sync::atomic::Ordering::SeqCst);
+        self.chat();
         let _ = self.out.try_finish();
     }
 }
@@ -300,6 +365,32 @@ impl Drop for Rec {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+
+    /// The chat's records as the recording gets them: a line, then its picture
+    #[test]
+    fn chat_records_for_a_recording() {
+        CHAT_WANTED.store(true, std::sync::atomic::Ordering::SeqCst);
+        chat_line(83.5, "01:23 Someone (Ahri): Nami Flash");
+        chat_picture(83.5, 3, 2, &[7u8; 24]);
+        chat_picture(83.5, 3, 2, &[7u8; 5]); // not 3 × 2 pixels: left out
+        CHAT_WANTED.store(false, std::sync::atomic::Ordering::SeqCst);
+        chat_line(90.0, "no recording: none");
+        let q = std::mem::take(&mut *CHAT.lock().unwrap());
+        assert_eq!(q[0], b'C');
+        assert_eq!(f32::from_le_bytes(q[1..5].try_into().unwrap()), 83.5);
+        let n = u16::from_le_bytes([q[5], q[6]]) as usize;
+        assert_eq!(&q[7..7 + n], b"01:23 Someone (Ahri): Nami Flash");
+        let h = &q[7 + n..];
+        assert_eq!(
+            (
+                h[0],
+                u16::from_le_bytes([h[5], h[6]]),
+                u16::from_le_bytes([h[7], h[8]])
+            ),
+            (b'H', 3, 2)
+        );
+        assert_eq!(h.len(), 9 + 24);
+    }
 
     /// A test minimap: `size` px of a ground of brightness `l`, with things painted on.
     pub struct Paint {

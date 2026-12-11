@@ -258,9 +258,14 @@ async fn run() {
     let mut seen: HashMap<String, i64> = HashMap::new();
     let mut refreshed = 0i64;
     let mut looks = 0u32;
+    // the last picture of new lines given to a recording (ms)
+    let mut pic_at = 0i64;
     while crate::watcher::game_on() {
         sleep(LOOK_MS).await;
-        if !pings_on() || !overlay::game_shown() {
+        // a recording (relic_eye.rs, setting relicRec) takes the chat's new lines – read on every look
+        let recording = crate::relic_eye::chat_wanted();
+        let pings = pings_on();
+        if !(pings || recording) || !overlay::game_shown() {
             continue;
         }
         looks = looks.wrapping_add(1);
@@ -286,18 +291,28 @@ async fn run() {
                 })
                 .unwrap_or_default()
         };
-        if names.is_empty() {
+        if names.is_empty() && !recording {
             continue;
         }
         let Some(r) = overlay::game_rect() else {
             continue;
         };
-        let lines = read_chat(r, looks.is_multiple_of(READ_EVERY)).await;
+        let (words, pic) =
+            read_chat(r, recording || looks.is_multiple_of(READ_EVERY), recording).await;
         let now = now_ms();
         seen.retain(|_, at| now - *at < 30_000);
-        for line in lines {
+        let clock = GAME.lock().unwrap().as_ref().map(Game::clock);
+        let mut fresh: Vec<usize> = vec![];
+        for (n, line) in lines_of(&words) {
             let key = norm(&line);
             if key.len() < 4 || seen.insert(key, now).is_some() {
+                continue;
+            }
+            fresh.push(n);
+            if let (true, Some(t)) = (recording, clock) {
+                crate::relic_eye::chat_line(t, &line);
+            }
+            if !pings {
                 continue;
             }
             let Some((foe, spell, written)) = ping_of(&line, &names) else {
@@ -318,30 +333,72 @@ async fn run() {
                 s.ready_at = Some(at + cooldown(s.base, haste));
             }
         }
+        // the new lines as seen, at most every 2 s: their colours for what a relic's ping looks like
+        if let (Some((px, w)), Some(t)) = (pic, clock) {
+            if !fresh.is_empty() && now - pic_at >= 2000 {
+                if let Some((cut, cw, ch)) = rows_of(&px, w, &words, &fresh) {
+                    pic_at = now;
+                    crate::relic_eye::chat_picture(t, cw, ch, &cut);
+                }
+            }
+        }
     }
     *GAME.lock().unwrap() = None;
     RUNNING.store(false, SeqCst);
 }
 
-/// The chat's lines as read off the screen – read only when `always` or when a ping's colours are there.
-async fn read_chat((left, top, w, h): (i32, i32, i32, i32), always: bool) -> Vec<String> {
+/// The chat's words as read off the screen – read only when `always` or when a ping's colours are
+/// there – and with `keep` its picture (BGRA and its width).
+async fn read_chat(
+    (left, top, w, h): (i32, i32, i32, i32),
+    always: bool,
+    keep: bool,
+) -> (Vec<Word>, Option<(Vec<u8>, usize)>) {
     let u = overlay::board_unit(w, h);
     let bw = ((CHAT_W * u).round() as i32).min(w);
     let y0 = (f64::from(h) * CHAT_Y.0).round() as i32;
     let bh = (f64::from(h) * CHAT_Y.1).round() as i32 - y0;
-    let words = tauri::async_runtime::spawn_blocking(move || {
+    tauri::async_runtime::spawn_blocking(move || {
         let px = grab_rect(left, top + y0, bw, bh)?;
         let band = (h / 68).max(12) as usize;
         if !always && !ping_colours(&px, bw as usize, band) {
             return None;
         }
-        read_words(px, bw, bh)
+        let kept = keep.then(|| (px.clone(), bw as usize));
+        Some((read_words(px, bw, bh)?, kept))
     })
     .await
     .ok()
     .flatten()
-    .unwrap_or_default();
-    lines_of(&words)
+    .unwrap_or_default()
+}
+
+/// The rows of the picture (BGRA, `w` wide) that hold the reader's lines `lines`, from the left edge
+/// to the end of the widest, a few pixels around: (pixels, width, height).
+fn rows_of(
+    px: &[u8],
+    w: usize,
+    words: &[Word],
+    lines: &[usize],
+) -> Option<(Vec<u8>, usize, usize)> {
+    let rows = px.len() / (w * 4).max(1);
+    let mut b: Option<(f64, f64, f64)> = None;
+    for x in words.iter().filter(|x| lines.contains(&x.line)) {
+        let (t, d, r) = b.unwrap_or((f64::MAX, 0.0, 0.0));
+        b = Some((t.min(x.y), d.max(x.y + x.h), r.max(x.x + x.w)));
+    }
+    let (t, d, r) = b?;
+    let y0 = (t as usize).saturating_sub(4).min(rows);
+    let y1 = ((d as usize) + 4).min(rows);
+    let cw = ((r as usize) + 6).min(w);
+    if y1 <= y0 || cw == 0 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(cw * (y1 - y0) * 4);
+    for y in y0..y1 {
+        out.extend_from_slice(&px[y * w * 4..(y * w + cw) * 4]);
+    }
+    Some((out, cw, y1 - y0))
 }
 
 /// A ping's colours somewhere in the picture (BGRA, `w` wide): in one band of `band` rows the red of
@@ -369,8 +426,8 @@ fn ping_colours(px: &[u8], w: usize, band: usize) -> bool {
     })
 }
 
-/// Words to lines (the reader's own lines).
-fn lines_of(words: &[Word]) -> Vec<String> {
+/// Words to lines (the reader's own lines, with their numbers).
+fn lines_of(words: &[Word]) -> Vec<(usize, String)> {
     let mut lines: Vec<(usize, String)> = vec![];
     for w in words {
         match lines.last_mut() {
@@ -381,7 +438,7 @@ fn lines_of(words: &[Word]) -> Vec<String> {
             _ => lines.push((w.line, w.text.clone())),
         }
     }
-    lines.into_iter().map(|x| x.1).collect()
+    lines
 }
 
 /// A chat line pinging an enemy's spell ("01:18 Qvitlaren (Illaoi): Nami Flash"): which enemy, which
@@ -539,6 +596,29 @@ mod tests {
         let t = std::time::Instant::now();
         let hit = ping_colours(&px, w, 16);
         println!("ping colours: {hit} ({:?})", t.elapsed());
+    }
+
+    /// The new lines' rows out of the chat's picture: from the left edge to the widest word's end
+    #[test]
+    fn the_rows_of_new_lines() {
+        let w = 100;
+        let px: Vec<u8> = (0..w * 50)
+            .flat_map(|i| [(i / w) as u8, 0, 0, 255])
+            .collect();
+        let word = |x: f64, y: f64, line| Word {
+            x,
+            y,
+            w: 20.0,
+            h: 10.0,
+            text: "x".into(),
+            line,
+        };
+        let words = [word(5.0, 10.0, 0), word(30.0, 30.0, 1), word(60.0, 31.0, 1)];
+        let (cut, cw, ch) = rows_of(&px, w, &words, &[1]).unwrap();
+        assert_eq!((cw, ch), (86, 19)); // x to 80 + 6, rows 26 to 44
+        assert_eq!(cut[0], 26);
+        assert_eq!(cut.len(), cw * ch * 4);
+        assert_eq!(rows_of(&px, w, &words, &[7]), None);
     }
 
     #[test]

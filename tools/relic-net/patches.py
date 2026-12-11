@@ -105,6 +105,10 @@ def rsr_file(path):
             px = np.frombuffer(data, np.uint8, size * size * 4, at).reshape(size, size, 4)
             at += size * size * 4
             yield float(t), px[..., [2, 1, 0]]
+        elif tag == b'C':  # a chat line (since 2026-12-11)
+            n, = struct.unpack_from('<H', data, at + 4); at += 6 + n
+        elif tag == b'H':  # the chat's new lines as seen
+            w, h = struct.unpack_from('<HH', data, at + 4); at += 8 + w * h * 4
         else:
             raise ValueError('bad record at %d' % at)
 

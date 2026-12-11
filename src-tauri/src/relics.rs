@@ -1321,6 +1321,20 @@ mod tests {
                         shown = now;
                     }
                 }
+                // the chat: a line as read, the new lines as seen (since 2026-12-11)
+                b'C' => {
+                    let n = u16_at(&data, at + 4);
+                    println!(
+                        "{:7.1} chat {}",
+                        f32_at(&data, at),
+                        String::from_utf8_lossy(&data[at + 6..at + 6 + n])
+                    );
+                    at += 6 + n;
+                }
+                b'H' => {
+                    let (w, h) = (u16_at(&data, at + 4), u16_at(&data, at + 6));
+                    at += 8 + w * h * 4;
+                }
                 _ => panic!("bad record at {at}"),
             }
         }

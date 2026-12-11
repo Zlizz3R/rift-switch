@@ -879,6 +879,10 @@ async fn run() {
                 list.extend(r.list(at));
             }
         }
+        // the chat's new lines (spells.rs reads them while a recording runs)
+        if let Some(rc) = rec.as_mut() {
+            rc.chat();
+        }
         // recording on the Rift: the buffs' squares ~3 times a second, the whole map every 5 s
         if rift == Some(true) && front && rec.is_some() && now_ms() - eye_at >= 330 {
             eye_at = now_ms();
