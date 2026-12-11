@@ -9,7 +9,8 @@
 //!
 //! Where the scoreboard is: measured on screenshots (5120×1440, HUD scale 0 and 100 – the scoreboard
 //! doesn't follow the HUD scale). It is centred and grows with the game window's height (with the
-//! width on screens narrower than 16:9), so the strip follows the game window's client area.
+//! width only on screens narrower than 16:10 – 1920×1200 goes by its height, measured 2026-12-11), so the
+//! strip follows the game window's client area.
 use super::*;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicIsize, Ordering::SeqCst};
 
@@ -334,9 +335,10 @@ pub(crate) fn game_rect() -> Option<(i32, i32, i32, i32)> {
     }
 }
 
-/// League's interface unit: the height, or less on screens narrower than 16:9.
+/// League's interface unit: the height (16:10 too: 1920×1200 measured 2026-12-11 on the minimap at
+/// three sizes, the Tab strip and the scoreboard), less only on screens narrower than 16:10.
 pub(crate) fn board_unit(w: i32, h: i32) -> f64 {
-    f64::from(h).min(f64::from(w) * 9.0 / 16.0)
+    f64::from(h).min(f64::from(w) * 10.0 / 16.0)
 }
 
 /// The strip down the scoreboard's middle for a game client area: (x, y, width, height), physical
@@ -641,8 +643,10 @@ mod tests {
         assert_eq!(board_spot((0, 0, 5120, 1440)), (2385, 259, 346, 691));
         // 1920×1080 on a second screen to the right
         assert_eq!(board_spot((1920, 0, 1920, 1080)), (2749, 194, 259, 518));
-        // narrower than 16:9 (1920×1200): the width decides
-        assert_eq!(board_spot((0, 0, 1920, 1200)).3, 518);
+        // 16:10 (1920×1200): still the height
+        assert_eq!(board_spot((0, 0, 1920, 1200)).3, 576);
+        // narrower than 16:10 (4:3): the width
+        assert_eq!(board_spot((0, 0, 1440, 1080)).3, 432);
     }
 
     #[test]

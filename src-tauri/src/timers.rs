@@ -48,6 +48,10 @@ const BARON_BACK: f64 = 360.0;
 /// The game shows its own timer from three minutes before a spawn on ("2m+", seen 2026-12-09):
 /// Rift Switch's stops there.
 const GAME_SHOWS: f64 = 180.0;
+/// Voidgrubs still up leave 15 s before the herald comes (14:45), a herald still up 15 s before the
+/// baron (19:45); the game's own timer shows those last seconds (seen in the practice tool
+/// 2026-12-11).
+const LEAVE_BEFORE: f64 = 15.0;
 /// The top river pit (voidgrubs, herald, baron) and the dragon pit on the minimap (0..1, y from the top).
 const PIT: (f64, f64) = (4950.0 / WORLD, 1.0 - 10400.0 / WORLD);
 const DRAGON_PIT: (f64, f64) = (9866.0 / WORLD, 1.0 - 4414.0 / WORLD);
@@ -294,11 +298,12 @@ pub fn objectives(
         < 3;
     spawns(events, now, mode, team_of)
         .into_iter()
-        .filter(|&(obj, at, _)| {
-            now < at - GAME_SHOWS
-                || now < at && ((obj == "baron" && herald_up) || (obj == "herald" && grubs_up))
+        .filter_map(|(obj, at, (x, y))| {
+            // the one up before leaves 15 s early: ours ends there ("off": hidden that long before)
+            let held = (obj == "baron" && herald_up) || (obj == "herald" && grubs_up);
+            let off = if held { LEAVE_BEFORE } else { GAME_SHOWS };
+            (now < at - off).then(|| json!({ "obj": obj, "x": x, "y": y, "until": at, "off": off }))
         })
-        .map(|(obj, at, (x, y))| json!({ "obj": obj, "x": x, "y": y, "until": at }))
         .collect()
 }
 
@@ -783,9 +788,12 @@ async fn run() {
                     (relics::TAB_H * u).round() as i32,
                 );
                 let bx = left + w / 2 - bw / 2;
+                // the times are small (~12 px on a 1080 px screen): read at 1080 and 1200 px only
+                // bigger (screenshots 2026-12-11), so always bigger
+                let k = if u < 1300.0 { 3 } else { 2 };
                 let words = tauri::async_runtime::spawn_blocking(move || {
                     crate::screen::grab_rect(bx, top, bw, bh)
-                        .and_then(|px| crate::screen::read_words(px, bw, bh))
+                        .and_then(|px| crate::screen::read_words_scaled(px, bw, bh, k))
                 })
                 .await
                 .ok()
@@ -1147,6 +1155,8 @@ mod tests {
         // herald up: from 15:00 on and through the last three minutes (the game shows none)
         assert!(baron(&[], 16.0 * 60.0));
         assert!(baron(&[], 19.5 * 60.0));
+        // … until it leaves at 19:45: the game's own timer for the last 15 s
+        assert!(!baron(&[], 19.0 * 60.0 + 46.0));
         // herald taken: the game shows its own from 17:00, ours stops there
         let taken = [json!({ "EventName": "HeraldKill", "EventTime": 900.0 })];
         assert!(baron(&taken, 16.0 * 60.0));
@@ -1158,6 +1168,9 @@ mod tests {
                 .any(|o| o["obj"] == "herald")
         };
         assert!(herald(&[], 13.0 * 60.0));
+        // the voidgrubs leave at 14:45: the game's own then
+        assert!(herald(&[], 14.0 * 60.0 + 44.0));
+        assert!(!herald(&[], 14.0 * 60.0 + 46.0));
         let grubs: Vec<Value> = (0..3)
             .map(|i| json!({ "EventName": "HordeKill", "EventTime": 500.0 + f64::from(i) }))
             .collect();
@@ -1295,6 +1308,29 @@ mod tests {
         assert!(!game_ended(None));
     }
 
+    /// A Tab strip grabbed off a screenshot (BGRA rows): RS_TAB_PIC=file,w,h,u
+    #[test]
+    #[ignore]
+    fn tab_strip_from_a_picture() {
+        let v = std::env::var("RS_TAB_PIC").unwrap();
+        let p: Vec<&str> = v.split(',').collect();
+        let (w, h, u): (i32, i32, f64) = (
+            p[1].parse().unwrap(),
+            p[2].parse().unwrap(),
+            p[3].parse().unwrap(),
+        );
+        let px = std::fs::read(p[0]).unwrap();
+        for k in 1..=4 {
+            let words = crate::screen::read_words_scaled(px.clone(), w, h, k).unwrap_or_default();
+            let words: Vec<(f64, String)> = words
+                .iter()
+                .map(|x| (x.x + x.w / 2.0, x.text.clone()))
+                .collect();
+            println!("k{k} words {words:?}");
+            println!("k{k} buffs {:?}", rift_tab_buffs(&words, f64::from(w), u));
+        }
+    }
+
     #[test]
     fn buff_times_come_from_the_tab_strip() {
         // as on 2026-12-09, 1440 px high: the strip 518 px wide; "1:20 1:33 | 1:19 | 3:00"
@@ -1330,6 +1366,11 @@ mod tests {
         // size 0: half (measured: the square from x 4854, 255 big), 1.5: three quarters (383)
         assert_eq!(map_spot((0, 0, 5120, 1440), 0.0, false).2, 255);
         assert_eq!(map_spot((0, 0, 5120, 1440), 1.5, false).2, 383);
+        // 1920×1200 (screenshots 2026-12-11): the square ~425 px from x 1478 at size 3, ~318 at
+        // 1.5, ~210 from x 1700 at 0
+        assert_eq!(map_spot((0, 0, 1920, 1200), 3.0, false), (1477, 753, 425));
+        assert_eq!(map_spot((0, 0, 1920, 1200), 1.5, false).2, 319);
+        assert_eq!(map_spot((0, 0, 1920, 1200), 0.0, false).0, 1699);
         assert!((map_spot((0, 0, 5120, 1440), 0.0, false).0 - 4854).abs() <= 2);
         assert_eq!(
             minimap_cfg("[HUD]\r\nMinimapScale=1.5000\r\nFlipMiniMap=1\r\n"),

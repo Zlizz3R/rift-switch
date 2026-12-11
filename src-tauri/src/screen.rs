@@ -93,6 +93,52 @@ pub(crate) fn read_words(mut px: Vec<u8>, w: i32, h: i32) -> Option<Vec<Word>> {
     Some(out)
 }
 
+/// A picture (BGRA rows) `k` times bigger, smoothed (bilinear): small text – the Tab strip's times
+/// on a 1080 px screen, ~12 px high – reads only bigger.
+pub(crate) fn upscale(px: &[u8], w: i32, h: i32, k: i32) -> Vec<u8> {
+    let (w, h, k) = (w as usize, h as usize, k.max(1) as usize);
+    let (nw, nh) = (w * k, h * k);
+    let mut out = vec![0u8; nw * nh * 4];
+    for y in 0..nh {
+        let fy = ((y as f64 + 0.5) / k as f64 - 0.5).clamp(0.0, (h - 1) as f64);
+        let (y0, ty) = (fy.floor() as usize, fy.fract());
+        let y1 = (y0 + 1).min(h - 1);
+        for x in 0..nw {
+            let fx = ((x as f64 + 0.5) / k as f64 - 0.5).clamp(0.0, (w - 1) as f64);
+            let (x0, tx) = (fx.floor() as usize, fx.fract());
+            let x1 = (x0 + 1).min(w - 1);
+            for c in 0..4 {
+                let p = |xx: usize, yy: usize| f64::from(px[(yy * w + xx) * 4 + c]);
+                let top = p(x0, y0) * (1.0 - tx) + p(x1, y0) * tx;
+                let bot = p(x0, y1) * (1.0 - tx) + p(x1, y1) * tx;
+                out[(y * nw + x) * 4 + c] = (top * (1.0 - ty) + bot * ty).round() as u8;
+            }
+        }
+    }
+    out
+}
+
+/// `read_words` on the picture `k` times bigger; the words' places back in the picture's pixels.
+pub(crate) fn read_words_scaled(px: Vec<u8>, w: i32, h: i32, k: i32) -> Option<Vec<Word>> {
+    if k <= 1 {
+        return read_words(px, w, h);
+    }
+    let big = upscale(&px, w, h, k);
+    let kf = f64::from(k);
+    Some(
+        read_words(big, w * k, h * k)?
+            .into_iter()
+            .map(|mut x| {
+                x.x /= kf;
+                x.y /= kf;
+                x.w /= kf;
+                x.h /= kf;
+                x
+            })
+            .collect(),
+    )
+}
+
 thread_local! {
     /// the reader, made once per thread (making one costs more than a read)
     static ENGINE: Option<windows::Media::Ocr::OcrEngine> = {

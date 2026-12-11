@@ -13,12 +13,13 @@ const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
 function paint() {
   if (!state) return;
   const now = state.now + (performance.now() - state.at) / 1000;
-  for (const { el, until, mark } of state.items) {
+  for (const { el, until, mark, off } of state.items) {
     // a relic due but not seen yet ("exp"), or not known ("?"): no clock
     if (until == null) continue;
     const left = until - now;
-    el.hidden = left <= 0;
-    if (left > 0) {
+    // "off": the game's own timer takes over that long before (objectives, timers.rs)
+    el.hidden = left <= (off || 0);
+    if (!el.hidden) {
       el.firstChild.textContent = (mark === '~' || mark === '≤' ? mark : '') + clock(Math.ceil(left));
       el.classList.toggle('soon', left <= 30);
     }
@@ -45,7 +46,7 @@ window.__TAURI__.event.listen('timers', e => {
       if (x.mark === '?') el.classList.add('unk');
       if (x.tab) { const k = document.createElement('i'); k.className = 'tab'; k.textContent = 'Tab'; el.appendChild(k); }
       map.appendChild(el);
-      return { el, until: x.until, mark: x.mark };
+      return { el, until: x.until, mark: x.mark, off: x.off };
     });
     state = { now: p.now || 0, at: performance.now(), items };
     paint();
