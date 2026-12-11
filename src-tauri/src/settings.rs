@@ -34,6 +34,9 @@ pub fn defaults() -> Obj {
     d.insert("buildStyle".into(), Value::Null);
     // the benchmarks' place, way and size in the game (timers.rs BenchLayout)
     d.insert("benchLayout".into(), Value::Null);
+    // new item sets into the pool at sign-in (itemsets.rs) – missing here it was never kept: the
+    // switch went off again by itself (user, 2026-12-11)
+    d.insert("isCollect".into(), json!(false));
     d
 }
 

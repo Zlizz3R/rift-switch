@@ -116,3 +116,21 @@ test('match history: teammates of 2+ games with the win rate together; games and
   assert.equal(s.time, 4800);
   assert.deepEqual(s.accounts.map(a => [a.puuid, a.games, a.time]), [['me', 4, 4800]]);
 });
+
+// a switch the background doesn't know is never kept: it goes off again by itself (isCollect,
+// 2026-12-11) – every setting the window writes has to be among the defaults (settings.rs)
+test('every setting the window writes is kept', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../src-tauri/src/settings.rs'), 'utf8');
+  const fn = src.slice(src.indexOf('pub fn defaults()'), src.indexOf('pub fn lang_for'));
+  const known = new Set([...fn.matchAll(/"(\w+)"/g)].map(m => m[1]));
+  const ui = path.join(__dirname, '../ui');
+  const html = fs.readFileSync(path.join(ui, 'index.html'), 'utf8');
+  const used = new Set([...html.matchAll(/data-setting="(\w+)"/g)].map(m => m[1]));
+  for (const f of fs.readdirSync(ui).filter(f => f.endsWith('.js'))) {
+    const js = fs.readFileSync(path.join(ui, f), 'utf8');
+    for (const m of js.matchAll(/setSetting\('(\w+)'/g)) used.add(m[1]);
+    for (const m of js.matchAll(/'set-setting', args: \['(\w+)'/g)) used.add(m[1]);
+  }
+  assert.ok(used.size > 20);
+  assert.deepEqual([...used].filter(k => !known.has(k)), []);
+});
