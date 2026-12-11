@@ -673,9 +673,39 @@ pub(crate) async fn do_tool(what: String) -> Value {
     match what.as_str() {
         // closing tools keep the newest sign-in of the current account first (like a switch)
         "closeAll" => json!({ "ok": save_active_before_leaving().await }),
+        // a Vanguard error in League (VAN 193 …) fixed without restarting the PC: Vanguard's service
+        // restarted, then League anew – the Riot Client stays signed in (tried 2026-12-11: a game
+        // that hung on its way out went with the service, the next League connected)
+        "fixVanguard" => {
+            log_error("vanguard", "fixing a Vanguard error: its service restarted, League anew");
+            let pl = riot::patchline();
+            let fixed = riot::restart_vanguard().await;
+            riot::quit_league().await;
+            riot::set_vanguard_bad(false);
+            push();
+            // Play in the Riot Client (it may need a moment); not up: started with League
+            let mut started = false;
+            for _ in 0..5 {
+                if riot::press_play(pl).await {
+                    started = true;
+                    break;
+                }
+                sleep(1000).await;
+            }
+            if !started {
+                started = riot::launch_league(pl);
+            }
+            json!({ "ok": fixed && started })
+        }
         "restart" => {
+            // a Vanguard error in League now (VAN 193 and the like): its service is restarted too
+            let vanguard = riot::vanguard_error().await;
             if !save_active_before_leaving().await {
                 return json!({ "ok": false });
+            }
+            if vanguard {
+                log_error("restart", "League showed a Vanguard error – Vanguard's service restarted");
+                riot::restart_vanguard().await;
             }
             let pl = with(|c| {
                 pl_of(

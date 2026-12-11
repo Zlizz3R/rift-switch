@@ -1403,9 +1403,29 @@ let renderLater = false;
 const editing = () => dragId || (document.activeElement && document.activeElement.closest && document.activeElement.closest('#board input'));
 api.onState(s => {
   S = s;
+  vanguardBox();
   if (editing()) { renderLater = true; return; }
   render();
 });
+// League shows a Vanguard error (VAN 193 …): fixed without restarting the PC (login.rs "fixVanguard");
+// "Ignore" holds until the error has gone once
+const vg = { ignored: false, fixing: false };
+function vanguardBox() {
+  const bad = !!(S.live && S.live.vanguard);
+  if (!bad) vg.ignored = false;
+  $('vgBox').hidden = !bad || vg.ignored || vg.fixing;
+}
+$('vgIgnore').onclick = () => { vg.ignored = true; vanguardBox(); };
+$('vgFix').onclick = async () => {
+  // champion select: League closing is a dodge – asked first
+  if (!(await guardRunningGame())) return;
+  vg.fixing = true;
+  vanguardBox();
+  const r = await api.tool('fixVanguard');
+  vg.fixing = false;
+  vanguardBox();
+  toast(t(r && r.ok ? 'vg.done' : 'tools.failed'), !(r && r.ok));
+};
 document.addEventListener('focusout', () => setTimeout(() => { if (renderLater && !editing()) { renderLater = false; render(); } }, 0));
 $('board').addEventListener('dragend', () => { if (renderLater) { renderLater = false; render(); } });
 const stateReady = api.getState().then(s => { S = s; render(); });

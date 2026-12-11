@@ -2225,20 +2225,122 @@ async fn quit_clients() {
     }
 }
 /// Ends the Riot Client and League (only ever on the user's switch / tool click): asked first, and
-/// what is still there after that is ended.
+/// what is still there after that is ended. A game that hangs on its way out can't be ended by
+/// anyone (Vanguard guards it): Vanguard's service is restarted then, and the game goes by itself.
 pub async fn close_clients() -> bool {
     quit_clients().await;
-    for _ in 0..20 {
+    let start = Instant::now();
+    let mut vanguard = false;
+    while start.elapsed() < Duration::from_secs(40) {
         let mut running = running_riot_processes();
         if running.is_empty() {
             return true;
+        }
+        let only_game = running
+            .iter()
+            .all(|n| n.eq_ignore_ascii_case("League of Legends.exe"));
+        if only_game && !vanguard && start.elapsed() > Duration::from_secs(3) {
+            vanguard = true;
+            crate::log_error(
+                "close",
+                "the game could not be ended (hung on its way out) – Vanguard's service restarted",
+            );
+            restart_vanguard().await;
+            continue;
         }
         running.sort();
         running.dedup();
         taskkill(&running).await;
         tokio::time::sleep(Duration::from_millis(500)).await;
+        // with Vanguard restarted the game takes a while; only that one is waited for (20 s at most)
+        if vanguard && only_game && start.elapsed() > Duration::from_secs(25) {
+            break;
+        }
     }
     false
+}
+
+/// League showed a Vanguard error at the last look (watcher.rs): the app offers to fix it.
+static VANGUARD_BAD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn vanguard_bad() -> bool {
+    VANGUARD_BAD.load(std::sync::atomic::Ordering::SeqCst)
+}
+/// true when it changed
+pub fn set_vanguard_bad(bad: bool) -> bool {
+    VANGUARD_BAD.swap(bad, std::sync::atomic::Ordering::SeqCst) != bad
+}
+
+/// Only League closed, the Riot Client stays (and signed in): asked first, ended after 15 s.
+pub async fn quit_league() {
+    lcu("/process-control/v1/process/quit", 3000, "POST").await;
+    for _ in 0..30 {
+        if !league_running() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    close_league_only().await;
+}
+
+/// League says Vanguard is not working ("VAN" errors, e.g. 193: it can't talk to Vanguard).
+pub async fn vanguard_error() -> bool {
+    lcu("/lol-vanguard/v1/session", 2000, "GET")
+        .await
+        .is_some_and(|v| v["state"] == "ERROR")
+}
+
+/// Riot Vanguard's service in Windows (vgc – its driver vgk stays as it is) stopped and started
+/// again. Its rights let every user do that (`sc sdshow vgc`: start and stop for everyone; the Riot
+/// Client starts it the same way). It cures VAN 193 without restarting the PC: a game that hung on
+/// its way out (one thread left, asleep; ended by nobody) kept Vanguard from talking to every League
+/// after it – with the service restarted the game went and the next League connected (tried on the
+/// user's PC 2026-12-11).
+pub async fn restart_vanguard() -> bool {
+    tauri::async_runtime::spawn_blocking(vgc_restart)
+        .await
+        .unwrap_or(false)
+}
+
+fn vgc_restart() -> bool {
+    use windows::core::w;
+    use windows::Win32::System::Services::{
+        CloseServiceHandle, ControlService, OpenSCManagerW, OpenServiceW, QueryServiceStatus,
+        StartServiceW, SC_HANDLE, SC_MANAGER_CONNECT, SERVICE_CONTROL_STOP,
+        SERVICE_QUERY_STATUS, SERVICE_RUNNING, SERVICE_START, SERVICE_STATUS,
+        SERVICE_STATUS_CURRENT_STATE, SERVICE_STOP, SERVICE_STOPPED,
+    };
+    // SAFETY: plain service calls with handles closed before returning
+    unsafe {
+        let Ok(scm) = OpenSCManagerW(None, None, SC_MANAGER_CONNECT) else {
+            return false;
+        };
+        let Ok(svc) = OpenServiceW(
+            scm,
+            w!("vgc"),
+            SERVICE_START | SERVICE_STOP | SERVICE_QUERY_STATUS,
+        ) else {
+            let _ = CloseServiceHandle(scm);
+            return false;
+        };
+        let wait = |svc: SC_HANDLE, want: SERVICE_STATUS_CURRENT_STATE| {
+            for _ in 0..60 {
+                let mut s = SERVICE_STATUS::default();
+                if QueryServiceStatus(svc, &mut s).is_ok() && s.dwCurrentState == want {
+                    return true;
+                }
+                std::thread::sleep(Duration::from_millis(250));
+            }
+            false
+        };
+        let mut s = SERVICE_STATUS::default();
+        let _ = ControlService(svc, SERVICE_CONTROL_STOP, &mut s);
+        let stopped = wait(svc, SERVICE_STOPPED);
+        let started = StartServiceW(svc, None).is_ok() && wait(svc, SERVICE_RUNNING);
+        let _ = CloseServiceHandle(svc);
+        let _ = CloseServiceHandle(scm);
+        stopped && started
+    }
 }
 /// Ends only League (LeagueClient*); the Riot Client and its sign-in stay.
 pub async fn close_league_only() {

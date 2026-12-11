@@ -2826,3 +2826,7 @@ html.still *, html.still *::before, html.still *::after { animation-play-state: 
 .bd-wait { display: flex; align-items: center; gap: 12px; padding: 10px 0 4px; color: var(--muted); }
 .bd-wait .ch { width: 44px; height: 44px; border-radius: 10px; }
 .bd-wait .spinner { width: 20px; height: 20px; margin: 0; border-width: 2px; }
+/* League shows a Vanguard error: the fix offered (renderer.js vanguardBox) */
+.vg-card { border-color: rgba(255, 120, 120, .55); max-width: 380px; }
+.vg-card h2 { display: flex; align-items: center; gap: 8px; color: #ffb0b0; }
+.vg-card .help-btn { cursor: help; }

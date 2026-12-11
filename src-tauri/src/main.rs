@@ -316,7 +316,7 @@ fn snapshot(c: &Core) -> Value {
     m.insert("accounts".into(), Value::Array(accounts));
     m.insert("hasLock".into(), json!(c.st.lock.is_some()));
     m.insert("sealLogins".into(), json!(sealed_on(c)));
-    m.insert("live".into(), json!({ "puuid": c.live.puuid, "phase": c.live.phase, "clientUp": c.live.client_up, "waits": c.live.waits, "rc": c.live.rc }));
+    m.insert("live".into(), json!({ "puuid": c.live.puuid, "phase": c.live.phase, "clientUp": c.live.client_up, "waits": c.live.waits, "rc": c.live.rc, "vanguard": riot::vanguard_bad() }));
     m.insert("pendingAdd".into(), json!(c.pending_add));
     m.insert("busy".into(), json!(c.busy));
     m.insert("login".into(), c.login.clone());

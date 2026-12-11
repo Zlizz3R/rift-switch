@@ -73,6 +73,20 @@ pub(crate) const RISKY_PHASES: [&str; 5] = [
     "ReadyCheck",
 ];
 
+/// Does League show a Vanguard error (VAN 193 …)? Asked every 10 s while it is open and no game
+/// runs: the app offers to fix it (login.rs "fixVanguard").
+async fn vanguard_check() {
+    static ASKED: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+    let now = now_ms();
+    if now - ASKED.load(std::sync::atomic::Ordering::Relaxed) < 10_000 {
+        return;
+    }
+    ASKED.store(now, std::sync::atomic::Ordering::Relaxed);
+    if riot::set_vanguard_bad(riot::vanguard_error().await) {
+        push();
+    }
+}
+
 pub(crate) async fn tick_inner(my_gen: u64) {
     let stale = || with(|c| c.busy || c.gen != my_gen);
     if let Some(tx) = EVENTS.get() {
@@ -153,11 +167,12 @@ pub(crate) async fn tick_inner(my_gen: u64) {
         (np, ch)
     });
     let Some(cur) = cur else {
-        if changed {
+        if riot::set_vanguard_bad(false) || changed {
             push();
         }
         return;
     };
+    vanguard_check().await;
     let id = cur_id.unwrap();
     undo_offline().await;
     streamer_game(&id, false).await;
