@@ -1575,6 +1575,7 @@
     'set.tabOverlay': "Overlay de ouro ao segurar Tab",
     'set.tabOverlayT': "Na partida, segurar Tab mostra a diferença de ouro no meio do placar: um número por linha (par de rota) e um para as equipes, calculado pelo valor dos itens (o League não informa o ouro inimigo). Azul: seu lado tem mais, vermelho: o deles. O League precisa estar em modo sem bordas ou janela.",
     'bd.subRiot': "{n} partidas ranqueadas dos servidores da Riot (Esmeralda ou mais) em {lane}, patch {patches}.",
+    'bd.spanPatch': "Patch {p}", 'bd.spanDays': "{n} dias", 'bd.spanT': "Quais partidas contam: o patch mais recente ou os últimos 30 ou 90 dias (patches inteiros)",
     'bd.start': "Início",
     'bd.order': "Ordem dos itens",
     'bd.skills': "Ordem de maximização",

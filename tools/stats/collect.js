@@ -25,7 +25,7 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-const { itemKinds, itemStyles, addGame, finish, prune, stamp } = require('./agg');
+const { itemKinds, itemStyles, addGame, prune, stamp, spans } = require('./agg');
 
 const KEY = process.env.RIOT_API_KEY;
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
@@ -163,12 +163,14 @@ let state = null;
 let lastSave = Date.now();
 let added = 0;
 let aramAdded = 0;
-// builds.json.gz and state.json.gz from the tallies so far
+// the app's files (one per span it can pick: 90 days, 30 days, the newest patch) and state.json.gz
+// from the tallies so far
 function save(at) {
   prune(state.tallies, { times: state.times, days: KEEP_DAYS, at: Date.now() });
   fs.mkdirSync(OUT, { recursive: true });
-  const file = finish(state.tallies, { keep: Infinity, at });
-  writeAtomic(path.join(OUT, 'builds.json.gz'), zlib.gzipSync(JSON.stringify(file)));
+  const files = spans(state.tallies, state.times, Date.now());
+  for (const [name, f] of Object.entries(files)) writeAtomic(path.join(OUT, name), zlib.gzipSync(JSON.stringify({ ...f, at })));
+  const file = files['builds.json.gz'];
   writeAtomic(path.join(OUT, 'state.json.gz'), zlib.gzipSync(JSON.stringify(state)));
   lastSave = Date.now();
   return file;

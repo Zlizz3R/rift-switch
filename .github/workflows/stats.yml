@@ -115,7 +115,7 @@ jobs:
         if: ${{ !cancelled() && steps.tallies.outcome == 'success' && hashFiles('out/state.json.gz') != '' }}
         run: |
           for i in 1 2 3 4 5; do
-            if gh release upload stats-data out/builds.json.gz out/state.json.gz --clobber; then exit 0; fi
+            if gh release upload stats-data out/builds.json.gz out/builds-30d.json.gz out/builds-patch.json.gz out/state.json.gz --clobber; then exit 0; fi
             echo "::warning::Upload failed ($i/5)"; sleep $((i * 15))
           done
           exit 1

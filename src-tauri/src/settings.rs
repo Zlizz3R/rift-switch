@@ -32,6 +32,8 @@ pub fn defaults() -> Obj {
     }
     // the build style picked per champion in Live › Builds: { "77": "ap" } (builds.rs)
     d.insert("buildStyle".into(), Value::Null);
+    // the span of the official counts in Live › Builds: "90" days, "30" days or the newest "patch"
+    d.insert("buildsSpan".into(), json!("90"));
     // the benchmarks' place, way and size in the game (timers.rs BenchLayout)
     d.insert("benchLayout".into(), Value::Null);
     // new item sets into the pool at sign-in (itemsets.rs) – missing here it was never kept: the
@@ -355,6 +357,7 @@ pub fn clean_setting(key: &str, value: &Value) -> Option<Value> {
         },
         "uiScale" => pick(&["80", "90", "100", "110", "125", "150"], "100"),
         "theme" => pick(&["system", "light", "dark"], "dark"),
+        "buildsSpan" => pick(&crate::builds::SPANS, "90"),
         // what the others see of you in League (backup.rs streamer_me)
         "streamerMe" => pick(&["off", "name", "all"], "off"),
         "layout" => pick(&["tiles", "compact", "list"], "tiles"),
@@ -466,6 +469,14 @@ mod tests {
         assert_eq!(l(&["nl-NL"]), "en");
         assert_eq!(l(&[]), "en");
         assert_eq!(clean_setting("theme", &json!("pink")), Some(json!("dark")));
+        assert_eq!(
+            clean_setting("buildsSpan", &json!("patch")),
+            Some(json!("patch"))
+        );
+        assert_eq!(
+            clean_setting("buildsSpan", &json!("365")),
+            Some(json!("90"))
+        );
         assert_eq!(
             clean_setting(
                 "buildStyle",

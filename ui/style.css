@@ -2798,6 +2798,8 @@ html.still *, html.still *::before, html.still *::after { animation-play-state: 
 .bd-style:hover:not(.on) { background: rgba(255, 255, 255, .06); }
 /* Live › Builds: Overall | Matchup, the number of games (red mark below 100) */
 .bd-mode { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 6px; }
+/* the span of the official counts: at the row's right end */
+.bd-span { margin-left: auto; align-self: center; border: 1px solid var(--line, #2a3442); background: rgba(0,0,0,.2); color: inherit; border-radius: 8px; padding: 5px 8px; font: inherit; cursor: pointer; }
 .bd-mode-t { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line, #2a3442); background: rgba(0,0,0,.2); color: inherit; border-radius: 8px; padding: 5px 11px; cursor: pointer; font: inherit; font-weight: 600; }
 .bd-mode-t small { opacity: .7; font-weight: 400; }
 .bd-mode-t.on { border-color: var(--gold, #c8aa6e); background: rgba(200, 170, 110, .15); }

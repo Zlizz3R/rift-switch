@@ -1576,6 +1576,7 @@
     'set.tabOverlay': "Overlay de oro al mantener Tab",
     'set.tabOverlayT': "En partida, mantener Tab muestra la diferencia de oro en el centro del marcador: un número por fila (pareja de calle) y uno para los equipos, calculado a partir del valor de los objetos (League no da el oro rival). Azul: tu lado tiene más, rojo: el suyo. League debe estar en modo sin bordes o ventana.",
     'bd.subRiot': "{n} partidas clasificatorias de los servidores de Riot (Esmeralda o más) en {lane}, parche {patches}.",
+    'bd.spanPatch': "Parche {p}", 'bd.spanDays': "{n} días", 'bd.spanT': "Qué partidas cuentan: el último parche o los últimos 30 o 90 días (parches enteros)",
     'bd.start': "Inicio",
     'bd.order': "Orden de objetos",
     'bd.skills': "Orden de maximización",

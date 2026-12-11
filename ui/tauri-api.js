@@ -93,6 +93,7 @@
     setPnote: (puuid, note) => call('pnote-set', puuid, note),
     onState: on('state'),
     onCsChamp: on('cs-champ'),
+    onBuildsFresh: on('builds-fresh'),
     onMatchesChanged: fn => T.event.listen('matches-changed', e => fn(e && e.payload)),
     onScoutChanged: fn => T.event.listen('scout-changed', e => fn(e && e.payload)),
     onPlayerChanged: fn => T.event.listen('player-changed', e => fn(e && e.payload)),

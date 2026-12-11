@@ -1576,6 +1576,7 @@
     'set.tabOverlay': "Overlay d'or quand Tab est enfoncé",
     'set.tabOverlayT': "En partie, maintenir Tab affiche l'écart d'or au milieu du tableau des scores : un nombre par ligne (paire de voie) et un pour les équipes, calculé d'après la valeur des objets (League ne donne pas l'or adverse). Bleu : ton camp en a plus, rouge : le leur. League doit être en mode sans bordure ou fenêtré.",
     'bd.subRiot': "{n} parties classées des serveurs de Riot (Émeraude et plus) en {lane}, patch {patches}.",
+    'bd.spanPatch': "Patch {p}", 'bd.spanDays': "{n} jours", 'bd.spanT': "Parties comptées : le dernier patch, ou les 30 ou 90 derniers jours (patchs entiers)",
     'bd.start': "Départ",
     'bd.order': "Ordre des objets",
     'bd.skills': "Ordre de max",

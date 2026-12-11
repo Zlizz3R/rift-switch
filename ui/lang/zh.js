@@ -1572,6 +1572,7 @@
     'set.tabOverlay': "按住 Tab 时显示金币差浮层",
     'set.tabOverlayT': "游戏中按住 Tab，计分板中间会显示经济差：每行（每对线上对手）一个数字，另有一个双方队伍的数字，根据装备价值计算（League 不提供敌方金币）。蓝色：你方更多，红色：对方更多。需要 League 处于无边框或窗口模式。",
     'bd.subRiot': "来自 Riot 服务器的 {n} 场排位（翡翠及以上），{lane}，版本 {patches}。",
+    'bd.spanPatch': "版本 {p}", 'bd.spanDays': "{n} 天", 'bd.spanT': "统计哪些对局：最新版本，或最近 30 / 90 天（按整个版本）",
     'bd.start': "出门装",
     'bd.order': "出装顺序",
     'bd.skills': "主升顺序",

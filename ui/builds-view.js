@@ -207,14 +207,26 @@ function bldRunesHtml(opts, small, stat) {
     ${opts.some(o => !o.p.some(l => l.length)) ? `<p class="fine">${t('bd.ksOnly')}</p>` : ''}`;
 }
 
+// the span of the official counts (setting "buildsSpan"): the newest patch by its number, 30 or 90
+// days – right of the tabs; the stored games have their own days
+function bldSpanHtml(d) {
+  if (d.source !== 'riot') return '';
+  const span = (S.settings && S.settings.buildsSpan) || '90';
+  // "16.23–16.24" → "16.24" ("–" without patches → "")
+  const newest = bldPatches(d.patches).split('–').pop();
+  const opt = (v, label) => `<option value="${v}"${span === v ? ' selected' : ''}>${esc(label)}</option>`;
+  return `<select class="bd-span" data-bdspan title="${esc(t('bd.spanT'))}">${opt('patch', t('bd.spanPatch', { p: newest }).trim())}${opt('30', t('bd.spanDays', { n: 30 }))}${opt('90', t('bd.spanDays', { n: 90 }))}</select>`;
+}
+
 // "Overall · 900 Games | Matchup vs. Darius · 64 Games", red below 100 games
+
 function bldModeHtml(d) {
   const [allN] = Array.isArray(d.overall) ? d.overall : [d.n];
   const vs = d.vs || 0;
   const name = esc((champById(vs) || {}).name || '');
   const few = n => (n < BLD_FEW ? `<i class="bd-few" title="${esc(t('bd.fewT'))}">!</i>` : '');
   const tab = (mode, label, n, off) => `<button class="bd-mode-t${bldMode === mode ? ' on' : ''}" data-bdmode="${mode}"${off ? ` disabled title="${esc(t('bd.matchupNoneT'))}"` : ''}>${label}${n == null ? '' : `<small>${t('bd.games', { n })}</small>${few(n)}`}</button>`;
-  return `<div class="bd-mode">${tab('overall', t('bd.overall'), allN)}${vs ? tab('matchup', t('bd.matchup', { name }), d.muN || 0) : tab('matchup', t('bd.matchupNo'), null, true)}</div>`;
+  return `<div class="bd-mode">${tab('overall', t('bd.overall'), allN)}${vs ? tab('matchup', t('bd.matchup', { name }), d.muN || 0) : tab('matchup', t('bd.matchupNo'), null, true)}${bldSpanHtml(d)}</div>`;
 }
 
 const bldPct = (n, w) => Math.round((100 * w) / Math.max(1, n));
@@ -466,7 +478,22 @@ $('liveBody').addEventListener('click', async e => {
     } finally { bld.busy = false; }
   }
 });
+// a new file of the official counts came (builds.rs refresh_remote): the builds asked again
+const bldAgain = () => {
+  if (!bld.key) return;
+  const [c, role] = bld.key.split('|');
+  bld.asked = 0; bld.key = ''; bldLoad(+c, role);
+  aramR.asked = 0; aramR.may = null;
+};
+if (api.onBuildsFresh) api.onBuildsFresh(() => { if (view === 'live') bldAgain(); });
 $('liveBody').addEventListener('change', async e => {
+  // another span: kept, the builds asked again (its file is fetched if it isn't here yet)
+  const sp = e.target.closest('[data-bdspan]');
+  if (sp) {
+    S.settings = { ...S.settings, buildsSpan: sp.value };
+    await api.setSetting('buildsSpan', sp.value);
+    return bldAgain();
+  }
   const a = e.target.closest('[data-bdauto]');
   if (!a) return;
   await api.is('statsAuto', a.checked);

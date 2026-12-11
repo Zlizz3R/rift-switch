@@ -45,6 +45,17 @@ test('champ select builds: one entry per keystone, the choices of each slot, Ove
     const tabs = app.$$('.bd-mode-t');
     assert.deepEqual(tabs.map(b => b.textContent.replace(/\s+/g, ' ').trim()), ['Overall300 Games', 'Matchup vs. Darius64 Games!']);
     assert.ok(tabs[0].classList.contains('on'));
+    // the span of the official counts: the newest patch by its number, 30 or 90 days
+    const sel = app.$('[data-bdspan]');
+    assert.deepEqual([...sel.options].map(o => o.textContent), ['Patch 16.24', '30 days', '90 days']);
+    assert.equal(sel.value, '90');
+    const asked = app.called('builds').length;
+    sel.value = 'patch';
+    sel.dispatchEvent(new app.w.Event('change', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 50));
+    await app.settle();
+    assert.deepEqual(lastCall(app, 'set-setting').args, ['buildsSpan', 'patch']);
+    assert.ok(app.called('builds').length > asked, 'the builds asked again');
     // one entry per keystone, most played first, "X% WR y Games"
     assert.deepEqual(app.$$('.bd-opt .bd-key').map(i => i.title), ['N8437', 'N8439']);
     assert.match(app.$('.bd-opt').textContent, /50% WR 240 Games/);

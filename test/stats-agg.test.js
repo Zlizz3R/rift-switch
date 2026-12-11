@@ -79,6 +79,12 @@ test('stats job: start, item order, boots, skill order and whole rune pages per 
   assert.deepEqual(Object.keys(t).sort(), ['16.22', '16.23'], '16.21 too old; 16.23 has no time: new');
   assert.deepEqual(Object.keys(times), ['16.22'], 'the dropped patch\'s time goes too');
   assert.deepEqual(A.finish(t, { keep: Infinity }).patches, ['16.22', '16.23']);
+  // the spans the app lets the user pick: 90 days, 30 days, the newest patch
+  A.stamp(times, { info: { gameVersion: '16.23.1', gameCreation: now - 2 * DAY } });
+  const s = A.spans(t, times, now);
+  assert.deepEqual(s['builds.json.gz'].patches, ['16.22', '16.23']);
+  assert.deepEqual(s['builds-30d.json.gz'].patches, ['16.23'], '16.22 ended 80 days ago');
+  assert.deepEqual(s['builds-patch.json.gz'].patches, ['16.23']);
 });
 
 test('stats job: the skill order 1-18 takes the most taken skill a level that still has a rank', () => {

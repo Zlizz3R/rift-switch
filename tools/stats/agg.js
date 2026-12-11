@@ -346,6 +346,20 @@ function prune(tallies, opts = 3) {
   return tallies;
 }
 
+// The app's files for the spans it lets the user pick (Live › Builds, user 2026-12-11): every patch
+// kept (90 days, builds.json.gz), the patches whose newest game is at most 30 days old
+// (builds-30d.json.gz) and the newest patch alone (builds-patch.json.gz). Whole patches, like the 90
+// days: a patch counts while its newest game is within the span.
+function spans(tallies, times = {}, at = Date.now()) {
+  const recent = {};
+  for (const [p, t] of Object.entries(tallies)) if (times[p] == null || times[p] >= at - 30 * DAY_MS) recent[p] = t;
+  return {
+    'builds.json.gz': finish(tallies, { keep: Infinity, at }),
+    'builds-30d.json.gz': finish(recent, { keep: Infinity, at }),
+    'builds-patch.json.gz': finish(tallies, { keep: 1, at }),
+  };
+}
+
 // a counted game's patch and start into `times` (prune's measure)
 function stamp(times, match) {
   const info = (match && match.info) || {};
@@ -355,4 +369,4 @@ function stamp(times, match) {
   return times;
 }
 
-module.exports = { itemKinds, itemStyles, styleOf, patchOf, purchases, levelUps, skillOrder, skillSeq, addGame, finish, prune, stamp, POS, ARAM_QUEUE, MAYHEM_QUEUE };
+module.exports = { itemKinds, itemStyles, styleOf, patchOf, purchases, levelUps, skillOrder, skillSeq, addGame, finish, prune, stamp, spans, POS, ARAM_QUEUE, MAYHEM_QUEUE };

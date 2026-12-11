@@ -211,15 +211,42 @@ pub fn kinds(data: &Path) -> HashMap<i64, char> {
 
 // ---------- the counts from Riot's official API (the stats job) ----------
 
-const REMOTE_URL: &str =
-    "https://github.com/Zlizz3R/rift-switch/releases/download/stats-data/builds.json.gz";
+const REMOTE_URL: &str = "https://github.com/Zlizz3R/rift-switch/releases/download/stats-data/";
 pub const REMOTE_FILE: &str = "riot-builds.json";
+/// The spans the official counts come in (setting "buildsSpan", picked in Live › Builds, user
+/// 2026-12-11): 90 days, 30 days, the newest patch – whole patches, like the stats job keeps them.
+pub const SPANS: [&str; 3] = ["90", "30", "patch"];
+/// A span's file here and on the stats job's release.
+fn span_files(span: &str) -> (&'static str, &'static str) {
+    match span {
+        "30" => ("riot-builds-30d.json", "builds-30d.json.gz"),
+        "patch" => ("riot-builds-patch.json", "builds-patch.json.gz"),
+        _ => (REMOTE_FILE, "builds.json.gz"),
+    }
+}
+/// The span picked (none without the app's core: the tests).
+fn span() -> String {
+    if crate::CORE.get().is_none() {
+        return "90".into();
+    }
+    crate::with(|c| {
+        c.st.settings
+            .get("buildsSpan")
+            .and_then(Value::as_str)
+            .unwrap_or("90")
+            .to_string()
+    })
+}
 /// Fewer games of a champion on a position there: the own stored games instead – when they are more.
 const REMOTE_MIN: u64 = 20;
 /// Downloaded again after an hour (the job runs every hour), tried at most every 30 minutes.
 const REMOTE_AGE_MS: i64 = 3600 * 1000;
-static REMOTE_TRIED: std::sync::Mutex<i64> = std::sync::Mutex::new(0);
-type Cached = Option<(std::time::SystemTime, std::sync::Arc<Remote>)>;
+static REMOTE_TRIED: std::sync::Mutex<Vec<(String, i64)>> = std::sync::Mutex::new(Vec::new());
+type Cached = Option<(
+    std::path::PathBuf,
+    std::time::SystemTime,
+    std::sync::Arc<Remote>,
+)>;
 static REMOTE: std::sync::Mutex<Cached> = std::sync::Mutex::new(None);
 
 /// The official counts as kept: each champion's positions as their JSON text, parsed when asked, and
@@ -304,18 +331,25 @@ impl Remote {
     }
 }
 
-/// The downloaded file, read once per change of the file.
+/// The downloaded file of the span picked, read once per change of the file; the 90 days' while the
+/// picked one isn't there yet (its download runs, or the stats job doesn't make it yet). One kept in
+/// memory at a time.
 fn remote(data: &Path) -> Option<std::sync::Arc<Remote>> {
-    let f = data.join(REMOTE_FILE);
+    let picked = data.join(span_files(&span()).0);
+    let f = if picked.exists() {
+        picked
+    } else {
+        data.join(REMOTE_FILE)
+    };
     let t = std::fs::metadata(&f).and_then(|m| m.modified()).ok()?;
     let mut c = REMOTE.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((at, v)) = c.as_ref() {
-        if *at == t {
+    if let Some((p, at, v)) = c.as_ref() {
+        if *p == f && *at == t {
             return Some(v.clone());
         }
     }
     let v = std::sync::Arc::new(Remote::parse(&std::fs::read_to_string(&f).ok()?)?);
-    *c = Some((t, v.clone()));
+    *c = Some((f, t, v.clone()));
     Some(v)
 }
 
@@ -340,7 +374,8 @@ fn rates_of(r: &Remote, role: &str) -> Value {
 /// Fetches the stats job's file when the one here is older than an hour (in the background; until
 /// then the old one or the own games answer).
 pub async fn refresh_remote(data: std::path::PathBuf) {
-    let f = data.join(REMOTE_FILE);
+    let (file, name) = span_files(&span());
+    let f = data.join(file);
     let fresh = std::fs::metadata(&f)
         .and_then(|m| m.modified())
         .ok()
@@ -349,13 +384,15 @@ pub async fn refresh_remote(data: std::path::PathBuf) {
     {
         let mut tried = REMOTE_TRIED.lock().unwrap_or_else(|e| e.into_inner());
         let now = crate::now_ms();
-        if fresh || now - *tried < 30 * 60 * 1000 {
+        let last = tried.iter().find(|(n, _)| n == name).map_or(0, |x| x.1);
+        if fresh || now - last < 30 * 60 * 1000 {
             return;
         }
-        *tried = now;
+        tried.retain(|(n, _)| n != name);
+        tried.push((name.to_string(), now));
     }
     let Ok(r) = crate::riot::web_client()
-        .get(REMOTE_URL)
+        .get(format!("{REMOTE_URL}{name}"))
         .timeout(std::time::Duration::from_secs(60))
         .send()
         .await
@@ -375,8 +412,10 @@ pub async fn refresh_remote(data: std::path::PathBuf) {
         return;
     }
     if Remote::parse(&text).is_some() {
-        if let Err(e) = crate::store::write_atomic(&f, text.as_bytes()) {
-            crate::log_error("builds", &e.to_string());
+        match crate::store::write_atomic(&f, text.as_bytes()) {
+            // Live › Builds asks again (a span just picked shows its own counts)
+            Ok(()) => crate::emit("builds-fresh", json!(name)),
+            Err(e) => crate::log_error("builds", &e.to_string()),
         }
     } else {
         crate::log_error("builds", "the stats file was not understood");
