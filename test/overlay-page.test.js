@@ -23,7 +23,8 @@ function page(name, invoked = []) {
 test('the scoreboard: gems point to the column with more gold, the teams on a plate', () => {
   const p = page('overlay');
   try {
-    p.on.overlay({ payload: { show: true, d: { rows: [{ diff: 850 }, { diff: -2550 }, { diff: 0 }, { diff: 12400 }], blue: 76500, red: 77800, total: -1300, right: false } } });
+    const look = { team: 'plate', diff: 'gem', row: 'gem' };
+    p.on.overlay({ payload: { show: true, look, d: { rows: [{ diff: 850 }, { diff: -2550 }, { diff: 0 }, { diff: 12400 }], blue: 76500, red: 77800, total: -1300, right: false } } });
     const rows = [...p.doc.querySelectorAll('.gem.row')];
     assert.deepEqual(rows.map(g => g.textContent), ['850', '2550', '=', '12.4k']);
     assert.deepEqual(rows.map(g => g.classList.contains('l') ? 'l' : g.classList.contains('r') ? 'r' : 'e'), ['l', 'r', 'e', 'l']);
@@ -37,7 +38,7 @@ test('the scoreboard: gems point to the column with more gold, the teams on a pl
     assert.ok(p.doc.querySelector('.plate .tg.l').classList.contains('me'));
     assert.ok(p.doc.getElementById('box').classList.contains('on'));
     // your team the right column: more for you is more for the right column
-    p.on.overlay({ payload: { show: true, d: { rows: [{ diff: 850 }], blue: 500, red: 500, total: 0, right: true } } });
+    p.on.overlay({ payload: { show: true, look, d: { rows: [{ diff: 850 }], blue: 500, red: 500, total: 0, right: true } } });
     assert.ok(p.doc.querySelector('.gem.row').classList.contains('r'));
     // and blue all the same: it is yours (on the red side your lead showed red, user 2026-12-11)
     assert.ok(p.doc.querySelector('.gem.row').classList.contains('me'));
@@ -46,6 +47,45 @@ test('the scoreboard: gems point to the column with more gold, the teams on a pl
     assert.equal(p.doc.querySelector('.gem.tot').textContent, '=');
     p.on.overlay({ payload: { show: false } });
     assert.ok(!p.doc.getElementById('box').classList.contains('on'));
+  } finally { p.close(); }
+});
+
+// Settings › Overlays: each part's look on its own (user 2026-12-11), the classic diamond and the
+// strokes by default, another look drawn at once
+test('the scoreboard: every look of the teams\' gold, their difference and a row\'s', () => {
+  const p = page('overlay');
+  try {
+    const d = { rows: [{ diff: 850 }, { diff: -2550 }], blue: 57425, red: 57200, right: false };
+    p.on.overlay({ payload: { show: true, d } });
+    const box = p.doc.getElementById('box');
+    // the defaults: a gold plate, the strokes, the classic diamond with its number under it
+    assert.ok(box.querySelector('.plate.plate'));
+    assert.equal(box.querySelector('.st').textContent, '225');
+    assert.ok(box.querySelector('.st').classList.contains('me'));
+    assert.deepEqual([...box.querySelectorAll('.nb')].map(n => n.textContent), ['850', '2550']);
+    assert.deepEqual([...box.querySelectorAll('.dm')].map(n => n.classList.contains('me') ? 'me' : 'foe'), ['me', 'foe']);
+    const shown = { team: { plate: '.plate.plate', dark: '.plate.dark', plain: '.plate.plain' },
+      diff: { strokes: '.st', bar: '.war', medal: '.medal', banner: '.ban', gem: '.gem.tot', diamond: '.dm.tot' },
+      row: { diamond: '.dm:not(.tot)', gem: '.gem.row', bar: '.rb', plain: '.pl', pill: '.pill' } };
+    for (const [part, looks] of Object.entries(shown)) {
+      for (const [name, sel] of Object.entries(looks)) {
+        p.on['overlay-look']({ payload: { [part]: name } });
+        assert.ok(box.querySelector(sel), part + ' ' + name);
+        // the numbers stay what they are
+        if (part === 'row') assert.ok(box.textContent.includes('2550'), name);
+      }
+    }
+    // the tug of war: your team's share wider (225 ahead: 52 %)
+    p.on['overlay-look']({ payload: { diff: 'bar' } });
+    assert.equal(box.querySelector('.war .w .me').style.width, '52.25%');
+    // the banner points to the richer side; the row bar's number stands at its end
+    p.on['overlay-look']({ payload: { diff: 'banner', row: 'bar' } });
+    assert.ok(box.querySelector('.ban').classList.contains('l'));
+    assert.deepEqual([...box.querySelectorAll('.rb')].map(r => r.classList.contains('l') ? 'l' : 'r'), ['l', 'r']);
+    // the dark plate keeps its numbers; none at all keeps them too
+    p.on['overlay-look']({ payload: { team: 'plain' } });
+    assert.deepEqual([...box.querySelectorAll('.plate .tg')].map(x => x.textContent), ['57.4k', '57.2k']);
+    assert.ok(!box.querySelector('.plate > i'));
   } finally { p.close(); }
 });
 

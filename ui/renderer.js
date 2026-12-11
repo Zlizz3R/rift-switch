@@ -640,7 +640,24 @@ document.querySelectorAll('[data-streamme]').forEach(b => b.onclick = () => {
   S.settings = { ...S.settings, streamerMe: b.dataset.streamme };
   api.setSetting('streamerMe', b.dataset.streamme);
 });
-document.querySelectorAll('[data-setting]').forEach(cb => cb.onchange = () => { api.setSetting(cb.dataset.setting, cb.checked); if (cb.dataset.setting === 'matchNotify') checkToasts(); });
+document.querySelectorAll('[data-setting]').forEach(cb => cb.onchange = () => {
+  api.setSetting(cb.dataset.setting, cb.checked);
+  if (cb.dataset.setting === 'matchNotify') checkToasts();
+  if (cb.dataset.setting === 'tabOverlay') $('tabLook').hidden = !cb.checked;
+});
+// the Tab overlay's looks (overlay.rs LOOK_*): the picture above them is overlay.html#preview, drawn
+// again with each pick (the open overlay too, by the background)
+function tabLookPreview() {
+  const look = {};
+  document.querySelectorAll('[data-pick]').forEach(s => (look[s.dataset.pick.replace('tab', '').toLowerCase()] = s.value));
+  try { const w = $('tabLookPrev').contentWindow; if (w && w.preview) w.preview(look); } catch { /* not loaded yet */ }
+}
+document.querySelectorAll('[data-pick]').forEach(sel => sel.onchange = () => {
+  S.settings = { ...S.settings, [sel.dataset.pick]: sel.value };
+  api.setSetting(sel.dataset.pick, sel.value);
+  tabLookPreview();
+});
+$('tabLookPrev').addEventListener('load', tabLookPreview);
 // the match notification is on but Windows shows no notifications at all: say so under it
 async function checkToasts() {
   const on = $('notifyBox').checked;
@@ -879,6 +896,9 @@ function renderMain() {
   renderLogin(S.login);
   const st = S.settings || {};
   document.querySelectorAll('[data-setting]').forEach(cb => (cb.checked = !!st[cb.dataset.setting]));
+  document.querySelectorAll('[data-pick]').forEach(s => (s.value = st[s.dataset.pick] || s.options[0].value));
+  $('tabLook').hidden = !st.tabOverlay;
+  tabLookPreview();
   // recording the minimap and chat is for teaching the detection on the developer's PC: the switch
   // shows only where it is on (to turn it off) – nobody else turns it on (user, 2026-12-11)
   document.querySelector('[data-setting="relicRec"]').closest('label').style.display = st.relicRec ? '' : 'none';

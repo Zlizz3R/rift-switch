@@ -1575,6 +1575,7 @@
     'bd.incompleteT': "Elige primero una runa en cada fila (dos en el segundo árbol).",
     'set.tabOverlay': "Overlay de oro al mantener Tab",
     'set.tabOverlayT': "En partida, mantener Tab muestra la diferencia de oro en el centro del marcador: un número por fila (pareja de calle) y uno para los equipos, calculado a partir del valor de los objetos (League no da el oro rival). Azul: tu lado tiene más, rojo: el suyo. League debe estar en modo sin bordes o ventana.",
+    'set.tabTeam': "Oro del equipo", 'set.tabDiff': "Diferencia de equipo", 'set.tabRow': "Cara a cara", 'look.plate': "Barra dorada", 'look.dark': "Barra oscura", 'look.none': "Sin barra", 'look.strokes': "Trazos dorados", 'look.war': "Tira y afloja", 'look.medal': "Medalla", 'look.banner': "Estandarte oscuro", 'look.gem': "Gema", 'look.diamond': "Rombo (clásico)", 'look.bar': "Barra", 'look.plain': "Solo número", 'look.pill': "Píldora oscura",
     'bd.subRiot': "{n} partidas clasificatorias de los servidores de Riot (Esmeralda o más) en {lane}, parche {patches}.",
     'bd.spanPatch': "Parche {p}", 'bd.spanDays': "{n} días", 'bd.spanT': "Qué partidas cuentan: el último parche o los últimos 30 o 90 días (parches enteros)",
     'bd.start': "Inicio",

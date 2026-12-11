@@ -481,6 +481,35 @@ fn wanted() -> bool {
     with(|c| c.st.set_bool("tabOverlay"))
 }
 
+/// The looks to pick from in Settings › Overlays (user 2026-12-11: every design so far, each part on
+/// its own), the first one each time the default: the teams' gold (a gold-rimmed bar, a dark one, none),
+/// the difference between the teams, and a row's (the classic diamond as before 2026-12-11).
+pub const LOOK_TEAM: [&str; 3] = ["plate", "dark", "plain"];
+pub const LOOK_DIFF: [&str; 6] = ["strokes", "bar", "medal", "banner", "gem", "diamond"];
+pub const LOOK_ROW: [&str; 5] = ["diamond", "gem", "bar", "plain", "pill"];
+
+/// The picked looks for overlay.js: {team, diff, row}.
+fn look() -> Value {
+    with(|c| {
+        let s = |k: &str, list: &[&str]| {
+            let v =
+                c.st.settings
+                    .get(k)
+                    .and_then(Value::as_str)
+                    .unwrap_or(list[0]);
+            if list.contains(&v) { v } else { list[0] }.to_string()
+        };
+        json!({ "team": s("tabTeam", &LOOK_TEAM), "diff": s("tabDiff", &LOOK_DIFF), "row": s("tabRow", &LOOK_ROW) })
+    })
+}
+
+/// Another look picked: the strip drawn again at once (it is drawn off the screen, Tab only moves it).
+pub(crate) fn restyle() {
+    if READY.load(SeqCst) {
+        let _ = app().emit_to(LABEL, "overlay-look", look());
+    }
+}
+
 /// A new game phase: the overlay comes with the game (and goes after it).
 pub(crate) fn on_phase(p: &str) {
     // the skill hint comes with the game the same way
@@ -770,7 +799,11 @@ async fn run() {
         }
         // drawn now, off the screen: on Tab it only has to be moved
         if !sent && !data.is_null() && READY.load(SeqCst) {
-            let _ = app().emit_to(LABEL, "overlay", json!({ "show": true, "d": data }));
+            let _ = app().emit_to(
+                LABEL,
+                "overlay",
+                json!({ "show": true, "d": data, "look": look() }),
+            );
             sent = true;
         }
         sleep(if hook { 100 } else { 15 }).await;

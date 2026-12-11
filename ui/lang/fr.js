@@ -1575,6 +1575,7 @@
     'bd.incompleteT': "Choisis d'abord une rune par ligne (deux dans le second arbre).",
     'set.tabOverlay': "Overlay d'or quand Tab est enfoncé",
     'set.tabOverlayT': "En partie, maintenir Tab affiche l'écart d'or au milieu du tableau des scores : un nombre par ligne (paire de voie) et un pour les équipes, calculé d'après la valeur des objets (League ne donne pas l'or adverse). Bleu : ton camp en a plus, rouge : le leur. League doit être en mode sans bordure ou fenêtré.",
+    'set.tabTeam': "Or d'équipe", 'set.tabDiff': "Écart d'équipe", 'set.tabRow': "Face à face", 'look.plate': "Barre dorée", 'look.dark': "Barre sombre", 'look.none': "Sans barre", 'look.strokes': "Traits dorés", 'look.war': "Tir à la corde", 'look.medal': "Médaille", 'look.banner': "Bannière sombre", 'look.gem': "Gemme", 'look.diamond': "Losange (classique)", 'look.bar': "Barre", 'look.plain': "Nombre seul", 'look.pill': "Pastille sombre",
     'bd.subRiot': "{n} parties classées des serveurs de Riot (Émeraude et plus) en {lane}, patch {patches}.",
     'bd.spanPatch': "Patch {p}", 'bd.spanDays': "{n} jours", 'bd.spanT': "Parties comptées : le dernier patch, ou les 30 ou 90 derniers jours (patchs entiers)",
     'bd.start': "Départ",

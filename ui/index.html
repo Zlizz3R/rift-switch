@@ -328,6 +328,13 @@
       <div class="set-g" data-i18n="set.gOverlay"></div>
       <label class="toggle"><input type="checkbox" data-setting="tabOverlay"><span class="sw"></span>
         <span><b data-i18n="set.tabOverlay"></b><small data-i18n="set.tabOverlayT"></small></span></label>
+      <!-- the overlay's looks, each part on its own (overlay.rs LOOK_*), with a picture of the pick -->
+      <div class="tab-look" id="tabLook">
+        <div class="tab-look-prev"><iframe id="tabLookPrev" src="overlay.html#preview" tabindex="-1" aria-hidden="true"></iframe></div>
+        <label class="lang-row"><span data-i18n="set.tabTeam"></span><select data-pick="tabTeam"><option value="plate" data-i18n="look.plate"></option><option value="dark" data-i18n="look.dark"></option><option value="plain" data-i18n="look.none"></option></select></label>
+        <label class="lang-row"><span data-i18n="set.tabDiff"></span><select data-pick="tabDiff"><option value="strokes" data-i18n="look.strokes"></option><option value="bar" data-i18n="look.war"></option><option value="medal" data-i18n="look.medal"></option><option value="banner" data-i18n="look.banner"></option><option value="gem" data-i18n="look.gem"></option><option value="diamond" data-i18n="look.diamond"></option></select></label>
+        <label class="lang-row"><span data-i18n="set.tabRow"></span><select data-pick="tabRow"><option value="diamond" data-i18n="look.diamond"></option><option value="gem" data-i18n="look.gem"></option><option value="bar" data-i18n="look.bar"></option><option value="plain" data-i18n="look.plain"></option><option value="pill" data-i18n="look.pill"></option></select></label>
+      </div>
       <label class="toggle"><input type="checkbox" data-setting="skillHint"><span class="sw"></span>
         <span><b data-i18n="set.skillHint"></b><small data-i18n="set.skillHintT"></small></span></label>
       <label class="toggle"><input type="checkbox" data-setting="objTimers"><span class="sw"></span>

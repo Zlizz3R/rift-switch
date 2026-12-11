@@ -125,7 +125,7 @@ test('every setting the window writes is kept', () => {
   const known = new Set([...fn.matchAll(/"(\w+)"/g)].map(m => m[1]));
   const ui = path.join(__dirname, '../ui');
   const html = fs.readFileSync(path.join(ui, 'index.html'), 'utf8');
-  const used = new Set([...html.matchAll(/data-setting="(\w+)"/g)].map(m => m[1]));
+  const used = new Set([...html.matchAll(/data-(?:setting|pick)="(\w+)"/g)].map(m => m[1]));
   for (const f of fs.readdirSync(ui).filter(f => f.endsWith('.js'))) {
     const js = fs.readFileSync(path.join(ui, f), 'utf8');
     for (const m of js.matchAll(/setSetting\('(\w+)'/g)) used.add(m[1]);

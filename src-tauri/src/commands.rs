@@ -974,6 +974,9 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
                 if k == "uiScale" {
                     apply_scale();
                 }
+                if matches!(k.as_str(), "tabTeam" | "tabDiff" | "tabRow") {
+                    crate::overlay::restyle();
+                }
                 if k == "statsAuto" {
                     crate::itemsets::set_stats_auto(v_on);
                 }

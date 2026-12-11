@@ -6,40 +6,112 @@
 <style>
   /* see-through: only the numbers show, and only while Tab is held (overlay.js). The window is the strip
      down the middle of League's scoreboard (overlay.rs board_spot, 0.30 game heights wide, 0.48 tall):
-     vh = 0.0048 game heights. Gems like the augment tiers' (augcards.html): a dark shape, a bright rim,
-     a polished face; each points to the column with more gold, blue left, red right. Flat shapes and
-     gradients only: no GPU. */
+     vh = 0.0048 game heights. Every look of Settings › Overlays is here (overlay.js DIFF, ROWS, teams);
+     each difference is blue for your team and red for theirs. Flat shapes and gradients only: no GPU. */
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Segoe UI", system-ui, sans-serif; user-select: none; }
   #box { display: none; position: relative; height: 100%; }
   #box.on { display: block; }
-  .gem { position: absolute; left: 50%; transform: translate(-50%, -50%); height: 3.7vh; width: 8.6vh;
-    --cp: polygon(11% 0, 89% 0, 100% 50%, 89% 100%, 11% 100%, 0 50%); clip-path: var(--cp); background: rgba(4, 7, 11, .96);
-    font: 800 2.4vh/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  #box > div { position: absolute; left: 50%; transform: translate(-50%, -50%); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .me { --c: #78c2ff; } .foe { --c: #ff8b81; } .e { --c: #c3c9d4; }
+  .tri { display: inline-block; width: 0; height: 0; border-top: .8vh solid transparent; border-bottom: .8vh solid transparent; }
+  .tri.l { border-right: 1.1vh solid currentColor; margin-right: .6vh; }
+  .tri.r { border-left: 1.1vh solid currentColor; margin-left: .6vh; }
+  .shade { text-shadow: 0 0 .3vh #000, 0 0 .3vh #000, .15vh .15vh 0 #000; }
+
+  /* the gem (augment tiers' style, augcards.html): a dark shape, a bright rim, a polished face */
+  .gem { height: 3.7vh; width: 8.6vh; --cp: polygon(11% 0, 89% 0, 100% 50%, 89% 100%, 11% 100%, 0 50%); clip-path: var(--cp);
+    background: rgba(4, 7, 11, .96); font: 800 2.4vh/1 "Segoe UI", system-ui, sans-serif; }
   .gem.l { --cp: polygon(0 50%, 21% 0, 95% 0, 100% 50%, 95% 100%, 21% 100%); }
   .gem.r { --cp: polygon(5% 0, 79% 0, 100% 50%, 79% 100%, 5% 100%, 0 50%); }
   .gem i { position: absolute; inset: .3vh; clip-path: var(--cp); background: var(--rim); }
   .gem i::after { content: ""; position: absolute; inset: .3vh; clip-path: var(--cp);
     background: linear-gradient(160deg, var(--hi) 0%, var(--mid) 46%, var(--lo) 54%, var(--lo2) 100%); }
-  .gem span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #0b0f17; padding-top: .15vh; }
-  .gem.l span { padding-left: 1.1vh; } .gem.r span { padding-right: 1.1vh; }
-  /* your team blue, theirs red, whichever column is yours */
+  .gem .t { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #0b0f17; padding-top: .15vh; }
+  .gem.l .t { padding-left: 1.1vh; } .gem.r .t { padding-right: 1.1vh; }
   .gem.me { --rim: #d8edff; --hi: #d6ecff; --mid: #78c2ff; --lo: #3b94e8; --lo2: #1c5ca6; }
   .gem.foe { --rim: #ffdcd8; --hi: #ffd9d4; --mid: #ff8b81; --lo: #e4544c; --lo2: #a12a25; }
   .gem.e { --rim: #e9edf2; --hi: #f1f3f6; --mid: #c3c9d4; --lo: #a3abb8; --lo2: #6c7482; }
-  /* the teams' gold: a plate on the board's top edge, gold-rimmed like League's frames; the teams'
-     difference a bigger gem in its middle */
   .gem.tot { height: 6.4vh; width: 15.5vh; font-size: 3.5vh; z-index: 2; }
-  .gem.tot.l span { padding-left: 2vh; } .gem.tot.r span { padding-right: 2vh; }
-  .plate { position: absolute; left: 50%; transform: translate(-50%, -50%); width: 58vh; height: 5.2vh;
-    --cp: polygon(3% 0, 97% 0, 100% 50%, 97% 100%, 3% 100%, 0 50%); clip-path: var(--cp);
+  .gem.tot.l .t { padding-left: 2vh; } .gem.tot.r .t { padding-right: 2vh; }
+
+  /* the classic diamond (before 2026-12-11): gold-rimmed, an arrow inside, the number under it */
+  #box > .dm { width: 5.4vh; height: 5.4vh; transform: translate(-50%, -50%) rotate(45deg);
+    background: linear-gradient(135deg, #1b2a3a, #0a121c); border: max(1px, .35vh) solid #b89a5e; box-sizing: border-box;
+    box-shadow: 0 0 .6vh rgba(0, 0, 0, .8); display: flex; align-items: center; justify-content: center; color: var(--c); z-index: 2; }
+  .dm b { transform: rotate(-45deg); display: block; width: 78%; height: 78%; }
+  .dm svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+  #box > .dm.me { --c: #4aa3ff; border-color: #3d7fc4; } #box > .dm.foe { --c: #ff5d5d; border-color: #c44a4a; } #box > .dm.e { --c: #9aa3b2; }
+  #box > .dm.tot { width: 4.4vh; height: 4.4vh; }
+  .nb { font: 700 3.6vh/1 "Segoe UI", system-ui, sans-serif; color: var(--c); z-index: 2;
+    text-shadow: 0 0 .3vh #000, 0 0 .3vh #000, .15vh .15vh 0 #000, -.15vh -.15vh 0 #000; }
+  .nb.me { --c: #4aa3ff; } .nb.foe { --c: #ff5d5d; } .nb.e { --c: #9aa3b2; }
+  .nb.tot { font-size: 3.4vh; }
+
+  /* the number alone, with its arrow */
+  .pl { display: flex; align-items: center; color: var(--c); font: 700 2.7vh/1 "Segoe UI", system-ui, sans-serif;
+    text-shadow: 0 0 .3vh #000, 0 0 .3vh #000, .15vh .15vh 0 #000; }
+  /* a dark pill with a gold hairline */
+  .pill { display: flex; align-items: center; height: 3.3vh; padding: 0 1.1vh; border-radius: 99px; background: rgba(6, 10, 16, .94);
+    box-shadow: inset 0 0 0 .25vh rgba(200, 170, 110, .85); color: var(--c); font: 700 2.3vh/1 "Segoe UI", system-ui, sans-serif; }
+  .pill .tri { border-top-width: .6vh; border-bottom-width: .6vh; }
+  .pill .tri.l { border-right-width: .85vh; } .pill .tri.r { border-left-width: .85vh; }
+  /* a row's bar from the line towards the side with more, the number at its end */
+  #box > .rb { width: 0; height: 0; transform: none; color: var(--c); }
+  .rb .bar { position: absolute; top: -.6vh; height: 1.2vh; border-radius: 99px; }
+  .rb.l .bar { right: 0; } .rb.r .bar { left: 0; }
+  .rb.me .bar { background: linear-gradient(180deg, #b9ddff, #3b94e8); box-shadow: 0 0 .5vh rgba(59, 148, 232, .7); }
+  .rb.foe .bar { background: linear-gradient(180deg, #ffc2bb, #e4544c); box-shadow: 0 0 .5vh rgba(228, 84, 76, .7); }
+  .rb .n { position: absolute; top: 0; transform: translateY(-50%); font: 700 2.3vh/1 "Segoe UI", system-ui, sans-serif;
+    text-shadow: 0 0 .3vh #000, 0 0 .3vh #000, .15vh .15vh 0 #000; }
+  .rb.e .n { left: 0; transform: translate(-50%, -50%); }
+
+  /* the teams' difference: between two gold strokes */
+  .st { display: flex; align-items: center; gap: 1.4vh; z-index: 2; color: var(--c); }
+  .st .s { width: .25vh; height: 3.4vh; background: linear-gradient(180deg, transparent, #c8aa6e, transparent); }
+  .st .a, .medal .a { display: flex; align-items: center; font: 700 3vh/1 "Segoe UI", system-ui, sans-serif;
+    text-shadow: 0 0 .3vh #000, 0 0 .3vh #000; }
+  /* a tug of war: your team's share in blue */
+  .war { width: 22vh; height: 5.2vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5vh; z-index: 2; }
+  .war .n { color: #fff; font: 700 2.5vh/1 "Segoe UI", system-ui, sans-serif; text-shadow: 0 0 .3vh #000, 0 0 .3vh #000; }
+  .war .w { width: 100%; height: .8vh; border-radius: 99px; overflow: hidden; display: flex; box-shadow: 0 0 0 1px rgba(200, 170, 110, .6); }
+  .war .w .me { background: linear-gradient(180deg, #a9d6ff, #3b94e8); }
+  .war .w .foe { flex: 1; background: linear-gradient(180deg, #ffb3ab, #e4544c); }
+  /* a round gold medal, dark face */
+  .medal { width: 7.4vh; height: 7.4vh; border-radius: 50%; z-index: 2; color: var(--c);
+    background: conic-gradient(from 200deg, #f3dfa6, #8a6a2f, #e9cf8c, #6e5427, #f3dfa6); display: grid; place-items: center; box-shadow: 0 0 .6vh #000; }
+  .medal .f { width: 84%; height: 84%; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #1d3442, #070d12 75%); display: grid; place-items: center; }
+  .medal .a { flex-direction: column; font-size: 2.6vh; gap: .2vh; }
+  .medal .tri.l, .medal .tri.r { margin: 0; }
+  /* a dark banner with a gold rim, its point towards the side with more */
+  .ban { width: 15vh; height: 5.6vh; z-index: 2; color: var(--c); --cp: polygon(4% 0, 96% 0, 100% 50%, 96% 100%, 4% 100%, 0 50%); clip-path: var(--cp);
+    background: linear-gradient(180deg, #f0d99c, #9c7b3e 60%, #6e5427); }
+  .ban.l { --cp: polygon(0 50%, 16% 0, 96% 0, 100% 50%, 96% 100%, 16% 100%); }
+  .ban.r { --cp: polygon(4% 0, 84% 0, 100% 50%, 84% 100%, 4% 100%, 0 50%); }
+  .ban .f { position: absolute; inset: .35vh; clip-path: var(--cp); background: linear-gradient(180deg, #1a2e3b, #070d12);
+    display: flex; align-items: center; justify-content: center; font: 700 2.9vh/1 "Segoe UI", system-ui, sans-serif; }
+  .ban.l .f { padding-left: 8%; } .ban.r .f { padding-right: 8%; }
+
+  /* the teams' gold on the board's top edge: a gold-rimmed bar like League's frames, a dark one, or none */
+  .plate { width: 58vh; height: 5.2vh; --cp: polygon(3% 0, 97% 0, 100% 50%, 97% 100%, 3% 100%, 0 50%); clip-path: var(--cp);
     background: linear-gradient(180deg, #ecd497 0%, #b08d4c 55%, #6e5427 100%); }
   .plate > i { position: absolute; inset: .3vh; clip-path: var(--cp); background: linear-gradient(180deg, #172a35 0%, #0b161e 60%, #060c11 100%); }
+  .plate.dark { background: rgba(200, 170, 110, .32); }
+  .plate.dark > i { inset: .2vh; background: rgba(5, 9, 13, .9); }
+  .plate.plain { width: 44vh; clip-path: none; background: none; }
   .tg { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; gap: .9vh;
-    font: 700 3vh/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; text-shadow: 0 0 .3vh #000; }
+    font: 700 3vh/1 "Segoe UI", system-ui, sans-serif; text-shadow: 0 0 .3vh #000; }
+  .plain .tg { text-shadow: 0 0 .3vh #000, 0 0 .3vh #000, .15vh .15vh 0 #000; }
   .tg.l { left: 5%; } .tg.r { right: 5%; }
   .tg.me { color: #8cc8ff; } .tg.foe { color: #ff9590; }
   .coin { flex: none; width: 2.5vh; height: 2.5vh; border-radius: 50%;
     background: radial-gradient(circle at 35% 30%, #fff7cc 0, #f4cb4e 42%, #b37a12 100%); box-shadow: inset 0 0 0 .22vh rgba(110, 72, 8, .7); }
+
+  /* the picture in Settings › Overlays (overlay.html#preview): a board's top and rows, drawn plainly */
+  body.preview { background:
+    linear-gradient(90deg, transparent calc(50% - 1px), #6e5a35 calc(50% - 1px), #6e5a35 calc(50% + 1px), transparent calc(50% + 1px)) 0 15% / 100% 85% no-repeat,
+    repeating-linear-gradient(180deg, transparent 0, transparent 13.8vh, rgba(0, 0, 0, .35) 13.8vh, rgba(0, 0, 0, .35) 14.5vh) 0 22.4vh / 100% 100% no-repeat,
+    linear-gradient(90deg, #13243a, #0d1826 50%, #24141a 50%, #301820) 0 9.2vh / 100% 100% no-repeat,
+    #22303d; }
 </style>
 </head>
 <body>
