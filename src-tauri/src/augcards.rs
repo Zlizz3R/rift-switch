@@ -96,6 +96,8 @@ async fn me_dead() -> bool {
 async fn run() {
     let mut win: Option<WebviewWindow> = None;
     let mut tiers: Option<HashMap<String, String>> = None;
+    // the champion the tiers are for: its icon by each letter (they are its own, not everyone's)
+    let mut champ_id = 0i64;
     let mut mayhem: Option<bool> = None;
     let mut shown: Option<String> = None;
     // the badges' line (top, letter height) while a choice is shown: every badge as big and as high
@@ -133,6 +135,7 @@ async fn run() {
         if tiers.is_none() {
             if let Some(all) = riot::live_client("/liveclientdata/allgamedata").await {
                 if let Some((champ, _, _)) = bench::champ_and_pos(&all).await {
+                    champ_id = champ;
                     let t = augtiers::of(data(), champ).await;
                     let known = crate::live::game_assets(data()).await["augments"].clone();
                     tiers = Some(name_tiers(&t["tiers"], &known));
@@ -238,7 +241,11 @@ async fn run() {
         };
         let _ = w.set_position(tauri::PhysicalPosition::new(bx, by));
         let _ = w.set_size(tauri::PhysicalSize::new(bw as u32, bh as u32));
-        let _ = app().emit_to(LABEL, "augcards", json!({ "show": true, "badges": badges }));
+        let _ = app().emit_to(
+            LABEL,
+            "augcards",
+            json!({ "show": true, "badges": badges, "champ": champ_id }),
+        );
         overlay::show_quietly(w, true);
         shown = Some(key);
     }

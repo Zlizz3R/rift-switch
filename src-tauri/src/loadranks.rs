@@ -65,10 +65,18 @@ pub fn players_of(game: &Value) -> Vec<(String, Value)> {
                 json!({ "text": short(&p[q]), "tier": p[q]["tier"].as_str().unwrap_or("").to_lowercase(),
                 "div": p[q]["division"].as_str().unwrap_or(""), "lp": p[q]["lp"].as_i64() })
             };
-            out.push((name, json!({ "solo": rank("solo"), "flex": rank("flex") })));
+            out.push((
+                name,
+                json!({ "solo": rank("solo"), "flex": rank("flex"), "known": p["ranksKnown"] == true }),
+            ));
         }
     }
     out
+}
+
+/// All ten players there, each with the client's answer about their ranks (unranked is an answer).
+fn complete(players: &[(String, Value)]) -> bool {
+    players.len() >= 10 && players.iter().all(|(_, r)| r["known"] == true)
 }
 
 /// Each player's name among the lines read: the closest one (a letter or two off is fine), each
@@ -115,6 +123,10 @@ pub fn look_alike(s: &str) -> String {
 async fn run() {
     let mut win: Option<WebviewWindow> = None;
     let mut players: Vec<(String, Value)> = vec![];
+    // the players asked again every few seconds until all ten are there with their ranks: the
+    // client answers slowly while the loading screen is up (the first answer had a few, user
+    // 2026-12-11)
+    let mut asked = 0i64;
     let mut shown = String::new();
     // reads in a row that gave the same labels: three, and the screen is read no more
     let mut same = 0;
@@ -126,13 +138,18 @@ async fn run() {
         if riot::live_game_started().await {
             break;
         }
-        if players.is_empty() {
+        if (players.is_empty() || !complete(&players)) && now_ms() - asked > 3000 {
+            asked = now_ms();
             if let Some(g) = crate::live::in_game().await {
-                players = players_of(&g);
+                let now = players_of(&g);
+                if now.len() >= players.len() && now != players {
+                    players = now;
+                    same = 0;
+                }
             }
-            if players.is_empty() {
-                continue;
-            }
+        }
+        if players.is_empty() {
+            continue;
         }
         if win.is_none() {
             win = open();
@@ -271,5 +288,24 @@ mod tests {
         assert_eq!(placed.len(), 1);
         assert_eq!(placed[0].0.text, "1110Tit0");
         assert_eq!(look_alike("frêespîrit"), look_alike("freespirit"));
+    }
+
+    #[test]
+    fn asked_again_until_all_ranks_came() {
+        let p = |name: &str, known: bool| json!({ "gameName": name, "solo": null, "flex": null, "ranksKnown": known });
+        let ten: Vec<Value> = (0..10).map(|i| p(&format!("Player{i}"), true)).collect();
+        assert!(complete(&players_of(
+            &json!({ "teamOne": ten[..5], "teamTwo": ten[5..] })
+        )));
+        // one lookup failed (the client busy): asked again
+        let mut some = ten.clone();
+        some[3] = p("Player3", false);
+        assert!(!complete(&players_of(
+            &json!({ "teamOne": some[..5], "teamTwo": some[5..] })
+        )));
+        // a player not there yet
+        assert!(!complete(&players_of(
+            &json!({ "teamOne": ten[..5], "teamTwo": ten[5..9] })
+        )));
     }
 }

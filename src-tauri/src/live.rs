@@ -41,20 +41,27 @@ async fn player(r: Ref) -> Option<Value> {
                 get(&format!("/lol-summoner/v1/summoners/{}", r.summoner_id)).await
             }?;
             let puuid = s["puuid"].as_str().filter(|x| !x.is_empty())?.to_string();
-            let rk = riot::ranked_for(&puuid, false).await.unwrap_or_default();
+            // the client busy (the scout reads the players' games while the loading screen is up):
+            // no ranks this time – kept only when they came, else asked again next time (a whole
+            // loading screen without ranks, user 2026-12-11)
+            let rk = riot::ranked_for(&puuid, false).await;
+            let got = rk.is_some();
+            let rk = rk.unwrap_or_default();
             let name = s["gameName"]
                 .as_str()
                 .filter(|x| !x.is_empty())
                 .or(s["displayName"].as_str())
                 .unwrap_or("");
             let p = json!({ "puuid": puuid, "gameName": name, "tagLine": s["tagLine"].as_str().unwrap_or(""),
-                "iconId": s["profileIconId"], "level": s["summonerLevel"], "solo": rk.get("solo"), "flex": rk.get("flex") });
+                "iconId": s["profileIconId"], "level": s["summonerLevel"], "solo": rk.get("solo"), "flex": rk.get("flex"), "ranksKnown": got });
+            // without ranks: kept 20 s (not asked on every look while the client is slow)
+            let at = if got { now_ms() } else { now_ms() - 280_000 };
             let mut cache = PLAYERS.lock().unwrap();
             let c = cache.get_or_insert_with(HashMap::new);
             if c.len() > 300 {
                 c.retain(|_, (at, _)| now_ms() - *at < 300_000); // bounded: expired players go
             }
-            c.insert(key, (now_ms(), p.clone()));
+            c.insert(key, (at, p.clone()));
             p
         }
     };
@@ -367,7 +374,31 @@ async fn champ_select() -> Option<Value> {
             champion_id: or_zero(&c["championId"], &c["championPickIntent"]),
         })
         .collect();
-    let allies = players(refs).await;
+    // the players, the mode and League's offered champions at the same time (one after the other
+    // they took seconds while the client was busy)
+    let picked = cs["actions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|a| a.as_array().into_iter().flatten())
+        .any(|a| {
+            a["actorCellId"] == cs["localPlayerCellId"]
+                && a["type"] == "pick"
+                && a["completed"] == true
+        });
+    let subset_on = cs["allowSubsetChampionPicks"] == true && !picked;
+    let (allies, (mode, no_runes), subset) = tokio::join!(players(refs), game_kind(), async {
+        if subset_on {
+            lcu(
+                "/lol-lobby-team-builder/champ-select/v1/subset-champion-list",
+                3000,
+                "GET",
+            )
+            .await
+        } else {
+            None
+        }
+    });
     let enemies: Vec<Value> = cs["theirTeam"].as_array().into_iter().flatten()
         .map(|c| json!({ "championId": or_zero(&c["championId"], &c["championPickIntent"]), "position": sv(c, "assignedPosition") })).collect();
     let hidden = my.len() > allies.len();
@@ -391,38 +422,18 @@ async fn champ_select() -> Option<Value> {
         .filter_map(|b| b["championId"].as_i64())
         .filter(|id| *id > 0)
         .collect();
-    let (mode, no_runes) = game_kind().await;
     let mine = my_champ(&cs, &me);
     // ARAM: League offers two or three champions to pick from ("subset" picks) until the own pick is
     // locked in – that list (the user saw no cards while picking, 2026-12-11); else, before the own
     // champion is there, the pickable ones (in other modes every owned champion: left out)
-    let picked = cs["actions"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .flat_map(|a| a.as_array().into_iter().flatten())
-        .any(|a| {
-            a["actorCellId"] == cs["localPlayerCellId"]
-                && a["type"] == "pick"
-                && a["completed"] == true
-        });
-    let subset: Vec<i64> = if cs["allowSubsetChampionPicks"] == true && !picked {
-        card_order(
-            lcu(
-                "/lol-lobby-team-builder/champ-select/v1/subset-champion-list",
-                3000,
-                "GET",
-            )
-            .await
+    let subset: Vec<i64> = card_order(
+        subset
             .and_then(|v| v.as_array().cloned())
             .unwrap_or_default()
             .iter()
             .filter_map(Value::as_i64)
             .collect(),
-        )
-    } else {
-        vec![]
-    };
+    );
     let offer: Vec<i64> = if !subset.is_empty() {
         subset
     } else if mode.as_deref() == Some("aram") && mine.as_i64().unwrap_or(0) == 0 {
@@ -864,8 +875,11 @@ pub async fn champions(data_dir: &Path) -> Value {
         return c;
     }
     let file = data_dir.join("champions.json");
+    // a list from before the classes (augment tiers by class): fetched again
     if let Some(c) = cached(&file, |c| {
-        c["list"].as_array().is_some_and(|l| !l.is_empty())
+        c["list"]
+            .as_array()
+            .is_some_and(|l| !l.is_empty() && l[0]["roles"].is_array())
     }) {
         *CHAMPS.lock().unwrap() = Some(c["list"].clone());
         return c["list"].clone();
@@ -898,7 +912,9 @@ async fn fetch_champions(data_dir: &Path) -> Value {
             let id = c["id"].as_i64().unwrap_or(0);
             let name = c["name"].as_str().unwrap_or("").to_string();
             if id > 0 && id < 3000 && seen.insert(name.clone()) {
-                list.push(json!({ "id": id, "name": name, "alias": c["alias"] }));
+                list.push(
+                    json!({ "id": id, "name": name, "alias": c["alias"], "roles": c["roles"] }),
+                );
             }
         }
     }

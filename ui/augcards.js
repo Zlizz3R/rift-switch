@@ -2,6 +2,7 @@
 // x, y = the badge's centre, size = its height – fractions of the window (x of the width, y and size
 // of the height). Positions are set through .style – the window's CSP drops style="" attributes.
 const row = document.getElementById('row');
+const CHAMP_ICON = 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/';
 
 // The letter on a canvas the badge's size: the same font size on every badge, its ink (measured)
 // exactly in the middle – S, A, B, C, D sit differently in a font's line box. A span where there is
@@ -30,11 +31,23 @@ window.__TAURI__.event.listen('augcards', e => {
   if (p.show && Array.isArray(p.badges)) {
     const h = row.clientHeight || innerHeight;
     for (const b of p.badges) {
+      // the gem (clipped to its shape) and beside it the champion the tier is for
       const el = document.createElement('div');
-      el.className = 'b ' + b.tier;
+      el.className = 'w';
+      const gem = document.createElement('div');
+      gem.className = 'b ' + b.tier;
       // the gem's rim and face (CSS), the letter on top
       const px = Math.max(14, b.size * h);
-      el.append(document.createElement('i'), letterOf(b.tier, px));
+      gem.append(document.createElement('i'), letterOf(b.tier, px));
+      el.appendChild(gem);
+      if (p.champ > 0) {
+        const img = document.createElement('img');
+        img.className = 'ch';
+        img.alt = '';
+        img.src = CHAMP_ICON + p.champ + '.png';
+        img.onerror = () => img.remove();
+        el.appendChild(img);
+      }
       el.style.left = (b.x * 100).toFixed(3) + '%';
       el.style.top = (b.y * 100).toFixed(3) + '%';
       el.style.height = px.toFixed(1) + 'px';

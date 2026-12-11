@@ -4,9 +4,12 @@
 //! window, only the letter (the user's decision 2026-12-08, as Blitz does).
 //!
 //! Within each rarity (silver, gold, prismatic: offered at their own stages) the augments are ranked
-//! by the champion's win rate with them, pulled towards all players' win rate with the augment while
-//! the champion has few games with it (and that one towards 50 % while the augment is rare); the
-//! top 10 % are S, then A (to 30 %), B (to 60 %), C (to 85 %), D.
+//! by the champion's win rate with them, pulled towards its class's win rate with the augment while
+//! the champion has few games with it (marksmen, mages, tanks …: CommunityDragon's first role), that
+//! one towards all players' while the class has few, and that one towards 50 % while the augment is
+//! rare; the top 10 % are S, then A (to 30 %), B (to 60 %), C (to 85 %), D. (Without the class a
+//! champion's ~80 stored games hardly moved its tiers from everyone's: they looked the same for
+//! every champion, user 2026-12-11.)
 use super::*;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -17,6 +20,8 @@ const MIN_GAMES: u64 = 300;
 /// with it (the pull), and how many games of an augment count as much as an even 50 %.
 const PULL: f64 = 25.0;
 const PRIOR: f64 = 40.0;
+/// How many games of the champion's class with an augment count as much as all players' win rate.
+const PULL_CLASS: f64 = 40.0;
 /// An augment taken fewer times than this in the whole window is left out (gone from the mode).
 const MIN_SEEN: u64 = 5;
 /// Read again after this long.
@@ -140,8 +145,22 @@ pub fn tier_at(rank: usize, of: usize) -> &'static str {
 
 /// The tiers of a champion: { rarity: [[augment id, tier], …] (best first) } – rarity from the
 /// game's augment list ({ id: [icon, name, rarity] }); augments it doesn't know are left out.
-pub fn tiers_of(t: &Tally, champ: i64, known: &Value) -> Value {
+/// `class_of`: each champion's class (none known: straight to all players' win rate).
+pub fn tiers_of(t: &Tally, champ: i64, known: &Value, class_of: &HashMap<i64, String>) -> Value {
     let (_, own) = t.champs.get(&champ).cloned().unwrap_or_default();
+    // the other champions of its class, their picks added up
+    let mut kin: Picks = HashMap::new();
+    if let Some(class) = class_of.get(&champ) {
+        for (c, (_, picks)) in &t.champs {
+            if *c != champ && class_of.get(c) == Some(class) {
+                for (a, (n, w)) in picks {
+                    let k = kin.entry(*a).or_default();
+                    k.0 += n;
+                    k.1 += w;
+                }
+            }
+        }
+    }
     let mut by_rarity: HashMap<String, Vec<(i64, f64)>> = HashMap::new();
     for (&a, &(n, won)) in &t.picks {
         if n < MIN_SEEN {
@@ -159,8 +178,10 @@ pub fn tiers_of(t: &Tally, champ: i64, known: &Value) -> Value {
             continue;
         }
         let global = (won as f64 + PRIOR * 0.5) / (n as f64 + PRIOR);
+        let (kn, kw) = kin.get(&a).copied().unwrap_or_default();
+        let class = (kw as f64 + PULL_CLASS * global) / (kn as f64 + PULL_CLASS);
         let (mn, mw) = own.get(&a).copied().unwrap_or_default();
-        let score = (mw as f64 + PULL * global) / (mn as f64 + PULL);
+        let score = (mw as f64 + PULL * class) / (mn as f64 + PULL);
         by_rarity
             .entry(rarity.to_string())
             .or_default()
@@ -191,12 +212,22 @@ pub async fn of(data: &Path, champ: i64) -> Value {
         .await
         .unwrap_or_default();
     let known = crate::live::game_assets(data).await["augments"].clone();
+    let classes = classes(&crate::live::champions(data).await);
     json!({
         "games": t.games,
         "champGames": t.champs.get(&champ).map_or(0, |c| c.0),
         "days": t.days,
-        "tiers": tiers_of(&t, champ, &known),
+        "tiers": tiers_of(&t, champ, &known, &classes),
     })
+}
+
+/// Each champion's class from the champion list (CommunityDragon's roles: the first one).
+pub fn classes(list: &Value) -> HashMap<i64, String> {
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|c| Some((c["id"].as_i64()?, c["roles"][0].as_str()?.to_string())))
+        .collect()
 }
 
 #[cfg(test)]
@@ -241,8 +272,12 @@ mod tests {
                 .collect()
         };
         // all players: 10 (always won) before 20 (3 in 4) before 11 (half)
-        assert_eq!(ids(&tiers_of(&t, 77, &known), "gold"), vec![10, 20, 11]);
-        let one = tiers_of(&t, 1, &known);
+        let none = HashMap::new();
+        assert_eq!(
+            ids(&tiers_of(&t, 77, &known, &none), "gold"),
+            vec![10, 20, 11]
+        );
+        let one = tiers_of(&t, 1, &known, &none);
         assert_eq!(one["gold"][0], json!([10, "S"]));
         // 21 is known as silver: a list of its own
         assert_eq!(one["silver"][0][0], 21);
@@ -250,6 +285,30 @@ mod tests {
         assert!(one.to_string().chars().filter(|c| *c == '.').count() == 0);
         assert_eq!(tier_at(0, 10), "S");
         assert_eq!(tier_at(9, 10), "D");
+    }
+
+    #[test]
+    fn a_champion_with_few_games_goes_by_its_class() {
+        let mut t = Tally::default();
+        // mages (1, 2) win with 30 and lose with 31, marksmen (3, 4) the other way round
+        for i in 0..30 {
+            add_game(
+                &mut t,
+                &json!({ "mode": "KIWI", "players": [
+                    { "champ": 1, "win": i % 5 != 0, "aug": [30] }, { "champ": 2, "win": i % 5 == 0, "aug": [31] },
+                    { "champ": 3, "win": i % 5 == 0, "aug": [30] }, { "champ": 4, "win": i % 5 != 0, "aug": [31] }
+                ] }),
+            );
+        }
+        let known = json!({ "30": ["", "Arcane", "gold"], "31": ["", "Crit", "gold"] });
+        let classes = classes(
+            &json!([{ "id": 1, "roles": ["mage"] }, { "id": 2, "roles": ["mage", "support"] },
+            { "id": 3, "roles": ["marksman"] }, { "id": 4, "roles": ["marksman"] },
+            { "id": 5, "roles": ["mage"] }, { "id": 6, "roles": ["marksman"] }]),
+        );
+        // 5 and 6 never played: each its class's best first (everyone's are even)
+        assert_eq!(tiers_of(&t, 5, &known, &classes)["gold"][0][0], 30);
+        assert_eq!(tiers_of(&t, 6, &known, &classes)["gold"][0][0], 31);
     }
     /// Real data, read only: RS_REAL_DATA=<data folder> cargo test real_data -- --ignored --nocapture
     #[test]
@@ -268,7 +327,11 @@ mod tests {
             .ok()
             .and_then(|c| c.parse().ok())
             .unwrap_or(86);
-        let tiers = tiers_of(&t, champ, &assets["augments"]);
+        let list: Value = serde_json::from_str(
+            &std::fs::read_to_string(dir.join("champions.json")).unwrap_or_default(),
+        )
+        .unwrap_or_default();
+        let tiers = tiers_of(&t, champ, &assets["augments"], &classes(&list["list"]));
         let find = std::env::var("RS_AUG_FIND")
             .unwrap_or_default()
             .to_lowercase();

@@ -559,15 +559,52 @@ pub fn cs_champion(s: &Value) -> i64 {
         })
         .unwrap_or(0)
 }
+/// What the Live page shows of a champion select session: the champions of both teams (picked or
+/// hovered), the bench, the trades and the phase – another one of these, and Live reads again.
+pub fn cs_key(s: &Value) -> String {
+    let cells = |team: &str| -> Vec<String> {
+        s[team]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|c| format!("{}/{}", c["championId"], c["championPickIntent"]))
+            .collect()
+    };
+    let bench: Vec<String> = s["benchChampions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|b| b["championId"].to_string())
+        .collect();
+    let trades: Vec<String> = s["trades"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|t| format!("{}{}", t["cellId"], t["state"]))
+        .collect();
+    format!(
+        "{}|{}|{}|{}|{}|{}",
+        cs_champion(s),
+        cells("myTeam").join(","),
+        cells("theirTeam").join(","),
+        bench.join(","),
+        trades.join(","),
+        s["timer"]["phase"]
+    )
+}
 pub(crate) fn on_lcu_event(ev: events::Event) {
     match ev.uri.as_str() {
-        // champion select: another own champion – Live asks again at once (the page shows it and
-        // starts loading its build)
+        // champion select: another champion on either team, on the bench or a trade – Live asks
+        // again at once (the page shows it and starts loading its build); before, only the own
+        // champion did, the rest waited for the next look (ARAM picks of others came late, user
+        // 2026-12-11)
         "/lol-champ-select/v1/session" => {
-            static LAST: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
-            let id = cs_champion(&ev.data);
-            if LAST.swap(id, std::sync::atomic::Ordering::Relaxed) != id {
-                emit("cs-champ", json!(id));
+            static LAST: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+            let key = cs_key(&ev.data);
+            let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+            if *last != key {
+                *last = key;
+                emit("cs-champ", json!(cs_champion(&ev.data)));
             }
         }
         "/lol-gameflow/v1/gameflow-phase" => {
@@ -731,6 +768,22 @@ mod geo_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn any_pick_in_champion_select_is_told() {
+        let s = |mate: i64, enemy: i64, bench: i64| {
+            json!({ "localPlayerCellId": 0,
+            "myTeam": [{ "cellId": 0, "championId": 22 }, { "cellId": 1, "championId": mate }],
+            "theirTeam": [{ "cellId": 5, "championId": enemy }],
+            "benchChampions": [{ "championId": bench }], "timer": { "phase": "BAN_PICK" } })
+        };
+        let k = cs_key(&s(0, 0, 0));
+        assert_eq!(cs_key(&s(0, 0, 0)), k);
+        // a teammate's pick, an enemy's, another champion on the bench: each another key
+        assert_ne!(cs_key(&s(86, 0, 0)), k);
+        assert_ne!(cs_key(&s(0, 86, 0)), k);
+        assert_ne!(cs_key(&s(0, 0, 86)), k);
+    }
 
     #[test]
     fn the_own_champion_of_a_champ_select() {

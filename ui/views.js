@@ -492,6 +492,14 @@ function savePool(p) { S.settings = { ...S.settings, champPool: p }; api.setSett
 
 let liveRun = 0;
 let champsLoading = false;
+// a push while a look is under way: one more right after it (not one each: the client answers
+// slowly while the scout reads the players' games)
+let liveBusy = false, liveAgain = false;
+function pollLiveSoon() {
+  if (view !== 'live') return;
+  if (liveBusy) { liveAgain = true; return; }
+  pollLive();
+}
 async function pollLive() {
   clearTimeout(liveTimer);
   const run = ++liveRun;              // a newer call replaces this loop
@@ -503,7 +511,9 @@ async function pollLive() {
     api.champions().then(c => { champsLoading = false; if (Array.isArray(c) && c.length) { champs = c; if (view === 'live') renderLive(); } });
   }
   try {
-    const d = await api.live();
+    liveBusy = true;
+    let d;
+    try { d = await api.live(); } finally { liveBusy = false; }
     if (run !== liveRun || view !== 'live') return;
     // a game just ended: look for it right away
     const ended = liveData && ['InProgress', 'GameStart', 'Reconnect', 'WaitingForStats', 'PreEndOfGame'].includes(liveData.phase) && d && !['InProgress', 'GameStart', 'Reconnect'].includes(d.phase);
@@ -513,14 +523,17 @@ async function pollLive() {
   } catch (e) { console.warn('live', e); }
   // in game the page changes little (the cards update on their own): every 15 s, else every 3 s
   const inGame = liveData && ['InProgress', 'Reconnect'].includes(liveData.phase);
-  if (run === liveRun) liveTimer = setTimeout(pollLive, inGame ? 15000 : 3000);
+  // a push came during this look: the next one at once
+  const again = liveAgain;
+  liveAgain = false;
+  if (run === liveRun) liveTimer = setTimeout(pollLive, again ? 0 : inGame ? 15000 : 3000);
 }
 // the client's phase changed (its event reaches the state at once): Live reads again right away –
 // the end screen's numbers stand the moment the game is over, not up to 15 s later
 let livePhaseSeen = '';
-// champion select: another own champion (picked or hovered) – read again at once (its build card
-// shows it loading right away instead of up to 3 s later)
-if (api.onCsChamp) api.onCsChamp(() => { if (view === 'live') pollLive(); });
+// champion select: another champion picked or hovered on either team, the bench or a trade – read
+// again at once (instead of up to 3 s and a slow look later)
+if (api.onCsChamp) api.onCsChamp(() => pollLiveSoon());
 api.onState(s => {
   const ph = (s && s.live && s.live.phase) || '';
   if (ph === livePhaseSeen) return;
