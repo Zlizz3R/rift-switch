@@ -1,5 +1,6 @@
 // The Tab overlay (overlay.rs): down the middle of League's scoreboard, the gold difference of each row
-// (lane pair; blue is the left column, red the right) and of the teams in its header – from the value of the items.
+// (lane pair, or the two players in a row the player dragged; blue is the left column, red the right) and of
+// the teams in its header, with each team's gold beside it – from the value of the items.
 // A small diamond on the line between the teams points to the side with more (blue left: yours, red
 // right: theirs), the number sits right under it.
 const box = document.getElementById('box');
@@ -27,9 +28,19 @@ function gd(diff, mid, tot, right) {
   return [el('dm ' + cls, at(tot ? mid : mid - 0.008), `<b>${arr}</b>`),
     el('nb ' + cls, at(mid + (tot ? 0.025 : 0.021)), String(Math.abs(Math.round(diff))))];
 }
+// each team's gold on the difference's line: blue left, red right ("38.4k")
+function teams(d) {
+  if (d.blue == null || d.red == null) return [];
+  const k = n => (n / 1000).toFixed(1) + 'k';
+  return [['blue', '14%', d.blue], ['red', '86%', d.red]].map(([c, x, n]) => {
+    const e = el('nb tg ' + c, at(TOTAL + 0.025), k(n));
+    e.style.left = x;
+    return e;
+  });
+}
 function render(d) {
   const parts = (d.rows || []).slice(0, 5).flatMap((r, i) => gd(r.diff, ROW0 + i * ROW, false, d.right));
-  box.replaceChildren(...parts, ...gd(d.total || 0, TOTAL, true, d.right));
+  box.replaceChildren(...parts, ...gd(d.total || 0, TOTAL, true, d.right), ...teams(d));
 }
 window.__TAURI__.event.listen('overlay', e => {
   const p = e.payload || {};

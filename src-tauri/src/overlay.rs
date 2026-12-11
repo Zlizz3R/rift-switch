@@ -11,6 +11,10 @@
 //! doesn't follow the HUD scale). It is centred and grows with the game window's height (with the
 //! width only on screens narrower than 16:10 – 1920×1200 goes by its height, measured 2026-12-11), so the
 //! strip follows the game window's client area.
+//!
+//! The scoreboard can be dragged elsewhere, and so can each row within its team: with Tab held the
+//! players' names are read off the screen once (`read_board`), and the strip follows the board, each
+//! row comparing the two players standing in it (as Blitz does – user's wish 2026-12-11).
 use super::*;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicIsize, Ordering::SeqCst};
 
@@ -30,6 +34,213 @@ const LINE_DX: f64 = -0.0012;
 const STRIP_TOP: f64 = 0.18;
 const STRIP_H: f64 = 0.48;
 const POSITIONS: [&str; 5] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
+/// The rows' middles (overlay.js ROW0, ROW), in game heights from the top.
+// (a measure, not 1/π)
+#[allow(clippy::approx_constant)]
+const ROW0: f64 = 0.318;
+const ROW: f64 = 0.0696;
+/// A player's name over the row, measured on screenshots (1920×1080 in its place, 5120×1440 moved):
+/// its left end lies this far left of the line between the teams (blue, left column) or right of it
+/// (red), its middle this far above the row's middle.
+const NAME_L: f64 = 0.226;
+const NAME_R: f64 = 0.273;
+const NAME_DY: f64 = 0.020;
+
+/// Where the scoreboard is and who stands in which row, as read off the screen with Tab held: its
+/// shift from its usual place (physical pixels) and the players (riot ids) row by row, blue (left
+/// column) and red; None where a name was not read.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Board {
+    pub dx: i32,
+    pub dy: i32,
+    pub blue: [Option<String>; 5],
+    pub red: [Option<String>; 5],
+}
+
+/// The board as last read (this game).
+static BOARD: std::sync::Mutex<Option<Board>> = std::sync::Mutex::new(None);
+
+fn board() -> Option<Board> {
+    BOARD
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
+}
+
+/// A name as compared: letters and digits, small, the reader's look-alikes folded (I, l, 1; O, 0).
+fn name_key(s: &str) -> String {
+    s.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .map(crate::spells::alike)
+        .collect()
+}
+
+/// Where the names stand on a board as read: (x, y, width, height) in the client area – the board
+/// a little around them (it may have been dragged a little since).
+fn names_area(b: &Board, w: i32, h: i32) -> (i32, i32, i32, i32) {
+    let u = board_unit(w, h);
+    let line = f64::from(w) / 2.0 + LINE_DX * u + f64::from(b.dx);
+    let x0 = (line - (NAME_L + 0.03) * u).max(0.0);
+    let x1 = (line + (NAME_R + 0.16) * u).min(f64::from(w));
+    let y0 = ((ROW0 - NAME_DY - 0.04) * u + f64::from(b.dy)).max(0.0);
+    let y1 = ((ROW0 + 4.0 * ROW - NAME_DY + 0.04) * u + f64::from(b.dy)).min(f64::from(h));
+    (
+        x0 as i32,
+        y0 as i32,
+        (x1 - x0).max(0.0) as i32,
+        (y1 - y0).max(0.0) as i32,
+    )
+}
+
+/// The scoreboard on the screen now (Tab held), the game's client area `r`: first only where it
+/// was read last (a twentieth of a 5120 × 1440 picture: ~15 ms instead of 200), the whole picture
+/// when it is not there any more.
+fn look_for_board(
+    r: (i32, i32, i32, i32),
+    players: &Value,
+    known: Option<&Board>,
+) -> Option<Board> {
+    let (left, top, w, h) = r;
+    let names = |b: &Board| b.blue.iter().chain(&b.red).flatten().count();
+    if let Some(b) = known.filter(|b| names(b) >= 3) {
+        let (x0, y0, cw, ch) = names_area(b, w, h);
+        let words = crate::screen::grab_rect(left + x0, top + y0, cw, ch)
+            .and_then(|px| crate::screen::read_words(px, cw, ch));
+        if let Some(mut words) = words {
+            for x in &mut words {
+                x.x += f64::from(x0);
+                x.y += f64::from(y0);
+            }
+            if let Some(nb) = read_board(&words, players, w, h) {
+                return Some(nb);
+            }
+        }
+    }
+    let px = crate::screen::grab_rect(left, top, w, h)?;
+    read_board(&crate::screen::read_words(px, w, h)?, players, w, h)
+}
+
+fn board_has(col: &[Option<String>; 5], id: &str) -> bool {
+    col.iter().any(|x| x.as_deref() == Some(id))
+}
+
+/// The scoreboard read off a picture of the game's client area (`w` × `h`; the words' places in
+/// it): each player's name found among the words (a few letters may be wrong) gives where the board
+/// is and which row the player stands in. None: too few names read (no scoreboard, names hidden).
+pub fn read_board(words: &[crate::screen::Word], players: &Value, w: i32, h: i32) -> Option<Board> {
+    let u = board_unit(w, h);
+    // the words line by line, left to right
+    let mut lines: Vec<Vec<&crate::screen::Word>> = vec![];
+    for x in words {
+        if lines.len() <= x.line {
+            lines.resize(x.line + 1, vec![]);
+        }
+        lines[x.line].push(x);
+    }
+    for l in &mut lines {
+        l.sort_by(|a, b| a.x.total_cmp(&b.x));
+    }
+    // every place a player's name stands (the board, a label over the champion in the game):
+    // (player, blue, edits, left end, middle's height)
+    let mut found: Vec<(String, bool, usize, f64, f64)> = vec![];
+    for p in players.as_array()? {
+        let Some(id) = riot::player_id(p) else {
+            continue;
+        };
+        let shown = p["riotIdGameName"]
+            .as_str()
+            .unwrap_or_else(|| id.split('#').next().unwrap_or(id));
+        let key = name_key(shown);
+        let n = key.chars().count();
+        if n < 3 {
+            continue;
+        }
+        let most = (n / 4).max(1);
+        for l in &lines {
+            for s in 0..l.len() {
+                let mut text = String::new();
+                for (k, x) in l[s..].iter().take(4).enumerate() {
+                    text.push_str(&name_key(&x.text));
+                    let m = text.chars().count();
+                    if m > n + 2 {
+                        break;
+                    }
+                    if m + 2 < n {
+                        continue;
+                    }
+                    let e = crate::screen::edits(&text, &key);
+                    if e <= most {
+                        let mid = l[s..=s + k].iter().map(|x| x.y + x.h / 2.0).sum::<f64>()
+                            / (k + 1) as f64;
+                        found.push((id.to_string(), p["team"] == "ORDER", e, l[s].x, mid));
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    // the line between the teams each place stands for; the board's line is the one most players
+    // agree on
+    let line_of = |f: &(String, bool, usize, f64, f64)| {
+        if f.1 {
+            f.3 + NAME_L * u
+        } else {
+            f.3 - NAME_R * u
+        }
+    };
+    let near = 0.03 * u;
+    // how many players have a place that fits
+    fn players_at(
+        found: &[(String, bool, usize, f64, f64)],
+        fits: impl Fn(&(String, bool, usize, f64, f64)) -> bool,
+    ) -> usize {
+        let mut ids: Vec<&str> = found
+            .iter()
+            .filter(|f| fits(f))
+            .map(|f| f.0.as_str())
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids.len()
+    }
+    let line = found
+        .iter()
+        .map(line_of)
+        .max_by_key(|&l| players_at(&found, |f| (line_of(f) - l).abs() < near))?;
+    found.retain(|f| (line_of(f) - line).abs() < near);
+    // the rows likewise: the first row's height that puts the most players into the five rows
+    let row_of = |y: f64, top: f64| {
+        let r = (y - top) / (ROW * u);
+        let i = r.round();
+        ((r - i).abs() <= 0.3 && (0.0..5.0).contains(&i)).then_some(i as usize)
+    };
+    let top = found.iter().map(|f| f.4).max_by_key(|&top| {
+        (
+            players_at(&found, |f| row_of(f.4, top).is_some()),
+            -(top as i64),
+        )
+    })?;
+    if players_at(&found, |f| row_of(f.4, top).is_some()) < 3 {
+        return None;
+    }
+    let mut board = Board {
+        dx: (line - (f64::from(w) / 2.0 + LINE_DX * u)).round() as i32,
+        dy: (top + NAME_DY * u - ROW0 * u).round() as i32,
+        ..Board::default()
+    };
+    // each player in the row of the closest read of the name; a row held twice keeps the closer
+    found.sort_by_key(|f| f.2);
+    for f in &found {
+        let Some(i) = row_of(f.4, top) else { continue };
+        let col = if f.1 { &mut board.blue } else { &mut board.red };
+        let placed = board_has(col, &f.0);
+        if col[i].is_none() && !placed {
+            col[i] = Some(f.0.clone());
+        }
+    }
+    Some(board)
+}
 
 fn wanted() -> bool {
     with(|c| c.st.set_bool("tabOverlay"))
@@ -179,6 +390,18 @@ async fn run() {
     // the numbers are read by a task of their own: the loop never waits for the game's answer
     let (tx, rx) = std::sync::mpsc::channel::<Option<Value>>();
     let mut asking = false;
+    // the scoreboard read off the screen the same way, once a Tab press; a new game: new players in
+    // the rows, the board most likely where it was
+    let (btx, brx) = std::sync::mpsc::channel::<Option<Board>>();
+    let (mut reading, mut read_at, mut held_at, mut read_now) = (false, 0i64, None::<i64>, false);
+    if let Some(b) = BOARD
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .as_mut()
+    {
+        b.blue = Default::default();
+        b.red = Default::default();
+    }
     // ahead of Tab: the numbers are read every 3 s while the game is in front (every second while
     // shown) and drawn at once, the spot is worked out every second. Without the hook, Tab is looked
     // at every 15 ms here instead (with it, the loop runs every 100 ms).
@@ -200,7 +423,11 @@ async fn run() {
         if front && now_ms() - placed_at > 1000 {
             placed_at = now_ms();
             if let (Some(w), Some(r)) = (&win, game_rect()) {
-                let spot = board_spot(r);
+                let mut spot = board_spot(r);
+                if let Some(b) = board() {
+                    spot.0 += b.dx;
+                    spot.1 += b.dy;
+                }
                 if placed != Some(spot) {
                     let _ = w.set_size(tauri::PhysicalSize::new(spot.2, spot.3));
                     SPOT_X.store(spot.0, SeqCst);
@@ -215,6 +442,47 @@ async fn run() {
         }
         // the game is asked only while it is in front (its answers cost it time too)
         let shown = ON_SCREEN.load(SeqCst);
+        // Tab held a moment (the scoreboard drawn): where it is and who stands in which row, read
+        // once a press and at most every 2.5 s – a picture of the game read in a thread of its own
+        if !shown {
+            held_at = None;
+        } else if held_at.is_none() {
+            held_at = Some(now_ms());
+            read_now = true;
+        }
+        if let (Some(s), true, false) = (held_at, read_now, reading) {
+            if now_ms() - s >= 150 && now_ms() - read_at >= 2500 {
+                read_now = false;
+                if let Some(r) = game_rect() {
+                    reading = true;
+                    read_at = now_ms();
+                    let (btx, known) = (btx.clone(), board());
+                    tauri::async_runtime::spawn(async move {
+                        let b = match riot::live_client("/liveclientdata/playerlist").await {
+                            Some(p) => tauri::async_runtime::spawn_blocking(move || {
+                                look_for_board(r, &p, known.as_ref())
+                            })
+                            .await
+                            .ok()
+                            .flatten(),
+                            None => None,
+                        };
+                        let _ = btx.send(b);
+                    });
+                }
+            }
+        }
+        if let Ok(b) = brx.try_recv() {
+            reading = false;
+            if let Some(b) = b.filter(|b| board().as_ref() != Some(b)) {
+                *BOARD
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(b);
+                // placed and counted again at once
+                placed_at = 0;
+                fetched = 0;
+            }
+        }
         if !asking && front && now_ms() - fetched > if shown { 1000 } else { 3000 } {
             fetched = now_ms();
             asking = true;
@@ -631,13 +899,19 @@ pub(crate) async fn item_prices() -> HashMap<i64, i64> {
 async fn read_game(prices: &HashMap<i64, i64>) -> Option<Value> {
     let players = riot::live_client("/liveclientdata/playerlist").await?;
     let me = riot::live_client("/liveclientdata/activeplayername").await?;
-    lane_gold(&players, me.as_str()?, prices)
+    lane_gold(&players, me.as_str()?, prices, board().as_ref())
 }
 
-/// The lane pairs of the own team against the other: by position (draft and ranked), else in the
-/// game's order. {total, rows: [{diff}], right} – diff > 0: the own side has more; right: the own team
-/// is the scoreboard's right column (red side – the scoreboard keeps blue left).
-pub fn lane_gold(players: &Value, me: &str, prices: &HashMap<i64, i64>) -> Option<Value> {
+/// The lane pairs of the own team against the other: row by row as the scoreboard was read (`board`,
+/// rows dragged), else by position (draft and ranked), else in the game's order. {total, blue, red,
+/// rows: [{diff}], right} – diff > 0: the own side has more; blue, red: the teams' gold; right: the
+/// own team is the scoreboard's right column (red side – the scoreboard keeps blue left).
+pub fn lane_gold(
+    players: &Value,
+    me: &str,
+    prices: &HashMap<i64, i64>,
+    board: Option<&Board>,
+) -> Option<Value> {
     let list = players.as_array()?;
     let mine = list.iter().find(|p| riot::player_id(p) == Some(me))?["team"].as_str()?;
     let gold = |p: &Value| -> i64 {
@@ -668,17 +942,54 @@ pub fn lane_gold(players: &Value, me: &str, prices: &HashMap<i64, i64>) -> Optio
                     .position(|x| Some(*x) == p["position"].as_str())
             });
         }
+        // the rows as read off the scoreboard; the players not read fill the others in this order
+        let rows = board.map(|b| {
+            if (mine == "ORDER") == own {
+                &b.blue
+            } else {
+                &b.red
+            }
+        });
+        if let Some(rows) = rows {
+            let mut rest = v.clone();
+            let mut placed: Vec<Option<&Value>> = rows
+                .iter()
+                .map(|id| {
+                    let k = rest
+                        .iter()
+                        .position(|p| id.is_some() && riot::player_id(p) == id.as_deref())?;
+                    Some(rest.remove(k))
+                })
+                .collect();
+            for slot in placed.iter_mut().filter(|s| s.is_none()) {
+                if !rest.is_empty() {
+                    *slot = Some(rest.remove(0));
+                }
+            }
+            v = placed.into_iter().flatten().chain(rest).collect();
+        }
         v
     };
     let (a, b) = (side(true), side(false));
-    let total: i64 =
-        a.iter().map(|p| gold(p)).sum::<i64>() - b.iter().map(|p| gold(p)).sum::<i64>();
+    let sum = |v: &[&Value]| v.iter().map(|p| gold(p)).sum::<i64>();
+    let (own, other) = (sum(&a), sum(&b));
     let rows: Vec<Value> = a
         .iter()
         .zip(&b)
         .map(|(x, y)| json!({ "diff": gold(x) - gold(y) }))
         .collect();
-    Some(json!({ "total": total, "rows": rows, "right": mine == "CHAOS" }))
+    let (blue, red) = if mine == "CHAOS" {
+        (other, own)
+    } else {
+        (own, other)
+    };
+    Some(json!({
+        "total": own - other,
+        "blue": blue,
+        "red": red,
+        "rows": rows,
+        "right": mine == "CHAOS"
+    }))
 }
 
 /// Moves the window only (its size, place in the stack and page stay): one asynchronous call, nothing
@@ -756,14 +1067,128 @@ mod tests {
                 json!([{ "itemID": 3078, "count": 1 }, { "itemID": 3340, "count": 1 }])
             ),
         ]);
-        let v = lane_gold(&list, "Me#EUW", &prices).unwrap();
+        let v = lane_gold(&list, "Me#EUW", &prices, None).unwrap();
         // top first: Garen 450 against Darius 3300; mid: Ahri 3400 against Zed 450
         assert_eq!(v["rows"], json!([{ "diff": -2850 }, { "diff": 2950 }]));
         assert_eq!(v["total"], 100);
         // blue side: the own team is the left column; Zed (red) sees it on the right
         assert_eq!(v["right"], false);
-        assert_eq!(lane_gold(&list, "Zed#1", &prices).unwrap()["right"], true);
+        assert_eq!(
+            lane_gold(&list, "Zed#1", &prices, None).unwrap()["right"],
+            true
+        );
         // not in the game: nothing
-        assert!(lane_gold(&list, "Other#1", &prices).is_none());
+        assert!(lane_gold(&list, "Other#1", &prices, None).is_none());
+        // the teams' gold: blue 3850, red 3750
+        assert_eq!(
+            (v["blue"].clone(), v["red"].clone()),
+            (json!(3850), json!(3750))
+        );
+        // rows dragged: Ahri moved up to the first row, Darius down – each row compares the two in it
+        let b = Board {
+            blue: [Some("Me#EUW".into()), None, None, None, None],
+            red: [None, Some("D#1".into()), None, None, None],
+            ..Board::default()
+        };
+        let v = lane_gold(&list, "Me#EUW", &prices, Some(&b)).unwrap();
+        // Ahri 3400 against Zed 450, Garen 450 against Darius 3300
+        assert_eq!(v["rows"], json!([{ "diff": 2950 }, { "diff": -2850 }]));
+        // seen from the red side: the same board, the own team right
+        let v = lane_gold(&list, "Zed#1", &prices, Some(&b)).unwrap();
+        assert_eq!(v["rows"], json!([{ "diff": -2950 }, { "diff": 2850 }]));
+        assert_eq!(v["total"], -100);
+    }
+
+    /// On a real picture (RS_BOARD_PIC=<bgra file>,<width>,<height>): the words read and the time
+    #[test]
+    #[ignore]
+    fn read_a_board_picture() {
+        let Ok(v) = std::env::var("RS_BOARD_PIC") else {
+            return;
+        };
+        let p: Vec<&str> = v.split(',').collect();
+        let px = std::fs::read(p[0]).unwrap();
+        let (w, h): (i32, i32) = (p[1].parse().unwrap(), p[2].parse().unwrap());
+        let t = std::time::Instant::now();
+        let words = crate::screen::read_words(px, w, h).unwrap();
+        println!("{} words in {:?}", words.len(), t.elapsed());
+        for x in words.iter().filter(|x| x.text.chars().count() > 3) {
+            println!("{:6.0} {:6.0} {:3.0} {}", x.x, x.y, x.h, x.text);
+        }
+    }
+
+    /// The scoreboard read off the screen: moved left and up, a row dragged – the names (a letter
+    /// misread here and there) tell where the board is and who stands in which row
+    #[test]
+    fn the_scoreboard_is_found_by_its_names() {
+        let (w, h) = (1920, 1080);
+        let u = board_unit(w, h);
+        let line = f64::from(w) / 2.0 + LINE_DX * u - 300.0;
+        let row = |i: usize| (ROW0 + ROW * i as f64) * u - 40.0;
+        let mut words = vec![];
+        let mut word = |x: f64, y: f64, text: &str| {
+            let n = words.len();
+            words.push(crate::screen::Word {
+                x,
+                y: y - 6.0,
+                w: 60.0,
+                h: 12.0,
+                text: text.into(),
+                line: n,
+            });
+        };
+        // blue: Garen's player first, the own player (Ahri's) dragged to the middle row
+        word(line - NAME_L * u, row(0) - NAME_DY * u, "GarenMain");
+        word(line - NAME_L * u, row(2) - NAME_DY * u, "Me");
+        word(line - NAME_L * u + 1.0, row(4) - NAME_DY * u, "SupportOne");
+        // red: names with a letter misread, one in two words
+        word(line + NAME_R * u, row(0) - NAME_DY * u, "DariusTop");
+        word(line + NAME_R * u, row(2) - NAME_DY * u + 2.0, "Zed");
+        word(line + NAME_R * u + 70.0, row(2) - NAME_DY * u + 2.0, "Fan");
+        word(line + NAME_R * u, row(3) - NAME_DY * u, "Shiro5una");
+        // a kill message elsewhere with a name in it: too far off the line, left out
+        word(100.0, 900.0, "GarenMain");
+        // a name over a champion in the game, above the board right where a name of it would be
+        word(
+            line - NAME_L * u,
+            row(0) - NAME_DY * u - 150.0,
+            "SupportOne",
+        );
+        // the reader puts "Zed" and "Fan" on one line
+        words[5].line = words[4].line;
+        let p = |id: &str, name: &str, team: &str| json!({ "riotId": id, "riotIdGameName": name, "team": team });
+        let players = json!([
+            p("GarenMain#1", "GarenMain", "ORDER"),
+            p("Me#EUW", "Me", "ORDER"),
+            p("SupportOne#2", "SupportOne", "ORDER"),
+            p("DariusTop#1", "DariusTop", "CHAOS"),
+            p("ZedFan#3", "Zed Fan", "CHAOS"),
+            p("ShiroSuna#4", "ShiroSuna", "CHAOS"),
+        ]);
+        let b = read_board(&words, &players, w, h).unwrap();
+        assert_eq!((b.dx, b.dy), (-300, -40));
+        assert_eq!(
+            b.blue,
+            [
+                Some("GarenMain#1".into()),
+                None,
+                None,
+                None,
+                Some("SupportOne#2".into())
+            ]
+        );
+        assert_eq!(
+            b.red,
+            [
+                Some("DariusTop#1".into()),
+                None,
+                Some("ZedFan#3".into()),
+                Some("ShiroSuna#4".into()),
+                None
+            ]
+        );
+        // "Me" is too short to be told from other words: its row stays to be filled
+        // nothing like the board: nothing
+        assert!(read_board(&words[..2], &players, w, h).is_none());
     }
 }
