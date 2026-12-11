@@ -487,6 +487,11 @@ impl Spot {
     }
 }
 
+/// A respawn time outside this is none: a Tab reading after two pickups in a row (taught 184 s on
+/// Howling Abyss in Mayhem, the timers showed over 2 minutes, user 2026-12-11; the game's is ~90).
+const D_MIN: f64 = 30.0;
+const D_MAX: f64 = 120.0;
+
 /// The respawn time D learned for a map and mode: it lies between `lo` and `hi` (rule 10).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Learn {
@@ -506,6 +511,9 @@ impl Learn {
     /// One more interval from a Tab reading: the two cut; when they don't meet (a patch changed the
     /// time) the new one wins.
     pub fn cut(&mut self, lo: f64, hi: f64) {
+        if lo > D_MAX || hi < D_MIN {
+            return;
+        }
         let (a, b) = (self.lo.max(lo), self.hi.min(hi));
         *self = if a <= b {
             Learn { lo: a, hi: b }
@@ -783,6 +791,8 @@ fn learned() -> std::collections::HashMap<String, Learn> {
                             },
                         ))
                     })
+                    // one learned wrong before there was a limit
+                    .filter(|(_, l)| l.lo <= D_MAX && l.hi >= D_MIN)
                     .collect()
             })
         })
@@ -1716,6 +1726,11 @@ mod tests {
         // a patch made it 60: the old interval goes
         l.cut(59.0, 61.0);
         assert_eq!(l, Learn { lo: 59.0, hi: 61.0 });
+        // two pickups in a row read as one (184 s): no respawn time, nothing learned
+        l.cut(181.4, 187.4);
+        assert_eq!(l, Learn { lo: 59.0, hi: 61.0 });
+        l.cut(5.0, 9.0);
+        assert_eq!(l.d(), 60.0);
     }
 
     #[test]
