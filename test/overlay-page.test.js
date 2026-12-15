@@ -47,6 +47,10 @@ test('effective gold counts the levels too, in every number; real gold only the 
     has(at.row, ['1709', '3400', '450', '3850', '3750'], ['2950', '5941', '6391']);
     has(at.side, ['5941', '4232', '2950', '3850', '3750'], ['3400', '1709', '6391']);
     has(at.team, ['6391', '7532', '2950', '3400'], ['3850', '1709', '5941']);
+    // the teams' difference on its own (user 2026-12-15): effective 6391 − 7532, the teams' gold real
+    const gap = nums({ ...all('items'), golddiff: 'level' });
+    has(gap, ['1141', '3850', '3750'], ['100', '6391']);
+    has(nums({ ...all('level'), golddiff: 'items' }), ['100', '6391', '7532'], ['1141']);
   } finally { p.close(); }
 });
 

@@ -318,7 +318,7 @@ them onto the signed-in account; with the box ticked that happens by itself when
   is dimmed. "Customize" folds the looks of the ones that have some out under the card's row, with a big preview; the other cards stay (`ovcards.js`, each page's `#preview`).
 - **Gold overlay** (Settings, on) – in a game, hold Tab: in the middle of the scoreboard (one number per row, between the champions) it shows the
   gold difference of every lane pair and of the teams (blue: your side has more, red: theirs), from the value of the
-  items – League gives out no enemy gold. Or as *effective gold*, picked for the teams, head-to-head and each player on their own: the levels count too, each at what its stats cost in
+  items – League gives out no enemy gold. Or as *effective gold*, picked for the teams, their difference, head-to-head and each player on their own: the levels count too, each at what its stats cost in
   the shop (415 gold for level 2 up to 738 for level 18, the middle of all champions; ability points left out), and components count three quarters of their price, so that
   a finished item shows as a jump in power (boots, starting items and potions count in full). Read from the game's own Live Client Data API on your PC; clicks go
   through the box and it never takes the focus. With the mouse on a difference it says what it is made of:

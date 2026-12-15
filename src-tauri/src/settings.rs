@@ -463,12 +463,16 @@ pub fn to_reset(cur: &Obj) -> Vec<(String, Value)> {
 }
 
 /// "tabGold" (until 1.4.7 one pick for all the gold on the Tab overlay) becomes the pick of each of the
-/// three places, where none is there yet.
+/// three places, where none is there yet. The teams' difference went with the teams' gold until 1.4.8:
+/// it keeps that pick.
 pub fn split_tab_gold(o: &mut Obj) {
     if let Some(v) = o.remove("tabGold") {
         for k in ["tabGoldTeam", "tabGoldRow", "tabGoldSide"] {
             o.entry(k).or_insert_with(|| v.clone());
         }
+    }
+    if let Some(v) = o.get("tabGoldTeam").cloned() {
+        o.entry("tabGoldDiff").or_insert(v);
     }
 }
 
@@ -664,6 +668,8 @@ mod tests {
             [&t["tabGoldTeam"], &t["tabGoldRow"], &t["tabGoldSide"]],
             ["level", "level", "items"]
         );
+        // the teams' difference keeps the teams' pick it went with until 1.4.8
+        assert_eq!(t["tabGoldDiff"], "level");
         assert!(!t.contains_key("tabGold"));
         assert_eq!(t["autostart"], true);
         assert_eq!(t["lang"], "de");

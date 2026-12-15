@@ -17,7 +17,7 @@ const PREVIEW = location.hash === '#preview';
 // number under it
 const TOP = 0.18, TALL = 0.48, PLATE = 0.221, ROW0 = 0.318, ROW = 0.0696, BELOW = 0.028;
 const at = u => ((u - TOP) / TALL * 100).toFixed(2) + '%';
-const DEFAULT = { goldteam: 'items', goldrow: 'items', goldside: 'items', team: 'plate', diff: 'strokes', row: 'pill', colors: 'br', frame: 'gold', size: '100', alpha: '100', num: 'auto', side: 'tag', coin: true };
+const DEFAULT = { goldteam: 'items', golddiff: 'items', goldrow: 'items', goldside: 'items', team: 'plate', diff: 'strokes', row: 'pill', colors: 'br', frame: 'gold', size: '100', alpha: '100', num: 'auto', side: 'tag', coin: true };
 let look = { ...DEFAULT }, last = null;
 // the size picked (1 = 100 %): offsets between parts grow with it
 const S = () => (+look.size || 100) / 100;
@@ -187,7 +187,7 @@ function sideGold(v, c, y, mine, most) {
 }
 
 // "Effective" gold ('level', user 2026-12-12), picked for each place on its own (user 2026-12-14): the teams
-// with their difference (look.goldteam), head to head (goldrow), each player (goldside). It is the items and what the levels are worth. A level's
+// (look.goldteam), their difference (golddiff, user 2026-12-15), head to head (goldrow), each player (goldside). It is the items and what the levels are worth. A level's
 // worth is that of the stats it brings (health, armor, magic resist, attack damage, attack speed) at the
 // prices of the plain items that sell them (Ruby Crystal, Cloth Armor …) – the way gold efficiency is
 // worked out. LEVEL: the middle of all 173 champions on patch 16.24 (most between 520 and 650), the same
@@ -208,9 +208,11 @@ function effective(d) {
     const own = r.own + levelGold(r.lv[0]) - partLoss(p), foe = r.foe + levelGold(r.lv[1]) - partLoss(q);
     return { ...(on('goldside') ? { own, foe } : { own: r.own, foe: r.foe }), diff: on('goldrow') ? own - foe : r.diff };
   });
-  if (!on('goldteam')) return { ...d, rows };
+  if (d.blue == null || d.red == null) return { ...d, rows };
   const [p, q] = d.part || [0, 0];
-  return { ...d, rows, blue: d.blue + blue - partLoss(p), red: d.red + red - partLoss(q) };
+  const eb = d.blue + blue - partLoss(p), er = d.red + red - partLoss(q);
+  const team = on('goldteam');
+  return { ...d, rows, blue: team ? eb : d.blue, red: team ? er : d.red, gap: on('golddiff') ? eb - er : d.blue - d.red };
 }
 
 // The mouse on a difference (overlay.rs sends where it is – the game keeps it): what it is made of, items,
@@ -278,7 +280,7 @@ function render(d) {
   const items = (d.rows || []).slice(0, 5).map(r => (d.right ? [r.foe, r.own] : [r.own, r.foe]));
   const most = Math.max(0, ...items.flat().map(v => v || 0));
   const sides = items.flatMap(([l, r], i) => [...sideGold(l, 'l', ROW0 + i * ROW, mine, most), ...sideGold(r, 'r', ROW0 + i * ROW, mine, most)]);
-  const total = d.blue != null && d.red != null ? d.blue - d.red : turn * (d.total || 0);
+  const total = d.gap != null ? d.gap : d.blue != null && d.red != null ? d.blue - d.red : turn * (d.total || 0);
   const sum = diff(total, PLATE, mine);
   for (const x of sum) x.dataset.why = 5;
   box.replaceChildren(...sides, ...rows, ...teams(d, mine), ...sum, ...(hover == null ? [] : breakdown(raw, hover)));

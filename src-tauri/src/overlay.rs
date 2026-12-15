@@ -586,9 +586,11 @@ fn wanted() -> bool {
 /// 57.4k and rows 1625, short: 1.6k too, exact: 57 425 too). Since 2026-12-12 each player's item
 /// gold at the board's outer sides too (user: "how much the players' items are worth, with looks").
 /// Which gold (user 2026-12-12): the items alone, or with what the levels are worth (overlay.js LEVEL) –
-/// for the teams, head to head and each player on its own (user 2026-12-14).
-pub const LOOKS: [Look; 12] = [
+/// for the teams, head to head and each player on its own (user 2026-12-14), the teams' difference too
+/// (user 2026-12-15).
+pub const LOOKS: [Look; 13] = [
     ("tabGoldTeam", "goldteam", &["items", "level"]),
+    ("tabGoldDiff", "golddiff", &["items", "level"]),
     ("tabGoldRow", "goldrow", &["items", "level"]),
     ("tabGoldSide", "goldside", &["items", "level"]),
     (
