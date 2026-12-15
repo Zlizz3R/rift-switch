@@ -1,0 +1,31 @@
+{
+  "name": "rift-switch",
+  "version": "1.4.8",
+  "description": "Rift Switch – the local multi-account companion for League of Legends on Windows.",
+  "scripts": {
+    "dev": "tauri dev",
+    "dist": "tauri build",
+    "test": "node --test \"test/**/*.test.js\" && cargo test --manifest-path src-tauri/Cargo.toml",
+    "strings": "node tools/tray-strings.js",
+    "release": "node tools/release.js"
+  },
+  "keywords": [
+    "league-of-legends",
+    "account-switcher",
+    "tauri",
+    "riot-client"
+  ],
+  "author": "Zlizz3R",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "type": "commonjs",
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.6",
+    "jsdom": "^31.0.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Zlizz3R/rift-switch.git"
+  },
+  "homepage": "https://github.com/Zlizz3R/rift-switch",
+  "productName": "Rift Switch"
+}

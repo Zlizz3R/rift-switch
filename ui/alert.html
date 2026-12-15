@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Rift Switch objective alert</title>
+<style>
+  /* see-through: a big monster within a minute (timers.rs spawn_alert, alert.rs). All with round ends
+     (user 2026-12-14); the looks (alert.rs LOOKS): "slim", the default – a dark pill with the round
+     portrait, the words and the time; and the Baron banner's four shapes: "wide" – the time and what comes
+     on a fade in the monster's colour, its picture on the right, a bar running down the minute under them;
+     "compact" – no wider than its words, the picture behind them; "mirror" – the picture on the left;
+     "frame" – the frame runs down instead of the bar. All sizes in vw: the window is as wide as a wide one.
+     Flat shapes and gradients only: no GPU. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; font-family: "Segoe UI", system-ui, sans-serif; }
+  /* --c: the frame and the bar (--c1 light, --c2 dark), --f: the fade from the left, --d: its dark end */
+  #a { display: none; position: relative; box-sizing: border-box; width: 100vw; height: 16vw; border: .6vw solid var(--c); border-radius: 8vw; overflow: hidden; background: #070a12;
+    --c: #e0a03a; --c1: #ffe0a0; --c2: #8a5a12; --f: #8a5312; --d: #2c1a08; }
+  #a.on { display: block; }
+  #a.infernal { --c: #f0642a; --c1: #ffc39a; --c2: #9c3208; --f: #a83408; --d: #330f06; }
+  #a.mountain { --c: #c08a52; --c1: #f0d2ab; --c2: #6e4821; --f: #7a4f28; --d: #261a12; }
+  #a.cloud { --c: #a9cfe6; --c1: #ffffff; --c2: #5c86a3; --f: #557f9c; --d: #1e3140; }
+  #a.ocean { --c: #27c4b4; --c1: #b5fff4; --c2: #0c746b; --f: #0b7a80; --d: #06303f; }
+  #a.chemtech { --c: #8fd02c; --c1: #deffa4; --c2: #4c7a0c; --f: #4b7a10; --d: #15240a; }
+  #a.hextech { --c: #3fa4f5; --c1: #bfe3ff; --c2: #1a5896; --f: #1c5da8; --d: #0d2148; }
+  #a.grubs { --c: #c45fe0; --c1: #f3cbff; --c2: #74288c; --f: #7a2a96; --d: #260d38; }
+  #a.herald { --c: #9a6cf0; --c1: #ddccff; --c2: #533099; --f: #55309c; --d: #190e38; }
+  #a.baron { --c: #a45cf2; --c1: #e2c8ff; --c2: #5a2499; --f: #6a2fc0; --d: #22104a; }
+  #a.elder { --c: #d3e6e7; --c1: #ffffff; --c2: #7fa0a5; --f: #5f858c; --d: #1a2d33; }
+  .pic { position: absolute; inset: 0; background: right center / auto 14.8vw no-repeat; border-radius: 7.4vw; }
+  .pic::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--f), var(--d) 49%, transparent 75%); }
+  .elder .pic { background-position: calc(100% + 5vw) center; }
+  /* a picture without a background: on the monster's colour */
+  .hextech .pic, .grubs .pic { background-color: var(--d); }
+  .grubs .pic { background-position: calc(100% - 5vw) center; }
+  /* the round portrait, until the big picture is there */
+  .pic.round { background-size: auto 12.4vw; background-position: calc(100% - 3vw) .2vw; background-color: var(--d); }
+  .time { position: absolute; left: 5vw; top: 1.5vw; font: 700 8.6vw/10vw "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 0 1vw #000, 0 .2vw .3vw #000; }
+  .time.last { color: #ffd36b; }
+  .name { position: absolute; left: 25vw; top: 1.5vw; font: 700 6vw/10.4vw "Segoe UI", system-ui, sans-serif; color: #fff; text-shadow: 0 0 1vw #000, 0 0 .5vw #000, 0 .2vw .3vw #000; white-space: nowrap; }
+  /* compact: from the time to the last word and no further, the picture behind the words – the colour only
+     behind the time (the picture is 52vw wide, so its left end lies there) */
+  #a.compact { width: auto; max-width: 100vw; padding: 0 6.5vw 1.8vw 5vw; }
+  #a.compact.on { display: flex; align-items: center; }
+  .compact .time, .compact .name { position: relative; left: auto; top: auto; }
+  .compact .name { margin-left: 3vw; }
+  .compact .pic::before { background: linear-gradient(90deg, var(--f), var(--d) max(8vw, 100% - 52vw), transparent max(28vw, 100% - 32vw)); }
+  /* mirrored: the picture left, the words and the time right */
+  .mirror .pic { transform: scaleX(-1); }
+  .mirror .time { left: auto; right: 5vw; }
+  .mirror .name { left: auto; right: 25vw; }
+  .mirror .bar b { margin-left: auto; }
+  /* the frame itself runs down, clockwise; no bar */
+  .run { display: none; position: absolute; left: 0; top: 0; width: 100vw; height: 16vw; }
+  .run rect { fill: none; stroke: #05070c; stroke-width: 11; }
+  .run .go { stroke: var(--c); }
+  #a.frame { border: 0; } /* (its own edge would be cut off at the round ends) */
+  .frame .run { display: block; } .frame .bar { display: none; }
+  .frame .time, .frame .name { top: 2.9vw; }
+  /* the pill: as wide as its words, on the side its window stands at (body.l, .c, .r) */
+  body { display: flex; justify-content: flex-end; }
+  body.l { justify-content: flex-start; } body.c { justify-content: center; }
+  #a.slim { width: auto; max-width: 100vw; height: 15vw; border-width: .5vw; border-radius: 7.5vw; overflow: hidden; align-items: center; padding: 0 4vw 1vw 0; }
+  #a.slim.on { display: flex; }
+  .slim .pic { position: static; flex: none; box-sizing: border-box; width: 14vw; height: 14vw; margin: 1vw 2vw 0 0; border-radius: 50%; box-shadow: none; }
+  #a.slim .pic { background: var(--d) center / 100% no-repeat; }
+  .slim .pic::before { display: none; }
+  .slim .name { position: static; order: 1; font-size: 5.8vw; font-weight: 600; line-height: 10vw; }
+  .slim .time { position: static; order: 2; margin-left: 3vw; font-size: 7.4vw; color: var(--c1); }
+  .slim .time.last { color: #ffd36b; }
+  .slim .bar { height: 1.1vw; }
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 1.8vw; background: rgba(3, 5, 9, .85); }
+  .bar b { display: block; height: 100%; width: 100%; background: linear-gradient(180deg, var(--c1), var(--c) 45%, var(--c2)); }
+  /* a click on the × closes it; it shows while the mouse is over the alert */
+  .x { display: none; position: absolute; right: 4vw; top: 4vw; width: 6vw; height: 6vw; border-radius: 1.2vw; background: rgba(6, 9, 15, .82); box-shadow: inset 0 0 0 .3vw #c9b277; }
+  .x::before, .x::after { content: ""; position: absolute; left: 22%; right: 22%; top: 45%; height: .7vw; background: #f3e2b5; transform: rotate(45deg); }
+  .x::after { transform: rotate(-45deg); }
+  .mirror .x { right: auto; left: 4vw; }
+  #a.hov .x { display: block; }
+  /* its entry in the benchmarks' gear menu under the mouse */
+  @keyframes hint { from { border-color: rgba(232, 198, 106, .45); } to { border-color: #ffe08a; } }
+  #a.hint.frame { border: .6vw solid; }
+  #a.hint { animation: hint .6s steps(6) infinite alternate; }
+</style>
+</head>
+<body>
+<div id="a"><div class="pic"></div><div class="time"></div><div class="name"></div><div class="bar"><b></b></div><svg class="run" viewBox="0 0 1000 160"><rect x="5.5" y="5.5" width="989" height="149" rx="74.5"/><rect class="go" x="5.5" y="5.5" width="989" height="149" rx="74.5" pathLength="100"/></svg><div class="x"></div></div>
+<script src="alert.js"></script>
+</body>
+</html>

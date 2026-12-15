@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Rift Switch skill hint</title>
+<style>
+  /* see-through: only the arrow and the frame show, over the level-up button of the skill to take
+     next (skillhint.rs places the window over the four buttons; skillhint.js the two inside it) */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  #box { display: none; position: relative; width: 100%; height: 100%; }
+  #box.on { display: block; }
+  #frame { position: absolute; box-sizing: border-box; transform: translate(-50%, -50%); border-radius: 12%;
+    border: 2px solid #f0c75e; background: rgba(240, 199, 94, .32); box-shadow: 0 0 6px 1px rgba(240, 199, 94, .85), inset 0 0 6px rgba(240, 199, 94, .6);
+    animation: pulse 1.2s steps(2, jump-none) infinite; }
+  #arrow { position: absolute; transform: translate(-50%, -50%); animation: bob 1.2s steps(2, jump-none) infinite; }
+  #arrow svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .9)); }
+  /* the priority (R > Q > E > W), small above the R button (the buffs sit on the left) */
+  #prio { position: absolute; top: 0; transform: translateX(-50%); padding: .12em .45em .16em; border: max(1px, .08em) solid #8d7642; background: rgba(7, 10, 18, .9);
+    white-space: nowrap; color: #f3e2b5; font: 700 max(13vh, 12px)/1.2 "Segoe UI", system-ui, sans-serif; letter-spacing: .04em; }
+  #prio:empty { display: none; }
+  /* two steps a beat, opacity only: the views paint without a GPU, a smooth glow would cost the
+     game frames */
+  @keyframes pulse { 50% { opacity: .55; } }
+  @keyframes bob { 50% { transform: translate(-50%, -38%); } }
+  /* the picture in Settings (#preview): an ability bar, its level-up buttons and the trinket */
+  body.preview { background: linear-gradient(180deg, #2f4a3a 0 52%, #10171e 52%); }
+  body.preview #box { position: absolute; inset: 0; }
+  body.preview #prio { top: 5%; font-size: 4.6vw; }
+  body.still #frame, body.still #arrow { animation: none; }
+  .skill, .up { position: absolute; box-sizing: border-box; transform: translate(-50%, -50%); font: 700 4.4vw/1 "Segoe UI", system-ui, sans-serif; }
+  .skill { border: 1px solid #8d7642; background: #1c2733 center / cover; color: #fff; display: flex; align-items: flex-end; justify-content: flex-end; padding: 2%; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+  .up { display: grid; place-items: center; border-radius: 12%; background: #b88a2e; color: #fff3cf; font-size: 5.6vw; }
+  body.trinket .up { display: none; }
+</style>
+</head>
+<body>
+<div id="box">
+  <div id="prio"></div>
+  <div id="frame"></div>
+  <div id="arrow"><svg viewBox="0 0 20 12"><path d="M2 2 10 10 18 2" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+</div>
+<script src="skillhint.js"></script>
+</body>
+</html>

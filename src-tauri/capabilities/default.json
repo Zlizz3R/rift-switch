@@ -1,0 +1,23 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The window: its one command (allowed by default), events from the app, moving the frameless window",
+  "windows": [
+    "main",
+    "overlay",
+    "skillhint",
+    "timers",
+    "augcards",
+    "loadranks",
+    "bench",
+    "alert",
+    "banner"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:event:allow-emit",
+    "core:window:allow-start-dragging",
+    "core:window:allow-toggle-maximize"
+  ]
+}

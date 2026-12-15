@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rift Switch</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- texts: data-i18n = text, data-i18n-title = tooltip, data-i18n-ph = placeholder (see i18n.js) -->
+<div class="frame">
+  <header class="titlebar">
+    <div class="brand"><span class="logo">L</span><span data-i18n="app.name">Rift Switch</span></div>
+    <div class="nav-arrows"><button id="navBack" data-i18n-title="nav.back" disabled><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="navFwd" data-i18n-title="nav.fwd" disabled><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <div class="live" id="live"></div>
+    <button class="stream-pill" id="streamPill" hidden data-i18n-title="stream.pillTitle"><svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A9.8 9.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><span data-i18n="stream.pill"></span></button>
+    <label class="aa-toggle" data-i18n-title="aa.title"><input type="checkbox" id="aaToggle"><span class="sw"></span><span data-i18n="aa.label"></span></label>
+    <div class="winbtns">
+      <button id="min" data-i18n-title="win.min"><svg viewBox="0 0 10 10"><path d="M1 5h8"/></svg></button>
+      <button id="max" data-i18n-title="win.max"><svg class="w-max" viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8"/></svg><svg class="w-restore" viewBox="0 0 10 10"><rect x="1" y="3" width="6" height="6"/><path d="M3 3V1h6v6H7"/></svg></button>
+      <button id="toTray" data-i18n-title="win.tray"><svg viewBox="0 0 24 24"><path d="M12 4v10M8 10l4 4 4-4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button>
+      <button id="close" class="x" data-i18n-title="win.quit"><svg viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9"/></svg></button>
+    </div>
+  </header>
+
+  <div class="body">
+    <nav class="sidebar topnav">
+      <button class="nav active" id="navAccounts" data-i18n-title="nav.accounts">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="9" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="9" rx="1.5"/><rect x="3" y="14" width="7.5" height="7" rx="1.5"/><rect x="13.5" y="14" width="7.5" height="7" rx="1.5"/></svg>
+      <span class="nav-l" data-i18n="nav.accounts"></span></button>
+      <button class="nav" id="navDash" data-i18n-title="nav.dash">
+        <svg viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M4 16l5-5 4 3 7-8"/><path d="M16 6h4v4"/></svg>
+      <span class="nav-l" data-i18n="nav.dash"></span></button>
+      <button class="nav" id="navColl" data-i18n-title="nav.coll">
+        <svg viewBox="0 0 24 24"><path d="M3 9h18v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M3 9l2-5h14l2 5"/><path d="M10 13h4"/></svg>
+      <span class="nav-l" data-i18n="nav.coll"></span></button>
+      <button class="nav" id="navLive" data-i18n-title="nav.live">
+        <svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="live-dot" id="liveDot" hidden></span>
+      <span class="nav-l" data-i18n="nav.live"></span></button>
+      <button class="nav" id="navTools" data-i18n-title="nav.tools">
+        <svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>
+      <span class="nav-l" data-i18n="nav.tools"></span></button>
+      <button class="nav add" id="navAdd" data-i18n-title="nav.add">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <div class="spacer"></div>
+      <button class="nav coffee" id="navCoffee" data-i18n-title="support.title">
+        <svg viewBox="0 0 24 24"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3"/></svg>
+      </button>
+      <button class="nav" id="navSettings" data-i18n-title="nav.settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    </nav>
+
+    <main>
+      <div class="mismatch" id="mismatch" hidden>
+        <span class="mm-ic">⚠</span><span id="mmText"></span><span class="grow"></span>
+        <button class="btn small gold" id="mmFix"></button>
+      </div>
+      <div class="crypto-warn" id="cryptoWarn" hidden>
+        <b data-i18n="crypto.title"></b><span data-i18n="crypto.text"></span>
+      </div>
+      <div id="viewAccounts">
+      <div class="head ov-hero pg-hero"><div class="ov-art" id="pgArtAccounts"></div>
+        <div class="title-row">
+          <h1><span data-i18n="head.title"></span></h1>
+          <button class="add-cat" id="addAcc" data-i18n-title="head.addAcc"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="head.addAcc"></span></button>
+          <button class="add-cat" id="addCat" data-i18n-title="head.addCatTitle"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="head.addCat"></span></button>
+          <span class="split-chip" id="splitChip" hidden></span>
+          <span class="grow"></span>
+          <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input id="search" data-i18n-ph="head.search" spellcheck="false"></label>
+          <select id="sort">
+            <option value="level" data-i18n="sort.level"></option>
+            <option value="custom" data-i18n="sort.custom"></option>
+            <option value="rank" data-i18n="sort.rank"></option>
+            <option value="flex" data-i18n="sort.flex"></option>
+            <option value="played" data-i18n="sort.played"></option>
+            <option value="name" data-i18n="sort.name"></option>
+          </select>
+          <div class="seg layout-seg">
+            <button data-layout="tiles" data-i18n-title="lay.tiles"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></button>
+            <button data-layout="compact" data-i18n-title="lay.compact"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="5" rx="1"/><rect x="9.5" y="4" width="5" height="5" rx="1"/><rect x="16" y="4" width="5" height="5" rx="1"/><rect x="3" y="11" width="5" height="5" rx="1"/><rect x="9.5" y="11" width="5" height="5" rx="1"/><rect x="16" y="11" width="5" height="5" rx="1"/></svg></button>
+            <button data-layout="list" data-i18n-title="lay.list"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></button>
+          </div>
+          <button class="tool-btn" id="keysBtn" data-i18n-title="keys.title"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
+          <button class="tool-btn" id="editTiles" data-i18n-title="head.editTiles"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
+        </div>
+      </div>
+      <div id="board"></div>
+      <div class="empty" id="empty" hidden>
+        <div class="empty-ring"><span>+</span></div>
+        <h2 data-i18n="empty.title"></h2>
+        <p data-i18n="empty.text"></p>
+        <button class="btn gold" id="emptyAdd" data-i18n="empty.btn"></button>
+      </div>
+      </div>
+
+      <section id="viewDash" hidden>
+        <div class="subtabs subnav" id="dashTabs">
+          <button data-dt="stats" data-i18n="dash.tabStats"></button><button data-dt="tags" data-i18n="dash.tabTags"></button><button data-dt="mast" data-i18n="dash.tabMast"></button><button data-dt="matches" data-i18n="mh.title"></button><button data-dt="lp" data-i18n="dash.tabLp"></button><button data-dt="seasons" data-i18n="dash.tabSeasons"></button>
+          <span class="grow"></span><button class="btn load-btn" data-loadall=""></button>
+        </div>
+        <div class="ov-hero">
+          <div class="ov-art" id="ovArt"></div>
+          <div class="ov-top">
+            <div class="ov-who" id="ovWho"></div>
+            <div class="ov-side"><div class="ov-search-slot" id="ovSearchSlot"><div class="pl-search" id="plSearchBox"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="plSearch" type="text" spellcheck="false" autocomplete="off" data-i18n-ph="pl.searchPh" data-i18n-title="pl.searchT"><kbd>Ctrl K</kbd><div class="pl-suggest" id="plSuggest" hidden></div></div></div><div id="ovShowBtn"></div></div>
+          </div>
+          <div class="ov-show" id="ovShow" hidden></div>
+          <div class="seg ov-accs" id="ovAccs" hidden></div>
+        </div>
+        <div id="dashLp" hidden>
+          <div class="mh-filter">
+            <div class="seg"><button data-dq="solo">Solo/Duo</button><button data-dq="flex">Flex</button><button data-dq="r5">Ranked 5v5</button><button data-dq="classic">Classic 5v5</button></div>
+            <div class="seg"><button data-dd="7" data-i18n="dash.d7"></button><button data-dd="30" data-i18n="dash.d30"></button><button data-dd="90" data-i18n="dash.d90"></button><button data-dd="0" data-i18n="dash.all"></button></div>
+          </div>
+          <div id="dashBody"></div>
+        </div>
+        <div id="dashPerf" hidden>
+          <div class="mh-filter perf-filter">
+            <div class="seg" id="perfQueues"></div><select id="perfRange"></select>
+            <span class="mh-dates" id="perfDates" hidden><input class="mh-input date" id="perfFrom" type="date"><span>–</span><input class="mh-input date" id="perfTo" type="date"></span>
+            <select id="perfLast" data-i18n-title="perf.lastT"></select><input class="mh-input num" id="perfLastN" type="number" min="1" max="9999" data-i18n-ph="perf.lastPh" hidden>
+            <div class="seg perf-roles" id="perfRole"></div>
+          </div>
+          <p class="perf-line" id="perfLine"></p>
+          <div id="perfBody"></div>
+        </div>
+        <div id="dashTags" hidden>
+          <div class="mh-filter">
+            <div class="seg" id="tagMode"></div>
+            <div class="seg perf-roles" id="tagRole"></div>
+            <span class="grow"></span><span class="coll-for" id="tagSub"></span>
+          </div>
+          <div id="tagBody"></div>
+        </div>
+        <div id="dashSeasons" hidden><div id="seasonsBody"></div></div>
+        <div id="dashMast" hidden>
+          <div class="mh-filter">
+            <label class="search coll-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+              <input id="mastSearch" data-i18n-ph="mast.search" spellcheck="false"></label>
+            <label class="mast-before" data-i18n-title="mast.beforeT"><span data-i18n="mast.before"></span><input type="range" id="mastBefore" min="0" max="100" step="1" value="50"><b id="mastBeforeV">50 %</b></label>
+            <button class="chip mast-auto" id="mastAuto" data-i18n="mast.auto"></button>
+            <span class="grow"></span><span class="coll-for" id="mastSub"></span>
+          </div>
+          <div id="mastBody"></div>
+        </div>
+        <div id="viewMatches" hidden>
+          <div class="mh-filter">
+            <div class="seg">
+              <button data-mhq="" data-i18n="mh.allQueues"></button><button data-mhq="solo">Solo/Duo</button><button data-mhq="flex">Flex</button>
+              <button data-mhq="r5">Ranked 5v5</button><button data-mhq="clash">Clash</button><button data-mhq="classic">Classic 5v5</button>
+              <button data-mhq="normal" data-i18n="mh.normal"></button><button data-mhq="swift">Swiftplay</button><button data-mhq="aram">ARAM</button><button data-mhq="arena">Arena</button><button data-mhq="custom" data-i18n="mh.custom"></button>
+            </div>
+            <span class="grow"></span>
+            <span class="coll-for mh-sub" id="mhSub"></span><button class="help-btn" data-help="mh" data-i18n-title="help.open">?</button>
+            <span class="mh-store" id="mhStore" data-i18n-title="mh.storeTitle"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span id="mhStoreText"></span></span>
+            <button class="btn small icon-btn danger" id="mhClear" data-i18n-title="mh.clear"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>
+          </div>
+          <div class="mh-filter">
+            <select id="mhRange"></select>
+            <span class="mh-dates" id="mhDates" hidden>
+              <input class="mh-input date" id="mhFrom" type="date"><span>–</span><input class="mh-input date" id="mhTo" type="date">
+            </span>
+            <div class="seg">
+              <button data-mhr="" data-i18n="mh.resAll"></button><button data-mhr="win" data-i18n="mh.wins"></button><button data-mhr="loss" data-i18n="mh.losses"></button>
+            </div>
+            <input class="mh-input" id="mhChamp" list="mhChampList" data-i18n-ph="mh.champPh" spellcheck="false">
+            <datalist id="mhChampList"></datalist>
+            <select id="mhSort">
+              <option value="new" data-i18n="mh.sNew"></option><option value="kda" data-i18n="mh.sKda"></option>
+              <option value="kills" data-i18n="mh.sKills"></option><option value="deaths" data-i18n="mh.sDeaths"></option>
+              <option value="dmg" data-i18n="mh.sDmg"></option><option value="cs" data-i18n="mh.sCs"></option><option value="long" data-i18n="mh.sLong"></option>
+              <option value="short" data-i18n="mh.sShort"></option><option value="scoreHi" data-i18n="mh.sScoreHi"></option><option value="scoreLo" data-i18n="mh.sScoreLo"></option>
+            </select>
+            <button class="btn small mh-adv-btn" id="mhAdvBtn"><span data-i18n="mh.moreFilters"></span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          </div>
+          <div class="mh-filter mh-adv" id="mhAdv" hidden>
+            <label><span data-i18n="mh.minKills"></span><input class="mh-input num" id="mhMinK" type="number" min="0" max="60"></label>
+            <label><span data-i18n="mh.maxDeaths"></span><input class="mh-input num" id="mhMaxD" type="number" min="0" max="60"></label>
+            <label><span data-i18n="mh.minKda"></span><input class="mh-input num" id="mhMinKda" type="number" min="0" max="50" step="0.5"></label>
+            <select id="mhMulti">
+              <option value="" data-i18n="mh.multiAny"></option><option value="2" data-i18n="mh.m2"></option><option value="3" data-i18n="mh.m3"></option>
+              <option value="4" data-i18n="mh.m4"></option><option value="5" data-i18n="mh.m5"></option>
+            </select>
+            <span class="grow"></span>
+            <button class="btn small" id="mhReset" data-i18n="mh.reset"></button>
+          </div>
+          <div id="mhSummary"></div>
+          <div id="mhList"></div>
+        </div>
+      </section>
+
+      <section id="viewColl" hidden>
+        <div class="subtabs subnav" id="collTabs"><button data-ct="list" data-i18n="coll.tabList"></button><button data-ct="rar" data-i18n="coll.tabRar"></button></div>
+        <div class="head ov-hero pg-hero"><div class="ov-art" id="pgArtColl"></div><h1><span data-i18n="coll.title"></span></h1><p class="sub" data-i18n="coll.sub"></p></div>
+        <div class="mh-filter" id="collFilter">
+          <label class="search coll-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input id="collSearch" data-i18n-ph="coll.search" spellcheck="false"></label>
+          <div class="seg"><button data-ck="all" data-i18n="mh.allQueues"></button><button data-ck="champ" data-i18n="coll.champs"></button><button data-ck="skin" data-i18n="coll.skins"></button><button data-ck="shard" data-i18n="coll.shards"></button></div>
+          <span class="grow"></span>
+          <span class="coll-for" id="collReadFor"></span>
+          <button class="btn load-btn" id="collRead" data-loadall=""></button>
+        </div>
+        <div id="collTiles" class="coll-tiles"></div>
+        <div id="collBody"></div>
+      </section>
+
+      <section id="viewLive" hidden>
+        <div class="head ov-hero pg-hero"><div class="ov-art" id="pgArtLive"></div><h1><span data-i18n="live.title"></span> <button class="help-btn" data-help="live" data-i18n-title="help.open">?</button></h1><p class="sub" id="liveSub"></p></div>
+        <div id="liveBody"></div>
+      </section>
+
+      <section id="viewPlayer" hidden>
+        <div class="subtabs subnav" id="plTabs"></div>
+        <div class="ov-hero pl-hero">
+          <div class="ov-art" id="plArt"></div>
+          <div class="ov-top">
+            <div class="ov-who pl-head" id="plHead"></div>
+            <div class="ov-side"><div class="ov-search-slot" id="plSearchSlot"></div><button class="btn small ov-mine" id="plMine"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span data-i18n="ov.yourAccounts"></span></button></div>
+          </div>
+        </div>
+        <div id="plBody"></div>
+      </section>
+
+      <section id="viewTools" hidden>
+        <div class="head ov-hero pg-hero"><div class="ov-art" id="pgArtTools"></div><h1><span data-i18n="tools.title"></span> <button class="help-btn" data-help="tools" data-i18n-title="help.open">?</button></h1></div>
+        <div class="tools-grid">
+          <button class="tool-card" id="toolRefresh" data-i18n-title="tools.refreshT"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.3L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4.3L20 15M20 20v-5h-5"/></svg><b data-i18n="tools.refresh"></b><span data-i18n="tools.refreshT"></span></button>
+          <button class="tool-card" data-tool="closeAll" data-i18n-title="tools.closeAllT"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/></svg><b data-i18n="tools.closeAll"></b><span data-i18n="tools.closeAllT"></span></button>
+          <button class="tool-card" data-tool="restart" data-i18n-title="tools.restartT"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 4v4.5h4.5"/><path d="M10.5 9.2v5.6l4.4-2.8z"/></svg><b data-i18n="tools.restart"></b><span data-i18n="tools.restartT"></span></button>
+          <button class="tool-card" data-tool="reloadUx" data-i18n-title="tools.reloadUxT"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 9h18M15.2 14.6a3.3 3.3 0 1 1-.5-2.9M15 10.8v1.7h-1.7"/></svg><b data-i18n="tools.reloadUx"></b><span data-i18n="tools.reloadUxT"></span></button>
+          <button class="tool-card" data-tool="fixVanguard" data-i18n-title="vg.why"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 2.8v5.4c0 4.6-3 7.9-7.5 9.8-4.5-1.9-7.5-5.2-7.5-9.8V5.8z"/><path d="M12 8v4.8M12 15.8v.01"/></svg><b data-i18n="tools.vanguard"></b><span data-i18n="vg.why"></span></button>
+          <button class="tool-card" data-tool="clearCache" data-i18n-title="tools.clearCacheT"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10.5 11v5M13.5 11v5"/></svg><b data-i18n="tools.clearCache"></b><span data-i18n="tools.clearCacheT"></span></button>
+          <button class="tool-card" data-tool="openLogs" data-i18n-title="tools.openLogsT"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8.5L19 8v12.5H6zM14 3.5V8.5h5M9 12.5h7M9 16h5"/></svg><b data-i18n="tools.openLogs"></b><span data-i18n="tools.openLogsT"></span></button>
+          <button class="tool-card" data-tool="openData" data-i18n-title="tools.openDataT"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18.5v-13h6l2 2.5h9v10.5z"/></svg><b data-i18n="tools.openData"></b><span data-i18n="tools.openDataT"></span></button>
+          <button class="tool-card" id="toolDiag" data-i18n-title="tools.diagT"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12.5h4l2.5-6.5 4.5 12 2.5-5.5H21"/></svg><b data-i18n="tools.diag"></b><span data-i18n="tools.diagT"></span></button>
+          <button class="tool-card" id="toolPatch" data-i18n-title="tools.patchT"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14v15H5zM8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg><b data-i18n="tools.patch"></b><span data-i18n="tools.patchT"></span></button>
+          <div class="tool-card tool-lang" data-i18n-title="tools.langT"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/></svg><b data-i18n="tools.lang"></b><span data-i18n="tools.langT"></span>
+            <div class="tl-row"><select id="clientLang"></select><button class="btn small" id="clientLangSet" data-i18n="tools.langSet"></button></div></div>
+        </div>
+        <div class="acct-cards">
+          <div class="gs-box acct-pane" id="gsBox"></div>
+          <div class="gs-box acct-pane" id="isBox"></div>
+        </div>
+      </section>
+    </main>
+
+    <aside class="detail" id="detail"></aside>
+
+    <aside class="drawer" id="drawer">
+      <div class="drawer-head">
+        <h2><span data-i18n="add.title"></span> <span class="info" data-i18n-title="add.lockHint">?</span></h2>
+        <button class="icon" id="drawerClose"><svg viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9"/></svg></button>
+      </div>
+      <form class="login-form" id="addForm" autocomplete="off">
+        <div class="form-title"><span data-i18n="add.save"></span> <span class="info" data-i18n-title="add.saveHint">?</span></div>
+        <label><span><span data-i18n="add.riotId"></span> <span class="opt" data-i18n="add.optional"></span> <span class="info" data-i18n-title="add.idHint">?</span></span>
+          <input id="addRiotId" spellcheck="false" maxlength="200" placeholder="Name#Tag / op.gg">
+        </label>
+        <label><span data-i18n="add.user"></span>
+          <input id="addUser" spellcheck="false" maxlength="64">
+        </label>
+        <label><span data-i18n="add.pass"></span>
+          <span class="pw"><input id="addPass" type="password" maxlength="128">
+            <button type="button" class="eye" data-eye="addPass" data-i18n-title="show"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span>
+        </label>
+        <p class="safe-note"><span class="lock-ic" aria-hidden="true">🔒</span><span data-i18n="add.safe"></span></p>
+        <button class="btn gold wide" type="submit" data-i18n="add.btn"></button>
+      </form>
+
+      <div class="sep"><span data-i18n="add.or"></span></div>
+
+      <button class="option" id="optCurrent">
+        <span class="opt-title" data-i18n="add.current"></span>
+        <span class="opt-sub" id="optCurrentSub"></span>
+      </button>
+      <button class="option" id="optBulk">
+        <span class="opt-title" data-i18n="add.bulk"></span>
+        <span class="opt-sub" data-i18n="add.bulkSub"></span>
+      </button>
+      <button class="option" id="optManual">
+        <span class="opt-title" data-i18n="add.manual"></span>
+        <span class="opt-sub" data-i18n="add.manualSub"></span>
+      </button>
+
+    </aside>
+
+    <aside class="drawer" id="settingsDrawer">
+      <div class="drawer-head">
+        <h2 data-i18n="set.title"></h2>
+      </div>
+      <div class="set-g" data-i18n="set.gAppearance"></div>
+      <div class="lang-row">
+        <span data-i18n="set.language"></span>
+        <select id="langSelect"></select>
+      </div>
+      <div class="lang-row">
+        <span data-i18n="set.colors"></span>
+        <select id="themeSelect">
+          <option value="system" data-i18n="theme.system"></option>
+          <option value="light" data-i18n="theme.light"></option>
+          <option value="dark" data-i18n="theme.dark"></option>
+        </select>
+      </div>
+      <div class="lang-row">
+        <span data-i18n="set.uiScale"></span>
+        <select id="scaleSelect">
+          <option value="80">80 %</option><option value="90">90 %</option><option value="100">100 %</option>
+          <option value="110">110 %</option><option value="125">125 %</option><option value="150">150 %</option>
+        </select>
+      </div>
+      <button class="option" id="openTileEditor">
+        <span class="opt-title" data-i18n="set.tiles"></span>
+        <span class="opt-sub" data-i18n="set.tilesT"></span>
+      </button>
+
+      <div class="set-g" data-i18n="set.gSwitch"></div>
+      <label class="toggle"><input type="checkbox" data-setting="confirmSwitch"><span class="sw"></span>
+        <span><b data-i18n="set.confirm"></b><small data-i18n="set.confirmT"></small></span></label>
+      <label class="toggle"><input type="checkbox" data-setting="autoPlay"><span class="sw"></span>
+        <span><b data-i18n="set.play"></b><small data-i18n="set.playT"></small></span></label>
+      <label class="toggle"><input type="checkbox" data-setting="autoLoad"><span class="sw"></span>
+        <span><b data-i18n="set.autoLoad"></b><small data-i18n="set.autoLoadT"></small></span></label>
+      <label class="toggle"><input type="checkbox" data-setting="autoAccept"><span class="sw"></span>
+        <span><b data-i18n="set.accept"></b><small data-i18n="set.acceptT"></small></span></label>
+      <label class="toggle"><input type="checkbox" id="notifyBox" data-setting="matchNotify"><span class="sw"></span>
+        <span><b data-i18n="set.notify"></b><small data-i18n="set.notifyT"></small></span></label>
+      <p class="fine set-warn" id="notifyOff" hidden data-i18n="set.notifyOff"></p>
+      <div class="set-g" data-i18n="set.gOverlay"></div>
+      <!-- one card for each overlay (ovcards.js): its page as a picture (page.html#preview), standing still
+           until the mouse is over it, its switch, and "Customize" for the ones with looks to pick -->
+      <div id="ovMain">
+      <div class="ov-grid">
+        <div class="ov-card" data-ov="tab">
+          <div class="ov-pic mid"><iframe data-ovpic="tab" data-src="overlay.html#preview" tabindex="-1" aria-hidden="true"></iframe></div>
+          <label class="toggle" data-i18n-title="set.tabOverlayT"><input type="checkbox" data-setting="tabOverlay"><span class="sw"></span><span><b data-i18n="set.tabOverlay"></b><small data-i18n="ovc.tab"></small></span></label>
+          <button type="button" class="ov-set" data-ovset="tab" data-i18n="ov.customize"></button>
+        </div>
+        <div class="ov-card" data-ov="timers">
+          <div class="ov-pic map"><iframe data-ovpic="timers" data-src="timers.html#preview" tabindex="-1" aria-hidden="true"></iframe></div>
+          <label class="toggle" data-i18n-title="set.objTimersT"><input type="checkbox" data-setting="objTimers"><span class="sw"></span><span><b data-i18n="set.objTimers"></b><small data-i18n="ovc.timers"></small></span></label>
+        </div>
+        <div class="ov-card" data-ov="alerts">
+          <div class="ov-pic scene"><iframe data-ovpic="alerts" data-src="alert.html#preview" tabindex="-1" aria-hidden="true"></iframe></div>
+          <label class="toggle" data-i18n-title="set.alertsT"><input type="checkbox" data-setting="benchAlerts"><span class="sw"></span><span><b data-i18n="set.alerts"></b><small data-i18n="ovc.alerts"></small></span></label>
+          <button type="button" class="ov-set" data-ovset="alerts" data-i18n="ov.customize"></button>
+        </div>
+        <div class="ov-card" data-ov="cannons">
+          <div class="ov-pic map"><iframe data-ovpic="cannons" data-src="timers.html#preview" tabindex="-1" aria-hidden="true"></iframe></div>
+          <label class="toggle"><input type="checkbox" data-setting="cannons"><span class="sw"></span><span><b data-i18n="set.cannons"></b><small data-i18n="set.cannonsT"></small></span></label>
+          <button type="button" class="ov-set" data-ovset="cannons" data-i18n="ov.customize"></button>
+        </div>
+        <div class="ov-card" data-ov="buff">
+          <div class="ov-pic scene"><iframe data-ovpic="buff" data-src="banner.html#preview" tabindex="-1" aria-hidden="true"></iframe></div>
+          <label class="toggle" data-i18n-title="set.buffBannerT"><input type="checkbox" data-setting="buffBanner"><span class="sw"></span><span><b data-i18n="set.buffBanner"></b><small data-i18n="ovc.buff"></small></span></label>
+          <button type="button" class="ov-set" data-ovset="buff" data-i18n="ov.customize"></button>
+        </div>
+        <div class="ov-card" data-ov="bench">
+          <div class="ov-pic scene"><iframe data-ovpic="bench" data-src="bench.html#preview" tabindex="-1" aria-hidden="true"></iframe></div>
+          <label class="toggle" data-i18n-title="set.benchT"><input type="checkbox" data-setting="bench"><span class="sw"></span><span><b data-i18n="set.bench"></b><small data-i18n="ovc.bench"></small></span></label>
+          <button type="button" class="ov-set" data-ovset="bench" data-i18n="ov.customize"></button>
+        </div>
+        <div class="ov-card" data-ov="skill">
+          <div class="ov-pic"><iframe data-ovpic="skill" data-src="skillhint.html#preview" tabindex="-1" aria-hidden="true"></iframe></div>
+          <label class="toggle" data-i18n-title="set.skillHintT"><input type="checkbox" data-setting="skillHint"><span class="sw"></span><span><b data-i18n="set.skillHint"></b><small data-i18n="ovc.skill"></small></span></label>
+        </div>
+        <div class="ov-card" data-ov="trinket">
+          <div class="ov-pic"><iframe data-ovpic="trinket" data-src="skillhint.html#preview" tabindex="-1" aria-hidden="true"></iframe></div>
+          <label class="toggle"><input type="checkbox" data-setting="benchTrinket"><span class="sw"></span><span><b data-i18n="ovc.trinket"></b><small data-i18n="ovc.trinketT"></small></span></label>
+        </div>
+        <div class="ov-card" data-ov="aug">
+          <div class="ov-pic"><iframe data-ovpic="aug" data-src="augcards.html#preview" tabindex="-1" aria-hidden="true"></iframe></div>
+          <label class="toggle"><input type="checkbox" data-setting="augCards"><span class="sw"></span><span><b data-i18n="set.augCards"></b><small data-i18n="set.augCardsT"></small></span></label>
+        </div>
+        <div class="ov-card" data-ov="load">
+          <div class="ov-pic"><iframe data-ovpic="load" data-src="loadranks.html#preview" tabindex="-1" aria-hidden="true"></iframe></div>
+          <label class="toggle"><input type="checkbox" data-setting="loadRanks"><span class="sw"></span><span><b data-i18n="set.loadRanks"></b><small data-i18n="set.loadRanksT"></small></span></label>
+        </div>
+      <!-- one overlay's looks: they fold out under the row of its card (ovcards.js placeOv) -->
+      <div id="ovDetail" hidden>
+        <div class="ov-head"><b id="ovName"></b><button type="button" class="ov-x" id="ovBack" data-i18n-title="common.close">×</button></div>
+        <p class="ov-text" id="ovText"></p>
+        <!-- the Tab overlay's looks, each part on its own (overlay.rs LOOKS), with a picture of the pick above them,
+             and which gold it counts where gold is shown; size, opacity, numbers and coins behind "More" -->
+        <div class="tab-look" id="tabLook" data-ovlook="tab" hidden>
+          <div class="tab-look-prev"><iframe id="tabLookPrev" data-src="overlay.html#preview" tabindex="-1" aria-hidden="true"></iframe></div>
+          <label class="lang-row"><span data-i18n="set.tabTeam"></span><span class="picks"><span data-i18n-title="set.tabGoldT"><select data-pick="tabGoldTeam"><option value="items" data-i18n="look.goldItems"></option><option value="level" data-i18n="look.goldLevel"></option></select></span><select data-pick="tabTeam"><option value="plate" data-i18n="look.plate"></option><option value="dark" data-i18n="look.dark"></option><option value="team" data-i18n="look.team"></option><option value="split" data-i18n="look.split"></option><option value="line" data-i18n="look.line"></option><option value="plain" data-i18n="look.none"></option><option value="hidden" data-i18n="look.hidden"></option></select></span></label>
+          <label class="lang-row"><span data-i18n="set.tabDiff"></span><select data-pick="tabDiff"><option value="strokes" data-i18n="look.strokes"></option><option value="bar" data-i18n="look.war"></option><option value="medal" data-i18n="look.medal"></option><option value="banner" data-i18n="look.banner"></option><option value="gem" data-i18n="look.gem"></option><option value="diamond" data-i18n="look.diamond"></option><option value="pill" data-i18n="look.pill"></option><option value="plain" data-i18n="look.plain"></option></select></label>
+          <label class="lang-row"><span data-i18n="set.tabRow"></span><span class="picks"><span data-i18n-title="set.tabGoldT"><select data-pick="tabGoldRow"><option value="items" data-i18n="look.goldItems"></option><option value="level" data-i18n="look.goldLevel"></option></select></span><select data-pick="tabRow"><option value="pill" data-i18n="look.pill"></option><option value="diamond" data-i18n="look.diamond"></option><option value="gem" data-i18n="look.gem"></option><option value="bar" data-i18n="look.bar"></option><option value="plain" data-i18n="look.plain"></option><option value="chevron" data-i18n="look.chevron"></option></select></span></label>
+          <label class="lang-row"><span data-i18n="set.tabSide"></span><span class="picks"><span data-i18n-title="set.tabGoldT"><select data-pick="tabGoldSide"><option value="items" data-i18n="look.goldItems"></option><option value="level" data-i18n="look.goldLevel"></option></select></span><select data-pick="tabSide"><option value="tag" data-i18n="look.tag"></option><option value="pill" data-i18n="look.pill"></option><option value="bar" data-i18n="look.bar"></option><option value="plain" data-i18n="look.plain"></option><option value="hidden" data-i18n="look.hidden"></option></select></span></label>
+          <div class="lang-row"><span data-i18n="set.tabColors"></span><div class="swatches" data-swatch="tabColors"><button type="button" class="swatch" data-v="br" data-i18n-title="col.br"><i></i></button><button type="button" class="swatch" data-v="bo" data-i18n-title="col.bo"><i></i></button><button type="button" class="swatch" data-v="gr" data-i18n-title="col.gr"><i></i></button><button type="button" class="swatch" data-v="tp" data-i18n-title="col.tp"><i></i></button><button type="button" class="swatch" data-v="gp" data-i18n-title="col.gp"><i></i></button><button type="button" class="swatch" data-v="wg" data-i18n-title="col.wg"><i></i></button></div></div>
+          <div class="lang-row"><span data-i18n="set.tabFrame"></span><div class="swatches" data-swatch="tabFrame"><button type="button" class="swatch" data-v="gold" data-i18n-title="metal.gold"><i></i></button><button type="button" class="swatch" data-v="silver" data-i18n-title="metal.silver"><i></i></button><button type="button" class="swatch" data-v="hextech" data-i18n-title="metal.hextech"><i></i></button><button type="button" class="swatch" data-v="rose" data-i18n-title="metal.rose"><i></i></button></div></div>
+          <button type="button" class="tab-more-btn" id="tabMoreBtn"><span data-i18n="set.tabMore"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+          <div class="tab-more" id="tabMore" hidden>
+            <label class="lang-row"><span data-i18n="set.tabSize"></span><select data-pick="tabSize" data-def="100"><option value="85">85 %</option><option value="100">100 %</option><option value="115">115 %</option><option value="130">130 %</option></select></label>
+            <label class="lang-row"><span data-i18n="set.tabAlpha"></span><select data-pick="tabAlpha"><option value="100">100 %</option><option value="85">85 %</option><option value="70">70 %</option></select></label>
+            <label class="lang-row"><span data-i18n="set.tabNum"></span><select data-pick="tabNum"><option value="auto" data-i18n="look.numAuto"></option><option value="short" data-i18n="look.numShort"></option><option value="exact" data-i18n="look.numExact"></option></select></label>
+            <label class="toggle tab-coin"><input type="checkbox" data-setting="tabCoin"><span class="sw"></span><span><b data-i18n="set.tabCoin"></b></span></label>
+          </div>
+        </div>
+        <!-- every monster's alert in turn -->
+        <div class="tab-look" id="alertLook" data-ovlook="alerts" hidden>
+          <div class="alert-prev"><iframe id="alertPrev" data-src="alert.html#preview" tabindex="-1" aria-hidden="true"></iframe></div>
+          <label class="lang-row"><span data-i18n="alert.look"></span><select data-pick="alertLook"><option value="compact" data-i18n="buff.slim"></option><option value="slim" data-i18n="alert.slim"></option><option value="wide" data-i18n="buff.full"></option><option value="mirror" data-i18n="buff.mirror"></option><option value="frame" data-i18n="buff.frame"></option></select></label>
+          <label class="lang-row"><span data-i18n="buff.pos"></span><select data-pick="alertPos"><option value="tr" data-i18n="pos.tr"></option><option value="tl" data-i18n="pos.tl"></option><option value="tc" data-i18n="pos.tc"></option><option value="ml" data-i18n="pos.ml"></option><option value="mr" data-i18n="pos.mr"></option><option value="bl" data-i18n="pos.bl"></option><option value="br" data-i18n="pos.br"></option><option value="hl" data-i18n="pos.hl"></option><option value="hp" data-i18n="pos.hp"></option><option value="hc" data-i18n="pos.hc"></option><option value="hr" data-i18n="pos.hr"></option><option value="own" data-i18n="pos.own" hidden></option></select></label>
+          <label class="lang-row"><span data-i18n="set.tabSize"></span><select data-pick="alertSize" data-def="100"><option value="70">70 %</option><option value="85">85 %</option><option value="100">100 %</option><option value="115">115 %</option><option value="130">130 %</option></select></label>
+        </div>
+        <!-- what the cannon waves show (waves.rs look), on a small minimap -->
+        <div class="tab-look" id="cannonLook" data-ovlook="cannons" hidden>
+          <div class="map-look">
+            <iframe id="cannonPrev" data-src="timers.html#preview" tabindex="-1" aria-hidden="true"></iframe>
+            <div>
+              <label class="toggle tab-coin"><input type="checkbox" data-setting="cannonIcons"><span class="sw"></span><span><b data-i18n="cannon.icons"></b></span></label>
+              <label class="lang-row"><span data-i18n="cannon.time"></span><select data-pick="cannonTime"><option value="none" data-i18n="cannon.none"></option><option value="mid" data-i18n="cannon.mid"></option><option value="spawn" data-i18n="cannon.spawn"></option><option value="both" data-i18n="cannon.both"></option></select></label>
+              <label class="lang-row"><span data-i18n="cannon.until"></span><select data-pick="cannonUntil" data-def="15"><option value="10" data-min="10"></option><option value="15" data-min="15"></option><option value="20" data-min="20"></option><option value="inhib" data-i18n="cannon.inhib"></option><option value="full" data-i18n="cannon.full"></option><option value="own" data-i18n="cannon.own"></option></select></label>
+              <label class="lang-row" id="cannonOwn" hidden><span data-i18n="cannon.min"></span><input class="mh-input num" id="cannonMin" type="number" min="2" max="90"></label>
+            </div>
+          </div>
+        </div>
+        <!-- the banner's looks (banner.rs LOOKS) under the big and the small one's pictures, each with when it
+             shows; a click on one: it shows without Tab -->
+        <div class="tab-look" id="buffLook" data-ovlook="buff" hidden>
+          <div class="buff-cards">
+            <div class="buff-card"><div class="buff-prev"><iframe data-buff="big" data-src="banner.html#preview" tabindex="-1" aria-hidden="true"></iframe><button type="button" data-buffshow="big" data-i18n-title="buff.show"></button></div><span><b data-i18n="buff.big"></b><em></em></span></div>
+            <div class="buff-card"><div class="buff-prev"><iframe data-buff="small" data-src="banner.html#preview" tabindex="-1" aria-hidden="true"></iframe><button type="button" data-buffshow="small" data-i18n-title="buff.show"></button></div><span><b data-i18n="buff.small"></b><em></em></span></div>
+            <!-- where it stands: the game's screen with its HUD and minimap -->
+            <div class="buff-card buff-where"><div class="screen" id="buffScreen" aria-hidden="true"><i class="hud"></i><i class="hud champ"></i><i class="mm"></i><i class="at"></i></div><span><b data-i18n="buff.pos"></b><em></em></span></div>
+          </div>
+          <label class="lang-row"><span data-i18n="buff.free"></span><select data-pick="buffFree"><option value="small" data-i18n="buff.small"></option><option value="big" data-i18n="buff.big"></option><option value="none" data-i18n="buff.none"></option></select></label>
+          <label class="lang-row"><span data-i18n="buff.tab"></span><select data-pick="buffTab"><option value="big" data-i18n="buff.big"></option><option value="small" data-i18n="buff.small"></option><option value="same" data-i18n="buff.same"></option><option value="none" data-i18n="buff.none"></option></select></label>
+          <label class="lang-row"><span data-i18n="buff.bigForm"></span><select data-pick="buffBig"><option value="full" data-i18n="buff.full"></option><option value="slim" data-i18n="buff.slim"></option><option value="mirror" data-i18n="buff.mirror"></option><option value="frame" data-i18n="buff.frame"></option></select></label>
+          <label class="toggle tab-coin"><input type="checkbox" data-setting="buffGold"><span class="sw"></span><span><b data-i18n="buff.gold"></b><small data-i18n="buff.goldT"></small></span></label>
+          <label class="toggle tab-coin"><input type="checkbox" data-setting="buffFallen"><span class="sw"></span><span><b data-i18n="buff.fallen"></b></span></label>
+          <label class="lang-row"><span data-i18n="buff.form"></span><select data-pick="buffForm"><option value="ringin" data-i18n="buff.ringin"></option><option value="ringtime" data-i18n="buff.ringtime"></option><option value="ring" data-i18n="buff.ring"></option><option value="under" data-i18n="buff.under"></option><option value="right" data-i18n="buff.right"></option></select></label>
+          <label class="lang-row"><span data-i18n="buff.bg"></span><select data-pick="buffBg"><option value="fade" data-i18n="buff.fade"></option><option value="dark" data-i18n="buff.dark"></option></select></label>
+          <label class="lang-row"><span data-i18n="buff.pos"></span><select data-pick="buffPos"><option value="tl" data-i18n="pos.tl"></option><option value="tc" data-i18n="pos.tc"></option><option value="tr" data-i18n="pos.tr"></option><option value="ml" data-i18n="pos.ml"></option><option value="mr" data-i18n="pos.mr"></option><option value="bl" data-i18n="pos.bl"></option><option value="br" data-i18n="pos.br"></option><option value="hl" data-i18n="pos.hl"></option><option value="hp" data-i18n="pos.hp"></option><option value="hc" data-i18n="pos.hc"></option><option value="hr" data-i18n="pos.hr"></option><option value="own" data-i18n="pos.own" hidden></option></select></label>
+          <label class="lang-row"><span data-i18n="set.tabSize"></span><select data-pick="buffSize" data-def="100"><option value="70">70 %</option><option value="85">85 %</option><option value="100">100 %</option><option value="115">115 %</option><option value="130">130 %</option></select></label>
+          <label class="lang-row"><span data-i18n="set.tabAlpha"></span><select data-pick="buffAlpha"><option value="100">100 %</option><option value="85">85 %</option><option value="70">70 %</option></select></label>
+        </div>
+        <div class="tab-look" id="benchLook" data-ovlook="bench" hidden>
+          <div class="alert-prev bench-prev"><iframe id="benchPrev" data-src="bench.html#preview" tabindex="-1" aria-hidden="true"></iframe></div>
+          <label class="toggle tab-coin"><input type="checkbox" data-setting="benchFancy"><span class="sw"></span><span><b data-i18n="set.benchFancy"></b></span></label>
+          <label class="lang-row" data-i18n-title="set.benchVsT"><span data-i18n="set.benchVs"></span><select data-pick="benchVs"><option value="foe" data-i18n="set.benchVsFoe"></option><option value="avg" data-i18n="set.benchVsAvg"></option><option value="top" data-i18n="set.benchVsTop"></option></select></label>
+        </div>
+      </div>
+      </div>
+      <label class="toggle"><input type="checkbox" data-setting="relicRec"><span class="sw"></span>
+        <span><b data-i18n="set.relicRec"></b><small data-i18n="set.relicRecT"></small></span></label>
+      </div>
+
+      <div class="set-g" data-i18n="set.gImport"></div>
+      <label class="toggle"><input type="checkbox" data-setting="runesAuto"><span class="sw"></span>
+        <span><b data-i18n="set.runesAuto"></b><small data-i18n="set.runesAutoT"></small></span></label>
+      <label class="toggle"><input type="checkbox" data-setting="spellsAuto"><span class="sw"></span>
+        <span><b data-i18n="set.spellsAuto"></b><small data-i18n="set.spellsAutoT"></small></span></label>
+      <label class="toggle"><input type="checkbox" data-setting="statsAuto"><span class="sw"></span>
+        <span><b data-i18n="set.statsAuto"></b><small data-i18n="set.statsAutoT"></small></span></label>
+      <label class="toggle"><input type="checkbox" data-setting="isCollect"><span class="sw"></span>
+        <span><b data-i18n="set.isCollect"></b><small data-i18n="set.isCollectT"></small></span></label>
+      <label class="toggle"><input type="checkbox" id="gsMainOn"><span class="sw"></span>
+        <span><b data-i18n="set.gsMain"></b><small data-i18n="set.gsMainT"></small></span>
+        <select id="gsMainAcc" class="set-pick"></select></label>
+      <div class="data-row">
+        <button class="option" data-ingame="gsBox"><span class="opt-title" data-i18n="set.gsOpen"></span><span class="opt-sub" data-i18n="set.gsOpenT"></span></button>
+        <button class="option" data-ingame="isBox"><span class="opt-title" data-i18n="set.isOpen"></span><span class="opt-sub" data-i18n="set.isOpenT"></span></button>
+      </div>
+
+      <div class="set-g" data-i18n="set.gPrivacy"></div>
+      <div class="toggle-wrap">
+        <label class="toggle"><input type="checkbox" data-setting="streamer"><span class="sw"></span>
+          <span><b data-i18n="set.streamer"></b><small data-i18n="set.streamerT"></small></span></label>
+        <button class="expand" id="streamExpand"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+      </div>
+      <div class="stream-opts" id="streamOpts" hidden></div>
+      <label class="toggle"><input type="checkbox" data-setting="streamerGame"><span class="sw"></span>
+        <span><b data-i18n="set.streamerGame"></b><small data-i18n="set.streamerGameT"></small></span></label>
+      <div class="stream-me"><span><b data-i18n="set.streamerMe"></b><small data-i18n="set.streamerMeT"></small></span>
+        <div class="seg" id="streamMe"><button type="button" data-streamme="off" data-i18n="set.smOff"></button><button type="button" data-streamme="name" data-i18n="set.smName" data-i18n-title="set.smNameT"></button><button type="button" data-streamme="all" data-i18n="set.smAll" data-i18n-title="set.smAllT"></button></div></div>
+      <button class="option" id="lockBtn"><span class="opt-title" data-i18n="lock.title"></span><span class="opt-sub" id="lockSub"></span></button>
+      <div class="data-row" id="lockRow" hidden>
+        <button class="option" id="lockNow"><span class="opt-title" data-i18n="lock.now"></span></button>
+        <button class="option" id="lockOff"><span class="opt-title" data-i18n="lock.off"></span></button>
+      </div>
+      <button class="option" id="sealBtn" hidden><span class="opt-title" data-i18n="seal.title"></span><span class="opt-sub" id="sealSub"></span></button>
+
+      <div class="set-g" data-i18n="hl.title"></div>
+      <label class="toggle"><input type="checkbox" id="hlOn"><span class="sw"></span>
+        <span><b data-i18n="hl.on"></b><small data-i18n="hl.onT"></small></span></label>
+      <div class="hl-panel" id="hlPanel"></div>
+
+      <div class="set-g" data-i18n="set.gSystem"></div>
+      <label class="toggle"><input type="checkbox" data-setting="autostart"><span class="sw"></span>
+        <span><b data-i18n="set.autostart"></b><small data-i18n="set.autostartT"></small></span></label>
+      <label class="toggle"><input type="checkbox" data-setting="startMinimized"><span class="sw"></span>
+        <span><b data-i18n="set.minimized"></b><small data-i18n="set.minimizedT"></small></span></label>
+      <label class="toggle"><input type="checkbox" data-setting="updateCheck"><span class="sw"></span>
+        <span><b data-i18n="set.updates"></b><small data-i18n="set.updatesT"></small></span></label>
+      <div class="data-row">
+        <button class="option" id="exportBtn"><span class="opt-title" data-i18n="set.export"></span><span class="opt-sub" data-i18n="set.exportT"></span></button>
+        <button class="option" id="importBtn"><span class="opt-title" data-i18n="set.import"></span><span class="opt-sub" data-i18n="set.importT"></span></button>
+      </div>
+      <div class="store-box">
+        <div class="store-row"><span><b data-i18n="set.ownGames"></b><small id="storeOwn"></small></span></div>
+        <div class="store-row"><span><b data-i18n="set.othersGames"></b><small id="storeOthers"></small></span><button class="btn small" id="othersClear" data-i18n="set.othersClear"></button></div>
+        <div class="store-row"><span><b data-i18n="set.limit"></b><small data-i18n="set.limitT"></small></span>
+          <select id="othersLimit"><option value="500">500 MB</option><option value="1000">1 GB</option><option value="2000">2 GB</option><option value="5000">5 GB</option></select></div>
+      </div>
+
+      <div class="set-g" data-i18n="set.gAbout"></div>
+      <p class="tagline" data-i18n="app.tagline"></p>
+      <div class="lang-row upd-row"><span><button class="link" id="updVer" data-i18n-title="notes.open"></button><small id="updText"></small></span><button class="btn small" id="updBtn"></button></div>
+      <button class="option" id="notesBtn"><span class="opt-title" data-i18n="notes.title"></span><span class="opt-sub" data-i18n="notes.sub"></span></button>
+      <button class="option" id="sourcesBtn"><span class="opt-title" data-i18n="src.title"></span><span class="opt-sub" data-i18n="src.sub"></span></button>
+      <button class="option support" id="supportBtn">
+        <span class="opt-title" data-i18n="support.title"></span>
+        <span class="opt-sub" data-i18n="support.sub"></span>
+      </button>
+      <p class="legal" data-i18n="legal.riot"></p>
+    </aside>
+  </div>
+</div>
+
+<div class="overlay" id="quitBox" hidden>
+  <div class="card quit-card">
+    <h2 data-i18n="quit.title"></h2>
+    <p data-i18n="quit.text"></p>
+    <div class="quit-bar"><i></i></div>
+  </div>
+</div>
+
+<div class="overlay" id="pending" hidden>
+  <div class="card">
+    <div class="spinner"></div>
+    <h2 data-i18n="pend.title"></h2>
+    <p data-i18n="pend.text"></p>
+    <button class="btn" id="cancelAdd" data-i18n="common.cancel"></button>
+  </div>
+</div>
+
+<div class="overlay" id="tileEditor" hidden>
+  <div class="card tile-editor">
+    <h2><span data-i18n="te.title"></span> <span class="info" data-i18n-title="te.sub">?</span></h2>
+    <div class="te-body">
+      <div class="te-preview">
+        <div class="te-label" data-i18n="te.preview"></div>
+        <div id="tePreview"></div>
+      </div>
+      <div class="te-options" id="teOptions"></div>
+    </div>
+    <div class="row">
+      <button class="btn" id="teReset" data-i18n="te.reset"></button>
+      <span class="grow"></span>
+      <button class="btn gold" id="teDone" data-i18n="te.done"></button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="startBox" hidden>
+  <div class="card start-card">
+    <h2 data-i18n="first.title"></h2>
+    <p class="fine" data-i18n="first.text"></p>
+    <button class="option" data-first="tray"><span class="opt-title" data-i18n="first.tray"></span><span class="opt-sub" data-i18n="first.trayT"></span></button>
+    <button class="option" data-first="window"><span class="opt-title" data-i18n="first.window"></span><span class="opt-sub" data-i18n="first.windowT"></span></button>
+    <button class="option" data-first="no"><span class="opt-title" data-i18n="first.no"></span><span class="opt-sub" data-i18n="first.noT"></span></button>
+  </div>
+</div>
+
+<div class="overlay" id="swBox" hidden>
+  <div class="card sw-card">
+    <div class="sw-left">
+      <div class="sw-emblem"><span class="sw-av" id="swAv"></span><i></i><i></i></div>
+      <h2 data-i18n="sw.title"></h2>
+      <p id="swName"></p>
+    </div>
+    <div class="sw-right">
+      <div class="sw-bar"><i id="swBar"></i></div>
+      <ol id="swSteps"></ol>
+      <p class="sw-hint" id="swHint" hidden data-i18n="sw.hands"></p>
+      <div class="sw-btns"><button class="btn" id="swHide" data-i18n="common.hide"></button><button class="btn" id="swCancel" data-i18n="common.cancel"></button></div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="loginBox" hidden>
+  <div class="card">
+    <div class="spinner" id="loginSpin"></div>
+    <div class="fail-icon" id="loginFail" hidden>!</div>
+    <h2 id="loginTitle"></h2>
+    <p id="loginText"></p>
+    <div class="login-manual" id="loginManual" hidden>
+      <ol id="loginSteps"></ol>
+      <button class="btn gold" id="loginRc" data-i18n="login.openRc"></button>
+    </div>
+    <div class="row center-row"><button class="btn gold" id="loginRetry" hidden data-i18n="login.retry"></button><button class="btn" id="loginDismiss"></button></div>
+  </div>
+</div>
+
+<div class="overlay" id="bulkBox" hidden>
+  <div class="card bulk-card">
+    <h2 data-i18n="bulk.title"></h2>
+    <p class="fine" data-i18n="bulk.hint"></p>
+    <textarea id="bulkText" spellcheck="false" autocomplete="off" data-i18n-ph="bulk.ph"></textarea>
+    <div class="bk-head"><span>#</span><span data-i18n="add.user"></span><span data-i18n="add.pass"></span><span data-i18n="add.riotId"></span><span data-i18n="bulk.note"></span><span></span></div>
+    <div class="bk-list" id="bulkList"></div>
+    <p class="safe-note"><span class="lock-ic" aria-hidden="true">🔒</span><span data-i18n="add.safe"></span></p>
+    <div class="row"><select id="bulkCat"></select><span class="grow"></span>
+      <button type="button" class="btn" id="bulkCancel" data-i18n="common.cancel"></button>
+      <button type="button" class="btn gold" id="bulkGo"></button></div>
+  </div>
+</div>
+
+<div class="overlay" id="textBox" hidden>
+  <form class="card login-form" id="textForm" autocomplete="off">
+    <h2 id="textTitle"></h2>
+    <input id="textIn" spellcheck="false">
+    <div class="row"><span class="grow"></span><button type="button" class="btn" id="textCancel" data-i18n="common.cancel"></button>
+      <button type="submit" class="btn gold" data-i18n="common.save"></button></div>
+  </form>
+</div>
+
+<div class="overlay" id="showBox" hidden>
+  <div class="card show-card">
+    <h2 data-i18n="sh.title"></h2>
+    <p class="sub" data-i18n="sh.sub"></p>
+    <div id="showEd"></div>
+    <div class="row"><button class="btn" id="showClear" data-i18n="sh.clear"></button><span class="grow"></span><button class="btn gold" id="showDone" data-i18n="ov.done"></button></div>
+  </div>
+</div>
+
+<div class="overlay" id="helpBox" hidden>
+  <div class="card help-card">
+    <h2 id="helpTitle"></h2>
+    <div class="help-body" id="helpBody"></div>
+    <div class="row"><span class="grow"></span><button class="btn gold" id="helpClose" data-i18n="common.close"></button></div>
+  </div>
+</div>
+
+<div class="overlay" id="credBox" hidden>
+  <form class="card login-form" id="credForm" autocomplete="off">
+    <h2><span data-i18n="cred.title"></span> <span class="info" data-i18n-title="cred.hint">?</span></h2>
+    <p class="fine center" id="credFor"></p>
+    <label id="credRiotRow"><span><span data-i18n="add.riotId"></span> <span class="opt" data-i18n="add.optional"></span></span>
+      <input id="credRiotId" spellcheck="false" maxlength="24" placeholder="Name#Tag">
+    </label>
+    <label><span data-i18n="add.user"></span>
+      <input id="credUser" spellcheck="false" maxlength="64">
+    </label>
+    <label><span data-i18n="add.pass"></span>
+      <span class="pw"><input id="credPass" type="password" maxlength="128">
+        <button type="button" class="eye" data-eye="credPass" data-i18n-title="show"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span>
+    </label>
+    <p class="safe-note"><span class="lock-ic" aria-hidden="true">🔒</span><span data-i18n="add.safe"></span></p>
+    <div class="row">
+      <button type="button" class="btn danger" id="credDelete" data-i18n="common.delete"></button>
+      <span class="grow"></span>
+      <button type="button" class="btn" id="credCancel" data-i18n="common.cancel"></button>
+      <button type="submit" class="btn gold" data-i18n="common.save"></button>
+    </div>
+  </form>
+</div>
+
+<div class="overlay" id="expBox" hidden>
+  <div class="card exp-card">
+    <h2 data-i18n="set.export"></h2>
+    <button class="option" data-exp="plain"><span class="opt-title" data-i18n="exp.plain"></span><span class="opt-sub" data-i18n="exp.plainT"></span></button>
+    <button class="option" data-exp="logins"><span class="opt-title" data-i18n="exp.logins"></span><span class="opt-sub" data-i18n="exp.loginsT"></span></button>
+    <p class="fine" data-i18n="exp.never"></p>
+    <div class="row"><span class="grow"></span><button class="btn" data-exp="cancel" data-i18n="common.cancel"></button></div>
+  </div>
+</div>
+
+<div class="overlay" id="notesBox" hidden>
+  <div class="card help-card">
+    <h2 data-i18n="notes.title"></h2>
+    <div class="help-body" id="notesBody"></div>
+    <div class="row"><span class="grow"></span><button class="btn gold" id="notesClose" data-i18n="common.close"></button></div>
+  </div>
+</div>
+
+<div class="overlay" id="passBox" hidden>
+  <form class="card login-form" id="passForm" autocomplete="off">
+    <h2 id="passTitle"></h2>
+    <p class="fine center" id="passText"></p>
+    <label><span data-i18n="pw.pass"></span>
+      <span class="pw"><input id="passIn" type="password" maxlength="128"></span>
+    </label>
+    <label id="passAgainRow"><span data-i18n="pw.again"></span>
+      <span class="pw"><input id="passAgain" type="password" maxlength="128"></span>
+    </label>
+    <p class="fine err" id="passErr" hidden></p>
+    <div class="row">
+      <button type="button" class="btn" id="passSkip" hidden></button>
+      <span class="grow"></span>
+      <button type="button" class="btn" id="passCancel" data-i18n="common.cancel"></button>
+      <button type="submit" class="btn gold" id="passOk"></button>
+    </div>
+  </form>
+</div>
+
+<div class="overlay" id="vgBox" hidden>
+  <div class="card vg-card">
+    <h2><span data-i18n="vg.title"></span> <span class="help-btn" data-i18n-title="vg.why">?</span></h2>
+    <p data-i18n="vg.text"></p>
+    <div class="row">
+      <button class="btn" id="vgIgnore" data-i18n="vg.ignore"></button>
+      <button class="btn gold" id="vgFix" data-i18n="vg.fix"></button>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="confirm" hidden>
+  <div class="card">
+    <div class="danger-banner" id="confirmDanger" hidden><svg viewBox="0 0 24 24"><path d="M12 3 2 21h20L12 3zM12 10v5M12 18v.5"/></svg><span id="confirmDangerText"></span></div>
+    <h2 id="confirmTitle"></h2>
+    <p id="confirmText"></p>
+    <div class="row">
+      <button class="btn" id="confirmNo" data-i18n="common.cancel"></button>
+      <button class="btn gold" id="confirmYes"></button>
+    </div>
+  </div>
+</div>
+
+<div class="menu" id="menu" hidden>
+  <!-- same order as the detail panel: Switch | Profile, Login, Open with, Note, Move | Delete -->
+  <button data-act="switch" data-i18n="menu.switch"></button>
+  <hr>
+  <button data-act="profile" data-real data-i18n="menu.profile"></button>
+  <button data-act="cred" data-i18n="menu.login"></button>
+  <div class="sub" data-real>
+    <button class="sub-btn"><span data-i18n="menu.openWith"></span> <span class="arrow">›</span></button>
+    <div class="submenu">
+      <button data-act="open" data-site="opgg">op.gg</button>
+      <button data-act="open" data-site="poro">Porofessor</button>
+      <button data-act="open" data-site="log">League of Graphs</button>
+      <button data-act="open" data-site="moba">Mobalytics</button>
+      <button data-act="open" data-site="ugg">u.gg</button>
+    </div>
+  </div>
+  <button data-act="note" data-i18n="menu.note"></button>
+  <div id="menuCats"></div>
+  <hr>
+  <button data-act="remove" class="danger" data-i18n="menu.remove"></button>
+</div>
+
+<div class="menu" id="catMenu" hidden>
+  <button data-cact="rename" data-i18n="cat.mRename"></button>
+  <button data-cact="up" data-i18n="cat.mUp"></button>
+  <button data-cact="down" data-i18n="cat.mDown"></button>
+  <hr>
+  <button data-cact="del" class="danger" data-i18n="cat.mDelete"></button>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="tauri-api.js"></script>
+<script src="i18n.js"></script>
+<script src="rankmath.js"></script>
+<script src="stats.js"></script>
+<script src="mvp-rules.js"></script>
+<script src="mvp.js"></script>
+<script src="keynums.js"></script>
+<script src="story.js"></script>
+<script src="changelog.js"></script>
+<script src="bulkparse.js"></script>
+<script src="renderer.js"></script>
+<script src="ovcards.js"></script>
+<script src="views.js"></script>
+<script src="matchfilter.js"></script>
+<script src="lpgain.js"></script>
+<script src="matches-view.js"></script>
+<script src="postgame.js"></script>
+<script src="dashboard.js"></script>
+<script src="ovfilter.js"></script>
+<script src="playtime-rules.js"></script>
+<script src="mastmath.js"></script>
+<script src="mastery.js"></script>
+<script src="perfmath.js"></script>
+<script src="perf.js"></script>
+<script src="radar.js"></script>
+<script src="radar-view.js"></script>
+<script src="mapmath.js"></script>
+<script src="map-view.js"></script>
+<script src="tag-rules.js"></script>
+<script src="tags.js"></script>
+<script src="gpi.js"></script>
+<script src="tags-view.js"></script>
+<script src="seasonparse.js"></script>
+<script src="seasons-view.js"></script>
+<script src="scout-view.js"></script>
+<script src="insights.js"></script>
+<script src="live-more.js"></script>
+<script src="builds-view.js"></script>
+<script src="live-spells.js"></script>
+<script src="summary.js"></script>
+<script src="showcase.js"></script>
+<script src="player-view.js"></script>
+<script src="collection.js"></script>
+<script src="bulk.js"></script>
+<script src="pnotes.js"></script>
+<script src="friends.js"></script>
+<script src="highlights.js"></script>
+<script src="gamecfg-view.js"></script>
+<script src="itemsets-view.js"></script>
+<script src="keys.js"></script>
+</body>
+</html>

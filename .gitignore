@@ -1,0 +1,23 @@
+node_modules/
+dist/
+out/
+*.log
+.DS_Store
+Thumbs.db
+src-tauri/target/
+src-tauri/gen/
+src-tauri/target-dist/
+ki-export/
+tools/screens/site/
+tools/screens/frames/
+# only for the developer, kept on this PC: the planning notes (backlog, endpoint list …) and the
+# export of the code for an AI review
+docs/plans/
+KI-Export.cmd
+tools/ai-export.js
+
+# exports of the app (accounts, maybe logins) never go into the repository
+*rift-switch-backup*.json
+
+# the relic / buff detection's working data (squares, icons from Data Dragon, nets in training)
+tools/relic-net/work/

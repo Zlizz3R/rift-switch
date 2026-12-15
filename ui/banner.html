@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Rift Switch buff banner</title>
+<style>
+  /* see-through: one banner per running Baron or Elder buff (banner.rs, user 2026-12-12). Big: the exact
+     time left and the portraits of who still has the buff on a fade in the monster's colour, its picture
+     on the right, a bar running down under them; also compact, mirrored or with the frame running down.
+     Small: the monster's round picture with a ring or a bar running down, in five shapes. The frame, the portraits' rings and the bar say whose it is (your
+     team's colour or theirs, the pair picked for the Tab gold), the background which monster. Sizes
+     of the small ones in vw (the window is as wide as one) or, standing side by side, in vh.
+     Flat shapes and gradients only: no GPU. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; font-family: "Segoe UI", system-ui, sans-serif; }
+  /* the teams' colours, light and dark beside them – the pairs of overlay.html */
+  #box { display: none; --me: #4aa3ff; --me1: #a9d6ff; --me2: #1f5fa8; --foe: #f0554a; --foe1: #ffb9b0; --foe2: #9c211b; }
+  #box[data-colors="bo"] { --foe: #f08a1c; --foe1: #ffe0b8; --foe2: #a3540a; }
+  #box[data-colors="gr"] { --me: #2fbf6a; --me1: #b6f7cd; --me2: #15723b; }
+  #box[data-colors="tp"] { --me: #14b8c8; --me1: #aef5fb; --me2: #0a6c78; --foe: #e8479f; --foe1: #ffc3e6; --foe2: #9c2366; }
+  #box[data-colors="gp"] { --me: #d99e1e; --me1: #ffe9ae; --me2: #8a5f08; --foe: #8a4fe8; --foe1: #d9c0ff; --foe2: #4f2499; }
+  #box[data-colors="wg"] { --me: #dfe5ee; --me1: #ffffff; --me2: #8f99a9; --foe: #7a828d; --foe1: #b4bac3; --foe2: #3a3f47; }
+  #box.on { display: block; }
+  #box.row { display: flex; }
+  .me { --c: var(--me); --c1: var(--me1); --c2: var(--me2); }
+  .foe { --c: var(--foe); --c1: var(--foe1); --c2: var(--foe2); }
+
+  /* ---------- big ---------- */
+  /* --v: a hundredth of its full width (banner.js sets it in px, so that a window that just changes its
+     size never blows it up); every banner has its own width (--w of them). Stacked; narrower ones stand
+     on the side of the screen they are at. */
+  #box.big { display: flex; flex-direction: column; align-items: flex-start; }
+  #box.big[data-side="r"] { align-items: flex-end; } #box.big[data-side="c"] { align-items: center; }
+  .b { position: relative; flex: none; box-sizing: border-box; width: calc(var(--v) * var(--w, 100)); height: calc(var(--v) * 15.2); margin-bottom: calc(var(--v) * 1.8);
+    background: #070a12; border: calc(var(--v) * .6) solid var(--c); }
+  /* the picture. Baron: his big head down to the jaw, it ends above the bar; Elder: its face beside the
+     portraits */
+  .pic { position: absolute; inset: 0; overflow: hidden; background: no-repeat; box-shadow: inset 0 0 0 calc(var(--v) * .3) rgba(0, 0, 0, .75); }
+  .baron .pic { background-position: right top; background-size: auto calc(var(--v) * 12.3); }
+  .elder .pic { background-position: calc(100% + var(--v) * 8) 30%; background-size: calc(var(--v) * 66) auto; }
+  /* it comes out of the monster's colour (or the dark) behind the time and the portraits: Baron's
+     purple; Elder a white dragon – nearly white, a touch of its turquoise fire, far from any team's blue */
+  .pic::before { content: ""; position: absolute; inset: 0; }
+  .baron .pic::before { background: linear-gradient(90deg, #6a2fc0, #43207f 26%, #22104a 57%, rgba(26, 13, 56, .5) 67%, transparent 78%); }
+  .elder .pic::before { background: linear-gradient(90deg, #f2f9f9, #d3e6e7 24%, #94b4b8 43%, rgba(84, 118, 126, .72) 57%, rgba(30, 48, 56, .3) 68%, transparent 78%); }
+  [data-bg="dark"] .baron .pic::before { background: linear-gradient(90deg, #070a12 57%, rgba(7, 10, 18, .55) 67%, transparent 77%); }
+  [data-bg="dark"] .elder .pic::before { background: linear-gradient(90deg, #070a12 45%, rgba(7, 10, 18, .55) 62%, transparent 77%); }
+  .time { position: absolute; left: calc(var(--v) * 2.6); top: calc(var(--v) * 1.1); font: 700 calc(var(--v) * 8.4)/calc(var(--v) * 9.8) "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 0 calc(var(--v)) #000, 0 calc(var(--v) * .2) calc(var(--v) * .3) #000; }
+  .time.soon { color: #ffd36b; } .time.last { color: #ff6b5e; }
+  /* dark on the white fade */
+  [data-bg="fade"] .elder .time { color: #0d2b31; text-shadow: 0 0 calc(var(--v) * .8) rgba(255, 255, 255, .9); }
+  [data-bg="fade"] .elder .time.soon { color: #9a5200; } [data-bg="fade"] .elder .time.last { color: #c1121a; }
+  .champs { position: absolute; left: calc(var(--v) * 21); top: calc(var(--v) * 1.1); display: flex; gap: calc(var(--v) * .9); }
+  .champs i { position: relative; display: block; box-sizing: border-box; width: calc(var(--v) * 9.8); height: calc(var(--v) * 9.8); border-radius: 50%; background: #0c1119 center / 116% no-repeat; border: calc(var(--v) * .45) solid var(--c); box-shadow: 0 0 calc(var(--v) * .8) #000; }
+  /* one who fell and lost it (where they stay) */
+  .champs i.out { border-color: #59606c; filter: grayscale(1) brightness(.45); }
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--v) * 1.8); background: rgba(3, 5, 9, .85); z-index: 1; }
+  .bar b { display: block; height: 100%; width: 100%; background: linear-gradient(180deg, var(--c1), var(--c) 45%, var(--c2)); }
+  /* how far their team got ahead since the kill */
+  .gain { position: absolute; right: calc(var(--v) * 1.6); bottom: calc(var(--v) * 2.5); z-index: 1; display: flex; align-items: center; gap: calc(var(--v) * .8); padding: 0 calc(var(--v) * 1.3); border-radius: calc(var(--v) * .8); background: rgba(5, 8, 14, .84); color: #ffdf8a; font-weight: 700; font-size: calc(var(--v) * 4.6); line-height: calc(var(--v) * 5.6); font-variant-numeric: tabular-nums; }
+  .gain::before { content: ""; width: calc(var(--v) * 2.8); height: calc(var(--v) * 2.8); border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff0b5, #e3ab2e 55%, #94630d); }
+  .gain.less { color: #ff9c8f; }
+  /* the button to make it small: there while the mouse is over the banner */
+  .min { display: none; position: absolute; right: calc(var(--v)); top: calc(var(--v)); width: calc(var(--v) * 6); height: calc(var(--v) * 6); border-radius: calc(var(--v) * 1.2); background: rgba(6, 9, 15, .82); box-shadow: inset 0 0 0 calc(var(--v) * .3) #c9b277; z-index: 2; }
+  .min::before { content: ""; position: absolute; left: 25%; right: 25%; top: 46%; height: calc(var(--v) * .7); background: #f3e2b5; }
+  .b.hov .min { display: block; }
+  .min.hot { background: #6b5626; }
+  /* compact: from the time to the last portrait and no further (the gold's place after it, when it
+     shows), the picture behind the portraits – the colour only behind the time */
+  .slim .time { left: calc(var(--v) * 2); }
+  .slim .champs { left: calc(var(--v) * 19.8); }
+  .slim .gain { right: calc(var(--v) * 1.2); bottom: calc(var(--v) * 4.1); padding: 0 calc(var(--v)); font-size: calc(var(--v) * 4.2); gap: calc(var(--v) * .6); }
+  .slim.baron .pic { background-size: clamp(var(--v) * 43, 100% - var(--v) * 14, var(--v) * 60) auto; background-position: right 25%; }
+  .slim.baron .pic::before { background: linear-gradient(90deg, #6a2fc0, #43207f max(var(--v) * 14, 100% - var(--v) * 60), transparent max(var(--v) * 25, 100% - var(--v) * 48)); }
+  .slim.elder .pic::before { background: linear-gradient(90deg, #f2f9f9, #cfe2e4 max(var(--v) * 16, 100% - var(--v) * 58), transparent max(var(--v) * 27, 100% - var(--v) * 46)); }
+  [data-bg="dark"] .slim.baron .pic::before { background: linear-gradient(90deg, #070a12 max(var(--v) * 14, 100% - var(--v) * 60), transparent max(var(--v) * 25, 100% - var(--v) * 48)); }
+  [data-bg="dark"] .slim.elder .pic::before { background: linear-gradient(90deg, #070a12 max(var(--v) * 14, 100% - var(--v) * 58), transparent max(var(--v) * 25, 100% - var(--v) * 46)); }
+  /* mirrored: the picture left, the time right */
+  .mirror .pic { transform: scaleX(-1); }
+  .mirror .time { left: auto; right: calc(var(--v) * 2.6); }
+  .mirror .champs { left: auto; right: calc(var(--v) * 21); flex-direction: row-reverse; }
+  .mirror .bar b { margin-left: auto; }
+  .mirror .gain { right: auto; left: calc(var(--v) * 1.6); }
+  .mirror .min { right: auto; left: calc(var(--v)); }
+  /* the frame itself runs down, clockwise; no bar, bigger portraits */
+  .frame { border-color: #05070c; }
+  .run { position: absolute; left: calc(var(--v) * -.6); top: calc(var(--v) * -.6); width: calc(var(--v) * 100); height: calc(var(--v) * 15.2); z-index: 1; }
+  .run rect { fill: none; stroke: var(--c); stroke-width: 11; }
+  .frame.baron .pic { background-size: auto calc(var(--v) * 14); }
+  .frame .time { top: calc(var(--v) * 2); }
+  .frame .champs { top: calc(var(--v) * 1.4); gap: calc(var(--v) * .6); }
+  .frame .champs i { width: calc(var(--v) * 11.2); height: calc(var(--v) * 11.2); }
+  .frame .gain { bottom: calc(var(--v) * 1.4); }
+
+  /* ---------- small ---------- */
+  .ic { border-radius: 50%; background: #0a0d16 center / cover no-repeat; }
+  /* the bar on the right, one under the other */
+  .m.right { position: relative; width: 100vw; height: 33vw; margin-bottom: 4vw; }
+  .m.right .ic { position: absolute; left: 0; top: 0; width: 33vw; height: 33vw; box-shadow: 0 0 2vw #000; z-index: 1; }
+  .m.right .ic::after { content: ""; position: absolute; inset: -.5vw; border-radius: 50%; border: 2vw solid var(--c); }
+  .m.right .bar { left: 24vw; right: 1vw; bottom: auto; top: 11vw; height: 11vw; border-radius: 0 5.5vw 5.5vw 0; overflow: hidden; box-shadow: inset 0 0 0 1.4vw rgba(0, 0, 0, .9), 0 0 1.6vw #000; border: 1px solid #a8843f; z-index: 0; }
+  /* the others side by side; banner.rs cell has the same shares (height 100, width, gap) */
+  .m.up { position: relative; flex: none; height: 100vh; }
+  .m.under { width: 76.6vh; margin-right: 14.9vh; }
+  .m.under .ic { box-sizing: border-box; width: 76.6vh; height: 76.6vh; border: 4.6vh solid var(--c); }
+  .m.under .bar { height: 18vh; border-radius: 9vh; background: #05070c; padding: 3.4vh; box-sizing: border-box; overflow: hidden; }
+  .m.under .bar b { border-radius: 6vh; }
+  .m.ring { width: 100vh; margin-right: 16.7vh; }
+  .m.ringin { width: 100vh; margin-right: 14.9vh; }
+  .m.ringtime { width: 71.2vh; margin-right: 11.9vh; }
+  /* what is gone goes dark clockwise from the top, as on a cooldown */
+  .rg { position: relative; aspect-ratio: 1; border-radius: 50%; background: conic-gradient(#05070c var(--p, 0%), var(--c) 0); }
+  .rg .ic { position: absolute; inset: 10%; box-shadow: 0 0 0 .8vh #05070c; }
+  .m .t { font: 700 23vh/27vh "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: center; color: #fff; text-shadow: 0 0 3vh #000, 0 1vh 2vh #000; white-space: nowrap; }
+  /* the time in the ring: its picture darkened behind it */
+  .m.ringin .ic::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: rgba(4, 6, 12, .52); }
+  .m.ringin .t { position: absolute; inset: 0; font-size: 34vh; line-height: 97vh; text-shadow: 0 0 4vh #000, 0 0 2vh #000, 0 1.5vh 2vh #000; }
+  .m .t.soon { color: #ffd36b; } .m .t.last { color: #ff6b5e; }
+  .m.right.hov .ic::after, .m.under.hov .ic { border-color: #f3e2b5; }
+  .m.hov .rg .ic { box-shadow: 0 0 0 2vh #f3e2b5; }
+</style>
+</head>
+<body>
+<div id="box"></div>
+<script src="banner.js"></script>
+</body>
+</html>

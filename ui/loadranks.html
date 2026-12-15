@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Rift Switch loading screen ranks</title>
+<style>
+  /* see-through: beside each name on the loading screen cards, Solo/Duo left and Flex right
+     (loadranks.rs lays the window over the game, loadranks.js each label by its name). Flat: no GPU. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  #all { display: none; position: relative; width: 100%; height: 100%; }
+  #all.on { display: block; }
+  /* a plate under the name: Solo/Duo | Flex, each a crest and the rank written out */
+  .plate { position: absolute; transform: translateX(-50%); display: flex; align-items: stretch;
+    background: rgba(7, 10, 18, .94); border: max(1px, .08em) solid #a98f50; box-shadow: 0 0 0 1px rgba(3, 5, 9, .8);
+    font-family: "Segoe UI", system-ui, sans-serif; white-space: nowrap; line-height: 1; }
+  /* one height ranked or not (no crest for unranked) */
+  /* each on a fade in its tier's colour with a line of it under it, as on the Baron banner */
+  .q { position: relative; display: flex; align-items: center; gap: .3em; padding: .18em .5em .3em .3em; height: 1.7em;
+    background: linear-gradient(100deg, color-mix(in srgb, var(--c, #5a6474) 42%, transparent), transparent 80%); }
+  .q::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: max(2px, .13em); background: var(--c, #3a4250); }
+  .q + .q { border-left: max(1px, .08em) solid rgba(169, 143, 80, .6); }
+  .q.none { --c: #3a4250; }
+  .q img { width: 1.7em; height: 1.7em; object-fit: contain; filter: drop-shadow(0 0 .1em #000); }
+  .q span { display: flex; flex-direction: column; gap: .12em; }
+  .q small { font-size: .52em; font-weight: 700; letter-spacing: .08em; color: #b9c0cc; }
+  .q b { font-weight: 800; color: #fff; text-shadow: 0 0 .15em #000, 0 .05em .1em #000; }
+  .q.none b { color: #7b8494; font-weight: 600; }
+  .iron { --c: #a8968e; } .bronze { --c: #c08a5a; } .silver { --c: #b7c3cc; }
+  .gold { --c: #e8c45c; } .platinum { --c: #4fc8c0; } .emerald { --c: #3fd07a; }
+  .diamond { --c: #7aa8ff; } .master { --c: #c27cff; } .grandmaster { --c: #ff6b6b; }
+  .challenger { --c: #ffd76a; }
+  .q b { color: color-mix(in srgb, var(--c, #fff) 55%, #fff); }
+  /* the picture in Settings (#preview): two loading cards */
+  body.preview { background: #070b12; }
+  body.preview #all { position: absolute; inset: 0; }
+  .card { position: absolute; top: 5%; bottom: 5%; left: 3%; width: 46%; box-sizing: border-box; border: 1px solid #8d7642; background: #16202c center 18% / cover; }
+  .card + .card { left: 51%; }
+  .card b { position: absolute; left: 0; right: 0; top: 63%; text-align: center; color: #f3e2b5; font: 700 4.4vw/1 "Segoe UI", system-ui, sans-serif; text-shadow: 0 0 3px #000; }
+</style>
+</head>
+<body>
+<div id="all"></div>
+<script src="i18n.js"></script>
+<script src="loadranks.js"></script>
+</body>
+</html>

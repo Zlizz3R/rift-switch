@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Rift Switch timers</title>
+<style>
+  /* see-through: the window lies on the minimap (timers.rs); each fallen inhibitor or nexus turret
+     gets its time until it is back, on its spot. Blue: the own side's, red: the enemy's – the
+     minimap's colours. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  /* the minimap's square */
+  #map { display: none; position: absolute; left: 0; bottom: 0; width: 100vw; height: 100vw; }
+  #map.on { display: block; }
+  /* the sizes follow the minimap, with a floor: a Full HD screen with a smaller minimap (287 px at
+     size 1.5) made them 9 px – reported 2026-12-10 */
+  /* no box (less in the way on the map): white digits (own side; blue got lost on the blue base) or red (enemy) with a dark outline */
+  .t { position: absolute; transform: translate(-50%, -50%); color: #fff;
+    font: 800 max(3.9vw, 13px)/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
+    text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 .25em #000; }
+  .t.foe { color: #ff6464; }
+  /* nexus turrets: a little smaller, their two spots lie close together */
+  .t.nt { font-size: max(3.2vw, 12px); }
+  .t.soon { color: #ffd36b; }
+  /* health relics (ARAM): mint, near the plus sign's green but never read as one (relics.rs) */
+  .t.heal { color: #6fcf9f; font-size: max(3.2vw, 12px); }
+  /* the plant (Butcher's Bridge): warm yellow – never read as its pale-green leaves (relics.rs) */
+  .t.heal.plant { color: #e6c34a; }
+  /* a relic due but not seen yet: greyed 0:00; not known: "?" */
+  .t.heal.unk { color: #d2d7df; }
+  /* the hint to hold Tab: a small key beside the time */
+  .t .tab { display: inline-block; margin-left: .25em; padding: 0 .2em; border: 1px solid currentColor; border-radius: .2em;
+    font: 700 .55em/1.3 "Segoe UI", system-ui, sans-serif; font-style: normal; vertical-align: middle; opacity: .9; }
+  /* the big monsters (voidgrubs, herald, baron, dragon) until the game's own timer: light grey, the bare
+     time (user 2026-12-12: "simple timers", no bars and rings) */
+  .t.obj { color: #d2d7df; font-size: max(3.2vw, 12px); }
+  /* buffs (buffs.rs): a little smaller, the camps lie close to the lanes */
+  .t.obj.buff { font-size: max(2.9vw, 11px); }
+  /* the buff's wisp at its camp (buffs.rs): its seconds to be taken, under it – the wisp itself stays in
+     sight, for the player and for buffs.rs, which sees there when it is taken */
+  .t.obj.wisp { font-size: max(2.6vw, 10px); color: #8fe6ff; transform: translate(-50%, 0); margin-top: 2.1vw; }
+  .t.obj.wisp::before { content: "\2726"; margin-right: .15em; font-size: .8em; }
+  /* the cannon waves (waves.rs): where each cannon minion is, worked out – a dashed ring, so it never
+     passes for one the minimap shows –, and the time until the next ones meet or spawn. Each a layer of its
+     own that timers.js glides along (its transform). */
+  .cannon { position: absolute; left: 0; top: 0; will-change: transform; box-sizing: border-box; width: max(5.2vw, 15px); height: max(5.2vw, 15px);
+    border-radius: 50%; background: center / 112% no-repeat; border: max(.45vw, 1.5px) dashed #bfe0ff; opacity: .92; }
+  .cannon[hidden] { display: none; }
+  .cannon.red { border-color: #ffc2bb; }
+  .t.obj.cnext { font-size: max(3vw, 11.5px); color: #f3e2b5; display: inline-flex; align-items: center; gap: .2em; }
+  .t.obj.cnext[hidden] { display: none; }
+  .t .ci { width: 1.5em; height: 1.5em; border-radius: 50%; background: center / 112% no-repeat; }
+  /* in Settings: the game's own minimap under it */
+  body.preview { background: #10161a; }
+  body.preview #map { background: center / 100% 100% no-repeat; }
+  #map.hintc .cnext { animation: hint .6s ease-in-out infinite alternate; border-radius: .3em; padding: 0 .15em; }
+  /* the gear menu's entry under the mouse: what it switches, framed in gold and pulsing */
+  @keyframes hint { from { box-shadow: 0 0 0 .1em rgba(232, 198, 106, .45); } to { box-shadow: 0 0 0 .18em #e8c66a; } }
+  /* the last ten seconds of any timer: gold */
+  #map .t.last { color: #f5c542; }
+  #map.hint .t { animation: hint .6s ease-in-out infinite alternate; border-radius: .2em; padding: 0 .1em; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script src="timers.js"></script>
+</body>
+</html>
