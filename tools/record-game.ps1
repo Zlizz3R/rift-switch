@@ -3,7 +3,8 @@
 # with the game time in the file name, and every 5 s the Live Client's player list without any names (champion,
 # team, level, items, dead or not) plus the own champion's ult level and ability haste – the truth to check a
 # cooldown estimate against. Waits up to 3 hours for the game, stops when it ends. Only looks: no input to the
-# game, no window of its own, nothing focused.
+# game, no window of its own, nothing focused. Only while the game is in front: the window's spot on the screen
+# shows whatever lies over it (a recording of 2026-12-15 caught another program's window).
 param([string]$Out = "$env:USERPROFILE\Projekte\Rift-Switch-Aufnahmen\game-$(Get-Date -Format yyyyMMdd-HHmmss)", [double]$Every = 1)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -14,6 +15,7 @@ public static class RecWin {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 }
 "@
 [RecWin]::SetProcessDPIAware() | Out-Null
@@ -45,7 +47,7 @@ while (-not $game.HasExited) {
   $t0 = Get-Date
   $h = $game.MainWindowHandle
   $r = New-Object RecWin+RECT
-  if ($h -ne 0 -and -not [RecWin]::IsIconic($h) -and [RecWin]::GetWindowRect($h, [ref]$r) -and ($r.R - $r.L) -gt 200) {
+  if ($h -ne 0 -and [RecWin]::GetForegroundWindow() -eq $h -and -not [RecWin]::IsIconic($h) -and [RecWin]::GetWindowRect($h, [ref]$r) -and ($r.R - $r.L) -gt 200) {
     $stats = Get-Live 'gamestats'
     $gt = if ($stats) { '{0:000000.0}' -f [double]$stats.gameTime } else { 'nolive' }
     $w = $r.R - $r.L; $hh = $r.B - $r.T
