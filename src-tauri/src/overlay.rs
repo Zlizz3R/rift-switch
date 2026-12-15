@@ -671,6 +671,7 @@ pub(crate) fn on_phase(p: &str) {
     crate::augcards::on_phase(p);
     crate::spells::on_phase(p);
     crate::loadranks::on_phase(p);
+    crate::ults::on_phase(p);
     if crate::watcher::IN_GAME.contains(&p) && wanted() && !RUNNING.swap(true, SeqCst) {
         tauri::async_runtime::spawn(run());
     }

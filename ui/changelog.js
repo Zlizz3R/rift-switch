@@ -8,11 +8,13 @@
         "Live: a click on an enemy spell copies the timers for the team chat – a running one is no longer reset by it; the right click resets it. Copying works again (Windows does it now).",
         "Cannon waves on the minimap walk their usual route smoothly and go once their wave is held up – no more sticking or jumping.",
         "Gold overlay: the team difference can be real or effective gold on its own; More options are open right away.",
+        "New: your teammates' ultimates – the seconds left stand on the dial over each teammate's portrait.",
       ],
       de: [
         "Live: Ein Klick auf einen Gegner-Zauber kopiert die Timer für den Teamchat – ein laufender wird dadurch nicht mehr zurückgesetzt, das macht der Rechtsklick. Kopieren klappt wieder (das macht jetzt Windows).",
         "Kanonen-Wellen auf der Minimap laufen ihren üblichen Weg flüssig ab und verschwinden, sobald die Welle aufgehalten wird – kein Hängenbleiben und Springen mehr.",
         "Gold-Overlay: Die Team-Differenz kann eigenständig echtes oder effektives Gold zeigen; „Mehr Optionen“ sind gleich offen.",
+        "Neu: die Ults deiner Mitspieler – die Restsekunden stehen auf der Uhr über jedem Mitspieler-Porträt.",
       ],
     },
     {

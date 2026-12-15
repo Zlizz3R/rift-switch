@@ -33,6 +33,8 @@ pub fn defaults() -> Obj {
         // the cannon waves on the minimap (waves.rs)
         ("cannons", true),
         ("cannonIcons", true),
+        // the teammates' ultimates on their dials (ults.rs)
+        ("ultTimers", true),
     ] {
         d.insert(k.into(), json!(on));
     }

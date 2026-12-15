@@ -89,7 +89,7 @@ cargo clippy --all-targets -- -D warnings
 | Games and statistics | `matches.rs` (history store), `parties.rs` (who queued together), `lanes.rs`, `builds.rs`, `augtiers.rs`, `clip.rs` |
 | Live | `live.rs`, `scout.rs`, `aram_bench.rs` (League's waits on ARAM's bench), `spells.rs` (summoner spell timers), `tabspells.rs` (the own team's, off the Tab scoreboard), `pnotes.rs` |
 | Into the client | `gamecfg.rs` (game settings), `itemsets.rs` |
-| Overlays | `overlay.rs` (Tab gold, shared helpers), `timers.rs` (minimap timers, and the windows of alerts and benchmarks), `waves.rs` (cannon waves by the clock), `cannons.rs` (their symbols, corrected off the minimap), `buffs.rs` (red and blue buff), `alert.rs`, `banner.rs` (Baron and Elder), `bench.rs`, `skillhint.rs`, `loadranks.rs`, `augcards.rs`, `art.rs` (the monsters' pictures) |
+| Overlays | `overlay.rs` (Tab gold, shared helpers), `timers.rs` (minimap timers, and the windows of alerts and benchmarks), `waves.rs` (cannon waves by the clock), `cannons.rs` (their symbols, corrected off the minimap), `buffs.rs` (red and blue buff), `alert.rs`, `banner.rs` (Baron and Elder), `bench.rs`, `skillhint.rs`, `loadranks.rs`, `augcards.rs`, `ults.rs` (teammates' ultimates), `art.rs` (the monsters' pictures) |
 | Where the CPU goes | `perf.rs`: a stopwatch for each job in a game, on with an empty file `perf.on` in the data folder (`perf.log`) |
 | ARAM relics | `relics.rs`, `relic_eye.rs`, `relic_net.rs` (see `tools/relic-net/README.md`) |
 | Windows | `screen.rs` (pixels, text recognition), `winsys.rs` (autostart, jump list), `updater.rs` |
@@ -111,7 +111,7 @@ file has to be added there.
 | Collection, tools | `collection.js`, `gamecfg-view.js`, `itemsets-view.js`, `highlights.js` |
 | Shared figures | `stats.js` (**every key figure is computed here and only here**), `rankmath.js` |
 | Texts | `i18n.js` (English, German), `lang/*.js` (the other nine, loaded when chosen) |
-| Overlay pages | `overlay`, `timers`, `alert`, `bench`, `banner`, `skillhint`, `loadranks`, `augcards` – one `.html` and `.js` each |
+| Overlay pages | `overlay`, `timers`, `alert`, `bench`, `banner`, `skillhint`, `loadranks`, `augcards`, `ults` – one `.html` and `.js` each |
 
 ### The data folder (`%APPDATA%\rift-switch`)
 
@@ -154,6 +154,8 @@ in `docs/FEATURES.md`.
   recordings from the developer's PC. Say clearly when something was not checked in a real game.
 - **Building while the app runs:** Windows locks the running `rift-switch.exe`. Delete an old
   `src-tauri\target\release\rift-switch.old.exe` that no longer runs, rename the running exe to that name, then build.
+  Should the linker still say LNK1104 on `target\release\build\rift-switch\…\out\rift_switch.exe`, rename that one
+  out of the way too (seen 2026-12-15).
 
 ## Traps
 

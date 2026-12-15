@@ -48,6 +48,7 @@ mod store;
 mod tabspells;
 mod timers;
 mod tray;
+mod ults;
 mod updater;
 mod watcher;
 mod waves;

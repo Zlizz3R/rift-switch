@@ -369,6 +369,11 @@ them onto the signed-in account; with the box ticked that happens by itself when
   hovering an entry lights up what it switches.
 - **Trinket reminder** (Settings, on; also without the skill hint) – a frame on your trinket for each new charge and every minute while it is full (the count
   read off the slot – the game's API doesn't tell charges).
+- **Teammates' ultimates** (Settings, on) – the seconds left stand on the dial League draws over each
+  teammate's portrait above the minimap (green: up; black with a blue wedge growing clockwise: on cooldown).
+  How fast the wedge grows gives the whole cooldown, so ranks, items and haste need not be known; a number
+  shows once a few looks agree. The dials are found by their green, not at a fixed place. Own team only:
+  the enemies' ultimates are never shown (`ults.rs`, `ults.html`; replay: `ult_recording`).
 - **ARAM: Mayhem augment tiers** – in champ select and on the cards in game, S to D for your champion by
   how well each augment does (the stored Mayhem games). Letters only: Riot's policy doesn't allow win rates
   for augments.

@@ -81,6 +81,7 @@ const OV_PICS = {
   bench: st => [benchLookOf(st)],
   skill: (st, hot) => [{}, hot],
   trinket: (st, hot) => [{ trinket: true }, hot],
+  ults: (st, hot) => [hot],
   aug: () => [],
   load: () => [document.documentElement.lang],
 };
