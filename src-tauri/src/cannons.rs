@@ -1,18 +1,21 @@
-//! The cannon minions' symbols on the minimap: each walks with its wave as far as that really gets, stops
-//! where it fights and goes when the wave is dead.
+//! The cannon minions' symbols on the minimap: each walks its wave's usual way by the clock, smoothly,
+//! until the wave is held up – then it goes, and stays gone (user 2026-12-15: "only the route the cannons
+//! walk, not the live place; the symbol goes as soon as the usual route is held up").
 //!
 //! `waves.rs` knows when and how a wave walks; that is right to a few pixels as long as nothing holds it
-//! up, and it is what counts until the minimap clearly says otherwise. The minimap draws every minion in
-//! sight as the same small dot, flat in one colour (blue: yours, red: theirs, on either side of the map),
-//! so the cannon itself can't be told from the others: the symbol goes with its wave. One look unrolls a
-//! lane (`Strip`): where the dots are, and where the ground is bare – anything else hides it: champions,
-//! towers, pings, symbols. Then for each wave (`Track::see`):
-//! - it is never before its own first dot, never past the other team's first one, and nowhere on bare
-//!   ground without a dot; what is hidden can be anywhere in there;
-//! - the two cannons of a wave never pass each other: hidden both, they stand where their symbols meet;
-//! - it is gone when there is bare ground around it and no dot, in several looks over some seconds (theirs:
-//!   only ground in sight; in the fog it walks on) – and back as soon as dots show it was wrong;
-//! - once the next wave has come up to it nobody can tell them apart: its end.
+//! up. The symbol never leaves that way: no jumps, no standing, no coming back (the try before, which
+//! put it where the minimap showed its wave, made it stick and jump). The minimap only says when the way
+//! ends. It draws every minion in sight as the same small dot, flat in one colour (blue: yours, red:
+//! theirs, on either side of the map); one look unrolls a lane (`Strip`): where the dots are, and where
+//! the ground is bare – anything else hides it: champions, towers, pings, symbols. A wave is held up
+//! (`Track::see`), in two looks in a row:
+//! - when the other team's minions are at its first ones' place by the clock: the waves meet;
+//! - when its first minions are clearly behind that place, with bare ground between (a champion stopped
+//!   them, or a tower) – or far behind, whatever hides the ground;
+//! - when that place and the way to it are bare and none of its minions is there: it is dead.
+//!
+//! Theirs show only in sight: in the fog their symbol walks on, until it meets yours (in sight). Once the
+//! next wave has come up to it nobody can tell them apart: its end.
 //!
 //! Is the minimap not read (another window over the game), or are no dots found where your own waves
 //! surely walk (other colours), the clock alone counts, to the lane's middle (`sure`).
@@ -33,34 +36,18 @@ const GROUND: f64 = 7.0;
 const SYMBOL: f64 = 14.0;
 
 // (game units from here on; a pixel at 510 is 29)
-/// A fighting wave's cannon is this far behind its first minions, and before the enemy's.
-const REAR: f64 = 450.0;
-const GAP: f64 = 550.0;
 /// A dot this far before a walking wave's first one is still its own.
 const SLACK: f64 = 250.0;
 /// So far around a symbol its wave's dots are looked for.
 const AROUND: f64 = 1200.0;
-/// Waves with their first dots closer than this fight.
-const FIGHT: f64 = 1300.0;
-/// The symbol is put right when it is off by more than this.
-const OFF: f64 = 180.0;
-/// Bare ground shorter than this between hidden pieces counts as hidden.
-const CLEFT: f64 = 350.0;
-/// Their minions this far past a symbol that stands: its wave is dead.
-const PASSED: f64 = 600.0;
-/// No limit on the way.
-const FAR: f64 = 1e6;
-
-/// Nothing there: gone after so many looks in a row over so many seconds …
-const EMPTY: (u32, f64) = (2, 3.0);
-/// … before the waves can have met …
-const SURELY: (u32, f64) = (3, 5.0);
-/// … when that was wrong once (our symbol had covered it) …
-const COVERED: (u32, f64) = (5, 10.0);
-/// … and with one of their minions past it.
-const PAST: (u32, f64) = (2, 0.8);
-/// A front not seen any more counts this long (s).
-const KEPT: f64 = 40.0;
+/// The other team's first minion this close before a wave's first one by the clock: they meet.
+const MEET: f64 = 300.0;
+/// Its first minions this far behind where the clock has them, with bare ground between: held up …
+const BEHIND: f64 = 700.0;
+/// … and this far, whatever hides the ground (a tower's picture over them).
+const STUCK: f64 = 1600.0;
+/// Held up in so many looks in a row, over at least so many seconds: the symbol goes.
+const STOP: (u32, f64) = (2, 1.5);
 /// Seconds between two looks, and how long one counts.
 const EVERY: f64 = 0.9;
 const FRESH: f64 = 4.0;
@@ -172,12 +159,6 @@ impl Strip {
         let dots = hits.map(|h| spots(h, wide, unit));
         Strip { unit, ground, dots }
     }
-
-    /// Between your first dot and their first one, when they are close: there the waves fight.
-    fn front(&self) -> Option<f64> {
-        let (own, foe) = (*self.dots[0].last()?, *self.dots[1].first()?);
-        (foe - own < FIGHT).then_some((own + foe) / 2.0)
-    }
 }
 
 /// The middles of the patches of hits (rows of `wide`, one a step): how far along each is.
@@ -264,44 +245,6 @@ impl Side<'_> {
         }
         open / n.max(1.0)
     }
-    /// How far on from `a` towards `b` it can have come without showing. Under a symbol of ours the ground
-    /// is as beside it.
-    fn unseen_to(&self, a: f64, b: f64) -> f64 {
-        let (mut end, mut at, mut open) = (a, a, false);
-        while at < b {
-            if !self.covered(at) {
-                open = self.open(at);
-            }
-            if !open {
-                end = at;
-            } else if at - end >= CLEFT {
-                return end;
-            }
-            at += self.strip.unit;
-        }
-        b
-    }
-    /// How far what hides the ground at `s` goes on (`s` itself when it is bare).
-    fn hidden_to(&self, s: f64) -> f64 {
-        let (mut end, mut at) = (s, s);
-        while at < self.len && at - end < CLEFT {
-            if self.ground(at) == Ground::Hidden || self.covered(at) {
-                end = at;
-            }
-            at += self.strip.unit;
-        }
-        end
-    }
-}
-
-/// How a symbol goes on.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Plan {
-    /// as the clock says (waves.rs)
-    Clock,
-    /// on from a place at a time, up to another place
-    Walk(f64, f64, f64),
-    Stand(f64),
 }
 
 /// One cannon minion's way, from its own nexus on.
@@ -313,18 +256,9 @@ struct Track {
     at: f64,
     start: f64,
     mid: f64,
-    plan: Plan,
-    /// where it was at the last look: when, how far along
-    held: Option<(f64, f64)>,
-    /// the first of its wave's dots at the last look: the same
-    first: Option<(f64, f64)>,
-    /// nothing there: since when, in how many looks
-    empty: Option<(f64, u32)>,
+    /// held up: since when, in how many looks in a row
+    stop: Option<(f64, u32)>,
     gone: bool,
-    /// it was gone and then seen again
-    back: bool,
-    /// the next wave has come up to it
-    over: bool,
 }
 
 impl Track {
@@ -336,176 +270,67 @@ impl Track {
             at: w.at,
             start: w.start,
             mid: w.mid,
-            plan: Plan::Clock,
-            held: None,
-            first: None,
-            empty: None,
+            stop: None,
             gone: false,
-            back: false,
-            over: false,
         }
     }
     fn side(&self) -> bool {
         self.lane != 1
     }
-    fn speed(&self) -> f64 {
-        waves::speed(self.at)
-    }
-    fn clock(&self, t: f64) -> f64 {
+    /// How far it is on its way at `t`: always as the clock says.
+    fn way(&self, t: f64) -> f64 {
         waves::walked(self.wave, self.at, self.side(), t - self.start)
     }
-    /// How far it is on its way at `t`.
-    fn way(&self, t: f64) -> f64 {
-        match self.plan {
-            Plan::Clock => self.clock(t),
-            Plan::Walk(s, from, to) => (s + self.speed() * (t - from)).min(to),
-            Plan::Stand(s) => s,
-        }
-    }
-    /// The path for the page: [x, y, when there] …; a single point: it stands.
-    fn path(&self, plan: Plan) -> Vec<Value> {
+    /// The path for the page: [x, y, when there] at each corner of the lane.
+    fn path(&self) -> Vec<Value> {
         let lane = waves::lane(self.lane, self.team);
         let point = |s: f64, t: f64| {
             let (x, y) = place(&lane, s);
             let r = |v: f64, k: f64| (v * k).round() / k;
             json!([r(x / WORLD, 1e4), r(1.0 - y / WORLD, 1e4), r(t, 100.0)])
         };
-        let corners = lane.iter().map(|c| c.1);
-        match plan {
-            Plan::Clock => corners
-                .map(|d| {
-                    let t = waves::needs(self.wave, self.at, self.side(), d);
-                    point(d, self.start + t)
-                })
-                .collect(),
-            Plan::Stand(s) => vec![point(s, 0.0)],
-            Plan::Walk(s, from, to) => {
-                let there = |d: f64| from + (d - s) / self.speed();
-                // (the page's clock may lag a little behind: it is there before too)
-                let mut out = vec![point(s, from - 5.0), point(s, from)];
-                out.extend(
-                    corners
-                        .filter(|&d| d > s + 1.0 && d < to)
-                        .map(|d| point(d, there(d))),
-                );
-                // held up there: it waits for the next look
-                if to < FAR {
-                    out.extend([point(to, there(to)), point(to, there(to) + 10.0)]);
-                }
-                out
-            }
+        let when = |d: f64| self.start + waves::needs(self.wave, self.at, self.side(), d);
+        lane.iter().map(|c| point(c.1, when(c.1))).collect()
+    }
+
+    /// One look at its lane: is its wave held up?
+    fn see(&mut self, t: f64, look: &Side) {
+        if self.gone {
+            return;
         }
-    }
-
-    /// It is at `s` now and can walk on to `to`; the plan stays as long as it says about that.
-    fn put(&mut self, t: f64, s: f64, to: f64) {
-        self.held = Some((t, s));
-        let off = (self.way(t) - s).abs() > OFF;
-        // it gets there before the next look or two
-        let near = to < s + 2.0 * self.speed();
-        self.plan = match self.plan {
-            Plan::Stand(o) if to <= s + 1.0 && (o - s).abs() < OFF => return,
-            _ if to <= s + 1.0 => Plan::Stand(s),
-            _ if !near && (s - self.clock(t)).abs() < OFF => Plan::Clock,
-            Plan::Walk(_, _, end) if !off && (end - to).abs() < OFF => return,
-            Plan::Walk(_, _, end) if !off && !near && end >= FAR => return,
-            _ => Plan::Walk(s, t, if near { to } else { FAR }),
-        };
-    }
-
-    /// One look at its lane; `front`: where the waves fight, as far as known.
-    fn see(&mut self, t: f64, look: &Side, front: Option<f64>) {
-        let (clock, v) = (self.clock(t), self.speed());
-        // on from where it was; what holds it up is seen below
-        let mut s = match (self.plan, self.held) {
-            (Plan::Clock, _) | (_, None) => clock,
-            (_, Some((at, s))) => (s + v * (t - at)).min(clock),
-        };
-        let was = self.held.map_or(s, |h| h.1).min(s);
         // the first of the dots that can be its wave's: not the next wave's, none is faster than the clock
-        let head = |w: u32| waves::ends(w, self.lane, self.team, t).map_or(0.0, |e| e.1) + SLACK;
-        let next = if clock > 4000.0 {
-            head(self.wave + 1)
+        let head = |w: u32| waves::ends(w, self.lane, self.team, t).map(|e| e.1);
+        let way = self.way(t);
+        let next = if way > 4000.0 {
+            head(self.wave + 1).map_or(0.0, |h| h + SLACK)
         } else {
             -1.0
         };
-        if s < next || s > look.len {
-            (self.over, self.gone) = (true, true);
+        let Some(lead) = head(self.wave) else { return };
+        if way < next || way > look.len {
+            self.gone = true;
             return;
         }
-        let walks = head(self.wave);
         let first = look
             .dots(true)
-            .filter(|&d| d > next && d < walks)
+            .filter(|&d| d > next && d < lead + SLACK)
             .reduce(f64::max);
         let foe = look.dots(false).reduce(f64::min);
-        // theirs past where it stands and none of its own in sight: it fell
-        let passed = if first.is_none() && matches!(self.plan, Plan::Stand(_)) {
-            look.dots(false).filter(|&f| f < was - PASSED).count()
-        } else {
-            0
-        };
-        // how far it can be now, and what stands in its way
-        let (mut cap, mut wall) = (clock, FAR);
-        if passed > 0 {
-            wall = was;
-        } else if let Some(f) = foe {
-            wall = f - GAP;
-        }
-        if let Some(f) = first {
-            // others of it may be hidden before that dot: as far as these can be
-            let to = look.hidden_to(f + 150.0);
-            let hidden = to > f + 150.0;
-            let most = match front {
-                Some(at) if hidden && at > f && at < to => at,
-                _ if hidden => (f + to) / 2.0,
-                _ => f,
-            } - REAR;
-            // (our own symbol over them: it stays)
-            let over = f < was && look.covered(f + 250.0);
-            let most = if over { most.max(was) } else { most };
-            cap = cap.min(most);
-            // (a walking wave's first one is that far before the cannon)
-            s = s.max(f - (walks - SLACK - clock));
-            // they don't come on: they fight, or hit a tower
-            let halts = self.first.is_some_and(|(at, o)| f - o < 0.4 * v * (t - at));
-            if halts {
-                wall = wall.min(most);
+        let met = foe.is_some_and(|f| f < lead + MEET);
+        let held = match first {
+            Some(f) => {
+                lead - f > STUCK || lead - f > BEHIND && look.share_open(f + 200.0, lead) > 0.7
             }
-        } else {
-            // none in sight: it doesn't leave what hides it without showing
-            let end = s + 2.0 * v;
-            let to = look.unseen_to(was, end);
-            let to = if to < end { to } else { FAR };
-            let to = front.map_or(to, |f| to.min(f - REAR));
-            wall = wall.min(to.max(was));
-        }
-        self.first = first.map(|f| (t, f));
-        let s = s.min(cap).min(wall).max(0.0);
-        self.put(t, s, wall);
-
-        // is it still there?
-        if first.is_some_and(|f| f > s - AROUND) {
-            self.empty = None;
-            self.back |= self.gone;
-            self.gone = false;
-            return;
-        }
-        if passed == 0 && look.share_open(s - 600.0, s + 600.0) < 0.7 {
-            return;
-        }
-        let (since, n) = self.empty.map_or((t, 1), |(since, n)| (since, n + 1));
-        self.empty = Some((since, n));
-        let (looks, secs) = if passed > 0 {
-            PAST
-        } else if self.back {
-            COVERED
-        } else if t < self.mid - 2.5 {
-            SURELY
-        } else {
-            EMPTY
+            // none of it in sight where it walks, nor before: dead (theirs: only where it would show)
+            None => look.share_open(lead - AROUND, lead + 200.0) > 0.7,
         };
-        self.gone |= passed > 1 || n >= looks && t - since >= secs;
+        if !(met || held) {
+            self.stop = None;
+            return;
+        }
+        let (since, n) = self.stop.map_or((t, 1), |(since, n)| (since, n + 1));
+        self.stop = Some((since, n));
+        self.gone = n >= STOP.0 && t - since >= STOP.1;
     }
 }
 
@@ -525,8 +350,6 @@ pub struct Cannons {
     tracks: Vec<Track>,
     /// when the minimap was last read
     looked: Option<f64>,
-    /// where the waves last fought in each lane (from your nexus on), and when
-    fronts: [Option<(f64, f64)>; 3],
     /// your own waves just out of the base, where they surely walk: looks with their dots, and with bare
     /// ground instead
     sure: [u32; 2],
@@ -559,22 +382,20 @@ impl Cannons {
         let read = self.looked.is_some_and(|l| (now - l).abs() < FRESH);
         // the minimap says what the dots of your own waves should
         let sure = self.sure[0] > 2 * self.sure[1];
-        let plan = |t: &Track| {
-            let shows = match (sure, read) {
-                (true, true) => !t.gone,
-                // the clock alone, to the middle
-                (true, false) => !t.gone && now < t.mid,
-                (false, _) => now < t.mid,
-            };
-            shows.then_some(if sure && read { t.plan } else { Plan::Clock })
+        let shows = |t: &Track| match (sure, read) {
+            (true, true) => !t.gone,
+            // the clock alone, to the middle
+            (true, false) => !t.gone && now < t.mid,
+            (false, _) => now < t.mid,
         };
         self.tracks
             .iter()
-            .filter_map(|t| {
-                Some(json!({
-                    "obj": "cannon", "team": t.team, "path": t.path(plan(t)?),
+            .filter(|t| shows(t))
+            .map(|t| {
+                json!({
+                    "obj": "cannon", "team": t.team, "path": t.path(),
                     "id": format!("{}-{}-{}", t.team, t.lane, t.wave),
-                }))
+                })
             })
             .collect()
     }
@@ -582,14 +403,14 @@ impl Cannons {
     /// Time for another look: about once a second, while a wave is on its way.
     pub fn due(&self, now: f64) -> bool {
         self.looked.is_none_or(|l| (now - l).abs() >= EVERY)
-            && self.tracks.iter().any(|t| !t.over && now >= t.start)
+            && self.tracks.iter().any(|t| !t.gone && now >= t.start)
     }
 
     /// One picture of the minimap at game time `t`; `own`: your team.
     pub fn look(&mut self, t: f64, m: &Map, own: i64) {
         self.looked = Some(t);
         for ln in 0..3 {
-            let on = |c: &Track| c.lane == ln && !c.over && t >= c.start;
+            let on = |c: &Track| c.lane == ln && !c.gone && t >= c.start;
             if !self.tracks.iter().any(on) {
                 continue;
             }
@@ -615,7 +436,7 @@ impl Cannons {
                 ours: &ours,
             };
             for c in self.tracks.iter().filter(|c| on(c) && c.team == own) {
-                let at = c.clock(t);
+                let at = c.way(t);
                 if (1500.0..4500.0).contains(&at) {
                     let dot = strip.dots[0].iter().any(|d| (d - at).abs() < AROUND);
                     let open = side(true).share_open(at - 500.0, at + 500.0) > 0.8;
@@ -623,42 +444,10 @@ impl Cannons {
                     self.sure[1] += u32::from(!dot && open);
                 }
             }
-            let old = self.fronts[ln].filter(|f| t - f.1 < KEPT);
-            self.fronts[ln] = strip.front().map(|f| (f, t)).or(old);
-            let front = self.fronts[ln].map(|f| f.0).or_else(|| {
-                let (i, j) = self.met(ln, t, own, len)?;
-                Some((self.tracks[i].way(t) + len - self.tracks[j].way(t)) / 2.0)
-            });
             for c in self.tracks.iter_mut().filter(|c| on(c)) {
-                let side = side(c.team == own);
-                c.see(t, &side, front.map(|f| side.turn(f)));
-            }
-            // the two never pass each other
-            if let Some((i, j)) = self.met(ln, t, own, len) {
-                let at = (self.tracks[i].way(t) + len - self.tracks[j].way(t)) / 2.0;
-                for (k, at) in [(i, at), (j, len - at)] {
-                    let s = (at - GAP / 2.0).max(0.0);
-                    if (self.tracks[k].way(t) - s).abs() > OFF / 2.0 {
-                        self.tracks[k].plan = Plan::Stand(s);
-                    }
-                    self.tracks[k].put(t, s, s);
-                }
+                c.see(t, &side(c.team == own));
             }
         }
-    }
-
-    /// The two cannons of a wave, yours and theirs, as far as their symbols have come up to each other.
-    fn met(&self, lane: usize, t: f64, own: i64, len: f64) -> Option<(usize, usize)> {
-        let on = |c: &Track| c.lane == lane && !c.gone && t >= c.start;
-        let c = &self.tracks;
-        (0..c.len())
-            .filter(|&i| c[i].team == own && on(&c[i]))
-            .find_map(|i| {
-                let j = c
-                    .iter()
-                    .position(|b| b.wave == c[i].wave && b.team != own && on(b))?;
-                (c[i].way(t) + c[j].way(t) + GAP * 0.8 > len).then_some((i, j))
-            })
     }
 }
 
@@ -773,15 +562,17 @@ mod tests {
             for (team, w) in shown(c, t) {
                 p.face(if team == 100 { w } else { whole() - w }, 13.0);
             }
-            assert!(c.due(t));
-            c.look(
-                t,
-                &Map {
-                    px: &p.0,
-                    size: SIZE,
-                },
-                100,
-            );
+            // (no more looks once every symbol is gone)
+            if c.due(t) {
+                c.look(
+                    t,
+                    &Map {
+                        px: &p.0,
+                        size: SIZE,
+                    },
+                    100,
+                );
+            }
             each(t, &shown(c, t));
             t += 1.0;
         }
@@ -790,54 +581,68 @@ mod tests {
         v.iter().find(|x| x.0 == team).map(|x| x.1)
     }
 
-    #[test]
-    fn it_stops_where_its_wave_fights_and_goes_on_with_it() {
-        // the lane is pushed: they fight at 60 % of blue's way until 125, then red's are dead
-        let at = whole() * 0.6;
-        for apart in [90.0, 130.0, 170.0] {
-            let scene = |t: f64| {
-                let on = if t < 125.0 { 0.0 } else { (t - 125.0) * 350.0 };
-                let red = wave(200, t, whole() - at - 60.0, apart);
-                Scene {
-                    blue: wave(100, t, at - 60.0 + on, apart),
-                    red: if t < 125.0 { red } else { vec![] },
-                    ..Default::default()
-                }
-            };
-            run(&mut Cannons::default(), (94.0, 136.0), scene, |t, v| {
-                let blue = of(v, 100).expect("its wave lives");
-                let front = at + (t - 125.0).max(0.0) * 350.0;
-                assert!(blue < front, "{t}: {blue} past its first ones");
-                if t < 125.0 {
-                    let red = of(v, 200).expect("its wave lives");
-                    assert!(blue + red < whole(), "{t}: past each other");
-                }
-                if t > 120.0 {
-                    assert!(blue > front - 1300.0, "{t}: {blue} far behind");
-                }
-                if t > 132.0 {
-                    assert_eq!(of(v, 200), None, "dead, its place in sight");
-                }
-            });
+    /// It is where the clock has it whenever it shows.
+    fn on_clock(t: f64, v: &[(i64, f64)]) {
+        for &(team, s) in v {
+            let clock = waves::place_of(2, 1, team, t).unwrap();
+            assert!(
+                (s - clock).abs() < 1.0,
+                "{t}: {team} at {s}, the clock says {clock}"
+            );
         }
     }
 
     #[test]
-    fn under_champions_they_stand_where_they_met() {
-        let mut c = Cannons::default();
+    fn it_walks_by_the_clock_and_goes_where_the_waves_meet() {
+        // nothing in the way: they meet in the middle
         let mid = whole() / 2.0;
-        // two champions over the whole fight
         let scene = |t: f64| Scene {
             blue: wave(100, t, mid - 60.0, 60.0),
             red: wave(200, t, mid - 60.0, 60.0),
-            faces: (-2..=2).map(|i| mid + f64::from(i) * 500.0).collect(),
             ..Default::default()
         };
-        run(&mut c, (94.0, 135.0), scene, |t, v| {
-            let (a, b) = (of(v, 100).unwrap(), of(v, 200).unwrap());
-            assert!(a + b < whole(), "{t}: {a} {b} past each other");
-            if t > 118.0 {
-                assert!((a - mid).abs() < 1300.0 && (b - mid).abs() < 1300.0);
+        let met = (188..280)
+            .map(|k| f64::from(k) * 0.5)
+            .find(|t| waves::ends(2, 1, 100, *t).unwrap().1 > mid - 60.0)
+            .unwrap();
+        let mut c = known();
+        let mut seen = vec![];
+        run(&mut c, (94.0, 140.0), scene, |t, v| {
+            on_clock(t, v);
+            if t < met - 1.0 {
+                assert_eq!(v.len(), 2, "{t}: both walk");
+            }
+            if t > met + 4.0 {
+                assert!(v.is_empty(), "{t}: they met at {met}");
+            }
+            seen.push(v.len());
+        });
+        // gone is gone
+        let first = seen.iter().position(|n| *n == 0).unwrap();
+        assert!(seen[first..].iter().all(|n| *n == 0));
+    }
+
+    #[test]
+    fn held_up_it_goes_and_stays_gone() {
+        // a champion holds blue's wave at 40 % until 125, then it walks on; red's are dead (in sight)
+        let at = whole() * 0.4;
+        let scene = |t: f64| Scene {
+            blue: wave(100, t, if t < 125.0 { at } else { 1e9 }, 60.0),
+            faces: if t < 125.0 { vec![at + 250.0] } else { vec![] },
+            ..Default::default()
+        };
+        // when its first ones by the clock are far past it: the champion's picture hides the ground
+        let past = (188..280)
+            .map(|k| f64::from(k) * 0.5)
+            .find(|t| waves::ends(2, 1, 100, *t).unwrap().1 > at + STUCK)
+            .unwrap();
+        run(&mut known(), (94.0, 135.0), scene, |t, v| {
+            on_clock(t, v);
+            if t < past - 4.0 {
+                assert!(of(v, 100).is_some(), "{t}: it walks");
+            }
+            if t > past + 3.0 {
+                assert_eq!(of(v, 100), None, "{t}: held up at {past}, gone for good");
             }
         });
     }
@@ -856,36 +661,38 @@ mod tests {
             ..Default::default()
         };
         run(&mut c, (94.0, 118.0), scene, |t, v| {
-            assert_eq!(of(v, 100).is_some(), t < 109.0, "{t}");
+            on_clock(t, v);
+            assert_eq!(of(v, 100).is_some(), t < 106.0, "{t}");
             // … until their place is in sight and bare
             if t < 112.0 {
                 assert!(of(v, 200).is_some(), "{t}");
             }
-            if t > 117.5 {
+            if t > 114.5 {
                 assert_eq!(of(v, 200), None);
             }
         });
     }
 
     #[test]
-    fn short_gaps_do_not_end_it_and_it_comes_back_when_seen() {
+    fn a_short_gap_does_not_end_it_nor_does_what_hides_them() {
         let mut c = known();
-        // no dot to be read for two seconds, later for eight
+        // no dot to be read for two seconds; later champions over the whole wave
         let scene = |t: f64| {
-            let seen = !(100.0..102.0).contains(&t) && !(104.0..112.0).contains(&t);
+            let seen = !(100.0..102.0).contains(&t);
+            let head = waves::ends(2, 1, 100, t).unwrap().1;
             Scene {
                 blue: if seen { wave(100, t, 1e9, 0.0) } else { vec![] },
+                faces: if (104.0..110.0).contains(&t) {
+                    (-3..=1).map(|i| head + f64::from(i) * 400.0).collect()
+                } else {
+                    vec![]
+                },
                 ..Default::default()
             }
         };
         run(&mut c, (94.0, 114.0), scene, |t, v| {
-            let shown = of(v, 100);
-            if t < 108.0 || t >= 112.0 {
-                let clock = waves::place_of(2, 1, 100, t).unwrap();
-                assert!((shown.expect("alive") - clock).abs() < 400.0, "{t}");
-            } else if t > 110.0 {
-                assert_eq!(shown, None);
-            }
+            on_clock(t, v);
+            assert!(of(v, 100).is_some(), "{t}");
         });
     }
 
@@ -929,19 +736,15 @@ mod tests {
             100,
         );
         assert!(!c.due(95.5) && c.due(96.0));
-        // the path: there before it is due, at its end until the next looks
-        let mut t = Track::new(&waves::under_way(&[], 95.0, "CLASSIC", "MIDDLE", LOOK)[0]);
-        t.put(100.0, 1000.0, 1500.0);
-        assert_eq!(t.plan, Plan::Walk(1000.0, 100.0, 1500.0));
-        let p = t.path(t.plan);
-        assert!(
-            p[0][2].as_f64().unwrap() < 100.0 && p.last().unwrap()[2].as_f64().unwrap() > 110.0
-        );
-        assert_eq!(t.way(130.0), 1500.0);
+        // the path: the lane's corners, each when the clock has it there
+        let t = Track::new(&waves::under_way(&[], 95.0, "CLASSIC", "MIDDLE", LOOK)[0]);
+        let p = t.path();
+        let when: Vec<f64> = p.iter().map(|x| x[2].as_f64().unwrap()).collect();
+        assert!(when.windows(2).all(|w| w[0] < w[1]) && when.len() >= 2);
     }
 
     /// The recordings (RS_RECS: their folder), judged by the dots in each whole map: how often a wave that
-    /// is plainly there has no symbol, how often one is past its wave or theirs. The clock alone beside it.
+    /// plainly walks freely has no symbol, how often one plainly held up still has one. The clock alone beside it.
     /// Their maps are 5 s apart, far fewer looks than in a game.
     /// cargo test replay_cannons -- --ignored --nocapture
     #[test]
@@ -950,8 +753,8 @@ mod tests {
         let Some(dir) = std::env::var_os("RS_RECS") else {
             return;
         };
-        // [clock, now]: alive before they met, without a symbol; alive after, without; shown, past, bare
-        let mut sum = [[0u32; 7]; 2];
+        // [clock, now]: walking freely, of those without a symbol; held up, of those with one; shown
+        let mut sum = [[0u32; 5]; 2];
         let (mut took, mut looks) = (std::time::Duration::ZERO, 0u32);
         let files = std::fs::read_dir(dir).unwrap();
         for f in files.filter_map(|f| Some(f.ok()?.path())) {
@@ -994,40 +797,48 @@ mod tests {
                         len: lane.last().unwrap().1,
                         ours: &[],
                     };
-                    let head = |w| waves::ends(w, x.lane, x.team, t).map_or(-1.0, |e| e.1 + SLACK);
-                    let (next, walks) = (head(x.wave + 1), head(x.wave));
-                    let dots: Vec<f64> =
-                        side.dots(true).filter(|&d| d > next && d < walks).collect();
+                    let head = |w| waves::ends(w, x.lane, x.team, t).map_or(-1.0, |e| e.1);
+                    let (next, lead) = (head(x.wave + 1) + SLACK, head(x.wave));
+                    let dots: Vec<f64> = side
+                        .dots(true)
+                        .filter(|&d| d > next && d < lead + SLACK)
+                        .collect();
+                    if dots.len() < 2 {
+                        continue;
+                    }
                     let foe = side.dots(false).reduce(f64::min);
-                    let first = dots.iter().copied().reduce(f64::max);
-                    // (nothing hides more of them before it)
-                    let first = first.filter(|f| side.share_open(f + 180.0, f + 480.0) > 0.7);
-                    let met = foe.is_some_and(|f| f < x.clock(t) + 1600.0);
+                    // its first ones (nothing hides more of them before it)
+                    let first = dots
+                        .iter()
+                        .copied()
+                        .reduce(f64::max)
+                        .filter(|f| side.share_open(f + 180.0, f + 480.0) > 0.7);
+                    let free = first.is_some_and(|f| (lead - f).abs() < 400.0)
+                        && foe.is_none_or(|o| o > lead + 1000.0);
+                    let held = first.is_some_and(|f| {
+                        lead - f > 1200.0 && side.share_open(f + 200.0, lead) > 0.7
+                    });
                     let id = format!("{}-{}-{}", x.team, x.lane, x.wave);
-                    let now = shown.iter().any(|v| v["id"] == id).then(|| x.way(t));
-                    let clock = (t < x.mid).then(|| x.clock(t));
-                    for (n, at) in sum.iter_mut().zip([clock, now]) {
-                        if dots.len() > 1 {
-                            n[usize::from(met) * 2] += 1;
-                            n[usize::from(met) * 2 + 1] += u32::from(at.is_none());
-                        }
-                        let Some(s) = at else { continue };
-                        n[4] += 1;
-                        let past = |d: Option<f64>, by: f64| d.is_some_and(|d| s > d + by);
-                        n[5] += u32::from(past(foe, 100.0) || dots.len() > 1 && past(first, 300.0));
-                        let bare = side.share_open(s - 600.0, s + 600.0) > 0.7;
-                        n[6] += u32::from(bare && !side.dots(true).any(|d| (d - s).abs() < AROUND));
+                    let now = shown.iter().any(|v| v["id"] == id);
+                    for (n, on) in sum.iter_mut().zip([t < x.mid, now]) {
+                        n[0] += u32::from(free);
+                        n[1] += u32::from(free && !on);
+                        n[2] += u32::from(held);
+                        n[3] += u32::from(held && on);
+                        n[4] += u32::from(on);
                     }
                 }
             });
         }
         for (who, n) in ["clock", "now"].into_iter().zip(sum) {
             println!(
-                "{who}: not met {} without a symbol {}, met {} without {}, shown {} past {} on bare ground {}",
-                n[0], n[1], n[2], n[3], n[4], n[5], n[6]
+                "{who}: walking freely {} without a symbol {}, held up {} with one {}, shown {}",
+                n[0], n[1], n[2], n[3], n[4]
             );
         }
         println!("{looks} looks, {:?} each", took / looks.max(1));
-        assert!(sum[1][1] * 10 < sum[0][1] && sum[1][5] * 50 < sum[1][4]);
+        // 15.12.2026: walking freely 1313, without a symbol 2 (the clock alone 30); held up 58, still with one
+        // 10 – the recordings' maps are 5 s apart, so the two looks it takes are 5–10 s here, 1–2 s in a game
+        assert!(sum[1][1] * 20 < sum[1][0] && sum[1][3] * 4 < sum[1][2]);
     }
 }

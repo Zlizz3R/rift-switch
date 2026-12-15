@@ -187,9 +187,10 @@ Don't propose these again or "fix" them:
 - **Minimap timers are bare numbers;** none for the small jungle camps. A relic or plant whose time is over
   shows nothing, never a 0 (2026-12-14).
 - **Benchmarks:** the plain look is the default, the fancy one is a switch.
-- **Cannon waves: the clock leads, the minimap corrects** (`cannons.rs`, 2026-12-14). A symbol goes only after several
-  looks at bare ground, never after one, and comes back when its minions show again; hidden is not dead. The first try
-  (`734bebb`) failed on exactly this. Check changes with `replay_cannons` (`RS_RECS`: the recordings' folder).
+- **Cannon waves show the usual route, not the live place** (`cannons.rs`, 2026-12-15): a symbol walks by the clock,
+  smoothly, and goes for good once the minimap shows its wave held up (met the other wave, stopped by a champion or a
+  tower, dead) – never corrected, never standing, never back. Putting it where the minimap showed the wave (14.12.)
+  made symbols stick and jump. Check changes with `replay_cannons` (`RS_RECS`: the recordings' folder).
 - **Objective alerts** look "Compact" by default, always with round ends; the Baron and Elder banner keeps its own shape.
 - **Settings** are a page like the others, but their gear stays in the top right corner.
 - **Accounts are sorted by level** by default.

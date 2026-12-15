@@ -343,9 +343,10 @@ them onto the signed-in account; with the box ticked that happens by itself when
   before that from the icon in the Tab strip once Tab was held; until then it says "Dragon" (`alert.rs`, `alert.html`,
   the pictures `art.rs`).
 - **Cannon waves** (Settings, on) – the cannon minions of your lane (all lanes for a jungler) glide along the minimap,
-  yours blue, theirs red. They walk by the game's clock, corrected about once a second by the minions on the minimap:
-  a symbol stops where its wave fights, goes on past the middle with it and goes shortly after the wave is dead; the
-  enemies' also walk on in the fog. Can the minimap not be read, they go by the clock to the middle. How long in a game is picked in Settings: until 10, 15 (default) or 20
+  yours blue, theirs red. They walk the wave's usual route by the game's clock, smoothly, and go as soon as
+  the minimap (read about once a second) shows the wave held up: it met the other wave, a champion or a tower stopped
+  it, or it is dead. A symbol is never moved to where the minions are and never comes back; the enemies' walk on in the
+  fog until they meet yours. Can the minimap not be read, they go by the clock to the middle. How long in a game is picked in Settings: until 10, 15 (default) or 20
   minutes, your own time, the first inhibitor's fall or the whole game; a wave already on its way walks on. Next to a small moving minimap also the timer (off by default): until the next ones are in the middle, until they spawn
   (on your nexus) or both, until 25:15 – from then on every wave has one. The walking icons have their own switch
   (`cannons.rs`, `waves.rs`, `timers.js`).
