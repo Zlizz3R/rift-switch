@@ -42,6 +42,7 @@ mod screen;
 mod secrets;
 mod sessions;
 mod settings;
+mod shopnums;
 mod skillhint;
 mod spells;
 mod store;

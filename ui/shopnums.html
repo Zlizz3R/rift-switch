@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Rift Switch item set numbers</title>
+<style>
+  /* see-through: the games over each item of the shop's item set and the win rate under its price
+     (shopnums.rs places the window over the list, shopnums.js each number). Flat text: no GPU. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  #box { display: none; position: relative; width: 100%; height: 100%; }
+  #box.on { display: block; }
+  .g, .w { position: absolute; transform: translate(-50%, -50%); font: 700 12px/1 "Segoe UI", system-ui, sans-serif;
+    letter-spacing: -.02em; white-space: nowrap; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 1px #000; }
+  .g { color: #b9c6cf; font-weight: 600; }
+  .w { color: #e8e2d0; }
+  .w.hi { color: #6fdc8c; }
+  .w.lo { color: #ff8a80; }
+  /* the picture in Settings (#preview): a piece of the shop's list */
+  body.preview { background: #04202c; }
+  .h { position: absolute; color: #e6dcc0; font: 700 11px/1 "Segoe UI", system-ui, sans-serif; transform: translateY(-50%); }
+  .i { position: absolute; box-sizing: border-box; border: 1px solid #3b4650; }
+  .p { position: absolute; transform: translate(-50%, -50%); color: #c8aa6e; font: 600 10px/1 "Segoe UI", system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<div id="box"></div>
+<script src="shopnums.js"></script>
+</body>
+</html>

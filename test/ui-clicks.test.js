@@ -464,7 +464,7 @@ test('settings: the cannon waves: a time under the mouse shows on the small mini
 test('settings: every overlay has a card: a picture that moves under the mouse, its switch, and its looks', () => withApp({}, async (app) => {
   const cards = app.$$('.ov-card');
   assert.deepEqual(cards.map((c) => c.querySelector('[data-setting]').dataset.setting),
-    ['tabOverlay', 'objTimers', 'benchAlerts', 'cannons', 'buffBanner', 'bench', 'skillHint', 'benchTrinket', 'ultTimers', 'augCards', 'loadRanks']);
+    ['tabOverlay', 'objTimers', 'benchAlerts', 'cannons', 'buffBanner', 'bench', 'skillHint', 'benchTrinket', 'ultTimers', 'shopNums', 'augCards', 'loadRanks']);
   const got = {};
   for (const c of cards) {
     const pic = c.querySelector('iframe'), k = c.dataset.ov;

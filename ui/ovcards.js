@@ -82,6 +82,7 @@ const OV_PICS = {
   skill: (st, hot) => [{}, hot],
   trinket: (st, hot) => [{ trinket: true }, hot],
   ults: (st, hot) => [hot],
+  shopnums: () => [],
   aug: () => [],
   load: () => [document.documentElement.lang],
 };

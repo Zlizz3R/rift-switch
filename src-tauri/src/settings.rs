@@ -35,6 +35,8 @@ pub fn defaults() -> Obj {
         ("cannonIcons", true),
         // the teammates' ultimates on their dials (ults.rs)
         ("ultTimers", true),
+        // games and win rate on the items of the shop's item set (shopnums.rs)
+        ("shopNums", true),
     ] {
         d.insert(k.into(), json!(on));
     }

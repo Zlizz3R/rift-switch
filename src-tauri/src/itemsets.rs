@@ -352,6 +352,61 @@ pub(crate) fn stats_set(champ: i64, title: &str, b: &Value, de: bool, aram: bool
 /// Up to eight choices a block
 const CHOICES: usize = 8;
 
+/// The games and wins of every item of a stats set, block by block – from the counts it was made of:
+/// a starting item's of every start it is in, the boots', the n-th item's, the finished items'.
+pub(crate) fn numbers(set: &Value, b: &Value) -> crate::shopnums::Nums {
+    let nw = |x: &Value| {
+        (
+            x[1].as_u64().unwrap_or(0) as u32,
+            x[2].as_u64().unwrap_or(0) as u32,
+        )
+    };
+    let find = |l: &Value, id: i64| {
+        l.as_array()
+            .into_iter()
+            .flatten()
+            .find(|x| x[0].as_i64() == Some(id))
+            .map_or((0, 0), nw)
+    };
+    let mut out = vec![];
+    for blk in set["blocks"].as_array().into_iter().flatten() {
+        let name = blk["type"].as_str().unwrap_or("");
+        let nth = name
+            .chars()
+            .filter(char::is_ascii_digit)
+            .collect::<String>()
+            .parse::<usize>()
+            .ok();
+        let mut row = vec![];
+        for it in blk["items"].as_array().into_iter().flatten() {
+            let id = it["id"].as_str().and_then(|s| s.parse().ok()).unwrap_or(0);
+            let (n, w) = if name.starts_with("Start") {
+                b["start"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|s| {
+                        s[0].as_array()
+                            .is_some_and(|l| l.iter().any(|x| x.as_i64() == Some(id)))
+                    })
+                    .map(nw)
+                    .fold((0, 0), |a, x| (a.0 + x.0, a.1 + x.1))
+            } else if name.starts_with("Stiefel") || name.starts_with("Boots") {
+                find(&b["boots"], id)
+            } else if name.starts_with("Fertige") || name.starts_with("Finished") {
+                find(&b["items"], id)
+            } else if let Some(k) = nth {
+                find(&b["order"][k.saturating_sub(1)], id)
+            } else {
+                (0, 0)
+            };
+            row.push((id, n, w));
+        }
+        out.push(row);
+    }
+    out
+}
+
 /// The blocks in buying order from the official counts: the starting items (every item of the
 /// starts played, two potions = count 2), the first item, the first boots, the second item and on to
 /// the fifth (sixth for marksmen) – each block most played first. None without an item order.
@@ -433,9 +488,12 @@ async fn put_stats(champ: i64, role: &str) -> Result<(), &'static str> {
         .chars()
         .take(30)
         .collect();
-    let Some(set) = stats_set(champ, &title, &builds::of(data(), champ, role), de, aram) else {
+    let b = builds::of(data(), champ, role);
+    let Some(set) = stats_set(champ, &title, &b, de, aram) else {
         return Err("noData");
     };
+    // the shop's numbers (shopnums.rs) are this set's
+    crate::shopnums::remember(numbers(&set, &b));
     let whole = read_now(&sid).await.ok_or("readFailed")?;
     let list = with_stats(list_of(&whole), set);
     if write_now(&sid, whole, list).await {
@@ -838,6 +896,20 @@ mod tests {
         let b = json!({ "min": 5, "boots": [[3047, 40, 22], [3111, 10, 7], [3006, 3, 3]],
             "items": [[3078, 30, 15], [3053, 20, 14], [6333, 4, 4]] });
         let s = stats_set(122, "Rift Switch: Darius", &b, false, false).unwrap();
+        // the shop's numbers: block by block, item by item, from the counts the set was made of
+        let n = numbers(&s, &b);
+        assert_eq!(n.len(), s["blocks"].as_array().unwrap().len());
+        for (blk, row) in s["blocks"].as_array().unwrap().iter().zip(&n) {
+            let ids: Vec<i64> = blk["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|i| i["id"].as_str().unwrap().parse().unwrap())
+                .collect();
+            assert_eq!(ids, row.iter().map(|x| x.0).collect::<Vec<_>>());
+            assert!(row.iter().all(|x| x.1 >= x.2), "{row:?}");
+        }
+        assert!(n.iter().flatten().any(|x| x.1 > 0));
         assert_eq!(s["uid"], "RS_STATS");
         // the next champion overwrites it – also the per-champion sets of older versions; the rest stays
         let list = vec![

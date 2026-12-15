@@ -375,6 +375,13 @@ them onto the signed-in account; with the box ticked that happens by itself when
   How fast the wedge grows gives the whole cooldown, so ranks, items and haste need not be known; a number
   shows once a few looks agree. The dials are found by their green, not at a fixed place. Own team only:
   the enemies' ultimates are never shown (`ults.rs`, `ults.html`; replay: `ult_recording`).
+- **Item set numbers** (Settings, on) – in the shop's tab "Item Sets", Rift Switch's own set gets the games
+  over each item and the win rate under its price: the counts the set was made of (`itemsets.rs`
+  `numbers`). The shop is found wherever it is dragged and however big Shop Scale makes it (its golden
+  frame, the tab's glowing underline); which block a row is follows from the rows' numbers of icons and
+  the scrollbar. Another set, or the shop drawn wrongly, shows nothing. Looked for only after Rift Switch
+  wrote a set; the known spot is read every 0.4 s, the whole game every 6 s (`shopnums.rs`,
+  `shopnums.html`; replay: `replay_shop`).
 - **ARAM: Mayhem augment tiers** – in champ select and on the cards in game, S to D for your champion by
   how well each augment does (the stored Mayhem games). Letters only: Riot's policy doesn't allow win rates
   for augments.
