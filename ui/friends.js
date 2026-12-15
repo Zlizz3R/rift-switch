@@ -58,7 +58,10 @@ function copyId(puuid, name, tag) {
   if (!name || (hides('name') && (S.accounts || []).some(a => a.puuid === puuid))) return '';
   return ` data-cp="${esc(name + (tag ? '#' + tag : ''))}"`;
 }
+// Windows copies it (the background part): the WebView's own clipboard calls failed in the app without a
+// word (user 2026-12-15) – they stay only as the way back
 async function copyText(text) {
+  try { if (await api.copyText(text) === true) return true; } catch { /* the WebView's ways */ }
   try { await navigator.clipboard.writeText(text); return true; } catch { /* the old way */ }
   const x = document.createElement('textarea');
   x.value = text;

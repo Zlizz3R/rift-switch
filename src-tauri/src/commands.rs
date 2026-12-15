@@ -582,6 +582,15 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
         // a saved login on the clipboard (kept out of the clipboard history, cleared after 30 s):
         // the name as it is, the password only after Windows Hello (or the app password)
         "copy-login" => copy_login(&s(0), &s(1), a(2).as_str()).await,
+        // any other text the window copies (a Riot ID, Live's line for the team chat): by Windows itself
+        "copy-text" => {
+            let text = s(0);
+            let seq = tokio::task::spawn_blocking(move || crate::winsys::copy_text(&text, false))
+                .await
+                .ok()
+                .flatten();
+            json!(seq.is_some())
+        }
         "tool" => with_busy(do_tool(s(0))).await,
         "open-multi" => {
             // op.gg multisearch for up to 5 Riot IDs (Clash opponents, picked tiles)

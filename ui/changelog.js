@@ -3,6 +3,15 @@
 (function (root) {
   const CHANGELOG = [
     {
+      v: '1.4.9',
+      en: [
+        "Live: a click on an enemy spell copies the timers for the team chat – a running one is no longer reset by it; the right click resets it. Copying works again (Windows does it now).",
+      ],
+      de: [
+        "Live: Ein Klick auf einen Gegner-Zauber kopiert die Timer für den Teamchat – ein laufender wird dadurch nicht mehr zurückgesetzt, das macht der Rechtsklick. Kopieren klappt wieder (das macht jetzt Windows).",
+      ],
+    },
+    {
       v: '1.4.8',
       en: [
         "ARAM champ select: the win rates hold still – every champion keeps its place. A click takes a bench champion at once; nothing is swapped later by itself any more.",

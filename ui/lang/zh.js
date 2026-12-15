@@ -1533,7 +1533,7 @@
     'bd.failed': "League 未接受该符文页。",
     'bd.ksOnly': "完整符文页只从新对局开始保存，目前仅有基石符文。",
     'lp.boots': "艾欧尼亚之靴：10 召唤师技能急速",
-    'lp.down': "{left} 后恢复 – 点击：已恢复",
+    'lp.upFoe': "点击：刚刚使用（{cd}）– 已复制到队伍聊天", 'lp.downFoe': "{left} 后恢复 – 点击：复制到队伍聊天 · 右键：已恢复", 'lp.down': "{left} 后恢复 – 右键：已恢复",
     'lp.up': "点击：刚刚使用（{cd}）",
     'lp.share': "复制到聊天", 'lp.shareT': "敌方正在冷却的召唤师技能及其恢复时间。游戏中：Enter、Ctrl+V、Enter。Rift Switch 会读取队友发出的这类消息。", 'lp.shared': "已复制——游戏中：Enter、Ctrl+V、Enter", 'lp.shareNone': "敌方没有正在冷却的召唤师技能。", 'lp.pingsT': "队伍聊天中对敌方技能的第一次标记（“Nami Flash”）会开始其冷却。读取游戏左下角的聊天。",
     'lp.pings': "聊天标记",

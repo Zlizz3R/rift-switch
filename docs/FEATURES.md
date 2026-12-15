@@ -241,7 +241,7 @@ A tab of the Overview – its accounts are the Overview's chips.
   in the team chat starts it too, switchable by *Chat pings*; a ping in a cooldown's last 30 s starts it anew – the spell
   was used again). **Copy for chat** (under the board) puts the enemies' running cooldowns on the clipboard as
   one line, "Nami Flash 14:32, Lee Sin Flash 15:10" (game time each is back); the player pastes it (Enter, Ctrl+V,
-  Enter – the app never types into the game). A click that starts an enemy's spell copies that line at once. Such a line in the chat, from anyone in the team, sets those times
+  Enter – the app never types into the game). A left click on an enemy's spell copies that line (a ready one starts first); the right click resets a running one, or starts a ready one without copying. Windows does the copying (`copy-text`, `winsys::copy_text`): the WebView's own clipboard calls failed in the app. Such a line in the chat, from anyone in the team, sets those times
   (when they lie ahead and within the spell's cooldown). Your own team's are read off the scoreboard while you hold
   Tab: League draws each ally's running cooldown on it as a clock, and its hand tells the time left (`tabspells.rs`; needs
   the Tab overlay switched on; not for Smite). A top laner without Teleport gets a third spell with the top quest: its own

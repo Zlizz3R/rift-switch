@@ -1537,7 +1537,7 @@
     'bd.failed': "League n'a pas accepté la page de runes.",
     'bd.ksOnly': "Les pages complètes ne sont enregistrées que pour les nouvelles parties : seulement les runes clés pour l'instant.",
     'lp.boots': "Bottes ioniennes : 10 accélération de sorts d'invocateur",
-    'lp.down': "De retour dans {left} – clic : de nouveau prêt",
+    'lp.upFoe': "Clic : utilisé maintenant ({cd}) – copié pour le chat d'équipe", 'lp.downFoe': "De retour dans {left} – clic : copier pour le chat d'équipe · clic droit : de nouveau prêt", 'lp.down': "De retour dans {left} – clic droit : de nouveau prêt",
     'lp.up': "Clic : utilisé maintenant ({cd})",
     'lp.share': "Copier pour le chat", 'lp.shareT': "Les sorts ennemis en recharge avec l'heure de leur retour. En jeu : Entrée, Ctrl+V, Entrée. Rift Switch lit ces lignes venant de ton équipe.", 'lp.shared': "Copié – en jeu : Entrée, Ctrl+V, Entrée", 'lp.shareNone': "Aucun sort ennemi n'est en recharge.", 'lp.pingsT': "Le premier ping d'un sort ennemi dans le chat d'équipe (« Nami Flash ») lance son délai. Le chat est lu en bas à gauche du jeu.",
     'lp.pings': "Pings du chat",

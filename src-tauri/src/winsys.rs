@@ -217,6 +217,13 @@ pub fn set_jump_list(exe: &Path, tasks: &[(String, String, String)]) {
 /// history (Win+V), cloud sync and clipboard monitors. → the clipboard's sequence number after
 /// it (to clear it later only if nothing else was copied since), None if it couldn't be opened.
 pub fn copy_private(text: &str) -> Option<u32> {
+    copy_text(text, true)
+}
+
+/// Puts text on the clipboard – for the window's copies: the WebView's own clipboard calls failed
+/// in the app without a word (Live's "Copy for chat", user 2026-12-15). `private`: out of the
+/// clipboard history, as copy_private. → the clipboard's sequence number, None if it couldn't be opened.
+pub fn copy_text(text: &str, private: bool) -> Option<u32> {
     use windows::core::w;
     use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL};
     use windows::Win32::System::DataExchange::{
@@ -276,7 +283,7 @@ pub fn copy_private(text: &str) -> Option<u32> {
         let _ = EmptyClipboard();
         let ok = set(CF_UNICODETEXT, text_mem);
         // keep it out of the clipboard history (Win+V), cloud sync and clipboard monitors
-        if ok {
+        if ok && private {
             let zero = 0u32.to_le_bytes();
             for f in [
                 w!("ExcludeClipboardContentFromMonitorProcessing"),
