@@ -179,11 +179,16 @@ mod tests {
             cost("chat look", 100, &mut || {
                 std::hint::black_box(crate::spells::ping_rows(px, *pw as usize, 21));
             });
-            for (name, pw, ph) in [("grab 1080 x 893", 1080, 893), ("grab 510 x 510", 510, 510)] {
-                cost(name, 60, &mut || {
-                    std::hint::black_box(crate::screen::grab_rect(0, 0, pw, ph));
-                });
-            }
+        }
+        // the screen's pixels (no screenshot needed: the desktop as it is)
+        for (name, pw, ph) in [
+            ("grab 1080 x 893", 1080, 893),
+            ("grab 510 x 510", 510, 510),
+            ("grab 560 x 140 (ults)", 560, 140),
+        ] {
+            cost(name, 60, &mut || {
+                std::hint::black_box(crate::screen::grab_rect(0, 0, pw, ph));
+            });
         }
         if let Some(f) = std::env::var_os("RS_REC") {
             use std::io::Read;

@@ -626,10 +626,13 @@ mod tests {
         let mut was: Vec<Option<f64>> = vec![];
         let mut said: Vec<Vec<(f64, f64)>> = vec![];
         let (mut n_ok, mut n_all, mut worst) = (0, 0, 0.0f64);
+        let mut spent = std::time::Duration::ZERO;
         for (i, px) in all.chunks_exact(w * h * 4).enumerate() {
             let t = times[i];
             let cut = Cut { px, w, h };
+            let at = std::time::Instant::now();
             d.look(&cut, 1440.0, t);
+            spent += at.elapsed();
             if let Ok(k) = std::env::var("RS_ULT_DIAL") {
                 let k: usize = k.parse().unwrap();
                 let spots = d.shown(t);
@@ -680,6 +683,10 @@ mod tests {
             d.shown(0.0).iter().map(|s| s.0).collect::<Vec<_>>()
         );
         // (2026-12-15: 3058 of 3149, worst 5.1 s)
+        println!(
+            "one look: {:.2} ms",
+            spent.as_secs_f64() * 1000.0 / times.len() as f64
+        );
         assert!(n_all > 0 && n_ok * 20 >= n_all * 19);
     }
 }
