@@ -9,12 +9,16 @@
         "Cannon waves on the minimap walk their usual route smoothly and go once their wave is held up – no more sticking or jumping.",
         "Gold overlay: the team difference can be real or effective gold on its own; More options are open right away.",
         "New: your teammates' ultimates – the seconds left stand on the dial over each teammate's portrait.",
+        "Red and blue buff: a camp whose icon goes in plain sight gets its timer far more often, also after the second drake.",
+        "ARAM health relics: a plus that goes while champions only stand beside it starts its timer now; without Tab the times are closer.",
       ],
       de: [
         "Live: Ein Klick auf einen Gegner-Zauber kopiert die Timer für den Teamchat – ein laufender wird dadurch nicht mehr zurückgesetzt, das macht der Rechtsklick. Kopieren klappt wieder (das macht jetzt Windows).",
         "Kanonen-Wellen auf der Minimap laufen ihren üblichen Weg flüssig ab und verschwinden, sobald die Welle aufgehalten wird – kein Hängenbleiben und Springen mehr.",
         "Gold-Overlay: Die Team-Differenz kann eigenständig echtes oder effektives Gold zeigen; „Mehr Optionen“ sind gleich offen.",
         "Neu: die Ults deiner Mitspieler – die Restsekunden stehen auf der Uhr über jedem Mitspieler-Porträt.",
+        "Roter und blauer Buff: Verschwindet das Camp-Symbol in klarer Sicht, startet der Timer jetzt viel öfter – auch nach dem zweiten Drachen.",
+        "ARAM-Heilrelikte: Verschwindet ein Plus, während Champions nur daneben stehen, startet jetzt sein Timer; ohne Tab stimmen die Zeiten genauer.",
       ],
     },
     {

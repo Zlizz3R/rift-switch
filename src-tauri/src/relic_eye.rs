@@ -162,10 +162,24 @@ impl Map<'_> {
     /// then wait instead of seeing a pickup. The camera frame's white line is no cover: 1–2 px, the
     /// plus stays plain to see beside it (recorded 2026-12-10).
     fn covered(&self, spot: (f64, f64), thing: Thing) -> (bool, bool) {
-        let half = if thing == Thing::Plant { 0.06 } else { 0.045 };
-        let ring = self.count(spot, half, |b, g, r| {
-            (b > r + 70 && b > 170) || (r > b + 80 && r > 170 && g < 110)
-        });
+        let (ring, white, ping, pink) = self.cover_counts(spot, thing);
+        let a = self.area();
+        let icon = f64::from(ring) >= (8.0 * a).max(3.0) || f64::from(white) >= (4.0 * a).max(2.0);
+        let pinged =
+            f64::from(ping) >= (4.0 * a).max(2.0) || f64::from(pink) >= (24.0 * a).max(6.0);
+        (icon || pinged, pinged && !icon)
+    }
+
+    /// What `covered` counts at a spot: team ring pixels, white label pixels, yellow ping pixels,
+    /// pink ping pixels.
+    pub fn cover_counts(&self, spot: (f64, f64), thing: Thing) -> (u32, u32, u32, u32) {
+        let team =
+            |b: i32, g: i32, r: i32| (b > r + 70 && b > 170) || (r > b + 80 && r > 170 && g < 110);
+        let ring = if thing == Thing::Plant {
+            self.count(spot, 0.06, team)
+        } else {
+            self.ring_over(spot, team)
+        };
         // white: only a patch with height and width (a label's digits: 11 × 10 px at 510), never a
         // line (the camera frame: 1–3 px one way)
         let (white, rows, cols) = self.white(spot, 0.014);
@@ -181,14 +195,55 @@ impl Map<'_> {
         } else {
             self.count(spot, 0.014, |b, g, r| r > 200 && g > 170 && b < 110)
         };
+        let half = if thing == Thing::Plant { 0.06 } else { 0.045 };
         let pink = self.count(spot, half, |b, g, r| {
             r > 180 && b > 140 && r - g > 80 && b - g > 50
         });
-        let a = self.area();
-        let icon = f64::from(ring) >= (8.0 * a).max(3.0) || f64::from(white) >= (4.0 * a).max(2.0);
-        let pinged =
-            f64::from(ping) >= (4.0 * a).max(2.0) || f64::from(pink) >= (24.0 * a).max(6.0);
-        (icon || pinged, pinged && !icon)
+        (ring, white, ping, pink)
+    }
+
+    /// Team-coloured pixels that put a relic's spot under an icon: their count, or 0 when the icon(s)
+    /// only stand beside it. Under an icon means its ring goes round the spot (seen from the spot,
+    /// ring pixels in nearly every direction within an icon's width) or runs right over the plus.
+    /// Champions standing near the middle relics – nearly always in ARAM – had kept a free spot
+    /// "covered" for minutes, the plus gone in plain sight never timed (user 2026-12-15; recorded
+    /// 2026-12-10: 100 s with the spot free, icons 10–20 px beside it).
+    fn ring_over(&self, (fx, fy): (f64, f64), team: impl Fn(i32, i32, i32) -> bool) -> u32 {
+        let s = self.size as f64;
+        // an icon is ~ 40 px wide at 510: from any spot under one its ring lies within ~ 30 px in
+        // all directions but the far side's (and the recording keeps 0.06 of the map round a spot)
+        let reach = REC_HALF * s;
+        let near = (0.013 * s).max(2.0);
+        let (cx, cy) = (fx * s, fy * s);
+        let r = reach.ceil() as i64;
+        let last = self.size as i64 - 1;
+        let (mut n, mut close, mut sectors) = (0u32, 0u32, 0u16);
+        for y in (cy as i64 - r).max(0)..=(cy as i64 + r).min(last) {
+            for x in (cx as i64 - r).max(0)..=(cx as i64 + r).min(last) {
+                let (dx, dy) = (x as f64 + 0.5 - cx, y as f64 + 0.5 - cy);
+                let d = dx.hypot(dy);
+                if d > reach {
+                    continue;
+                }
+                let i = (y as usize * self.size + x as usize) * 4;
+                let Some(p) = self.px.get(i..i + 3) else {
+                    continue;
+                };
+                if !team(i32::from(p[0]), i32::from(p[1]), i32::from(p[2])) {
+                    continue;
+                }
+                n += 1;
+                close += u32::from(d <= near);
+                let k = ((dy.atan2(dx) / std::f64::consts::TAU + 1.0) * 16.0) as usize % 16;
+                sectors |= 1 << k;
+            }
+        }
+        let round = sectors.count_ones() >= SECTORS;
+        if f64::from(close) >= (2.0 * self.area()).max(2.0) || round {
+            n
+        } else {
+            0
+        }
     }
 
     /// One spot. `lit` is the ground's brightness this spot shows in sight (relics.rs learns it per
@@ -213,6 +268,9 @@ impl Map<'_> {
 /// The fog: the ground darker than this share of its brightness in sight (measured 60–75 against
 /// 140–170).
 pub const FOG: f64 = 0.66;
+/// Of 16 directions round a relic's spot, team ring in at least this many: an icon over it (from a
+/// spot under an icon's edge its far side lies out of reach in 2–3).
+const SECTORS: u32 = 12;
 /// The ground's brightness in sight before a spot was seen lit (the measured low end).
 pub const LIT: f64 = 140.0;
 

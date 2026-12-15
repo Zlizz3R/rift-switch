@@ -31,9 +31,10 @@ const SPOTS: [(f64, f64); 4] = [
 const FIRST: [f64; 4] = [150.0, 105.0, 105.0, 150.0];
 /// The plant below the middle of Butcher's Bridge (measured on captures).
 const PLANT: (f64, f64) = (0.548, 0.564);
-/// Seconds from a relic taken to the next one on its spot (measured in a Mayhem game 2026-12-08: 94 s
-/// at one look a second), the start value until Tab has taught a better one.
-pub const RELIC_BACK: f64 = 90.0;
+/// Seconds from a relic taken to the next one on its spot, the start value until Tab has taught a
+/// better one (Tab taught 93–95 s; 92 put the eye's timers closest to Tab in 9 recorded games – the
+/// pickup is seen a moment late, 2026-12-15; 90 had them 3–4 s early).
+pub const RELIC_BACK: f64 = 92.0;
 /// The plant: gone 57–60 s (measured 2026-12-08); the game shows a yellow hourglass for its last
 /// 2–3 s.
 pub const PLANT_BACK: f64 = 60.0;
@@ -1386,7 +1387,12 @@ mod tests {
         r.set_up(2, 390.0);
         assert!(r.states().split(" | ").nth(2).unwrap().starts_with("Down"));
         r.set_left(2, 300.0, 50.0);
-        assert!(r.states().split(" | ").nth(2).unwrap().contains("lo: 490"));
+        assert!(r
+            .states()
+            .split(" | ")
+            .nth(2)
+            .unwrap()
+            .contains(&format!("lo: {:.1}", 400.0 + D)));
         r.set_up(2, 410.0);
         assert_eq!(r.states().split(" | ").nth(2), Some("Up"));
     }
@@ -1679,8 +1685,9 @@ mod tests {
         run(&mut r, 121.2, 215.0, fog(false));
         assert_eq!(shown(&r, 215.0), None);
         assert!(matches!(r.spots[1].st, St::Expected { .. }));
-        run(&mut r, 215.2, 302.0, fog(false));
-        assert_eq!(shown(&r, 302.0).unwrap().1, "?");
+        let late = 121.0 + 2.0 * D + 2.0;
+        run(&mut r, 215.2, late, fog(false));
+        assert_eq!(shown(&r, late).unwrap().1, "?");
     }
 
     #[test]
@@ -1849,7 +1856,10 @@ mod tests {
     /// A recorded game through the real code: RS_FRAMES = file of (u32 game second – f32 in
     /// *.f32frames –, u32 size, size²
     /// A recording of the app (`relic-rec/*.rsr.gz`, setting relicRec) through the real code:
-    /// RS_REC = the file. Every look is the last whole picture with the spots' squares pasted in; the
+    /// RS_REC = the file. RS_EYE=1: the minimap alone, held against what Tab said (right within
+    /// 3 s, off, none, a timer on a relic Tab showed up); RS_SPOT=k,t0,t1 prints a spot's looks,
+    /// RS_DUMP=t,file writes the picture at t (raw BGRA). Recordings from 2026-12-11 13:48 to 16:11
+    /// hold the app's own labels (not yet kept out of the picture then): leave them out. Every look is the last whole picture with the spots' squares pasted in; the
     /// Tab readings go in as they came. Prints every change of what the overlay shows.
     #[test]
     #[ignore]
@@ -1870,6 +1880,10 @@ mod tests {
             (4usize, None::<Relics>, Vec::<u8>::new(), String::new());
         let mut full_size = 0usize;
         let mut tab_with: Vec<usize> = vec![];
+        let mut tab_last = std::collections::HashMap::<usize, f64>::new();
+        let mut tab_score = [0u32; 4];
+        let mut tab_seen: Vec<usize> = vec![];
+        let mut false_at = std::collections::HashMap::<usize, f64>::new();
         while at < data.len() {
             let tag = data[at];
             at += 1;
@@ -1891,7 +1905,68 @@ mod tests {
                         f32_at(&data, at + 5),
                     );
                     at += 9;
-                    if let Some(r) = r.as_mut() {
+                    // RS_EYE: the eye alone, without Tab and the chat – Tab is the truth it is held
+                    // against (each relic once per pickup: its first reading in a run)
+                    let eye = std::env::var_os("RS_EYE").is_some();
+                    // a Tab reading's end: a relic without a time there is up – a timer the eye shows
+                    // for it is false (counted once per timer)
+                    if let (true, 255, Some(r)) = (eye, slot, r.as_ref()) {
+                        for (k, at) in r.spots().into_iter().enumerate().take(4) {
+                            if tab_seen.contains(&k) {
+                                continue;
+                            }
+                            let shown = r
+                                .list(t)
+                                .iter()
+                                .find(|v| {
+                                    v["plant"] != true
+                                        && (v["x"].as_f64().unwrap_or(-1.0) - at.0).abs() < 0.01
+                                })
+                                .and_then(|v| v["until"].as_f64());
+                            if let Some(u) =
+                                shown.filter(|&u| u > t + 5.0 && false_at.get(&k) != Some(&u))
+                            {
+                                false_at.insert(k, u);
+                                tab_score[3] += 1;
+                                println!(
+                                    "  tab {t:.1}: relic {k} up, shown {u:.0} {:?}",
+                                    r.spots[k].st
+                                );
+                            }
+                        }
+                        tab_seen.clear();
+                    }
+                    if eye && slot < 4 {
+                        tab_seen.push(slot);
+                    }
+                    if let (true, Some(r)) = (eye && slot < 4, r.as_ref()) {
+                        let back = t + secs;
+                        if tab_last
+                            .get(&slot)
+                            .is_none_or(|&b: &f64| (b - back).abs() > 5.0)
+                        {
+                            let x = r.spots()[slot].0;
+                            let shown = r
+                                .list(t)
+                                .iter()
+                                .find(|v| {
+                                    v["plant"] != true
+                                        && (v["x"].as_f64().unwrap_or(-1.0) - x).abs() < 0.01
+                                })
+                                .and_then(|v| v["until"].as_f64());
+                            let k = match shown {
+                                Some(u) if (u - back).abs() <= 3.0 => 0,
+                                Some(_) => 1,
+                                None => 2,
+                            };
+                            tab_score[k] += 1;
+                            if k > 0 {
+                                println!("  tab {t:.1}: relic {slot} back {back:.0}, shown {shown:?} {:?}", r.spots[slot].st);
+                            }
+                        }
+                        tab_last.insert(slot, back);
+                    }
+                    if let Some(r) = r.as_mut().filter(|_| !eye) {
                         // slot 255: the reading's end (recorded since 2026-12-10) – the relics
                         // without a time in it
                         if slot == 255 {
@@ -1941,6 +2016,14 @@ mod tests {
                             }
                         }
                     }
+                    // RS_DUMP=t,file: the picture at that time as raw BGRA
+                    if let Ok(v) = std::env::var("RS_DUMP") {
+                        let (when, file) = v.split_once(',').unwrap();
+                        if (t - when.parse::<f64>().unwrap()).abs() < 0.06 {
+                            std::fs::write(file, &img).unwrap();
+                            println!("dumped {t:.1} size {size}");
+                        }
+                    }
                     r.begin(t);
                     // RS_SPOT=k,t0,t1: that spot's look in that time
                     if let Ok(v) = std::env::var("RS_SPOT") {
@@ -1949,11 +2032,16 @@ mod tests {
                             let m = Map { px: &img, size };
                             let at = r.spots()[p[0] as usize];
                             let lit = r.spots.get(p[0] as usize).map(|s| s.lit).unwrap_or(0.0);
+                            let th = r.spots[p[0] as usize].thing;
+                            let l = m.look(at, th, lit);
                             println!(
-                                "{t:>6.1} {:?} ground {} lit {lit:.0} {}",
-                                m.look(at, r.spots[p[0] as usize].thing, lit),
+                                "{t:>6.1} plus={} fog={} occ={} cover={:?} ground {} lit {lit:.0} {:?}",
+                                l.plus,
+                                l.fog,
+                                l.occ,
+                                m.cover_counts(at, th),
                                 m.ground(at),
-                                r.states()
+                                r.spots[p[0] as usize].st
                             );
                         }
                     }
@@ -1993,7 +2081,7 @@ mod tests {
                     let blue = std::env::var("RS_TEAM").map_or(true, |v| v != "red");
                     chat_line(t, &line, blue);
                     chat_line(t, &line, blue);
-                    if let Some(r) = r.as_mut() {
+                    if let Some(r) = r.as_mut().filter(|_| std::env::var_os("RS_EYE").is_none()) {
                         for (slot, when, left) in take_chat() {
                             println!("{t:7.1} chat: relic {slot} {when:.0} {left:?}");
                             match left {
@@ -2009,6 +2097,12 @@ mod tests {
                 }
                 _ => panic!("bad record at {at}"),
             }
+        }
+        if tab_score.iter().sum::<u32>() > 0 {
+            println!(
+                "tab: right {}, off {}, none {}, false {}",
+                tab_score[0], tab_score[1], tab_score[2], tab_score[3]
+            );
         }
     }
 
