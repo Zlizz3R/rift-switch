@@ -227,10 +227,15 @@ fn look(m: &Map, s: &Spot, rift: bool) -> Seen {
 struct Camp {
     /// the icon was there when the camp was last seen
     up: bool,
+    /// its icon was seen since it came (not only back by its time): only then its going is a kill
+    real: bool,
     /// the last look with the icon
     icon: f64,
     /// the ground around the icon in sight: since when, and the last look so
     sight: Option<(f64, f64)>,
+    /// that run as it was at the last look with the icon (sight a moment later starts a new run, which
+    /// hid that the icon had stood in sight: recordings 2026-12-15)
+    icon_sight: Option<(f64, f64)>,
     /// since when something has covered the icon wholly
     cover: Option<f64>,
     /// looks where it was not seen whole: the first and the last in a row
@@ -264,6 +269,8 @@ const SIGHT_GAP: f64 = 1.6;
 /// longer is no fight.
 const FOUGHT: (f64, f64) = (2.5, 3.5);
 const FOUGHT_MOST: f64 = 30.0;
+/// The wisp at most this long after the icon's last look: seen dying now.
+const WISP_NOW: f64 = 1.5;
 /// A champion half over the icon for at least this long, then the wisp (or bare ground): slain there
 /// (someone only walking up to an empty camp: ≤ 2.3 s in the recordings, then bare ground).
 const BESIDE: (f64, f64) = (2.0, 4.0);
@@ -348,6 +355,7 @@ impl Camp {
             } else {
                 *self = Camp {
                     up: true,
+                    real: false,
                     icon: b + BACK_LATE,
                     ..Camp::default()
                 };
@@ -368,6 +376,7 @@ impl Camp {
                 if seen.what == What::Icon && !self.up {
                     *self = Camp {
                         up: true,
+                        real: true,
                         // (a time off Tab may be there before the icon goes: a kill in the fog)
                         back: self.back.filter(|b| *b > at + 1.0),
                         ..Camp::default()
@@ -375,6 +384,8 @@ impl Camp {
                 }
                 if self.up {
                     self.icon = at;
+                    self.icon_sight = self.sight;
+                    self.real = true;
                     (self.gone.0, self.cover) = (0, None);
                 }
             }
@@ -425,10 +436,20 @@ impl Camp {
         let fought =
             self.cover.is_some_and(|c| gone - c >= least) && gone - self.icon < FOUGHT_MOST;
         let beside = held(self.part, gone, if wisp { BESIDE.0 } else { BESIDE.1 });
-        let seen = held(self.sight, self.icon, IN_SIGHT);
+        let seen = held(self.icon_sight, self.icon, IN_SIGHT);
+        // the wisp right after the icon: its death was seen now, though the ring around the camp may
+        // still read as fog (sight in the camp alone: recordings 2026-12-15) – unless sight had only just
+        // come, which shows an old kill's wisp
+        let came = self.icon_sight.is_some_and(|(from, last)| {
+            self.icon - from < IN_SIGHT && self.icon - last <= SIGHT_GAP
+        });
+        let wisp_now = wisp && gone - self.icon <= WISP_NOW && !came && self.cover.is_none();
         // with the rift there a kill in plain sight leaves its wisp: bare ground is an old kill
-        let known =
-            (fought || (wisp || !rift) && (seen || beside)) && gone - self.icon < FOUGHT_MOST;
+        // back only by its time and never seen since: an earlier time was wrong, not a kill now (a wrong
+        // kill made the next one, 5 minutes later, recordings 2026-12-15)
+        let known = (self.real || fought)
+            && (fought || seen || beside || wisp_now)
+            && gone - self.icon < FOUGHT_MOST;
         known.then(|| {
             if gone - self.icon <= 2.0 {
                 (self.icon + gone) / 2.0
@@ -517,11 +538,39 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn bare_ground_with_the_rift_there_is_no_new_kill() {
+    fn bare_ground_with_the_rift_there_is_a_kill_too() {
+        // the jungler standing on the camp takes its wisp at once (user 2026-12-15: an icon going in
+        // plain sight was often not timed – after the second drake it took a wisp)
         let mut b = Buffs::default();
         feed(&mut b, 3, 900.0, 905.0, What::Icon, true, true);
         feed(&mut b, 3, 905.5, 907.0, What::Free, true, true);
-        assert!(shown(&b, 907.0).is_empty(), "a kill leaves a wisp there");
+        assert_eq!(shown(&b, 907.0), [("buff".to_string(), 905.25 + BACK)]);
+        // sight that has only just come: an old kill's icon going, no time
+        let mut b = Buffs::default();
+        feed(&mut b, 3, 900.0, 904.5, What::Icon, false, true);
+        feed(&mut b, 3, 905.0, 905.0, What::Icon, true, true);
+        feed(&mut b, 3, 905.5, 907.0, What::Free, true, true);
+        assert!(shown(&b, 907.0).is_empty());
+    }
+
+    #[test]
+    fn the_wisp_right_after_the_icon_is_a_kill_in_the_fog_too() {
+        // sight in the camp alone: the ring around it reads as fog
+        let mut b = Buffs::default();
+        feed(&mut b, 1, 900.0, 905.0, What::Icon, false, true);
+        feed(&mut b, 1, 905.5, 907.0, What::Wisp, false, true);
+        assert_eq!(shown(&b, 907.0)[0].0, "wisp");
+    }
+
+    #[test]
+    fn back_by_its_time_but_never_seen_is_no_kill() {
+        // a kill timed wrong: five minutes later the camp counts as back, its icon never comes
+        let mut b = Buffs::default();
+        feed(&mut b, 2, 100.0, 105.0, What::Icon, true, false);
+        feed(&mut b, 2, 105.5, 107.0, What::Free, true, false);
+        assert_eq!(shown(&b, 107.0).len(), 1);
+        feed(&mut b, 2, 107.5, 420.0, What::Free, true, false);
+        assert!(shown(&b, 420.0).is_empty());
     }
 
     #[test]
@@ -697,6 +746,16 @@ pub(crate) mod tests {
         let own = std::env::var_os("RS_OWN").is_some();
         // the rift's time is not recorded: the first wisps seen (3 looks in a row)
         let (mut rift, mut wisps) = (false, [0; 4]);
+        let debug = std::env::var("RS_BUFF_DEBUG").ok().and_then(|d| {
+            let v: Vec<&str> = d.split(',').collect();
+            Some((
+                v.first()?.to_string(),
+                v.get(1)?.parse::<usize>().ok()?,
+                v.get(2)?.parse::<f64>().ok()?,
+                v.get(3)?.parse::<f64>().ok()?,
+            ))
+        });
+        let debug = debug.as_ref().map(|d| (d.0.as_str(), d.1, d.2, d.3));
         let mut tabs: [Vec<f64>; 4] = Default::default();
         let mut kills: [Vec<(f64, f64, f64)>; 4] = Default::default();
         let mut lost: [Vec<(f64, f64)>; 4] = Default::default();
@@ -766,6 +825,18 @@ pub(crate) mod tests {
                         }
                     }
                     b.look(t, &m, rift);
+                    // RS_BUFF_DEBUG=name,camp,from,to (s): every look there
+                    if let Some((c, from, to)) =
+                        debug.filter(|d| d.0 == name).map(|d| (d.1, d.2, d.3))
+                    {
+                        if (from..=to).contains(&t) {
+                            let seen = look(&m, &SPOTS[c], rift);
+                            println!(
+                                "{name} {c} {} {:?} lit={} rift={rift} up={} gone={:?} sight={:?} part={:?} cover={:?}",
+                                mmss(t), seen.what, seen.lit, b.camps[c].up, b.camps[c].gone, b.camps[c].sight, b.camps[c].part, b.camps[c].cover
+                            );
+                        }
+                    }
                     for (c, (o, n)) in before.iter().zip(&b.camps).enumerate() {
                         if o.up && !n.up {
                             let first = o.gone.1;
