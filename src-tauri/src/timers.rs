@@ -91,6 +91,19 @@ const BUFF_CAMPS: [(f64, f64); 4] = [
 const MAP: f64 = 0.3542;
 const GAP_SIDE: f64 = 0.0147;
 const GAP_BOTTOM: f64 = 0.0181;
+/// Room beside the minimap for the time to the next cannon (waves.rs: outside the map), a share of
+/// the map's size: the label with its icon and "1:05s", also at the smallest font.
+const PAD_SIDE: f64 = 0.2;
+
+/// The timers' window around a minimap of `size`: room beside it (on the side towards the screen's
+/// middle) and the gap under it down to the game's edge, in pixels.
+fn pads(size: u32) -> (u32, u32) {
+    let s = f64::from(size);
+    (
+        (s * PAD_SIDE).round() as u32,
+        (s * GAP_BOTTOM / MAP).floor() as u32,
+    )
+}
 /// Summoner's Rift's size in game units (the minimap shows 0..WORLD both ways).
 pub(crate) const WORLD: f64 = 14870.0;
 
@@ -1302,8 +1315,8 @@ async fn run() {
         let mouse = overlay::cursor().filter(|_| in_front);
         // over one of the windows: the loop runs faster so the hover follows the mouse
         let mut over = false;
-        // the window: the minimap's square, with the alert strip on top (kept while alerts are on,
-        // so the timers never move)
+        // the window: the minimap's square, with room beside it and under it for the time to the
+        // next cannon (pads)
         if ended {
             list.clear();
             alert = Value::Null;
@@ -1312,7 +1325,9 @@ async fn run() {
         let want = match (front, list.is_empty()) {
             (true, false) => overlay::game_rect().map(|r| {
                 let (x, y, s) = map_spot(r, cfg.0, cfg.1);
-                (x, y, s, s)
+                let (side, below) = pads(s);
+                let x = if cfg.1 { x } else { x - side as i32 };
+                (x, y, s + side, s + below)
             }),
             _ => None,
         };
@@ -1340,7 +1355,8 @@ async fn run() {
                     let _ = app().emit_to(
                         LABEL,
                         "timers",
-                        json!({ "show": true, "now": game_now, "team": team.unwrap_or(100), "list": list }),
+                        json!({ "show": true, "now": game_now, "team": team.unwrap_or(100), "list": list,
+                            "pad": { "side": PAD_SIDE, "below": GAP_BOTTOM / MAP, "flip": cfg.1 } }),
                     );
                     if hidden {
                         overlay::show_quietly(w, true);
@@ -2265,6 +2281,17 @@ mod tests {
         );
         let (s, _) = alert_put(r, (400, 64), "c", 0.6, (1.0, 1.0));
         assert_eq!((s.0, s.1), (100 + 1800 - 200, 50 + 1016));
+    }
+
+    #[test]
+    fn the_window_has_room_beside_and_under_the_minimap() {
+        // 5120×1440, size 3: the map 510 big, 26 px down to the game's edge (measured) – all of it,
+        // and a fifth of the map beside it for the cannon time
+        assert_eq!(pads(510), (102, 26));
+        let (x, y, s) = map_spot((0, 0, 5120, 1440), 3.0, false);
+        let (side, below) = pads(s);
+        assert_eq!(y + (s + below) as i32, 1440);
+        assert!(x - side as i32 > 2560);
     }
 
     #[test]

@@ -105,6 +105,16 @@ function entry(x, p) {
   el.className = x.obj ? 't obj ' + x.obj + (x.spawn ? ' spawn' : '') : x.heal ? 't heal' + (x.plant ? ' plant' : '') : 't' + (x.team !== p.team ? ' foe' : '') + (x.inhib ? '' : ' nt');
   el.style.left = pct(x.x);
   el.style.top = pct(x.y);
+  // the time to the next cannon outside the map (waves.rs): beside it, or under it
+  if (x.out === 'side') {
+    const flip = !!(p.pad && p.pad.flip);
+    el.classList.add('side');
+    el.classList.toggle('flip', flip);
+    el.style.left = pct(flip ? 1 : 0);
+  } else if (x.out === 'below') {
+    el.classList.add('below');
+    el.style.top = pct(1 + (p.pad ? p.pad.below : 0) / 2);
+  }
   // the time to the next cannon: its picture before it
   if (x.obj === 'cnext') {
     const i = document.createElement('i');
@@ -121,7 +131,23 @@ function entry(x, p) {
   return { el, until: x.until, mark: x.mark, off: x.off, unit: x.obj === 'cnext' ? 's' : '' };
 }
 
+// The window has room beside the map and under it (timers.rs pads): the map sits in its corner, and
+// every size follows the map (--u), not the window.
+let pad = null;
+function place() {
+  const side = pad ? pad.side || 0 : 0, below = pad ? pad.below || 0 : 0;
+  const s = innerWidth / (1 + side);
+  document.documentElement.style.setProperty('--u', s / 100 + 'px');
+  map.style.left = side && !pad.flip ? side * s + 'px' : '0px';
+  map.style.bottom = below * s + 'px';
+  measure();
+  if (walkers.size) walk();
+}
+addEventListener('resize', place);
+
 function show(p) {
+  pad = p.pad || null;
+  place();
   const list = p.show && Array.isArray(p.list) ? p.list : null;
   const was = state && walkers.size ? walkNow() : null;
   state = null;
@@ -184,9 +210,11 @@ if (PREVIEW) {
     clearTimeout(again);
     const list = [];
     if (look.icons) list.push({ obj: 'cannon', team: 100, path: BLUE }, { obj: 'cannon', team: 200, path: RED });
-    if (look.time === 'mid' || look.time === 'both') list.push({ obj: 'cnext', x: 0.1984, y: 0.2367, until: 117.4 });
+    const mid = look.time === 'mid' || look.time === 'both';
+    if (mid) list.push({ obj: 'cnext', out: 'side', x: 0.1984, y: 0.2367, until: 117.4 });
     if (look.time === 'spawn' || look.time === 'both') list.push({ obj: 'cnext', spawn: true, x: 0.1042, y: 0.8924, until: 180 });
-    show({ show: true, now: at0, team: 100, list });
+    // (the time beside the map, as in the game: room for it on the left)
+    show({ show: true, now: at0, team: 100, list, pad: mid ? { side: 0.2, below: 0 } : null });
     again = setTimeout(() => { at0 = 93; round(); }, (118.6 - at0) * 1000);
   };
   let at0 = 93;

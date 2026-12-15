@@ -86,8 +86,9 @@ const BOT: [(f64, f64); 24] = [
     (13616.0, 12544.0),
     (13689.0, 12809.0),
 ];
-/// Where the time to the next cannon stands (game units): right beside the lane's middle, where the
-/// waves meet, on the river's side.
+/// Where the waves meet (game units). The time to the next cannon stands outside the minimap there
+/// (user 2026-12-15: on the map it could hide a jungler): top and mid beside the map at that height
+/// ("side"), bottom under the map below that point ("below") – timers.js puts it there.
 const NEXT_AT: [(f64, f64); 3] = [(2950.0, 11350.0), (8700.0, 6350.0), (11300.0, 3150.0)];
 /// Where the time to the next cannon's spawn stands: on the own nexus [blue, red], where the minions
 /// come from (user 2026-12-12; it stood at the start of the bottom lane).
@@ -398,7 +399,8 @@ pub fn list(
     };
     if let Some(t) = next.filter(|_| look.mid) {
         let (x, y) = at(NEXT_AT[main]);
-        out.push(json!({ "obj": "cnext", "x": x, "y": y, "until": round(t, 10.0) }));
+        let out_at = if main == 2 { "below" } else { "side" };
+        out.push(json!({ "obj": "cnext", "out": out_at, "x": x, "y": y, "until": round(t, 10.0) }));
     }
     if let Some(t) = born.filter(|_| look.spawn) {
         let (x, y) = at(SPAWN_AT[usize::from(team == 200)]);

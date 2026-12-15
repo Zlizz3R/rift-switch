@@ -11,6 +11,7 @@
         "New: your teammates' ultimates – the seconds left stand on the dial over each teammate's portrait.",
         "Red and blue buff: a camp whose icon goes in plain sight gets its timer far more often, also after the second drake.",
         "ARAM health relics: a plus that goes while champions only stand beside it starts its timer now; without Tab the times are closer.",
+        "Cannon timer until the waves meet: outside the minimap now – top and mid beside it, bottom under it – so it never hides a champion.",
       ],
       de: [
         "Live: Ein Klick auf einen Gegner-Zauber kopiert die Timer für den Teamchat – ein laufender wird dadurch nicht mehr zurückgesetzt, das macht der Rechtsklick. Kopieren klappt wieder (das macht jetzt Windows).",
@@ -19,6 +20,7 @@
         "Neu: die Ults deiner Mitspieler – die Restsekunden stehen auf der Uhr über jedem Mitspieler-Porträt.",
         "Roter und blauer Buff: Verschwindet das Camp-Symbol in klarer Sicht, startet der Timer jetzt viel öfter – auch nach dem zweiten Drachen.",
         "ARAM-Heilrelikte: Verschwindet ein Plus, während Champions nur daneben stehen, startet jetzt sein Timer; ohne Tab stimmen die Zeiten genauer.",
+        "Kanonen-Timer bis zum Treffen: steht jetzt außerhalb der Minimap – Top und Mid daneben, Bot darunter –, damit er keinen Champion verdeckt.",
       ],
     },
     {

@@ -150,3 +150,33 @@ test('the small minimap in Settings shows what is picked, and rests while Settin
     assert.deepEqual([n('.cannon'), n('.cnext')], [0, 0]);
   } finally { p.close(); }
 });
+
+test('the time to the next cannon stands outside the map: beside it, or in the gap under it', () => {
+  const p = page();
+  try {
+    const d = p.w.document;
+    const send = (out, flip) => p.on.timers({ payload: { show: true, now: 100, team: 100,
+      pad: { side: 0.2, below: 0.05, flip }, list: [{ obj: 'cnext', out, x: 0.76, y: 0.79, until: 130 }] } });
+    // the window is 1024 wide here: the map 1024 / 1.2 wide, in the right corner, above the gap
+    send('side', false);
+    const map = d.getElementById('map');
+    const s = 1024 / 1.2;
+    assert.equal(parseFloat(map.style.left).toFixed(1), (0.2 * s).toFixed(1));
+    assert.equal(parseFloat(map.style.bottom).toFixed(1), (0.05 * s).toFixed(1));
+    assert.equal(d.documentElement.style.getPropertyValue('--u'), s / 100 + 'px');
+    let t = d.querySelector('.cnext');
+    assert.ok(t.classList.contains('side') && !t.classList.contains('flip'));
+    assert.deepEqual([t.style.left, t.style.top], ['0%', '79%']);
+    // the minimap on the left: beside it on its right
+    send('side', true);
+    t = d.querySelector('.cnext');
+    assert.ok(t.classList.contains('flip'));
+    assert.equal(t.style.left, '100%');
+    assert.equal(map.style.left, '0px');
+    // bottom lane: under the map, below the waves' meeting point
+    send('below', false);
+    t = d.querySelector('.cnext');
+    assert.ok(t.classList.contains('below'));
+    assert.deepEqual([t.style.left, t.style.top], ['76%', '102.5%']);
+  } finally { p.close(); }
+});

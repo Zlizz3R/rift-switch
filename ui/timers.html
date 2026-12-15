@@ -7,22 +7,24 @@
   /* see-through: the window lies on the minimap (timers.rs); each fallen inhibitor or nexus turret
      gets its time until it is back, on its spot. Blue: the own side's, red: the enemy's – the
      minimap's colours. */
+  /* --u: 1 % of the minimap (the window has room beside and under it for the cannon time; timers.js) */
+  :root { --u: 1vw; }
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
   /* the minimap's square */
-  #map { display: none; position: absolute; left: 0; bottom: 0; width: 100vw; height: 100vw; }
+  #map { display: none; position: absolute; left: 0; bottom: 0; width: calc(100 * var(--u)); height: calc(100 * var(--u)); }
   #map.on { display: block; }
   /* the sizes follow the minimap, with a floor: a Full HD screen with a smaller minimap (287 px at
      size 1.5) made them 9 px – reported 2026-12-10 */
   /* no box (less in the way on the map): white digits (own side; blue got lost on the blue base) or red (enemy) with a dark outline */
   .t { position: absolute; transform: translate(-50%, -50%); color: #fff;
-    font: 800 max(3.9vw, 13px)/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
+    font: 800 max(calc(3.9 * var(--u)), 13px)/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
     text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 .25em #000; }
   .t.foe { color: #ff6464; }
   /* nexus turrets: a little smaller, their two spots lie close together */
-  .t.nt { font-size: max(3.2vw, 12px); }
+  .t.nt { font-size: max(calc(3.2 * var(--u)), 12px); }
   .t.soon { color: #ffd36b; }
   /* health relics (ARAM): mint, near the plus sign's green but never read as one (relics.rs) */
-  .t.heal { color: #6fcf9f; font-size: max(3.2vw, 12px); }
+  .t.heal { color: #6fcf9f; font-size: max(calc(3.2 * var(--u)), 12px); }
   /* the plant (Butcher's Bridge): warm yellow – never read as its pale-green leaves (relics.rs) */
   .t.heal.plant { color: #e6c34a; }
   /* a relic due but not seen yet: greyed 0:00; not known: "?" */
@@ -32,22 +34,27 @@
     font: 700 .55em/1.3 "Segoe UI", system-ui, sans-serif; font-style: normal; vertical-align: middle; opacity: .9; }
   /* the big monsters (voidgrubs, herald, baron, dragon) until the game's own timer: light grey, the bare
      time (user 2026-12-12: "simple timers", no bars and rings) */
-  .t.obj { color: #d2d7df; font-size: max(3.2vw, 12px); }
+  .t.obj { color: #d2d7df; font-size: max(calc(3.2 * var(--u)), 12px); }
   /* buffs (buffs.rs): a little smaller, the camps lie close to the lanes */
-  .t.obj.buff { font-size: max(2.9vw, 11px); }
+  .t.obj.buff { font-size: max(calc(2.9 * var(--u)), 11px); }
   /* the buff's wisp at its camp (buffs.rs): its seconds to be taken, under it – the wisp itself stays in
      sight, for the player and for buffs.rs, which sees there when it is taken */
-  .t.obj.wisp { font-size: max(2.6vw, 10px); color: #8fe6ff; transform: translate(-50%, 0); margin-top: 2.1vw; }
+  .t.obj.wisp { font-size: max(calc(2.6 * var(--u)), 10px); color: #8fe6ff; transform: translate(-50%, 0); margin-top: calc(2.1 * var(--u)); }
   .t.obj.wisp::before { content: "\2726"; margin-right: .15em; font-size: .8em; }
   /* the cannon waves (waves.rs): where each cannon minion is, worked out – a dashed ring, so it never
      passes for one the minimap shows –, and the time until the next ones meet or spawn. Each a layer of its
      own that timers.js glides along (its transform). */
-  .cannon { position: absolute; left: 0; top: 0; will-change: transform; box-sizing: border-box; width: max(5.2vw, 15px); height: max(5.2vw, 15px);
-    border-radius: 50%; background: center / 112% no-repeat; border: max(.45vw, 1.5px) dashed #bfe0ff; opacity: .92; }
+  .cannon { position: absolute; left: 0; top: 0; will-change: transform; box-sizing: border-box; width: max(calc(5.2 * var(--u)), 15px); height: max(calc(5.2 * var(--u)), 15px);
+    border-radius: 50%; background: center / 112% no-repeat; border: max(.calc(45 * var(--u)), 1.5px) dashed #bfe0ff; opacity: .92; }
   .cannon[hidden] { display: none; }
   .cannon.red { border-color: #ffc2bb; }
-  .t.obj.cnext { font-size: max(3vw, 11.5px); color: #f3e2b5; display: inline-flex; align-items: center; gap: .2em; }
+  .t.obj.cnext { font-size: max(calc(3 * var(--u)), 11.5px); color: #f3e2b5; display: inline-flex; align-items: center; gap: .2em; }
   .t.obj.cnext[hidden] { display: none; }
+  /* outside the map (waves.rs "out"): beside it at the waves' height, or in the gap under it – a
+     little smaller there, the gap is only ~5 % of the map high */
+  .t.obj.cnext.side { transform: translate(calc(-100% - .4em), -50%); }
+  .t.obj.cnext.side.flip { transform: translate(.4em, -50%); }
+  .t.obj.cnext.below { font-size: max(calc(2.3 * var(--u)), 9.5px); }
   .t .ci { width: 1.5em; height: 1.5em; border-radius: 50%; background: center / 112% no-repeat; }
   /* in Settings: the game's own minimap under it */
   body.preview { background: #10161a; }

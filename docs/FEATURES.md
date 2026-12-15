@@ -347,7 +347,8 @@ them onto the signed-in account; with the box ticked that happens by itself when
   the minimap (read about once a second) shows the wave held up: it met the other wave, a champion or a tower stopped
   it, or it is dead. A symbol is never moved to where the minions are and never comes back; the enemies' walk on in the
   fog until they meet yours. Can the minimap not be read, they go by the clock to the middle. How long in a game is picked in Settings: until 10, 15 (default) or 20
-  minutes, your own time, the first inhibitor's fall or the whole game; a wave already on its way walks on. Next to a small moving minimap also the timer (off by default): until the next ones are in the middle, until they spawn
+  minutes, your own time, the first inhibitor's fall or the whole game; a wave already on its way walks on. Next to a small moving minimap also the timer (off by default): until the next ones are in the middle (outside the minimap, so it
+  never hides a champion: top and mid beside it at the height where the waves meet, bottom in the gap under it), until they spawn
   (on your nexus) or both, until 25:15 – from then on every wave has one. The walking icons have their own switch
   (`cannons.rs`, `waves.rs`, `timers.js`).
 - **Baron and Elder banner** (Settings, on) – after a Baron or Elder kill: the time left, everyone who still has the
