@@ -38,9 +38,9 @@ jobs:
         with:
           toolchain: stable
           components: clippy, rustfmt
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
+      # no Rust cache here: the installer is built from nothing but this commit and the crates'
+      # checked downloads, never from a build folder another run left (slower, review 2026-12-16).
+      # npm's cache stays: npm ci checks every package against package-lock.json.
       - run: npm ci
       # no release unless every check is green
       - run: npm test

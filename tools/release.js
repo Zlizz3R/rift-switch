@@ -7,7 +7,7 @@
 //   node tools/release.js 1.3.2 --wait   only the waiting, for a tag pushed already
 //
 // A release is done only when GitHub's Releases tab shows it as the newest version: pushing the tag
-// starts the workflow (build about 15 minutes, then "publish" creates the release), and this tool
+// starts the workflow (build about 25 minutes, without a cache, then "publish" creates the release), and this tool
 // waits for exactly that – or says which run failed, with its link.
 //
 // Steps: on main with nothing uncommitted · an entry for the version in ui/changelog.js · the version
@@ -89,7 +89,7 @@ function releaseState(v, release, latest, runs) {
   return { state: 'waiting', why: run ? `the release workflow is ${run.status.replace('_', ' ')}` : 'the release workflow has not started yet', url: run && run.html_url };
 }
 // (every 90 s: GitHub allows 60 questions an hour without signing in, three per look)
-async function waitForRelease(v, { minutes = 45, every = 90 } = {}) {
+async function waitForRelease(v, { minutes = 60, every = 90 } = {}) {
   const repo = repoOf(sh('git remote get-url origin', { quiet: true }));
   if (!repo) fail('origin is not a GitHub repository – look at the Releases tab yourself.');
   const api = async p => {
