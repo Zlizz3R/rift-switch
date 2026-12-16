@@ -53,3 +53,6 @@ useful for people). Here is the rest: releases, pictures, calibrating, test copi
 - **Building while Rift Switch runs:** Windows locks the running `src-tauri\target\release\rift-switch.exe`. It is not
   closed: delete a `rift-switch.old.exe` left from an earlier build, rename the running one to that name, then
   `npm run dist`. `Rift Switch.cmd` starts the new version; the old file can go once it no longer runs.
+- **The shop's numbers on a recording:** they are kept out of screen captures, as they lie over the list that is
+  read. Started from the build folder with `$env:RS_SHOP_SEEN='1'`, Rift Switch leaves them on screen recordings (a
+  little higher, off the icons' edges), to compare their glide with the list's frame by frame.

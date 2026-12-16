@@ -1057,7 +1057,7 @@ async fn run() {
             let _ = app().emit_to(
                 LABEL,
                 "shopnums",
-                json!({ "show": true, "list": list, "y": y, "lx": lx, "lang": lang }),
+                json!({ "show": true, "list": list, "y": y, "lx": lx, "lang": lang, "seen": seen() }),
             );
             if shown.is_none() {
                 overlay::show_quietly(w, true);
@@ -1108,8 +1108,17 @@ fn open_window() -> Option<WebviewWindow> {
         false,
     )?;
     // the numbers lie over the list that is read: they must not read themselves
-    crate::screen::hide_from_capture(&w);
+    if !seen() {
+        crate::screen::hide_from_capture(&w);
+    }
     Some(w)
+}
+
+/// On the developer's PC with RS_SHOP_SEEN: the numbers stay on screen recordings, to compare their
+/// glide with the list's frame by frame (user 2026-12-16: "pixel perfect"). They sit a little higher
+/// then, off the icons' top edges that are read.
+fn seen() -> bool {
+    crate::dev_build() && std::env::var_os("RS_SHOP_SEEN").is_some()
 }
 
 #[cfg(test)]
