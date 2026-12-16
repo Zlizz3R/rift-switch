@@ -120,6 +120,19 @@ fn sv(v: &Value, k: &str) -> String {
         _ => String::new(),
     }
 }
+/// A team's cards none of whose named players is among the running game's (`names`: "name#tag",
+/// lower case) – the client's list is an old one. Cards without a name (hidden) say nothing; a game
+/// whose list isn't known yet keeps them all.
+fn not_in_game(team: &[Value], names: &[String]) -> bool {
+    let named: Vec<String> = team
+        .iter()
+        .filter_map(|c| {
+            let n = c["gameName"].as_str().filter(|n| !n.is_empty())?;
+            Some(format!("{n}#{}", c["tagLine"].as_str().unwrap_or("")).to_lowercase())
+        })
+        .collect();
+    !names.is_empty() && !named.is_empty() && !named.iter().any(|n| names.contains(n))
+}
 /// A player the client leaves out of its team list (streamer mode on the enemy side: nine cards
 /// instead of ten) still has his champion among the game's champion selections: a champion that is
 /// on neither team goes to the team that is short of players, as a hidden card. Only when exactly
@@ -526,9 +539,10 @@ pub(crate) async fn in_game() -> Option<Value> {
     if !gd["teamOne"].is_array() || !gd["teamTwo"].is_array() {
         return None;
     }
-    let (mut one, mut two) = tokio::join!(
+    let (mut one, mut two, playing) = tokio::join!(
         team_cards(team(&gd["teamOne"])),
-        team_cards(team(&gd["teamTwo"]))
+        team_cards(team(&gd["teamTwo"])),
+        riot::live_client("/liveclientdata/playerlist")
     );
     // a player the game hides (streamer mode): a card with the champion and position only – never
     // looked up (Riot's policies)
@@ -543,6 +557,20 @@ pub(crate) async fn in_game() -> Option<Value> {
     one.extend(hidden(&gd["teamOne"]));
     two.extend(hidden(&gd["teamTwo"]));
     fill_missing(&mut one, &mut two, &gd["playerChampionSelections"]);
+    // League kept the last game's enemies in a custom game played alone (user 2026-12-16: five cards
+    // of the game before, under the own one): a team none of whose players is in the running game goes
+    if let Some(list) = playing.as_ref().and_then(Value::as_array) {
+        let names: Vec<String> = list
+            .iter()
+            .filter_map(riot::player_id)
+            .map(str::to_lowercase)
+            .collect();
+        for t in [&mut one, &mut two] {
+            if not_in_game(t, &names) {
+                t.clear();
+            }
+        }
+    }
     Some(
         json!({ "queueId": gd["queue"]["id"], "gameId": gd["gameId"], "mode": map_kind(&s), "teamOne": one, "teamTwo": two, "party": party() }),
     )
@@ -1335,6 +1363,21 @@ async fn fetch_assets(file: &Path) -> Option<Value> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn a_team_not_in_the_running_game_is_an_old_one() {
+        let card = |n: &str| json!({ "gameName": n, "tagLine": "EUW" });
+        let names = vec!["me#euw".to_string(), "bot#".to_string()];
+        // the last game's enemies: none of them plays
+        assert!(not_in_game(&[card("Old"), card("Other")], &names));
+        // one of them plays: the team is this game's
+        assert!(!not_in_game(&[card("Old"), card("Me")], &names));
+        // hidden cards only, no list yet, an empty team: kept
+        assert!(!not_in_game(&[json!({ "hidden": true })], &names));
+        assert!(!not_in_game(&[card("Old")], &[]));
+        assert!(!not_in_game(&[], &names));
+    }
     #[test]
     fn ultimate_cooldowns_and_haste_from_communitydragon() {
         let champ = serde_json::json!({ "spells": [
