@@ -56,4 +56,5 @@ useful for people). Here is the rest: releases, pictures, calibrating, test copi
 - **The shop's numbers on a recording:** they are kept out of screen captures, as they lie over the list that is
   read. Run from the build folder with an empty file `shop-seen.on` in the data folder, Rift Switch leaves them on
   screen recordings, to compare their glide with the list's frame by frame.
-  It is looked at each time the numbers appear.
+  It is looked at each time the numbers appear. Only for a recording: the app's own reads then see the numbers too
+  (they lie on the icons' edges that are read), so the scroll is a few pixels off – delete the file afterwards.

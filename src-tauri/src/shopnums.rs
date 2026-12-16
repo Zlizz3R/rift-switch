@@ -74,12 +74,15 @@ const LOST_EVERY: i64 = 150;
 const LOST_FOR: i64 = 1500;
 /// The numbers shown: a whole read to check them this often while nothing moves.
 const VERIFY_MS: i64 = 1000;
-/// How League's list moves on a notch of the wheel (measured on a recording at 5120×1440, u = 1.48,
-/// 16.12.2026): down it glides – what is left shrinks to 1/e every 0.19 s, done after about 1 s –,
-/// up it jumps at once. A notch goes 120 screen pixels whatever the shop's size (one wheel delta;
-/// measured with the shop at u = 1.0, 1.48 and 2.0, 16.12.2026 – 81 u was right only at 1.48). It is
-/// learned from the glides' ends as well, for screens it wasn't measured on.
-const GLIDE_MS: f64 = 190.0;
+/// The item's own window looked for this often while the mouse is over the shop.
+const TIP_MS: i64 = 120;
+/// How League's list moves on a notch of the wheel (measured on recordings at 5120×1440, 16.12.2026,
+/// at 60 frames a second the second time): down it glides – what is left shrinks to 1/e every 0.2 s,
+/// all the way, done after about 1 s –, up it jumps at once. A notch goes 120 screen pixels whatever
+/// the shop's size (one wheel delta; measured with the shop at u = 1.0, 1.29, 1.48 and 2.0 – 81 u was
+/// right only at 1.48). No longer learned from the reads after a glide: they are a few pixels off,
+/// and what was learned of them made the numbers stop short of the list.
+const GLIDE_MS: f64 = 200.0;
 const GLIDE_DONE_MS: i64 = 1000;
 const NOTCH_PX: f64 = 120.0;
 /// Where the set's title stands (the list to pick it from, over the item list): u under the underline,
@@ -92,6 +95,10 @@ const TITLE_MS: i64 = 2000;
 /// A whole read that finds none of the rows where they should be, this many times in a row: another
 /// set is chosen, the numbers go.
 const MISSES: u8 = 3;
+/// A whole read moves the numbers only when it finds them this many pixels off or more: the reads
+/// are a pixel or two off themselves, and each such small step was seen as the numbers slipping
+/// back and forth after every scroll (user, 16.12.2026).
+const HOLD_PX: f64 = 3.0;
 
 fn wanted() -> bool {
     with(|c| c.st.set_bool("shopNums"))
@@ -566,7 +573,9 @@ fn settle_rows(
         });
     }
     if let Some(sc) = said {
-        l.scroll = sc;
+        if (sc - l.scroll).abs() >= HOLD_PX {
+            l.scroll = sc;
+        }
         l.misses = 0;
     } else if not >= 2 {
         l.misses += 1;
@@ -577,17 +586,12 @@ fn settle_rows(
     Some(l)
 }
 
-/// The list moving after the wheel: from where it was to where it goes, since when; and to learn the
-/// notch: where it stood before the first notch, the notches since (up positive), and whether the
-/// list's end stopped it.
+/// The list moving after the wheel: from where it was to where it goes, since when.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Glide {
     from: f64,
     to: f64,
     at: i64,
-    base: f64,
-    notches: f64,
-    stopped: bool,
 }
 
 impl Glide {
@@ -611,20 +615,7 @@ fn turn(g: Option<Glide>, scroll: f64, notches: f64, notch: f64, most: f64, now:
         },
         to,
         at: now,
-        base: g.map_or(scroll, |g| g.base),
-        notches: g.map_or(0.0, |g| g.notches) + notches,
-        stopped: g.is_some_and(|g| g.stopped) || (goes - to).abs() > 0.5,
     }
-}
-
-/// A glide checked by a whole read (the list stood at `seen`): the notch it shows, when the list's end
-/// didn't stop it and it isn't far from the one used (a read in the wrong place teaches nothing).
-fn learned(g: &Glide, seen: f64, notch: f64) -> Option<f64> {
-    if g.stopped || g.notches.abs() < 1.0 {
-        return None;
-    }
-    let n = (g.base - seen) / g.notches;
-    (n > notch * 0.6 && n < notch * 1.5).then_some(n)
 }
 
 /// The scroll from a quick look (the icons' first column, the scrollbar): the thumb says roughly
@@ -867,9 +858,9 @@ fn start_drag(game: (i32, i32, i32, i32), s: Shop) -> Option<ShopDrag> {
     }
     let rect = (
         game.0 + (s.l + 40.0 * u).round() as i32,
-        game.1 + (s.y0 - 32.0 * u).round() as i32,
+        game.1 + (s.y0 - 30.0 * u).round() as i32,
         (500.0 * u).round() as i32,
-        (18.0 * u).round() as i32,
+        (24.0 * u).round() as i32,
     );
     let band = crate::screen::grab_rect(rect.0, rect.1, rect.2, rect.3)?;
     Some(ShopDrag {
@@ -914,6 +905,78 @@ fn follow_drag(d: &mut ShopDrag, now: i64) {
             d.follows = overlay::board_moved(&d.band, w, h, &px, pad, &moves);
         }
     }
+}
+
+/// The item's own window, shown while the mouse rests on an item (its stats and effects): League's
+/// near black, BGR (15, 11, 7) – the list under it is (29, 19, 0). Measured on a recording, 16.12.2026.
+fn tip_px(p: &[u8]) -> bool {
+    p[0].abs_diff(15) <= 4 && p[1].abs_diff(11) <= 4 && p[2].abs_diff(7) <= 4
+}
+
+/// The longest stretch of trues, gaps of up to `gap` falses bridged: its first and last index.
+fn longest(on: &[bool], gap: usize) -> Option<(usize, usize)> {
+    let (mut best, mut cur) = (None::<(usize, usize)>, None::<(usize, usize)>);
+    for (i, _) in on.iter().enumerate().filter(|(_, o)| **o) {
+        let c = match cur {
+            Some((a, b)) if i - b <= gap + 1 => (a, i),
+            _ => (i, i),
+        };
+        cur = Some(c);
+        if best.is_none_or(|(a, b)| c.1 - c.0 > b - a) {
+            best = Some(c);
+        }
+    }
+    best
+}
+
+/// Where the item's window lies in a picture of the list (BGRA, `w` × `h`; x0, y0, x1, y1 with a
+/// margin): rows with 60 u of its colour or more, at least 40 u of them together, and the columns
+/// that have it in a third of those rows or more. Lines of it between the list's rows are no window.
+pub fn tip_box(px: &[u8], w: usize, h: usize, u: f64) -> Option<(f64, f64, f64, f64)> {
+    let at = |x: usize, y: usize| {
+        px.get((y * w + x) * 4..(y * w + x) * 4 + 3)
+            .is_some_and(tip_px)
+    };
+    let ys: Vec<usize> = (0..h).step_by(2).collect();
+    let xs: Vec<usize> = (0..w).step_by(2).collect();
+    let gap = (4.0 * u).round() as usize;
+    let rows: Vec<bool> = ys
+        .iter()
+        .map(|&y| xs.iter().filter(|&&x| at(x, y)).count() as f64 >= 30.0 * u)
+        .collect();
+    let (r0, r1) = longest(&rows, gap)?;
+    if ((ys[r1] - ys[r0]) as f64) < 40.0 * u {
+        return None;
+    }
+    let tall: Vec<usize> = (r0..=r1).filter(|&i| rows[i]).map(|i| ys[i]).collect();
+    let cols: Vec<bool> = xs
+        .iter()
+        .map(|&x| tall.iter().filter(|&&y| at(x, y)).count() * 10 >= tall.len() * 3)
+        .collect();
+    let (c0, c1) = longest(&cols, gap)?;
+    if ((xs[c1] - xs[c0]) as f64) < 60.0 * u {
+        return None;
+    }
+    let pad = 4.0 * u;
+    Some((
+        xs[c0] as f64 - pad,
+        ys[r0] as f64 - pad,
+        xs[c1] as f64 + 2.0 + pad,
+        ys[r1] as f64 + 2.0 + pad,
+    ))
+}
+
+/// The item's window over the numbers' area `a` (game pixels): where, in shares of the area.
+fn tip_in(game: (i32, i32, i32, i32), s: Shop, a: (f64, f64, f64, f64)) -> Option<[f64; 4]> {
+    let (px, x, y, w, h) = grab(game, a.0, a.1, a.2, a.3)?;
+    let (x0, y0, x1, y1) = tip_box(&px, w as usize, h as usize, s.u)?;
+    let (ox, oy) = (f64::from(x) - a.0, f64::from(y) - a.1);
+    Some([
+        ((x0 + ox) / a.2).clamp(0.0, 1.0),
+        ((y0 + oy) / a.3).clamp(0.0, 1.0),
+        ((x1 + ox) / a.2).clamp(0.0, 1.0),
+        ((y1 + oy) / a.3).clamp(0.0, 1.0),
+    ])
 }
 
 /// Is the shop open (any tab)? A look at the whole game – for the skill hint, which stays away
@@ -1089,12 +1152,14 @@ async fn run() {
         (0i64, 0i64, 0i64, 0i64, 0i64);
     // the mouse hook's thread while the numbers show (0: none)
     let mut hook = 0u32;
-    // the list gliding after the wheel, and how far a notch scrolls (u, learned)
-    let (mut glide, mut notch) = (None::<Glide>, NOTCH_PX);
+    // the list gliding after the wheel
+    let mut glide = None::<Glide>;
     // the set whose title was read last, when, and whether it is that set's
     let mut title: Option<(usize, i64, bool)> = None;
     // a press on the shop's top being watched, and the button at the last look
     let (mut drag, mut was_down) = (None::<ShopDrag>, false);
+    // the item's window over the numbers (shares of their area) and when it was looked for
+    let (mut tip, mut tip_look) = (None::<[f64; 4]>, 0i64);
     let hide = |shown: &mut Option<_>, hook: &mut u32, win: &Option<WebviewWindow>| {
         *OVER.lock().unwrap() = None;
         if shown.take().is_some() {
@@ -1128,8 +1193,8 @@ async fn run() {
         };
         let now = now_ms();
         // the shop dragged by its top: the numbers go with the mouse, at once
-        let down = shown.is_some() && overlay::left_button_down();
-        if down && !was_down {
+        let down = (shown.is_some() || drag.is_some()) && overlay::left_button_down();
+        if down && !was_down && shown.is_some() {
             drag = known.and_then(|k| start_drag(game, k));
         }
         was_down = down;
@@ -1137,18 +1202,23 @@ async fn run() {
         if let Some(d) = drag.as_mut() {
             if down {
                 follow_drag(d, now);
-                if d.follows == Some(true) {
-                    if let (Some(w), Some((r, _))) = (win.as_ref(), shown) {
-                        overlay::move_now(w, r.0 + d.delta.0, r.1 + d.delta.1);
+                match d.follows {
+                    Some(true) => {
+                        if let (Some(w), Some((r, _))) = (win.as_ref(), shown) {
+                            overlay::move_now(w, r.0 + d.delta.0, r.1 + d.delta.1);
+                        }
+                        // no wheel over the list meanwhile, no look at the shop where it was
+                        *OVER.lock().unwrap() = None;
+                        continue;
                     }
-                    // no wheel over the list meanwhile, no look at the shop where it was
-                    *OVER.lock().unwrap() = None;
-                    continue;
+                    // not clear yet: nothing looked at where the shop was (it may be on its way – a
+                    // look there hid the numbers before they could follow, user 2026-12-16)
+                    None => continue,
+                    Some(false) => drag_over = true,
                 }
-                drag_over = d.follows == Some(false);
             } else {
                 // let go: the shop looked for at once (where it went, else where the mouse took it)
-                if d.follows == Some(true) {
+                if d.follows == Some(true) || d.delta.0.abs().max(d.delta.1.abs()) >= 10 {
                     let moved = known.map(|k| Shop {
                         l: k.l + f64::from(d.delta.0),
                         y0: k.y0 + f64::from(d.delta.1),
@@ -1214,6 +1284,33 @@ async fn run() {
             }
         }
         let Some(s) = known else { continue };
+        // the item's own window over the list (the mouse resting on an item): no numbers on it, and
+        // the list not read meanwhile – its icons hidden, the reads lost the set and hid everything
+        if shown.is_none() {
+            tip = None;
+        } else if now - tip_look >= TIP_MS {
+            tip_look = now;
+            let a = area(&s);
+            let inside = overlay::cursor().is_some_and(|c| {
+                let (x, y) = (f64::from(c.0 - game.0), f64::from(c.1 - game.1));
+                x >= s.l
+                    && x <= s.l + PANEL * s.u
+                    && y >= s.y0
+                    && y <= s.y0 + (LIST_BOTTOM + 40.0) * s.u
+            });
+            let seen = if inside {
+                blocking("shop tip", move || tip_in(game, s, a))
+                    .await
+                    .flatten()
+            } else {
+                None
+            };
+            if seen != tip {
+                tip = seen;
+                let _ = app().emit_to(LABEL, "shoptip", json!({ "r": tip }));
+            }
+        }
+        let tip_up = tip.is_some();
         let counts: Vec<Vec<usize>> = sets
             .iter()
             .map(|(_, n)| n.iter().map(Vec::len).collect())
@@ -1227,7 +1324,7 @@ async fn run() {
                 glide,
                 l.scroll,
                 turned,
-                notch,
+                NOTCH_PX,
                 most,
                 WHEEL_T.load(SeqCst).min(now),
             );
@@ -1242,7 +1339,7 @@ async fn run() {
         }
         if glide.is_some() && !glide_over && !active {
             // gliding: the page knows where to
-        } else if (!active && now - verified >= VERIFY_MS)
+        } else if (!active && !tip_up && now - verified >= VERIFY_MS)
             || (lock.is_none() && now - verified >= 300)
         {
             verified = now;
@@ -1250,16 +1347,10 @@ async fn run() {
                 .await
                 .flatten()
             {
-                let set = lock.map(|l| l.set);
                 lock = settle(lock, &rows, thumb, &s, &counts);
-                if let (Some(g), Some(l)) = (glide, lock.filter(|l| Some(l.set) == set)) {
-                    if let Some(n) = learned(&g, l.scroll, notch) {
-                        notch = (notch + n) / 2.0;
-                    }
-                }
             }
             glide = None;
-        } else if let (true, Some(l)) = (active, lock.as_mut()) {
+        } else if let (true, Some(l)) = (active && !tip_up, lock.as_mut()) {
             // the scrollbar dragged: what the screen shows, no glide any more
             glide = None;
             let n = counts.get(l.set).map_or(0, Vec::len);
@@ -1274,7 +1365,7 @@ async fn run() {
         };
         // only on one of Rift Switch's sets: its title in the shop (read again now and then – another
         // set picked from the list); no reader at all: by the rows of icons alone, as before
-        if title.is_none_or(|(set, at, _)| set != l.set || now - at >= TITLE_MS) {
+        if !tip_up && title.is_none_or(|(set, at, _)| set != l.set || now - at >= TITLE_MS) {
             let titles: Vec<String> = sets.iter().map(|(t, _)| t.clone()).collect();
             let read = blocking("shop title", move || read_title(game, s))
                 .await
@@ -1373,6 +1464,7 @@ fn open_window() -> Option<WebviewWindow> {
 /// recordings, to compare their glide with the list's frame by frame (user 2026-12-16: "pixel
 /// perfect"). Looked at each time they appear, so it works however the app was started. (Moved up
 /// off the icons' read edges they reached into the blocks' headings – looked wrong, user 16.12.)
+/// Only for a recording: the app's own reads see the numbers then too, a few pixels off.
 fn seen() -> bool {
     crate::dev_build() && crate::data().join("shop-seen.on").exists()
 }
@@ -1473,6 +1565,11 @@ mod tests {
         }];
         assert_eq!(settle(Some(l), &tip, None, &s, &sets), Some(l));
         assert_eq!(settle(Some(l), &[], None, &s, &sets), Some(l));
+        // a read a pixel or two off: the numbers stay where they are (no slipping back and forth)
+        let near: Vec<Row> = (0..4)
+            .map(|k| at(f64::from(k), [6, 8, 6, 8][k as usize], 0.8))
+            .collect();
+        assert_eq!(settle(Some(l), &near, Some(0.0), &s, &sets), Some(l));
         // one row changed under the mouse: held
         let hover = [row(0.0, 6), row(1.0, 3), row(2.0, 6)];
         assert_eq!(
@@ -1521,10 +1618,9 @@ mod tests {
         let g2 = turn(Some(g), 0.0, -1.0, 120.0, 369.0, 200);
         assert_eq!(g2.to, 240.0);
         assert!((g2.from - g.now(200)).abs() < 1e-9);
-        assert_eq!((g2.base, g2.notches, g2.stopped), (0.0, -2.0, false));
         // the end of the list stops it (as League's: 369 px there)
         let g3 = turn(Some(g2), 0.0, -2.0, 120.0, 369.0, 300);
-        assert_eq!((g3.to, g3.stopped), (369.0, true));
+        assert_eq!(g3.to, 369.0);
         // up: a jump, at once
         let up = turn(None, 369.0, 1.0, 120.0, 369.0, 0);
         assert_eq!((up.from, up.to), (249.0, 249.0));
@@ -1553,6 +1649,52 @@ mod tests {
             }
         }
         px
+    }
+
+    #[test]
+    fn the_items_window_is_found_and_lines_are_not() {
+        let (w, h) = (700usize, 700usize);
+        let mut px = vec![0u8; w * h * 4];
+        let put = |px: &mut Vec<u8>, x0: usize, y0: usize, x1: usize, y1: usize, bgr: [u8; 3]| {
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    px[(y * w + x) * 4..(y * w + x) * 4 + 3].copy_from_slice(&bgr);
+                }
+            }
+        };
+        put(&mut px, 0, 0, w, h, [29, 19, 0]);
+        // a line of the window's colour between two rows of the list: no window
+        put(&mut px, 20, 100, 500, 102, [15, 11, 7]);
+        assert_eq!(tip_box(&px, w, h, 1.0), None);
+        // the window, with lines of text in it, running out of the picture on the right
+        put(&mut px, 300, 250, w, 560, [15, 11, 7]);
+        for y in (270..540).step_by(30) {
+            put(&mut px, 320, y, 520, y + 12, [200, 200, 200]);
+        }
+        let (x0, y0, x1, y1) = tip_box(&px, w, h, 1.0).unwrap();
+        assert!(
+            (x0 - 296.0).abs() <= 3.0 && (x1 - 704.0).abs() <= 3.0,
+            "{x0} {x1}"
+        );
+        assert!(
+            (y0 - 246.0).abs() <= 3.0 && (y1 - 564.0).abs() <= 3.0,
+            "{y0} {y1}"
+        );
+    }
+
+    /// The item's window on a picture of the list (RS_TIP_PIC=file,w,h,u: BGRA).
+    #[test]
+    #[ignore]
+    fn read_the_items_window() {
+        let v = std::env::var("RS_TIP_PIC").unwrap();
+        let p: Vec<&str> = v.split(',').collect();
+        let px = std::fs::read(p[0]).unwrap();
+        let (w, h, u) = (
+            p[1].parse().unwrap(),
+            p[2].parse().unwrap(),
+            p[3].parse().unwrap(),
+        );
+        println!("{:?}", tip_box(&px, w, h, u));
     }
 
     #[test]
@@ -1596,17 +1738,6 @@ mod tests {
         assert_eq!(titled("", &sets), None);
         let long = t(&["Kai'Sa vs Miss Fortune"]);
         assert_eq!(titled("KaiSa vs Miss Fortune", &long), Some(0));
-    }
-
-    #[test]
-    fn the_notch_is_learned_from_where_the_list_stopped() {
-        let g = turn(None, 0.0, -2.0, 120.0, 1000.0, 0);
-        // the list went 2 × 110: a notch is 110 here
-        assert_eq!(learned(&g, 220.0, 120.0), Some(110.0));
-        // stopped by the end, or a read far off: nothing learned
-        let end = turn(None, 0.0, -2.0, 120.0, 200.0, 0);
-        assert_eq!(learned(&end, 200.0, 120.0), None);
-        assert_eq!(learned(&g, 20.0, 120.0), None);
     }
 
     #[test]

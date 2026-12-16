@@ -397,7 +397,11 @@ champion can have (Kalista's spear, Gangplank's upgrades) are never in them.
   it stopped and learns how far a notch goes; while the left button is held (the scrollbar dragged) the
   icons' first column and the scrollbar are looked at every few milliseconds; otherwise only the tabs'
   underline (still open?) every 0.15 s and the whole list once a second. The shop dragged by its top takes the numbers along with
-  the mouse once its tabs' row is seen to move with it (as the scoreboard's gold strip). A shop resized or dragged is looked
+  the mouse once its tabs' row is seen to move with it (as the scoreboard's gold strip); while that isn't clear yet nothing
+  is looked at where the shop was. The item's own window (the mouse resting on an item) is found by its near-black colour
+  every 0.12 s while the mouse is over the shop: no numbers on it, and the list isn't read meanwhile. A notch is League's
+  120 px, never learned; a whole read moves the numbers only when they are 3 px off or more, and their glide runs a frame
+  ahead (the page reaches the screen a frame later than the game). A shop resized or dragged is looked
   for at once; another set, or the shop drawn wrongly, shows nothing (`shopnums.rs`, `shopnums.html`;
   replay: `replay_shop`).
 - **ARAM: Mayhem augment tiers** – in champ select and on the cards in game, S to D for your champion by

@@ -67,10 +67,13 @@ function scroll() {
 
 // a glide to where the list goes: from where the page is now, as League's list moves – from the
 // moment the wheel turned (t, ms since 1970: the message comes a little later)
+// LEAD: the page reaches the screen a frame after the game's list (measured on a recording at 60
+// frames a second, 16.12.2026: about 10 px behind as a glide starts) – so it glides that much ahead
+const LEAD = 16;
 let glide = null, frame = 0;
 function glideTo(y, ms, t) {
   if (!(ms > 0)) { glide = null; cur.y = y; scroll(); return; }
-  const late = t > 0 ? Math.min(150, Math.max(0, Date.now() - t)) : 0;
+  const late = t > 0 ? Math.min(150, Math.max(0, Date.now() - t)) + LEAD : 0;
   const now = performance.now();
   // where the page would be by now had it started then (from where it stands now)
   const from = glide ? glide.to - (glide.to - glide.from) * Math.exp(-(now - glide.at) / glide.ms) : cur.y;
@@ -87,8 +90,17 @@ function step(now) {
   if (glide) frame = requestAnimationFrame(step);
 }
 
+// the item's own window over the list ("shoptip" { r: [x0, y0, x1, y1] } in shares of the window, or
+// null): no numbers there, so it can be read – a hole cut in the page
+function hole(r) {
+  if (!Array.isArray(r) || r.length !== 4) { box.style.clipPath = ''; return; }
+  const [x0, y0, x1, y1] = r.map(v => (Math.min(1, Math.max(0, +v || 0)) * 100).toFixed(2) + '%');
+  box.style.clipPath = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${x0} ${y0}, ${x0} ${y1}, ${x1} ${y1}, ${x1} ${y0}, ${x0} ${y0})`;
+}
+
 function show(p) {
   glide = null;
+  hole(null);
   if (p.show && Array.isArray(p.list)) cur = { list: p.list, y: +p.y || 0, lx: +p.lx || 0, lang: p.lang || 'en' };
   else cur = { ...cur, list: [] };
   const any = draw();
@@ -145,5 +157,6 @@ if (PREVIEW) {
   addEventListener('resize', paint);
 } else {
   window.__TAURI__.event.listen('shopnums', e => show(e.payload || {}));
+  window.__TAURI__.event.listen('shoptip', e => hole((e.payload || {}).r));
   window.__TAURI__.event.listen('shopscroll', e => { const p = e.payload || {}; glideTo(+p.y || 0, +p.ms || 0, +p.t || 0); });
 }
