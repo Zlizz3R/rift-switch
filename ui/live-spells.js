@@ -153,8 +153,9 @@ $('liveBody').addEventListener('click', e => {
 function lpSpell(b, copy) {
   const [i, j, on] = b.dataset.lpsp.split(',').map(Number);
   const share = copy && i < 100;
-  // a left click on a running one only copies
-  if (copy && !on) { if (share) lpShare(true); return; }
+  // a left click on a running one only copies – and always says what it did (user 2026-12-16: "nothing
+  // is copied" without a word)
+  if (copy && !on) { if (share) lpShare(false); return; }
   api.foeSpell(i, j, !!on).then(d => {
     if (!d) return;
     lp.data = { ...d, maxed: (lp.data || {}).maxed };

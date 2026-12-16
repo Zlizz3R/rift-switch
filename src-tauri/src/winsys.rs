@@ -269,7 +269,8 @@ pub fn copy_text(text: &str, private: bool) -> Option<u32> {
     // SAFETY: the clipboard is opened, emptied (it becomes ours), filled and always closed
     unsafe {
         let mut opened = false;
-        for _ in 0..10 {
+        // another program may hold it a moment (a game reading it): up to about a second
+        for _ in 0..30 {
             if OpenClipboard(None).is_ok() {
                 opened = true;
                 break;
@@ -406,6 +407,50 @@ mod tests {
     #[test]
     fn windows_takes_the_memory_back() {
         assert!(super::give_back_memory());
+    }
+
+    /// The clipboard's text, None without one
+    fn clip_text() -> Option<String> {
+        use windows::Win32::Foundation::HGLOBAL;
+        use windows::Win32::System::DataExchange::{
+            CloseClipboard, GetClipboardData, OpenClipboard,
+        };
+        use windows::Win32::System::Memory::{GlobalLock, GlobalUnlock};
+        // SAFETY: open, read the locked text, close
+        unsafe {
+            OpenClipboard(None).ok()?;
+            let out = GetClipboardData(13).ok().and_then(|h| {
+                let g = HGLOBAL(h.0);
+                let p = GlobalLock(g) as *const u16;
+                if p.is_null() {
+                    return None;
+                }
+                let mut n = 0;
+                while *p.add(n) != 0 {
+                    n += 1;
+                }
+                let s = String::from_utf16_lossy(std::slice::from_raw_parts(p, n));
+                let _ = GlobalUnlock(g);
+                Some(s)
+            });
+            let _ = CloseClipboard();
+            out
+        }
+    }
+
+    /// Text put on the clipboard can be read back; what was there before is put back (RS_CLIP_TEST=1)
+    #[test]
+    #[ignore]
+    fn copied_text_is_on_the_clipboard() {
+        if std::env::var_os("RS_CLIP_TEST").is_none() {
+            return;
+        }
+        let before = clip_text();
+        let got = super::copy_text("Nami Flash 14:32", false).map(|_| clip_text());
+        if let Some(b) = before {
+            super::copy_text(&b, false);
+        }
+        assert_eq!(got, Some(Some("Nami Flash 14:32".to_string())));
     }
 
     /// A program started "outside" has Explorer as its parent (RS_SPAWN_TEST=1: starts ping for 4 s)

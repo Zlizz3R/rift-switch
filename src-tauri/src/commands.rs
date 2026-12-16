@@ -589,6 +589,10 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
                 .await
                 .ok()
                 .flatten();
+            if seq.is_none() {
+                // (the copy for the chat "did nothing" in a game, user 2026-12-16)
+                log_error("copy", "the clipboard could not be opened or set");
+            }
             json!(seq.is_some())
         }
         "tool" => with_busy(do_tool(s(0))).await,
