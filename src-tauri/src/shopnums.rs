@@ -36,8 +36,10 @@ static RUNNING: AtomicBool = AtomicBool::new(false);
 static READY: AtomicBool = AtomicBool::new(false);
 const LABEL: &str = "shopnums";
 
-/// The numbers of the sets written last (itemsets.rs): per set (its uid), per block, per item (id,
-/// games, wins). Kept in a file too: the app started again in a game still knows them.
+/// The numbers of the sets written last (itemsets.rs): per set (its title), per block, per item (id,
+/// games, wins). Kept in a file too: the app started again in a game still knows them. They show only
+/// on a set whose title the shop shows (the user's own Heimerdinger set got another champion's numbers
+/// by its rows of icons alone, 16.12.).
 static NUMBERS: Mutex<Option<Sets>> = Mutex::new(None);
 pub(crate) type Nums = Vec<Vec<(i64, u32, u32)>>;
 pub(crate) type Sets = Vec<(String, Nums)>;
@@ -80,6 +82,13 @@ const VERIFY_MS: i64 = 1000;
 const GLIDE_MS: f64 = 190.0;
 const GLIDE_DONE_MS: i64 = 1000;
 const NOTCH_PX: f64 = 120.0;
+/// Where the set's title stands (the list to pick it from, over the item list): u under the underline,
+/// and right of the left line.
+const TITLE_Y: (f64, f64) = (58.0, 92.0);
+const TITLE_X: (f64, f64) = (8.0, 560.0);
+/// The title read again this often while the numbers show (another set picked).
+const TITLE_MS: i64 = 2000;
+
 /// A whole read that finds none of the rows where they should be, this many times in a row: another
 /// set is chosen, the numbers go.
 const MISSES: u8 = 3;
@@ -808,6 +817,74 @@ fn glance(game: (i32, i32, i32, i32), s: Shop) -> (Vec<f64>, Option<f64>) {
     (tops, thumb)
 }
 
+/// The set's title as the shop shows it (None: no picture, or no reader for it).
+fn read_title(game: (i32, i32, i32, i32), s: Shop) -> Option<String> {
+    let u = s.u;
+    let (px, _, _, w, h) = grab(
+        game,
+        s.l + TITLE_X.0 * u,
+        s.y0 + TITLE_Y.0 * u,
+        (TITLE_X.1 - TITLE_X.0) * u,
+        (TITLE_Y.1 - TITLE_Y.0) * u,
+    )?;
+    // small letters read better bigger
+    let k = if u < 1.4 { 2 } else { 1 };
+    let words = crate::screen::read_words_scaled(px, w, h, k)?;
+    Some(
+        words
+            .iter()
+            .map(|w| w.text.as_str())
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
+}
+
+fn plain(s: &str) -> Vec<char> {
+    s.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+fn edits(a: &[char], b: &[char]) -> usize {
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.iter().enumerate() {
+        let mut last = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let next = (row[j + 1] + 1)
+                .min(row[j] + 1)
+                .min(last + usize::from(ca != cb));
+            last = row[j + 1];
+            row[j + 1] = next;
+        }
+    }
+    row[b.len()]
+}
+
+/// Which of the sets the title read off the shop names (None: none of them): the read starts with the
+/// title, a letter wrong in ten allowed (the reader) and a few more after it (the list's arrow); of
+/// two that fit, the longer ("Rift Switch: Ahri" and "Rift Switch: Ahri vs Zed").
+pub fn titled(read: &str, titles: &[String]) -> Option<usize> {
+    let r = plain(read);
+    titles
+        .iter()
+        .enumerate()
+        .filter_map(|(i, t)| {
+            let t = plain(t);
+            if t.is_empty() {
+                return None;
+            }
+            let ok = (t.len().saturating_sub(1)..=t.len() + 3)
+                .filter(|k| *k <= r.len())
+                .map(|k| edits(&r[..k], &t))
+                .min()?;
+            (ok <= (t.len() / 10).max(1)).then_some((i, t.len()))
+        })
+        .max_by_key(|x| x.1)
+        .map(|x| x.0)
+}
+
 /// The wheel's turns over the list not yet followed (120 a notch, up positive), from the hook.
 static WHEEL_SUM: AtomicI64 = AtomicI64::new(0);
 /// When the last of them came (ms since 1970): the glide starts then, as League's does – not when the
@@ -898,6 +975,8 @@ async fn run() {
     let mut hook = 0u32;
     // the list gliding after the wheel, and how far a notch scrolls (u, learned)
     let (mut glide, mut notch) = (None::<Glide>, NOTCH_PX);
+    // the set whose title was read last, when, and whether it is that set's
+    let mut title: Option<(usize, i64, bool)> = None;
     let hide = |shown: &mut Option<_>, hook: &mut u32, win: &Option<WebviewWindow>| {
         *OVER.lock().unwrap() = None;
         if shown.take().is_some() {
@@ -971,6 +1050,7 @@ async fn run() {
                 open = false;
                 lost = now;
                 searched = 0;
+                title = None;
                 hide(&mut shown, &mut hook, &win);
                 continue;
             }
@@ -1034,6 +1114,21 @@ async fn run() {
             hide(&mut shown, &mut hook, &win);
             continue;
         };
+        // only on one of Rift Switch's sets: its title in the shop (read again now and then – another
+        // set picked from the list); no reader at all: by the rows of icons alone, as before
+        if title.is_none_or(|(set, at, _)| set != l.set || now - at >= TITLE_MS) {
+            let titles: Vec<String> = sets.iter().map(|(t, _)| t.clone()).collect();
+            let read = blocking("shop title", move || read_title(game, s))
+                .await
+                .flatten();
+            let fits = read.is_none_or(|r| titled(&r, &titles) == Some(l.set));
+            title = Some((l.set, now, fits));
+        }
+        if title.is_some_and(|t| !t.2) {
+            glide = None;
+            hide(&mut shown, &mut hook, &win);
+            continue;
+        }
         if win.is_none() && tries.next() {
             win = open_window();
         }
@@ -1280,6 +1375,22 @@ mod tests {
     }
 
     #[test]
+    fn numbers_only_on_a_set_of_that_title() {
+        let t = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let sets = t(&["Rift Switch: Ahri", "Rift Switch: Ahri vs Zed"]);
+        assert_eq!(titled("Rift Switch: Ahri v", &sets), Some(0));
+        assert_eq!(titled("Rift Switch: Ahri vs Zed ~", &sets), Some(1));
+        // a letter misread
+        assert_eq!(titled("Rift Swltch: Ahri", &sets), Some(0));
+        // the player's own sets
+        assert_eq!(titled("Heimer", &sets), None);
+        assert_eq!(titled("Rift Switch: Shaco", &sets), None);
+        assert_eq!(titled("", &sets), None);
+        let long = t(&["Kai'Sa vs Miss Fortune"]);
+        assert_eq!(titled("KaiSa vs Miss Fortune", &long), Some(0));
+    }
+
+    #[test]
     fn the_notch_is_learned_from_where_the_list_stopped() {
         let g = turn(None, 0.0, -2.0, 120.0, 1000.0, 0);
         // the list went 2 × 110: a notch is 110 here
@@ -1329,6 +1440,57 @@ mod tests {
         // the second block a row lower, past the window's bottom when there are many
         let dy = (l[1]["y"].as_f64().unwrap() - l[0]["y"].as_f64().unwrap()) * a.3;
         assert!((dy - ROW * 2.0).abs() < 1e-6);
+    }
+
+    /// The set's title read off a picture (raw RGB: RS_SHOP_PIC=file,w,h): where the shop is and what
+    /// the title says there.
+    #[test]
+    #[ignore]
+    fn read_the_title() {
+        let Ok(v) = std::env::var("RS_SHOP_PIC") else {
+            return;
+        };
+        let p: Vec<&str> = v.split(',').collect();
+        let (w, h): (usize, usize) = (p[1].parse().unwrap(), p[2].parse().unwrap());
+        let rgb = std::fs::read(p[0]).unwrap();
+        let mut px = vec![0u8; rgb.len() / 3 * 4];
+        for (i, c) in rgb.chunks(3).enumerate() {
+            px[i * 4..i * 4 + 3].copy_from_slice(&[c[2], c[1], c[0]]);
+        }
+        // where the shop is: found, or given (RS_SHOP_AT=l,y0,u – a picture without the whole panel)
+        let s = match std::env::var("RS_SHOP_AT") {
+            Ok(at) => {
+                let a: Vec<f64> = at.split(',').map(|x| x.parse().unwrap()).collect();
+                Shop {
+                    l: a[0],
+                    y0: a[1],
+                    u: a[2],
+                }
+            }
+            Err(_) => Cut { px: &px, w, h }.find().expect("no shop"),
+        };
+        let u = s.u;
+        let (x0, y0) = (
+            (s.l + TITLE_X.0 * u) as usize,
+            (s.y0 + TITLE_Y.0 * u) as usize,
+        );
+        let (tw, th) = (
+            (((TITLE_X.1 - TITLE_X.0) * u) as usize).min(w - x0),
+            ((TITLE_Y.1 - TITLE_Y.0) * u) as usize,
+        );
+        let mut cut = vec![];
+        for y in y0..y0 + th {
+            cut.extend_from_slice(&px[(y * w + x0) * 4..(y * w + x0 + tw) * 4]);
+        }
+        let k = if u < 1.4 { 2 } else { 1 };
+        let words = crate::screen::read_words_scaled(cut, tw as i32, th as i32, k).unwrap();
+        let read: Vec<&str> = words.iter().map(|w| w.text.as_str()).collect();
+        println!(
+            "shop l {:.0} y0 {:.0} u {u:.3}: \"{}\"",
+            s.l,
+            s.y0,
+            read.join(" ")
+        );
     }
 
     /// Replays the shop recording (raw RGB pictures 5120×1440 in RS_SHOP): what is found in each, and

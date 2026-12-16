@@ -284,7 +284,9 @@ champion values, not the matchup; ARAM has its own numbers, Arena none (Riot all
 own page (click a rune or shard to change it); *Import ingame* puts the page into League as "RS: …" (only on your
 click). Boots and items come from the inventory at the end of each game, best win rate
 first – League's client hands out no purchase order, so there is no starter or first item. *Create as item set* puts
-them onto the signed-in account; with the box ticked that happens by itself when you lock in a champion. Two sets go
+them onto the signed-in account; with the box ticked that happens by itself when you lock in a champion (champion select is
+asked every second; a pick locked in its last second – the Practice Tool starts at once – is looked up as the game
+starts). Two sets go
 on: the champion's and, once the enemy on your lane is known (Riot shows it, or the lane table guesses it from the enemy
 picks), the matchup's – from the official counts of that matchup, also when there are only a few games. Items only one
 champion can have (Kalista's spear, Gangplank's upgrades) are never in them.
@@ -384,7 +386,8 @@ champion can have (Kalista's spear, Gangplank's upgrades) are never in them.
   over each item and the win rate under its price, with "Games" and "Win rate" beside the first row: the
   counts the set was made of (`itemsets.rs` `numbers`, kept in `shop-numbers.json`, so a new start of the
   app in a game still has them). The shop is found wherever it is dragged and however big Shop Scale makes it
-  (its golden frame, the tab's glowing underline); which set and block a row is follows from the rows'
+  (its golden frame, the tab's glowing underline). They show only on a set whose title the shop shows (read with
+  Windows' text recognition, again every 2 s): never on the player's own sets. Which set and block a row is follows from the rows'
   numbers of icons and the scrollbar, and is then held: the mouse over an item, a tooltip over the list
   change nothing. The numbers of the whole set lie in a window over the list like a page and move with it.
   A notch of the mouse wheel over the list (a low-level mouse hook, only while they show) moves the page as

@@ -17,6 +17,7 @@
         "Champ select helper: the matchup win rates count Riot's statistics too, not only the stored games.",
         "Champ select: besides your champion's item set comes one for the matchup against your lane opponent; items only your champion can have (Kalista's spear) are left out. The sets now always come, also when Live isn't open.",
         "Practice Tool and blind pick: the builds are your champion's most played position's, no longer always Top.",
+        "Item sets in champ select: a champion locked in at the last second (Practice Tool) gets its sets too; the shop's numbers show only on Rift Switch's own sets.",
       ],
       de: [
         "Live: Ein Klick auf einen Gegner-Zauber kopiert die Timer für den Teamchat – ein laufender wird dadurch nicht mehr zurückgesetzt, das macht der Rechtsklick. Kopieren klappt wieder (das macht jetzt Windows).",
@@ -31,6 +32,7 @@
         "Champ-Select-Helper: Die Matchup-Winrates zählen jetzt auch Riots Statistik, nicht nur die gespeicherten Spiele.",
         "Champ Select: Neben dem Item-Set deines Champions kommt eins fürs Matchup gegen deinen Lane-Gegner; Items, die nur dein Champion haben kann (Kalistas Speer), fehlen darin. Die Sets kommen jetzt immer, auch wenn Live nicht offen ist.",
         "Practice Tool und Blind Pick: Die Builds kommen von der meistgespielten Position deines Champions, nicht mehr immer Top.",
+        "Item-Sets in der Champion-Auswahl: Auch ein Champion, der erst in letzter Sekunde festgelegt wird (Practice Tool), bekommt seine Sets; die Zahlen im Shop stehen nur noch auf den Sets von Rift Switch.",
       ],
     },
     {

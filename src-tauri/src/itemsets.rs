@@ -563,7 +563,8 @@ async fn put_stats(champ: i64, role: &str, vs: Option<i64>) -> Result<bool, &'st
     let Some(set) = stats_set(champ, &title, &b, de, aram) else {
         return Err("noData");
     };
-    let mut nums = vec![(STATS_UID.to_string(), numbers(&set, &b))];
+    // (by title: the shop shows them only on a set of that title)
+    let mut nums = vec![(title.clone(), numbers(&set, &b))];
     let mut sets = vec![set];
     if let (Some(v), Some(bm)) = (vs, matchup_counts(&b)) {
         let foe = champ_name(v).await;
@@ -575,7 +576,7 @@ async fn put_stats(champ: i64, role: &str, vs: Option<i64>) -> Result<bool, &'st
         });
         if let Some(mut s) = stats_set(champ, &t, &bm, de, aram) {
             s["uid"] = json!(VS_UID);
-            nums.push((VS_UID.to_string(), numbers(&s, &bm)));
+            nums.push((t.clone(), numbers(&s, &bm)));
             sets.push(s);
         }
     }
@@ -708,9 +709,51 @@ fn cs_role(p: &str) -> &'static str {
     }
 }
 
+/// The position a champion's builds are for: ARAM's own, on Summoner's Rift the one Riot gave
+/// (`assigned`), in blind pick and the Practice Tool the champion's most played; other modes: none.
+async fn role_for(champ: i64) -> Option<String> {
+    let (mode, _) = crate::live::game_kind().await;
+    role_in(mode.as_deref(), champ, "")
+}
+fn role_in(mode: Option<&str>, champ: i64, assigned: &str) -> Option<String> {
+    match mode {
+        Some("aram") => Some("aram".into()),
+        Some("sr") | None => Some(match cs_role(assigned) {
+            "" => builds::main_role(data(), champ).unwrap_or_else(|| "top".into()),
+            r => r.to_string(),
+        }),
+        Some(_) => None,
+    }
+}
+
+/// The champion played, from the game's session once champion select is over – asked a few times
+/// while the game starts. None: not known.
+async fn picked_in_game() -> Option<i64> {
+    let me = riot::get("/lol-summoner/v1/current-summoner").await?;
+    let puuid = me["puuid"].as_str().filter(|p| !p.is_empty())?.to_string();
+    for _ in 0..5 {
+        if let Some(s) = riot::get("/lol-gameflow/v1/session").await {
+            let gd = &s["gameData"];
+            let found = ["teamOne", "teamTwo", "playerChampionSelections"]
+                .iter()
+                .flat_map(|k| gd[*k].as_array().cloned().unwrap_or_default())
+                .find(|p| p["puuid"].as_str() == Some(puuid.as_str()))
+                .and_then(|p| p["championId"].as_i64())
+                .filter(|c| *c > 0);
+            if found.is_some() {
+                return found;
+            }
+        }
+        sleep(1000).await;
+    }
+    None
+}
+
 /// Champion select began: with an option on (Settings → In game: item set, rune page, summoner
 /// spells), the own champion's builds go on as soon as it is picked (and again for another pick) –
-/// asked every 3 seconds while champion select lasts, 10 minutes at most.
+/// asked every second while champion select lasts, 10 minutes at most. A pick locked in its last
+/// second (the Practice Tool starts the game at once: the user's Heimerdinger, 16.12., got the set
+/// of the champion hovered before) is looked up in the game's session and gets its item sets then.
 pub(crate) async fn champ_select_watch() {
     let on = |k: &str| with(|c| c.st.set_bool(k));
     if !stats_auto() && !on("runesAuto") && !on("spellsAuto") {
@@ -730,8 +773,17 @@ pub(crate) async fn champ_select_watch() {
     let _done = Done;
     // the champion done, and the enemy its item sets were made against
     let (mut done, mut done_vs, mut role) = (0i64, None::<i64>, None::<String>);
-    for _ in 0..200 {
+    for _ in 0..600 {
         if with(|c| c.live.phase.as_deref() != Some("ChampSelect")) {
+            if stats_auto() {
+                if let Some(champ) = picked_in_game().await.filter(|c| *c != done) {
+                    if let Some(role) = role_for(champ).await {
+                        if put_stats(champ, &role, None).await.is_ok() {
+                            emit("toast", json!({ "key": "is.statsPut" }));
+                        }
+                    }
+                }
+            }
             return;
         }
         if let Some(s) = riot::get("/lol-champ-select/v1/session").await {
@@ -757,17 +809,9 @@ pub(crate) async fn champ_select_watch() {
                 if champ > 0 && champ != done {
                     // Summoner's Rift by position, ARAM its own; Arena and other modes: none
                     let (mode, no_runes) = crate::live::game_kind().await;
-                    let r = match mode.as_deref() {
-                        Some("aram") => "aram".to_string(),
-                        Some("sr") | None => {
-                            match cs_role(me["assignedPosition"].as_str().unwrap_or("")) {
-                                "" => {
-                                    builds::main_role(data(), champ).unwrap_or_else(|| "top".into())
-                                }
-                                r => r.to_string(),
-                            }
-                        }
-                        Some(_) => return,
+                    let assigned = me["assignedPosition"].as_str().unwrap_or("");
+                    let Some(r) = role_in(mode.as_deref(), champ, assigned) else {
+                        return;
                     };
                     role = Some(r.clone());
                     let role = r;
@@ -827,7 +871,7 @@ pub(crate) async fn champ_select_watch() {
                 }
             }
         }
-        sleep(3000).await;
+        sleep(1000).await;
     }
 }
 
