@@ -357,7 +357,8 @@ champion can have (Kalista's spear, Gangplank's upgrades) are never in them.
   minutes, your own time, the first inhibitor's fall or the whole game; a wave already on its way walks on. Next to a small moving minimap also the timer (off by default): until the next ones are in the middle (outside the minimap, so it
   never hides a champion: top and mid beside it at the height where the waves meet, bottom in the gap under it), until they spawn
   (on your nexus) or both, until 25:15 – from then on every wave has one. The walking icons have their own switch
-  (`cannons.rs`, `waves.rs`, `timers.js`).
+  The Practice Tool's clock turned forward clears the lanes in the game: the waves of before go, the next ones walk by
+  the clock again (`cannons.rs`, `waves.rs`, `timers.js`).
 - **Baron and Elder banner** (Settings, on) – after a Baron or Elder kill: the time left, everyone who still has the
   buff (who dies drops out) and a bar running down, framed in the colour of the team that has it. Big in four
   shapes (full, compact, mirrored, the frame running down) or small in five (ring or bar, with or without the time); on

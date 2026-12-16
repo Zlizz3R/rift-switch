@@ -20,6 +20,7 @@
         "Item sets in champ select: a champion locked in at the last second (Practice Tool) gets its sets too; the shop's numbers show only on Rift Switch's own sets.",
         "Skill hint: gone while the shop is open – it lay over the shop and flickered.",
         "Match history: Practice Tool games are labelled as such, no longer as Custom.",
+        "Cannon waves in the Practice Tool: after the clock is turned forward, the waves the game cleared no longer walk on the minimap, and the time goes to the next real one.",
       ],
       de: [
         "Live: Ein Klick auf einen Gegner-Zauber kopiert die Timer für den Teamchat – ein laufender wird dadurch nicht mehr zurückgesetzt, das macht der Rechtsklick. Kopieren klappt wieder (das macht jetzt Windows).",
@@ -37,6 +38,7 @@
         "Item-Sets in der Champion-Auswahl: Auch ein Champion, der erst in letzter Sekunde festgelegt wird (Practice Tool), bekommt seine Sets; die Zahlen im Shop stehen nur noch auf den Sets von Rift Switch.",
         "Skill-Hinweis: weg, solange der Shop offen ist – er lag über dem Shop und flackerte.",
         "Match History: Spiele im Übungstool heißen jetzt so, nicht mehr Custom.",
+        "Kanonenwellen im Practice Tool: Nach dem Vorspulen laufen die Wellen, die das Spiel dabei entfernt, nicht mehr über die Minimap, und die Zeit gilt der nächsten echten.",
       ],
     },
     {

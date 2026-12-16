@@ -894,6 +894,8 @@ async fn run() {
     // mode they were last listed for
     let mut cannons = cannons::Cannons::default();
     let mut cannon_game: Option<(Vec<Value>, String)> = None;
+    // when the practice tool's clock was last turned forward: the waves before are gone (waves::Look)
+    let mut skip = 0.0f64;
     // when the Elemental Rift came (the second drake): from then on a slain buff leaves a wisp
     let mut rift_at: Option<f64> = None;
     // the objective alert (a big monster within a minute), Null without one
@@ -1033,7 +1035,14 @@ async fn run() {
                     g["gameMode"].as_str().unwrap_or("").to_string(),
                 );
                 aram = is_aram(map_no, &mode);
-                now = g["gameTime"].as_f64().unwrap_or(0.0);
+                let then = g["gameTime"].as_f64().unwrap_or(0.0);
+                if mode == "PRACTICETOOL"
+                    && clock_at > 0
+                    && then - (now + (now_ms() - clock_at) as f64 / 1000.0) > waves::SKIPPED
+                {
+                    skip = then;
+                }
+                now = then;
                 clock_at = now_ms();
                 if aram && relics.is_none() {
                     relics = Some(relics::Relics::new(map_no, &mode));
@@ -1113,7 +1122,10 @@ async fn run() {
                     if waves::on() {
                         let mode = g["gameMode"].as_str().unwrap_or("");
                         let own = (pos.as_deref().unwrap_or(""), team.map_or(100, |t| t as i64));
-                        let look = waves::look();
+                        let look = waves::Look {
+                            from: skip,
+                            ..waves::look()
+                        };
                         list.extend(cannons.list(ev, now, mode, own.0, look));
                         list.extend(waves::list(ev, now, mode, own, look));
                         cannon_game = Some((ev.to_vec(), mode.to_string()));
@@ -1226,7 +1238,11 @@ async fn run() {
                         cannons.look(at, &map, team.map_or(100, |t| t as i64));
                         let lane = pos.as_deref().unwrap_or("");
                         list.retain(|t| t["obj"] != "cannon");
-                        list.extend(cannons.list(ev, at, mode, lane, waves::look()));
+                        let look = waves::Look {
+                            from: skip,
+                            ..waves::look()
+                        };
+                        list.extend(cannons.list(ev, at, mode, lane, look));
                     }
                 }
                 if timers_on() {

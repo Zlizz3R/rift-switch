@@ -220,7 +220,11 @@ pub fn under_way(events: &[Value], now: f64, mode: &str, pos: &str, look: Look) 
         return out;
     }
     let end = look.until.at(events).min(now);
-    for (wave, at, _) in all().filter(|w| w.2).take_while(|w| w.1 <= end) {
+    for (wave, at, _) in all()
+        .filter(|w| w.2)
+        .take_while(|w| w.1 <= end)
+        .filter(|w| w.1 >= look.from)
+    {
         for &lane in lanes(pos).0 {
             for team in [100, 200] {
                 let start = start(at, lane, team);
@@ -293,7 +297,14 @@ pub struct Look {
     pub mid: bool,
     pub spawn: bool,
     pub until: Until,
+    /// waves that spawned before this game time are gone: the practice tool's clock was turned forward,
+    /// and the game clears the lanes then (recording 2026-12-14: 75 s ahead at 2:43, no minion of
+    /// either team left on any lane, the next waves by the clock again; user 16.12.)
+    pub from: f64,
 }
+
+/// The practice tool's clock this much ahead of where it ran on to (s): turned forward.
+pub const SKIPPED: f64 = 5.0;
 /// "cannonTime"'s choices, the default first (user 2026-12-12: the walking icons, no timer).
 pub const TIMES: [&str; 4] = ["none", "mid", "spawn", "both"];
 
@@ -348,6 +359,7 @@ pub fn look() -> Look {
                 text("cannonUntil").unwrap_or(UNTIL[0]),
                 own.unwrap_or(MINUTES.2 as f64),
             ),
+            from: 0.0,
         }
     })
 }
@@ -375,6 +387,9 @@ pub fn list(
     for (i, at, _) in all().filter(|w| w.2).take_while(|w| w.1 <= end) {
         if at >= EVERY_WAVE {
             break;
+        }
+        if at < look.from {
+            continue;
         }
         for of in [100, 200] {
             if supers(events, of, main, at) {
@@ -420,6 +435,7 @@ mod tests {
             mid: true,
             spawn: false,
             until: Until::At(EVERY_WAVE - 1.0),
+            from: 0.0,
         };
         both(events, now, mode, (pos, 100), look)
     }
@@ -463,6 +479,7 @@ mod tests {
                 mid: true,
                 spawn: true,
                 until: until(choice, own),
+                from: 0.0,
             };
             let v = both(ev, now, "CLASSIC", ("MIDDLE", 100), look);
             let n = |k: &str| v.iter().filter(|x| x["obj"] == k).count();
@@ -538,6 +555,30 @@ mod tests {
     }
 
     #[test]
+    fn the_clock_turned_forward_clears_the_lanes() {
+        // the practice tool's clock turned to 3:15: the cannon wave of 3:00 doesn't walk (recording
+        // 2026-12-14: none was left on any lane) – the next one in the middle is the 4:30 wave's
+        let look = Look {
+            icons: true,
+            mid: true,
+            spawn: false,
+            until: Until::Full,
+            from: 195.0,
+        };
+        let at = |now: f64, look: Look| both(&[], now, "PRACTICETOOL", ("MIDDLE", 100), look);
+        let v = at(200.0, look);
+        assert!(v.iter().all(|x| x["obj"] != "cannon"), "{v:?}");
+        let there = v[0]["until"].as_f64().unwrap();
+        assert!(there > 280.0, "{there}");
+        // the same without the turn: the 3:00 wave walks
+        let v = at(200.0, Look { from: 0.0, ..look });
+        assert!(v.iter().any(|x| x["obj"] == "cannon"), "{v:?}");
+        // and the waves after it again by the clock
+        let v = at(290.0, look);
+        assert!(v.iter().any(|x| x["obj"] == "cannon"), "{v:?}");
+    }
+
+    #[test]
     fn what_shows_is_picked() {
         let show = |now: f64, team: i64, icons: bool, mid: bool, spawn: bool| {
             both(
@@ -550,6 +591,7 @@ mod tests {
                     mid,
                     spawn,
                     until: Until::At(EVERY_WAVE - 1.0),
+                    from: 0.0,
                 },
             )
         };

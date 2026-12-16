@@ -378,7 +378,7 @@ impl Cannons {
         }
         // (a game taken up anew starts over: a track of later on goes as well)
         self.tracks
-            .retain(|t| now >= t.start && now < t.start + 240.0);
+            .retain(|t| now >= t.start && now < t.start + 240.0 && t.at >= look.from);
         let read = self.looked.is_some_and(|l| (now - l).abs() < FRESH);
         // the minimap says what the dots of your own waves should
         let sure = self.sure[0] > 2 * self.sure[1];
@@ -460,6 +460,7 @@ mod tests {
         mid: false,
         spawn: false,
         until: waves::Until::Full,
+        from: 0.0,
     };
     const SIZE: usize = 510;
 
@@ -741,6 +742,52 @@ mod tests {
         let p = t.path();
         let when: Vec<f64> = p.iter().map(|x| x[2].as_f64().unwrap()).collect();
         assert!(when.windows(2).all(|w| w[0] < w[1]) && when.len() >= 2);
+    }
+
+    /// A practice tool recording (RS_REC: its file): where the own waves' first dots are on the middle lane
+    /// against where the clock has them, around the clock being turned forward.
+    #[test]
+    #[ignore]
+    fn practice_skip() {
+        let Some(f) = std::env::var_os("RS_REC") else {
+            return;
+        };
+        let data = crate::buffs::tests::unpack(std::path::Path::new(&f));
+        let mut last = 0.0;
+        crate::buffs::tests::maps(&data, |t, px, size| {
+            let m = Map { px, size };
+            let own = 100;
+            let lane_no: usize = std::env::var("RS_LANE")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1);
+            let lane = waves::lane(lane_no, own);
+            let strip = Strip::read(&m, &lane);
+            let side = Side {
+                strip: &strip,
+                own: true,
+                len: lane.last().unwrap().1,
+                ours: &[],
+            };
+            let mut dots: Vec<f64> = side.dots(true).collect();
+            dots.sort_by(f64::total_cmp);
+            let heads: Vec<String> = (0..200)
+                .filter_map(|w| {
+                    waves::ends(w, lane_no, own, t)
+                        .filter(|e| e.1 > 0.0 && e.0 < lane.last().unwrap().1)
+                        .map(|e| format!("w{w}:{:.0}-{:.0}", e.0, e.1))
+                })
+                .collect();
+            let foes: Vec<f64> = side.dots(false).collect();
+            println!(
+                "{t:7.1} (+{:.1}) mine {:?} | theirs {} | clock {}",
+                t - last,
+                dots.iter().map(|d| *d as i64).collect::<Vec<_>>(),
+                foes.len(),
+                heads.join(" ")
+            );
+            last = t;
+        });
     }
 
     /// The recordings (RS_RECS: their folder), judged by the dots in each whole map: how often a wave that
