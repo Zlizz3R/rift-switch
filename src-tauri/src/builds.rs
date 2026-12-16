@@ -379,6 +379,24 @@ fn remote(data: &Path) -> Option<std::sync::Arc<Remote>> {
     Some(v)
 }
 
+/// The official counts of each of these champions on a position against `vs` there – Live's champ
+/// select helper adds them to the stored games' lane table (it had only those: 38 games of a matchup
+/// where the Matchup tab showed 100, user 2026-12-16). { champ: [n, w] }, only the ones with a game.
+pub fn matchups(data: &Path, role: &str, vs: i64, champs: &[i64]) -> Value {
+    let Some(r) = remote(data) else {
+        return json!({});
+    };
+    let mut out = Map::new();
+    for &c in champs.iter().filter(|c| **c > 0 && **c != vs) {
+        let m = &r.cell(c, role)["mu"][vs.to_string()];
+        let n = m["n"].as_u64().unwrap_or(0);
+        if n > 0 {
+            out.insert(c.to_string(), json!([n, m["w"].as_u64().unwrap_or(0)]));
+        }
+    }
+    Value::Object(out)
+}
+
 /// Every champion's games and wins on one position of the official counts – { "rates": {champ:
 /// [n, w]}, "at" } – for Live's win rates in ARAM ("aram") and ARAM: Mayhem ("mayhem").
 pub fn rates(data: &Path, role: &str) -> Value {

@@ -763,7 +763,7 @@
     'live.csLinkT': "Abre los enfrentamientos de este campeón en counterstats.net en tu navegador; la app no lee nada de allí.",
     'live.youVs': "tú {w}–{l} contra él",
     'live.youOn': "tú con él: {pct} % ({n})",
-    'live.muT': "{pct} % en {n} partidas guardadas de este enfrentamiento en esta línea (todos los jugadores)",
+    'live.muT': "{pct} % en {n} partidas de este enfrentamiento en esta línea: {riot} de las estadísticas de Riot, {own} guardadas",
     'live.muNone': "Aún no hay partidas guardadas de este enfrentamiento en esta línea; ordenado por tus propias partidas con este campeón",
     'live.muN': "{n} partidas",
     'live.sourceOwn': "Tasas de victoria de las partidas guardadas en tu PC: las tuyas y las de cada jugador que leen Live y las páginas de jugador. Cuanto más juegues con la app abierta, más enfrentamientos conoce. – = aún no hay partidas guardadas de este enfrentamiento.",

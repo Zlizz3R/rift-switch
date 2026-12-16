@@ -271,7 +271,8 @@ and every other player's game Live and the player pages read (also the short one
 once, by month for half a year (this and last month count fully). It grows with every game you play with the app
 open. In champion select the enemy picks appear as pictures – Riot hides their positions, so the app marks the
 likely laner (all five placed together). Your pool is ranked against him by the **matchups in the stored games** (every
-game with all ten players: who met whom on this lane, and who won), with the number of games – plus your own record
+game with all ten players: who met whom on this lane, and who won) **and in Riot's official statistics** (the same counts as
+the Matchup tab of the builds), added up, with the number of games from each (the tooltip) – plus your own record
 against him and your win rate on each champion. Nothing is fetched from websites; *Lolalytics ↗* (your champion – or any pick of your pool –
 against him, the last 30 days, the enemy on your lane) and *counterstats.net ↗* open those sites in your browser if you
 want a second opinion. On a wide window the helper sits right of the players.

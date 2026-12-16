@@ -734,7 +734,7 @@ const CS_ROLE = { top: 'top', jungle: 'jungle', middle: 'mid', bottom: 'bot', ut
 const csLane = () => { const cs = typeof liveData !== 'undefined' && liveData && liveData.champSelect; return (cs && CS_LANE[cs.myPosition]) || null; };
 const lane = () => (csLane() && helper.lane) || csLane() || (S.settings && S.settings.laneChosen && S.settings.lane) || mainLane() || 'top';
 // my pool against the chosen enemy, best first. mu: every stored game where the two met on this lane
-// (any players); on: your own games with that champion on this lane (only for the order). The order: the matchup's win rate pulled towards 50 % while it has few
+// (any players), and the official counts of the matchup (riotMuOf); on: your own games with that champion on this lane (only for the order). The order: the matchup's win rate pulled towards 50 % while it has few
 // games (5 games count like 5 more at 50 %), else your own win rate on that champion – unknown last.
 const laneRole = () => (lane() === 'adc' ? 'bot' : lane());
 const muOf = (role, a, b) => {
@@ -754,13 +754,36 @@ function ownLaneRows(role) {
   }
   return ownLane.rows;
 }
+// the official counts of the pool against the enemy (the stats job, builds-mu): asked once per lane,
+// enemy and pool – added to the stored games' (before, the helper had only those: 38 games where the
+// Matchup tab showed 100, user 2026-12-16)
+const riotMu = { key: '', data: {} };
+function riotMuOf(role, champ, vs) {
+  const key = `${role}|${vs}|${pool().join(',')}`;
+  if (riotMu.key !== key) {
+    riotMu.key = key; riotMu.data = {};
+    Promise.resolve(api.buildsMu(role, vs, pool())).then(d => {
+      if (riotMu.key !== key || !d) return;
+      riotMu.data = d;
+      if (view === 'live') renderLive();
+    }).catch(() => {});
+  }
+  const m = riotMu.data[champ];
+  return m && m[0] ? { n: m[0], w: m[1] } : null;
+}
+// both together: { n, w, riot, own } (null without a game)
+function muBoth(role, a, b) {
+  const own = muOf(role, a, b), riot = riotMuOf(role, a, b);
+  if (!own && !riot) return null;
+  return { n: (own ? own.n : 0) + (riot ? riot.n : 0), w: (own ? own.w : 0) + (riot ? riot.w : 0), riot: riot ? riot.n : 0, own: own ? own.n : 0 };
+}
 const helperRate = (r, prior = 5) => (r && r.n ? (r.w + prior * 0.5) / (r.n + prior) : null);
 function bestPicks() {
   if (!helper.enemy) return null;
   const role = laneRole(), rows = ownLaneRows(role);
   const rec = list => (list.length ? { n: list.length, w: list.filter(x => x.win).length } : null);
   return pool().filter(id => id !== helper.enemy).map(id => {
-    const mu = muOf(role, id, helper.enemy);
+    const mu = muBoth(role, id, helper.enemy);
     const on = rec(rows.filter(x => x.champ === id));
     return { id, mu, on, score: helperRate(mu), alt: helperRate(on, 10) };
   }).sort((x, y) => (y.score ?? -1) - (x.score ?? -1) || (y.alt ?? -1) - (x.alt ?? -1));
@@ -961,7 +984,7 @@ function helperHtml() {
     ${res && res.length ? `<div class="h-sub">${t('live.bestVs', { name: enemyName })}</div><div class="h-results">${res.map((r, i) => {
       const pct = x => Math.round((100 * x.w) / x.n);
       const wr = r.mu ? pct(r.mu) : null;
-      return `<div class="h-res mu ${i === 0 && r.score != null ? 'best' : ''}" title="${esc(r.mu ? t('live.muT', { pct: wr, n: r.mu.n }) : t('live.muNone'))}">
+      return `<div class="h-res mu ${i === 0 && r.score != null ? 'best' : ''}" title="${esc(r.mu ? t('live.muT', { pct: wr, n: r.mu.n, riot: r.mu.riot, own: r.mu.own }) : t('live.muNone'))}">
       <img src="${champIcon(r.id)}" alt=""><b>${esc((champById(r.id) || {}).name || '')}</b>
       <span class="wr ${r.mu && r.mu.n >= 5 ? (wr >= 52 ? 'good' : wr <= 48 ? 'bad' : 'even') : 'even'}">${wr == null ? '–' : wr + ' %'}<small>${r.mu ? esc(t('live.muN', { n: r.mu.n })) : ''}</small></span>
       <button class="h-lola" data-url="${esc(lolaUrl(r.id, helper.enemy))}" title="${esc(t('live.lolaT') + '\n' + lolaUrl(r.id, helper.enemy))}">↗</button></div>`;

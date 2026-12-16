@@ -785,6 +785,17 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
             }
             out
         }
+        // the champ select helper: the pool's official counts against the enemy on the lane
+        // (args: position, enemy, [champions])
+        "builds-mu" => {
+            let champs: Vec<i64> = a(2)
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_i64)
+                .collect();
+            builds::matchups(data(), &s(0), a(1).as_i64().unwrap_or(0), &champs)
+        }
         // ARAM and Mayhem: every champion's win rate there (the official counts) – Live's team and bench
         "champ-rates" => {
             tauri::async_runtime::spawn(builds::refresh_remote(data().to_path_buf()));

@@ -13,6 +13,7 @@
         "ARAM health relics: a plus that goes while champions only stand beside it starts its timer now; without Tab the times are closer.",
         "Cannon timer until the waves meet: outside the minimap now – top and mid beside it, bottom under it – so it never hides a champion.",
         "New: Rift Switch's item set in the shop shows each item's games and win rate – they move with the list as you scroll, stay when the mouse is over an item, come back at once after resizing the shop, and a legend says which is which.",
+        "Champ select helper: the matchup win rates count Riot's statistics too, not only the stored games.",
         "Champ select: besides your champion's item set comes one for the matchup against your lane opponent; items only your champion can have (Kalista's spear) are left out. The sets now always come, also when Live isn't open.",
       ],
       de: [
@@ -24,6 +25,7 @@
         "ARAM-Heilrelikte: Verschwindet ein Plus, während Champions nur daneben stehen, startet jetzt sein Timer; ohne Tab stimmen die Zeiten genauer.",
         "Kanonen-Timer bis zum Treffen: steht jetzt außerhalb der Minimap – Top und Mid daneben, Bot darunter –, damit er keinen Champion verdeckt.",
         "Neu: Das Item-Set von Rift Switch zeigt im Shop Spiele und Winrate jedes Items – die Zahlen scrollen mit der Liste mit, bleiben stehen, wenn die Maus über einem Item ist, kommen nach dem Vergrößern des Shops sofort wieder, und eine Legende sagt, was was ist.",
+        "Champ-Select-Helper: Die Matchup-Winrates zählen jetzt auch Riots Statistik, nicht nur die gespeicherten Spiele.",
         "Champ Select: Neben dem Item-Set deines Champions kommt eins fürs Matchup gegen deinen Lane-Gegner; Items, die nur dein Champion haben kann (Kalistas Speer), fehlen darin. Die Sets kommen jetzt immer, auch wenn Live nicht offen ist.",
       ],
     },

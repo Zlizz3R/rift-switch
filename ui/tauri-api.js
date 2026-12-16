@@ -70,6 +70,7 @@
     playerGames: (puuid, have) => call('player-games', puuid, have || []),
     playerRetry: (puuid) => call('player-retry', puuid),
     laneStats: () => call('lane-stats'),
+    buildsMu: (role, vs, champs) => call('builds-mu', role, vs, champs),
     builds: (champ, role, vs) => (vs ? call('builds', champ, role, vs) : call('builds', champ, role)),
     augTiers: champ => call('aug-tiers', champ),
     champRates: role => call('champ-rates', role),

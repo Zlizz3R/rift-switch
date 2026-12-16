@@ -763,7 +763,7 @@
     'live.csLinkT': "Ouvre les matchups de ce champion sur counterstats.net dans ton navigateur – l'appli n'y lit rien elle-même.",
     'live.youVs': "toi {w}–{l} contre lui",
     'live.youOn': "toi avec : {pct} % ({n})",
-    'live.muT': "{pct} % sur {n} parties enregistrées de ce matchup sur cette lane (tous les joueurs)",
+    'live.muT': "{pct} % sur {n} parties de ce duel sur cette voie : {riot} des statistiques de Riot, {own} enregistrées",
     'live.muNone': "Pas encore de partie enregistrée de ce matchup sur cette lane – trié selon tes propres parties avec ce champion",
     'live.muN': "{n} parties",
     'live.sourceOwn': "Taux de victoire issus des parties enregistrées sur ton PC – les tiennes et celles de chaque joueur que Live et les pages joueur lisent. Plus tu joues avec l'appli ouverte, plus elle connaît de matchups. – = pas encore de partie enregistrée de ce matchup.",
