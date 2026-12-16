@@ -24,3 +24,4 @@ tools/relic-net/work/
 
 # tools/record-game.ps1 writes here by default
 recordings/
+test-output.txt
