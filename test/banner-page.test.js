@@ -17,6 +17,9 @@ function page(hash = '') {
   w.eval(fs.readFileSync(path.join(UI, 'banner.js'), 'utf8'));
   return { w, on, doc: w.document, close: () => w.close() };
 }
+// A bar's width: the page counts down from when the list came, so a slow machine is a few
+// hundredths of a percent further (CI saw 49.99 % for 50 % on 2026-12-16).
+const near = (width, want) => assert.ok(Math.abs(parseFloat(width) - want) < 0.5, `${width} is not about ${want}%`);
 const LIST = [{ kind: 'baron', mine: true, until: 1680, total: 180, champs: [{ id: 103 }, { id: 62 }] },
   { kind: 'elder', mine: false, until: 1605, total: 150, champs: [{ id: 238 }] }];
 
@@ -28,7 +31,7 @@ test('the banner: who has the buff, the exact time and the bar', () => {
     const [a, b] = p.doc.querySelectorAll('.b');
     assert.ok(a.classList.contains('baron') && a.classList.contains('me') && b.classList.contains('foe'));
     assert.deepEqual([...p.doc.querySelectorAll('.time')].map(x => x.textContent), ['1:30', '0:15']);
-    assert.equal(a.querySelector('.bar b').style.width, '50%');
+    near(a.querySelector('.bar b').style.width, 50);
     assert.ok(b.querySelector('.time').classList.contains('soon'));
     assert.equal(a.querySelectorAll('.champs i').length, 2);
     assert.match(a.querySelector('.pic').style.backgroundImage, /data:image\/jpeg/);
@@ -55,8 +58,8 @@ test('the small banner: the round picture with a bar or a ring, the time where t
       assert.equal(p.doc.querySelectorAll(`.m.${form} .ic`).length, 2, form);
       assert.equal(p.doc.querySelectorAll('.champs, .time').length, 0, form);
       assert.deepEqual([...p.doc.querySelectorAll('.t')].map(x => x.textContent), time ? ['1:30', '0:15'] : [], form);
-      if (form === 'right' || form === 'under') assert.equal(p.doc.querySelector('.bar b').style.width, '50%');
-      else assert.equal(p.doc.querySelector('.rg').style.getPropertyValue('--p'), '50.0%');
+      if (form === 'right' || form === 'under') near(p.doc.querySelector('.bar b').style.width, 50);
+      else near(p.doc.querySelector('.rg').style.getPropertyValue('--p'), 50);
       // the upright ones side by side
       assert.equal(p.doc.getElementById('box').classList.contains('row'), form !== 'right');
     }
@@ -85,7 +88,7 @@ test('the big shapes, the gold since the kill and the fallen', () => {
       // the bar, or the frame itself
       assert.equal(p.doc.querySelectorAll('.bar').length, form === 'frame' ? 0 : 2);
     }
-    assert.equal(p.doc.querySelector('.run rect').getAttribute('stroke-dasharray'), '50.00 100');
+    near(p.doc.querySelector('.run rect').getAttribute('stroke-dasharray'), 50);
     // compact: from the time to the last portrait, the fallen count when they stay, the gold has its place
     big({ big: 'slim' });
     assert.deepEqual(widths(), ['42.8', '32.1']);
