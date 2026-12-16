@@ -402,7 +402,7 @@ $('liveBody').addEventListener('click', async e => {
     const [c, role] = bld.key.split('|');
     bld.key = ''; bld.data = null; bldLoad(+c, role);
     // the automatic item set: put on again with the new style
-    if (auto) api.is('statsSet', csMine(), role).catch(() => {});
+    if (auto) api.is('statsSet', csMine(), role, (typeof helper !== 'undefined' && helper.enemy) || 0).catch(() => {});
     return;
   }
   // the editor: another offered page, another tree, another rune
@@ -483,7 +483,7 @@ $('liveBody').addEventListener('click', async e => {
   if (e.target.closest('[data-bdset]') && !bld.busy) {
     bld.busy = true;
     try {
-      const r = await api.is('statsSet', csMine(), (bldWhere() || { role: laneRole() }).role);
+      const r = await api.is('statsSet', csMine(), (bldWhere() || { role: laneRole() }).role, (typeof helper !== 'undefined' && helper.enemy) || 0);
       if (r && r.ok) toast(t('is.statsPut'));
       else toast(t(r && r.why ? 'is.why.' + r.why : 'is.failed'), true);
     } finally { bld.busy = false; }

@@ -1,16 +1,30 @@
-// The numbers on the shop's item set (shopnums.rs): each { x, y, s, first, n, wr } – the icon's middle,
-// its top and its size in shares of the window (x of its width, y and s of its height), its games and win
-// rate (null: the price's line is under the list's bottom). The games stand over the icon, the win rate
-// under its price. Positions go through .style – the window's CSP drops style="" attributes.
+// The numbers on the shop's item set (shopnums.rs). The window lies over the list's visible part; the
+// page holds the numbers of the whole set, one block under the other, and only moves them when the list
+// is scrolled ("shopscroll": how far, in shares of the window's height) – like a page of its own,
+// clipped by the window as the game clips its list.
+// "shopnums" { show, list, y, lx, lang }: each item { x, y, s, row, n, wr } – the icon's middle, its
+// top with the list at the top and its size in shares of the window (x of its width, y and s of its
+// height), its block, games and win rate; lx: where the legend stands (share of the width). The games
+// stand over the icon, the win rate under its price; the legend says which is which beside the first
+// row in sight. Positions go through .style – the window's CSP drops style="" attributes.
 const box = document.getElementById('box');
+const list = document.getElementById('list');
+const legend = document.getElementById('legend');
 
 const games = n => n < 1000 ? String(n) : n < 10000 ? (n / 1000).toFixed(1) + 'k' : Math.round(n / 1000) + 'k';
+const T = (lang, key) => (window.I18N ? I18N.t(lang || 'en', key) : key);
 
-function draw(list) {
+let cur = { list: [], y: 0, lx: 0, lang: 'en' };
+// each block's icon top and size (px, list at the top)
+let rows = [];
+
+function draw() {
   const h = box.clientHeight || innerHeight, w = box.clientWidth || innerWidth;
   const els = [];
-  for (const d of list) {
+  rows = [];
+  for (const d of cur.list) {
     const s = d.s * h, x = d.x * w, top = d.y * h;
+    if (!rows[d.row]) rows[d.row] = { top, s };
     const g = document.createElement('div');
     g.className = 'g';
     g.textContent = games(d.n);
@@ -28,14 +42,38 @@ function draw(list) {
     r.style.fontSize = (s * 0.32).toFixed(1) + 'px';
     els.push(r);
   }
-  box.replaceChildren(...els);
+  list.replaceChildren(...els);
+  legend.children[0].textContent = T(cur.lang, 'sn.games');
+  legend.children[1].textContent = T(cur.lang, 'sn.wr');
+  scroll();
   return els.length > 0;
 }
 
+// the list moved: one transform, and the legend beside the first row whose games can be seen
+function scroll() {
+  const h = box.clientHeight || innerHeight, w = box.clientWidth || innerWidth;
+  const dy = cur.y * h;
+  list.style.transform = `translateY(${(-dy).toFixed(1)}px)`;
+  const first = rows.find(r => r && r.top - r.s * 0.35 - dy >= 0);
+  legend.classList.toggle('on', !!first);
+  if (!first) return;
+  const top = first.top - dy;
+  legend.style.left = (cur.lx * w).toFixed(1) + 'px';
+  legend.style.top = (top - first.s * 0.18).toFixed(1) + 'px';
+  legend.style.height = (first.s * 1.88).toFixed(1) + 'px';
+  legend.style.fontSize = (first.s * 0.26).toFixed(1) + 'px';
+}
+
 function show(p) {
-  const any = draw(p.show && Array.isArray(p.list) ? p.list : []);
+  if (p.show && Array.isArray(p.list)) cur = { list: p.list, y: +p.y || 0, lx: +p.lx || 0, lang: p.lang || 'en' };
+  else cur = { ...cur, list: [] };
+  const any = draw();
   box.classList.toggle('on', any);
 }
+
+// a language file loaded later: the legend in it
+document.addEventListener('rs-lang', () => { if (cur.list.length) draw(); });
+addEventListener('resize', () => { if (cur.list.length) draw(); });
 
 // shopnums.html#preview: its picture in Settings – two blocks of the list with their numbers
 const PREVIEW = location.hash === '#preview';
@@ -46,10 +84,11 @@ if (PREVIEW) {
     ['Boots', [[1100, 1834, 52.4], [1100, 449, 54.8], [1200, 127, 52.8], [1250, 68, 52.9]]],
   ];
   const HUES = [200, 280, 20, 160, 40];
+  let lang = 'en';
   const paint = () => {
     const w = innerWidth, h = innerHeight;
     // the shop's proportions in icons: rows 2.91 apart, icons 1.41, the heading 0.49 over the icons
-    const s = Math.min(h / 5.2, w / 7.2), out = [], deco = [];
+    const s = Math.min(h / 5.2, w / 8.6), out = [], deco = [];
     ROWS.forEach(([name, items], r) => {
       const top = s * 0.75 + r * s * 2.91;
       const hd = document.createElement('div');
@@ -71,15 +110,16 @@ if (PREVIEW) {
         p.textContent = price;
         Object.assign(p.style, { left: (x + s / 2) + 'px', top: (top + s * 1.34) + 'px', fontSize: (s * 0.3) + 'px' });
         deco.push(p);
-        out.push({ x: (x + s / 2) / w, y: top / h, s: s / h, n, wr });
+        out.push({ x: (x + s / 2) / w, y: top / h, s: s / h, row: r, n, wr });
       });
     });
     document.querySelectorAll('.h, .i, .p').forEach(e => e.remove());
     deco.forEach(e => document.body.insertBefore(e, box));
-    show({ show: true, list: out });
+    show({ show: true, list: out, y: 0, lx: (s * 0.5 + 5 * s * 1.41 + s * 0.1) / w, lang });
   };
-  window.preview = () => paint();
+  window.preview = l => { lang = l || 'en'; paint(); };
   addEventListener('resize', paint);
 } else {
   window.__TAURI__.event.listen('shopnums', e => show(e.payload || {}));
+  window.__TAURI__.event.listen('shopscroll', e => { cur.y = +e.payload || 0; scroll(); });
 }

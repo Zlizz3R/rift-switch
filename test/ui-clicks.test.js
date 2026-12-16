@@ -1795,7 +1795,8 @@ test('champ select: the builds of the own champion in the right column – three
     assert.ok(items[1].classList.contains('small'));
     await app.click('[data-bdset]');
     await app.settle();
-    assert.deepEqual(lastCall(app, 'is').args, ['statsSet', 1, 'top']);
+    // (the enemy on the own lane last: 0 when none is known – only the champion's set)
+    assert.deepEqual(lastCall(app, 'is').args, ['statsSet', 1, 'top', 0]);
     const box = app.$('[data-bdauto]');
     box.checked = true;
     box.dispatchEvent(new app.w.Event('change', { bubbles: true }));

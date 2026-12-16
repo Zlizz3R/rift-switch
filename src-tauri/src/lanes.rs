@@ -279,9 +279,97 @@ pub fn built_at(data: &Path) -> i64 {
     read(data)["at"].as_i64().unwrap_or(0)
 }
 
+/// How often each champion was played on each position in the table: this and last month count
+/// fully, older months half (positions move with the patches) – the window's `laneDbCounts`.
+pub fn counts(tbl: &Value, now: i64) -> HashMap<i64, [f64; 5]> {
+    let ym = |s: &str| -> Option<i64> {
+        let (y, m) = s.split_once('-')?;
+        Some(y.parse::<i64>().ok()? * 12 + m.parse::<i64>().ok()? - 1)
+    };
+    let cur = ym(&month(now)).unwrap_or(0);
+    let mut out: HashMap<i64, [f64; 5]> = HashMap::new();
+    for (m, list) in tbl["months"].as_object().into_iter().flatten() {
+        let Some(at) = ym(m) else { continue };
+        let w = if cur - at <= 1 { 1.0 } else { 0.5 };
+        for (c, arr) in list.as_object().into_iter().flatten() {
+            let Ok(c) = c.parse::<i64>() else { continue };
+            let e = out.entry(c).or_default();
+            for (i, n) in arr.as_array().into_iter().flatten().take(5).enumerate() {
+                e[i] += n.as_f64().unwrap_or(0.0) * w;
+            }
+        }
+    }
+    out
+}
+
+/// The enemies on their likely positions (indices into POSITIONS): the arrangement that fits best
+/// how often each champion is played where (all of them tried) – the window's `guessLanes`. `known`:
+/// positions already sure (Riot shows them in some modes).
+pub fn guess(
+    champs: &[i64],
+    counts: &HashMap<i64, [f64; 5]>,
+    known: &HashMap<i64, usize>,
+) -> Vec<(i64, usize)> {
+    let list: Vec<i64> = champs.iter().copied().filter(|c| *c > 0).take(5).collect();
+    let prob = |c: i64, r: usize| -> f64 {
+        if let Some(&k) = known.get(&c) {
+            return if k == r { 1.0 } else { 1e-6 };
+        }
+        let m = counts.get(&c).copied().unwrap_or_default();
+        let n: f64 = m.iter().sum();
+        m[r] + 0.2 / (n + 1.0) / 5.0 + 1e-9 / (n + 1.0)
+    };
+    let lp: Vec<[f64; 5]> = list
+        .iter()
+        .map(|&c| std::array::from_fn(|r| prob(c, r).ln()))
+        .collect();
+    fn walk(
+        lp: &[[f64; 5]],
+        i: usize,
+        used: u8,
+        perm: &mut Vec<usize>,
+        s: f64,
+        best: &mut (f64, Vec<usize>),
+    ) {
+        if i == lp.len() {
+            if s > best.0 {
+                *best = (s, perm.clone());
+            }
+            return;
+        }
+        for r in 0..5 {
+            if used & (1 << r) == 0 {
+                perm.push(r);
+                walk(lp, i + 1, used | (1 << r), perm, s + lp[i][r], best);
+                perm.pop();
+            }
+        }
+    }
+    let mut best = (f64::NEG_INFINITY, vec![]);
+    walk(&lp, 0, 0, &mut vec![], 0.0, &mut best);
+    list.into_iter().zip(best.1).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_enemies_are_put_on_their_likely_positions() {
+        // 1: a top laner mostly, 2: mid, 3: support or bot, 4: bot; older months count half
+        let tbl = json!({ "months": {
+            "2026-12": { "1": [9, 0, 1, 0, 0], "2": [1, 0, 8, 0, 0], "3": [0, 0, 0, 3, 4], "4": [0, 0, 0, 6, 0] },
+            "2026-08": { "3": [0, 0, 0, 0, 2] }
+        } });
+        let now = 1_797_366_237_099; // 2026-12
+        let c = counts(&tbl, now);
+        assert_eq!(c[&3], [0.0, 0.0, 0.0, 3.0, 5.0]);
+        let g = guess(&[1, 2, 3, 4, 0], &c, &HashMap::new());
+        assert_eq!(g, vec![(1, 0), (2, 2), (3, 4), (4, 3)]);
+        // a position Riot shows wins over the table
+        let g = guess(&[1, 2], &c, &HashMap::from([(1, 2)]));
+        assert_eq!(g, vec![(1, 2), (2, 0)]);
+    }
 
     #[test]
     fn months_of_times() {

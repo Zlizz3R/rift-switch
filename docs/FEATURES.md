@@ -283,7 +283,10 @@ champion values, not the matchup; ARAM has its own numbers, Arena none (Riot all
 own page (click a rune or shard to change it); *Import ingame* puts the page into League as "RS: …" (only on your
 click). Boots and items come from the inventory at the end of each game, best win rate
 first – League's client hands out no purchase order, so there is no starter or first item. *Create as item set* puts
-them onto the signed-in account; with the box ticked that happens by itself when you lock in a champion.
+them onto the signed-in account; with the box ticked that happens by itself when you lock in a champion. Two sets go
+on: the champion's and, once the enemy on your lane is known (Riot shows it, or the lane table guesses it from the enemy
+picks), the matchup's – from the official counts of that matchup, also when there are only a few games. Items only one
+champion can have (Kalista's spear, Gangplank's upgrades) are never in them.
 - **Build styles** – where a champion is played in more than one way on a position (AP, AD, Lethality, Bruiser,
   Tank, Hybrid – read from each game's finished items), tabs above the runes, most played first with their win
   rate. The pick is kept per champion; runes, items, skills, spells and the automatic item set follow it.
@@ -375,13 +378,18 @@ them onto the signed-in account; with the box ticked that happens by itself when
   How fast the wedge grows gives the whole cooldown, so ranks, items and haste need not be known; a number
   shows once a few looks agree. The dials are found by their green, not at a fixed place. Own team only:
   the enemies' ultimates are never shown (`ults.rs`, `ults.html`; replay: `ult_recording`).
-- **Item set numbers** (Settings, on) – in the shop's tab "Item Sets", Rift Switch's own set gets the games
-  over each item and the win rate under its price: the counts the set was made of (`itemsets.rs`
-  `numbers`). The shop is found wherever it is dragged and however big Shop Scale makes it (its golden
-  frame, the tab's glowing underline); which block a row is follows from the rows' numbers of icons and
-  the scrollbar. Another set, or the shop drawn wrongly, shows nothing. Looked for only after Rift Switch
-  wrote a set; the known spot is read every 0.4 s, the whole game every 6 s (`shopnums.rs`,
-  `shopnums.html`; replay: `replay_shop`).
+- **Item set numbers** (Settings, on) – in the shop's tab "Item Sets", Rift Switch's sets get the games
+  over each item and the win rate under its price, with "Games" and "Win rate" beside the first row: the
+  counts the set was made of (`itemsets.rs` `numbers`, kept in `shop-numbers.json`, so a new start of the
+  app in a game still has them). The shop is found wherever it is dragged and however big Shop Scale makes it
+  (its golden frame, the tab's glowing underline); which set and block a row is follows from the rows'
+  numbers of icons and the scrollbar, and is then held: the mouse over an item, a tooltip over the list
+  change nothing. The numbers of the whole set lie in a window over the list like a page and move with it –
+  while the mouse wheel turns (a low-level mouse hook, only while they show) or the left button is held, the
+  icons' first column and the scrollbar are looked at every few milliseconds; otherwise only the tabs'
+  underline (still open?) every 0.15 s and the whole list once a second. A shop resized or dragged is looked
+  for at once; another set, or the shop drawn wrongly, shows nothing (`shopnums.rs`, `shopnums.html`;
+  replay: `replay_shop`).
 - **ARAM: Mayhem augment tiers** – in champ select and on the cards in game, S to D for your champion by
   how well each augment does (the stored Mayhem games). Letters only: Riot's policy doesn't allow win rates
   for augments.

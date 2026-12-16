@@ -792,7 +792,8 @@ fn hook_thread(id: std::sync::mpsc::Sender<u32>) {
     }
 }
 
-fn end_hook(t: u32) {
+/// Ends a hook's thread (its thread id; 0: none).
+pub(crate) fn end_hook(t: u32) {
     use windows::Win32::Foundation::{LPARAM, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{PostThreadMessageW, WM_QUIT};
     if t != 0 {

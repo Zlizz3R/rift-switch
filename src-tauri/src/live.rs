@@ -1063,14 +1063,15 @@ pub async fn game_assets(data_dir: &Path) -> Value {
     let mut kept = ASSETS.lock().unwrap().clone();
     if kept.is_none() {
         // (a cache without the augments is from before they were shown, one before "v": 3 has no item
-        // kinds, prices or rune trees, one before 4 no spell cooldowns, one before 5 no components: read again)
+        // kinds, prices or rune trees, one before 4 no spell cooldowns, one before 5 no components, one
+        // before 6 no champion-only items: read again)
         kept = std::fs::read_to_string(&file)
             .ok()
             .and_then(|t| serde_json::from_str::<Value>(&t).ok())
             .filter(|c| {
                 c["items"].as_object().is_some_and(|o| !o.is_empty())
                     && c.get("augments").is_some()
-                    && c["v"] == 5
+                    && c["v"] == 6
             });
         ASSETS.lock().unwrap().clone_from(&kept);
     }
@@ -1127,8 +1128,9 @@ async fn fetch_assets(file: &Path) -> Option<Value> {
                 .collect(),
         )
     };
-    // items: [icon, name, kind] – "b" boots (from tier 2 on), "l" a finished item (builds into nothing,
-    // 2000 gold or more), "c" a component, "" anything else (builds.rs sorts the stored inventories with it)
+    // items: [icon, name, kind, price, own] – "b" boots (from tier 2 on), "l" a finished item (builds into
+    // nothing, 2000 gold or more), "c" a component, "" anything else (builds.rs sorts the stored inventories
+    // with it); own: only one champion has it (Kalista's spear, Gangplank's upgrades – never in an item set)
     let items_map = Value::Object(
         items
             .as_ref()
@@ -1142,7 +1144,10 @@ async fn fetch_assets(file: &Path) -> Option<Value> {
                         asset_url(x["iconPath"].as_str()?),
                         x["name"],
                         item_kind(x),
-                        x["priceTotal"].as_i64().unwrap_or(0)
+                        x["priceTotal"].as_i64().unwrap_or(0),
+                        x["requiredChampion"]
+                            .as_str()
+                            .is_some_and(|s| !s.is_empty())
                     ]),
                 ))
             })
@@ -1163,7 +1168,7 @@ async fn fetch_assets(file: &Path) -> Option<Value> {
             })
             .collect(),
     );
-    let out = json!({ "v": 5, "at": now_ms(), "items": items_map, "spells": spells_map, "perks": map(perks.as_ref()),
+    let out = json!({ "v": 6, "at": now_ms(), "items": items_map, "spells": spells_map, "perks": map(perks.as_ref()),
         "styles": styles_of(styles.as_ref()), "augments": augments_of(augs.as_ref()) });
     if out["items"].as_object().is_none_or(|o| o.is_empty()) {
         *ASSETS_FAILED.lock().unwrap() = now_ms();

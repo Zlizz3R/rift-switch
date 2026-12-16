@@ -1,5 +1,5 @@
 //! The item set's numbers in the shop (setting "shopNums", user 2026-12-15): while the shop shows its tab
-//! "Item Sets" with Rift Switch's own set, every item gets its number of games above it and its win
+//! "Item Sets" with one of Rift Switch's sets, every item gets its number of games above it and its win
 //! rate under its price – the same counts the set was made from (itemsets.rs, Riot's official API via
 //! the stats job). Only looked at: nothing is sent to the game, nothing read from its memory.
 //!
@@ -15,20 +15,29 @@
 //! - the list's scrollbar thumb 577 u right of the left line, 35 u long, its top from 105 u (the list
 //!   at the top) to 552 u (at the bottom) under the underline.
 //!
-//! Which block a row of icons is comes from the number of icons in the rows seen, checked against the
-//! set's blocks, and the scrollbar where that leaves more than one answer. A row that doesn't fit (an
-//! other set, the shop drawn wrongly – see docs/plans/shop-bug) shows nothing.
+//! Since 2026-12-16 (the user's first game with it: numbers gone on hover, changing, late while
+//! scrolling, seconds away after a resize) the list is followed like a page, as the scoreboard's strip
+//! follows a drag: the window lies over the list's visible part and holds the numbers of the whole set,
+//! one under the other; only how far the list is scrolled changes (a `transform` on the page). Which set
+//! and where in it is settled once (the icons in each row, the scrollbar) and then held: a row hidden by
+//! a tooltip changes nothing, only rows that clearly fit another place or set do. The mouse wheel (a
+//! low-level hook, only while the numbers show) or the left button held (the scrollbar dragged) makes
+//! it look every few milliseconds at just the icons' first column and the scrollbar; otherwise a
+//! glance at the tab's underline (still open?) and now and then a whole read to check. A shop gone from
+//! its place (resized, moved) is looked for at once, several times, before the slow search again.
 use super::*;
-use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering::SeqCst};
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
 /// The window's page has loaded (events sent before are lost).
 static READY: AtomicBool = AtomicBool::new(false);
 const LABEL: &str = "shopnums";
 
-/// The numbers of the set written last (itemsets.rs): per block, per item (id, games, wins).
-static NUMBERS: Mutex<Option<Nums>> = Mutex::new(None);
+/// The numbers of the sets written last (itemsets.rs): per set (its uid), per block, per item (id,
+/// games, wins). Kept in a file too: the app started again in a game still knows them.
+static NUMBERS: Mutex<Option<Sets>> = Mutex::new(None);
 pub(crate) type Nums = Vec<Vec<(i64, u32, u32)>>;
+pub(crate) type Sets = Vec<(String, Nums)>;
 
 /// The main panel's width in units.
 const PANEL: f64 = 962.0;
@@ -48,20 +57,47 @@ const THUMB_BOTTOM: f64 = 552.0;
 const SCROLL_LESS: f64 = 496.0;
 /// At most this many items in a row (itemsets.rs CHOICES).
 const MAX_ICONS: usize = 8;
-/// How often the shop is looked for while it isn't known (ms), and how often a known one is read.
+/// While the shop isn't known: the whole game looked at this often (ms), slower after a minute.
 const SEARCH_MS: i64 = 1000;
 const SEARCH_SLOW_MS: i64 = 3000;
-const READ_MS: i64 = 400;
-/// A known shop not seen: the whole game is looked at this often too (it may have been moved).
+/// A known shop closed: is it open again where it was (a glance at the tabs)? And the whole game
+/// now and then (it may have been moved while closed).
+const CHECK_MS: i64 = 150;
 const MOVED_MS: i64 = 6000;
+/// A shop just gone from its place (resized, dragged): the whole game this often for this long.
+const LOST_EVERY: i64 = 150;
+const LOST_FOR: i64 = 1500;
+/// The numbers shown: a whole read to check them this often while nothing moves.
+const VERIFY_MS: i64 = 1000;
+/// The wheel turned this recently (or the left button held): the list is followed closely.
+const ACTIVE_MS: i64 = 600;
+/// A whole read that finds none of the rows where they should be, this many times in a row: another
+/// set is chosen, the numbers go.
+const MISSES: u8 = 3;
 
 fn wanted() -> bool {
     with(|c| c.st.set_bool("shopNums"))
 }
 
-/// The set just written to the account: its numbers are the ones shown.
-pub(crate) fn remember(n: Nums) {
+fn file() -> PathBuf {
+    data().join("shop-numbers.json")
+}
+
+/// The sets just written to the account: their numbers are the ones shown.
+pub(crate) fn remember(n: Sets) {
+    let _ = store::write_atomic(&file(), json!(n).to_string().as_bytes());
     *NUMBERS.lock().unwrap() = Some(n);
+}
+
+/// The numbers of the sets written last, from the file after a new start.
+fn numbers() -> Option<Sets> {
+    let mut g = NUMBERS.lock().unwrap();
+    if g.is_none() {
+        *g = std::fs::read_to_string(file())
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok());
+    }
+    g.clone().filter(|s| !s.is_empty())
 }
 
 /// A new game phase: the shop is looked at while a game runs.
@@ -200,6 +236,12 @@ impl Cut<'_> {
     /// looked for near the line's top; the other tabs' places must glow less.
     pub fn check(&self, l: f64, top: f64, u: f64) -> Option<Shop> {
         let (y0, y1) = (top - 120.0 * u, top + 140.0 * u);
+        let (y, _) = self.tab_line(l, u, y0, y1)?;
+        Some(Shop { l, y0: y, u })
+    }
+
+    /// The underline under "Item Sets" in a band of rows, glowing more than under the other tabs.
+    fn tab_line(&self, l: f64, u: f64, y0: f64, y1: f64) -> Option<(f64, usize)> {
         let half = 75.0 * u;
         let (y, n) = self.underline(l + TABS[2] * u - half, l + TABS[2] * u + half, y0, y1)?;
         if (n as f64) < 18.0 * u {
@@ -212,9 +254,13 @@ impl Cut<'_> {
                 return None;
             }
         }
-        let s = Shop { l, y0: y, u };
-        // a list must stand under it, the icons in their places
-        Some(s)
+        Some((y, n))
+    }
+
+    /// The shop still open on "Item Sets" right where it was (its underline within 3 u).
+    pub fn still_open(&self, s: &Shop) -> bool {
+        self.tab_line(s.l, s.u, s.y0 - 8.0 * s.u, s.y0 + 8.0 * s.u)
+            .is_some_and(|(y, _)| (y - s.y0).abs() < 3.0 * s.u)
     }
 
     /// The fraction of an icon's top edge that is frame at a row (the corners left out: a star sits on
@@ -234,7 +280,8 @@ impl Cut<'_> {
         n as f64 / (b - a) as f64
     }
 
-    /// The rows of icons wholly in the list, top to bottom.
+    /// The rows of icons wholly in the list, top to bottom (a cut of the first column only: each with
+    /// one icon).
     pub fn rows(&self, s: &Shop) -> Vec<Row> {
         let u = s.u;
         let x0 = s.l + FIRST_X * u;
@@ -374,22 +421,180 @@ pub fn place(
     Some(out)
 }
 
-/// What the page shows: each item of the rows seen – its icon's middle, top and size in shares of the
-/// window over the list (`area`), its games and win rate.
-fn labels(
+/// The set shown and how far its list is scrolled (game pixels), held between reads.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lock {
+    /// which of the sets (`Sets`)
+    pub set: usize,
+    pub scroll: f64,
+    /// whole reads in a row that found no row in its place
+    pub misses: u8,
+}
+
+/// The scroll at which a row's top stands where block `k`'s does.
+fn scroll_for(top: f64, k: usize, s: &Shop) -> f64 {
+    (FIRST_Y + k as f64 * ROW) * s.u - (top - s.y0)
+}
+
+/// How far the list can scroll with this many blocks (game pixels).
+fn most(blocks: usize, s: &Shop) -> f64 {
+    (blocks as f64 * ROW - SCROLL_LESS).max(0.0) * s.u
+}
+
+/// The rows against a set scrolled by `scroll`: how many fit their block, how many clearly don't (a
+/// row off the blocks' places – a tooltip's – counts as neither), and the scroll the fitting ones say.
+fn score(rows: &[Row], scroll: f64, s: &Shop, counts: &[usize]) -> (usize, usize, Option<f64>) {
+    let (mut fit, mut not, mut sum) = (0, 0, 0.0);
+    for r in rows {
+        let d = ((r.top - s.y0 + scroll) / s.u - FIRST_Y) / ROW;
+        let k = d.round();
+        if ((d - k) * ROW).abs() > 6.0 {
+            continue;
+        }
+        match (k >= 0.0).then(|| counts.get(k as usize)).flatten() {
+            Some(&c) if c.min(MAX_ICONS) == r.icons => {
+                fit += 1;
+                sum += scroll_for(r.top, k as usize, s);
+            }
+            _ => not += 1,
+        }
+    }
+    (fit, not, (fit > 0).then(|| sum / fit as f64))
+}
+
+/// A whole read taken in: which set and scroll (`place` on every set) when none is held yet or when
+/// another one fits clearly better; the held one kept through rows hidden or changed by the mouse,
+/// let go only after `MISSES` reads that find nothing in its place. `sets`: each set's icons per block.
+pub fn settle(
+    lock: Option<Lock>,
     rows: &[Row],
-    blocks: &[Option<usize>],
+    thumb: Option<f64>,
     s: &Shop,
-    nums: &Nums,
-    area: (f64, f64, f64, f64),
-) -> Vec<Value> {
-    let mut out = vec![];
-    // the win rate stands under the price: not when that is under the list's bottom
-    let low = s.y0 + (LIST_BOTTOM - 70.0) * s.u;
-    for (r, k) in rows.iter().zip(blocks) {
-        let Some(row) = k.and_then(|k| nums.get(k)) else {
+    sets: &[Vec<usize>],
+) -> Option<Lock> {
+    // (the rows' tops are a pixel or so off: never past the list's ends)
+    settle_rows(lock, rows, thumb, s, sets).map(|mut l| {
+        l.scroll = l.scroll.clamp(0.0, most(sets[l.set].len(), s));
+        l
+    })
+}
+
+fn settle_rows(
+    lock: Option<Lock>,
+    rows: &[Row],
+    thumb: Option<f64>,
+    s: &Shop,
+    sets: &[Vec<usize>],
+) -> Option<Lock> {
+    // the best answer of each set, from the rows alone
+    let mut cands: Vec<(usize, usize, f64)> = vec![];
+    for (i, counts) in sets.iter().enumerate() {
+        let Some(b) = place(rows, thumb, s, counts) else {
             continue;
         };
+        let fit: Vec<(usize, usize)> = b
+            .iter()
+            .enumerate()
+            .filter_map(|(j, k)| k.map(|k| (j, k)))
+            .collect();
+        if let Some(&(j, k)) = fit.first() {
+            cands.push((i, fit.len(), scroll_for(rows[j].top, k, s)));
+        }
+    }
+    let top = cands.iter().map(|c| c.1).max().unwrap_or(0);
+    let best: Vec<&(usize, usize, f64)> = cands.iter().filter(|c| c.1 == top).collect();
+    // two sets fit the same rows as well: which one it is stays open (unless one is held)
+    let clear = (best.len() == 1).then(|| *best[0]);
+    let Some(mut l) = lock.filter(|l| l.set < sets.len()) else {
+        return clear.map(|(set, _, scroll)| Lock {
+            set,
+            scroll,
+            misses: 0,
+        });
+    };
+    let (fit, not, said) = score(rows, l.scroll, s, &sets[l.set]);
+    // another place fits clearly more rows (out of step: the held set's, also when another set fits
+    // as well), or another set does (chosen in the shop)
+    let other = best.iter().find(|c| c.0 == l.set).map(|c| **c).or(clear);
+    if let Some((set, _, scroll)) = other.filter(|c| c.1 >= 2 && c.1 > fit) {
+        return Some(Lock {
+            set,
+            scroll,
+            misses: 0,
+        });
+    }
+    if let Some(sc) = said {
+        l.scroll = sc;
+        l.misses = 0;
+    } else if not >= 2 {
+        l.misses += 1;
+        if l.misses >= MISSES {
+            return None;
+        }
+    }
+    Some(l)
+}
+
+/// The scroll from a quick look (the icons' first column, the scrollbar): the thumb says roughly
+/// where, the rows' tops exactly; without the thumb (covered) the last scroll is the guess. Clamped to
+/// what the list can scroll.
+pub fn follow(was: f64, tops: &[f64], thumb: Option<f64>, s: &Shop, blocks: usize) -> f64 {
+    let most = most(blocks, s);
+    if most <= 0.0 {
+        return 0.0;
+    }
+    let row = ROW * s.u;
+    let near = |est: f64| -> Vec<f64> {
+        tops.iter()
+            .map(|&t| {
+                let base = scroll_for(t, 0, s);
+                let k = ((est - base) / row).round().clamp(0.0, (blocks - 1) as f64);
+                base + k * row
+            })
+            .filter(|c| (c - est).abs() < row / 2.0)
+            .collect()
+    };
+    let est = thumb.map_or(was, |f| f * most);
+    let mut c = near(est);
+    if c.is_empty() {
+        c = near(was);
+    }
+    // the value most rows agree on
+    let agree = |x: f64| c.iter().filter(|y| (*y - x).abs() < 3.0 * s.u).count();
+    let out = match c.iter().copied().max_by_key(|&x| agree(x)) {
+        Some(x) => {
+            let same: Vec<f64> = c
+                .iter()
+                .copied()
+                .filter(|y| (y - x).abs() < 3.0 * s.u)
+                .collect();
+            same.iter().sum::<f64>() / same.len() as f64
+        }
+        None if thumb.is_some() => est,
+        None => was,
+    };
+    out.clamp(0.0, most)
+}
+
+/// The window over the list's visible part: (x, y, w, h) in the game's pixels – the icons' columns
+/// and the room left of the scrollbar (the legend).
+fn area(s: &Shop) -> (f64, f64, f64, f64) {
+    let u = s.u;
+    (
+        s.l + (FIRST_X - 10.0) * u,
+        s.y0 + LIST_TOP * u,
+        (THUMB_X - 8.0 - FIRST_X + 10.0) * u,
+        (LIST_BOTTOM - LIST_TOP) * u,
+    )
+}
+
+/// What the page holds: every item of the set – its icon's middle, its top with the list at the top
+/// and its size, in shares of the window (x of its width, y and s of its height) –, its block, games and
+/// win rate.
+fn labels(nums: &Nums, s: &Shop, area: (f64, f64, f64, f64)) -> Vec<Value> {
+    let mut out = vec![];
+    for (k, row) in nums.iter().enumerate() {
+        let top = s.y0 + (FIRST_Y + k as f64 * ROW) * s.u;
         for (i, &(_, n, w)) in row.iter().take(MAX_ICONS).enumerate() {
             if n == 0 {
                 continue;
@@ -397,196 +602,374 @@ fn labels(
             let x = s.l + (FIRST_X + i as f64 * STEP_X + ICON / 2.0) * s.u;
             out.push(json!({
                 "x": (x - area.0) / area.2,
-                "y": (r.top - area.1) / area.3,
+                "y": (top - area.1) / area.3,
                 "s": ICON * s.u / area.3,
-                "first": i == 0,
+                "row": k,
                 "n": n,
-                "wr": (r.top <= low).then(|| (f64::from(w) * 1000.0 / f64::from(n)).round() / 10.0),
+                "wr": (f64::from(w) * 1000.0 / f64::from(n)).round() / 10.0,
             }));
         }
     }
     out
 }
 
-/// The window over the list: (x, y, w, h) in the game's pixels, the games' line above the first row
-/// included.
-fn area(s: &Shop) -> (f64, f64, f64, f64) {
-    let u = s.u;
-    (
-        s.l + (FIRST_X - 10.0) * u,
-        s.y0 + (LIST_TOP - 14.0) * u,
-        (MAX_ICONS as f64 * STEP_X + 20.0) * u,
-        (LIST_BOTTOM - LIST_TOP + 14.0) * u,
-    )
-}
-
-async fn run() {
-    let mut win: Option<WebviewWindow> = None;
-    let mut tries = overlay::Tries::new();
-    let mut known: Option<Shop> = None;
-    let mut shown: Option<String> = None;
-    let (mut looked_at, since, mut searched) = (0i64, now_ms(), 0i64);
-    while game_on() && wanted() {
-        sleep(150).await;
-        if !overlay::game_shown() {
-            if shown.take().is_some() {
-                hide(&win);
-            }
-            continue;
-        }
-        if let Some(w) = win.as_ref().filter(|_| shown.is_some()) {
-            overlay::keep_on_top(w);
-        }
-        // no set of Rift Switch's written: nothing to show, nothing looked for
-        let nums = NUMBERS.lock().unwrap().clone();
-        if nums.is_none() {
-            continue;
-        }
-        let every = match known {
-            Some(_) => READ_MS,
-            None if now_ms() - since > 60_000 => SEARCH_SLOW_MS,
-            None => SEARCH_MS,
-        };
-        if now_ms() - looked_at < every || !overlay::game_uncovered() {
-            continue;
-        }
-        looked_at = now_ms();
-        let Some(game) = overlay::game_rect() else {
-            continue;
-        };
-        let counts: Vec<usize> = nums.iter().flatten().map(Vec::len).collect();
-        // the known shop's spot is looked at; now and then the whole game (it may have been moved
-        // while closed)
-        let was = known.filter(|_| now_ms() - searched < MOVED_MS);
-        if was.is_none() {
-            searched = now_ms();
-        }
-        let looked = tauri::async_runtime::spawn_blocking(move || {
-            crate::perf::timed("shop numbers", || look(game, was, &counts))
-        })
-        .await
-        .ok()
-        .flatten();
-        let Some((shop, rows, blocks)) = looked else {
-            // not seen: closed (looked for again where it was) or moved (the whole game, see above)
-            if shown.take().is_some() {
-                hide(&win);
-            }
-            continue;
-        };
-        known = Some(shop);
-        let (Some(nums), Some(blocks)) = (nums, blocks) else {
-            if shown.take().is_some() {
-                hide(&win);
-            }
-            continue;
-        };
-        let a = area(&shop);
-        let list = labels(&rows, &blocks, &shop, &nums, a);
-        if list.is_empty() {
-            if shown.take().is_some() {
-                hide(&win);
-            }
-            continue;
-        }
-        if win.is_none() && tries.next() {
-            win = open();
-        }
-        let Some(w) = win.as_ref().filter(|_| READY.load(SeqCst)) else {
-            continue;
-        };
-        let rect = (
-            game.0 + a.0.round() as i32,
-            game.1 + a.1.round() as i32,
-            a.2.round() as i32,
-            a.3.round() as i32,
-        );
-        let key = format!("{rect:?}");
-        if shown.as_deref() != Some(key.as_str()) {
-            let _ = w.set_position(tauri::PhysicalPosition::new(rect.0, rect.1));
-            let _ = w.set_size(tauri::PhysicalSize::new(rect.2 as u32, rect.3 as u32));
-        }
-        let _ = app().emit_to(LABEL, "shopnums", json!({ "show": true, "list": list }));
-        if shown.is_none() {
-            overlay::show_quietly(w, true);
-            overlay::keep_on_top(w);
-        }
-        shown = Some(key);
-    }
-    if let Some(w) = app().get_webview_window(LABEL) {
-        let _ = w.close();
-    }
-    RUNNING.store(false, SeqCst);
-}
-
-/// One look: the known shop's spot first (a small cut), else the whole game. The shop, its rows and
-/// which blocks they are (None: they don't fit the set).
-type Look = (Shop, Vec<Row>, Option<Vec<Option<usize>>>);
-fn look(game: (i32, i32, i32, i32), known: Option<Shop>, counts: &[usize]) -> Option<Look> {
+/// A rectangle of the game (client pixels), cut to it, off the screen: the pixels, where it starts
+/// and its size.
+fn grab(
+    game: (i32, i32, i32, i32),
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+) -> Option<(Vec<u8>, i32, i32, i32, i32)> {
     let (gx, gy, gw, gh) = game;
-    let read = |s: Shop, cut: &Cut, dx: f64, dy: f64| -> Look {
-        let rows = cut.rows(&s);
-        let blocks = place(&rows, cut.thumb(&s), &s, counts);
-        let s = Shop {
-            l: s.l + dx,
-            y0: s.y0 + dy,
-            u: s.u,
-        };
-        let rows = rows
-            .into_iter()
-            .map(|r| Row {
-                top: r.top + dy,
-                icons: r.icons,
-            })
-            .collect();
-        (s, rows, blocks)
-    };
-    if let Some(k) = known {
-        // the panel's left part, from the underline's band to the list's bottom
-        let x = (k.l - 10.0 * k.u).max(0.0).round() as i32;
-        let y = (k.y0 - 20.0 * k.u).max(0.0).round() as i32;
-        let w = ((PANEL * 0.62) * k.u).round() as i32;
-        let h = ((LIST_BOTTOM + 30.0) * k.u).round() as i32;
-        let (w, h) = (w.min(gw - x), h.min(gh - y));
-        if w > 0 && h > 0 {
-            let px = crate::screen::grab_rect(gx + x, gy + y, w, h)?;
-            let cut = Cut {
-                px: &px,
-                w: w as usize,
-                h: h as usize,
-            };
-            let local = Shop {
-                l: k.l - f64::from(x),
-                y0: k.y0 - f64::from(y),
-                u: k.u,
-            };
-            let top = local.y0 - 40.0 * k.u;
-            if let Some(s) = cut.check(local.l, top.max(0.0), k.u) {
-                if (s.y0 - local.y0).abs() < 3.0 * k.u {
-                    return Some(read(local, &cut, f64::from(x), f64::from(y)));
-                }
-            }
-        }
+    let (x0, y0) = (x.round().max(0.0) as i32, y.round().max(0.0) as i32);
+    let (x1, y1) = (
+        ((x + w).round() as i32).min(gw),
+        ((y + h).round() as i32).min(gh),
+    );
+    let (w, h) = (x1 - x0, y1 - y0);
+    if w <= 0 || h <= 0 {
         return None;
     }
+    let px = crate::screen::grab_rect(gx + x0, gy + y0, w, h)?;
+    Some((px, x0, y0, w, h))
+}
+
+/// The shop in a cut starting at (x, y).
+fn moved(s: &Shop, x: i32, y: i32) -> Shop {
+    Shop {
+        l: s.l - f64::from(x),
+        y0: s.y0 - f64::from(y),
+        u: s.u,
+    }
+}
+
+/// Still open on "Item Sets" where it was: a glance at the tabs' underline only.
+fn open_at(game: (i32, i32, i32, i32), s: Shop) -> bool {
+    let u = s.u;
+    let Some((px, x, y, w, h)) = grab(
+        game,
+        s.l + (TABS[0] - 80.0) * u,
+        s.y0 - 10.0 * u,
+        (TABS[2] - TABS[0] + 160.0) * u,
+        20.0 * u,
+    ) else {
+        return false;
+    };
+    let cut = Cut {
+        px: &px,
+        w: w as usize,
+        h: h as usize,
+    };
+    cut.still_open(&moved(&s, x, y))
+}
+
+/// The whole game looked through for the shop.
+fn search(game: (i32, i32, i32, i32)) -> Option<Shop> {
+    let (gx, gy, gw, gh) = game;
     let px = crate::screen::grab_rect(gx, gy, gw, gh)?;
     let cut = Cut {
         px: &px,
         w: gw as usize,
         h: gh as usize,
     };
-    let s = cut.find()?;
-    Some(read(s, &cut, 0.0, 0.0))
+    cut.find()
 }
 
-fn hide(win: &Option<WebviewWindow>) {
-    if let Some(w) = win {
-        let _ = app().emit_to(LABEL, "shopnums", json!({ "show": false }));
-        overlay::show_quietly(w, false);
+/// A whole read of the list where the shop is: its rows (game pixels) and the scrollbar. None: not
+/// open on "Item Sets" there.
+fn read_full(game: (i32, i32, i32, i32), s: Shop) -> Option<(Vec<Row>, Option<f64>)> {
+    let u = s.u;
+    let (px, x, y, w, h) = grab(
+        game,
+        s.l - 10.0 * u,
+        s.y0 - 20.0 * u,
+        PANEL * 0.62 * u,
+        (LIST_BOTTOM + 30.0) * u,
+    )?;
+    let cut = Cut {
+        px: &px,
+        w: w as usize,
+        h: h as usize,
+    };
+    let local = moved(&s, x, y);
+    if !cut.still_open(&local) {
+        return None;
+    }
+    let rows = cut
+        .rows(&local)
+        .into_iter()
+        .map(|r| Row {
+            top: r.top + f64::from(y),
+            icons: r.icons,
+        })
+        .collect();
+    Some((rows, cut.thumb(&local)))
+}
+
+/// A quick look while the list is followed: the icons' first column and the scrollbar only – the
+/// rows' tops (game pixels) and the thumb.
+fn glance(game: (i32, i32, i32, i32), s: Shop) -> (Vec<f64>, Option<f64>) {
+    let u = s.u;
+    let tops = grab(
+        game,
+        s.l + (FIRST_X + 2.0) * u,
+        s.y0 + (LIST_TOP - 2.0) * u,
+        34.0 * u,
+        (LIST_BOTTOM - LIST_TOP + 6.0) * u,
+    )
+    .map(|(px, x, y, w, h)| {
+        let cut = Cut {
+            px: &px,
+            w: w as usize,
+            h: h as usize,
+        };
+        cut.rows(&moved(&s, x, y))
+            .into_iter()
+            .map(|r| r.top + f64::from(y))
+            .collect()
+    })
+    .unwrap_or_default();
+    let thumb = grab(
+        game,
+        s.l + THUMB_X * u - 8.0,
+        s.y0 + (THUMB_TOP - 12.0) * u,
+        16.0,
+        (THUMB_BOTTOM - THUMB_TOP + 60.0) * u,
+    )
+    .and_then(|(px, x, y, w, h)| {
+        let cut = Cut {
+            px: &px,
+            w: w as usize,
+            h: h as usize,
+        };
+        cut.thumb(&moved(&s, x, y))
+    });
+    (tops, thumb)
+}
+
+/// The wheel's last turn (ms), from the hook.
+static WHEEL_AT: AtomicI64 = AtomicI64::new(0);
+
+/// The low-level mouse hook: notes when the wheel turns. Every input goes on unchanged and at once.
+unsafe extern "system" fn mouse_proc(
+    code: i32,
+    w: windows::Win32::Foundation::WPARAM,
+    l: windows::Win32::Foundation::LPARAM,
+) -> windows::Win32::Foundation::LRESULT {
+    use windows::Win32::UI::WindowsAndMessaging::{CallNextHookEx, WM_MOUSEWHEEL};
+    if code >= 0 && w.0 as u32 == WM_MOUSEWHEEL {
+        WHEEL_AT.store(now_ms(), SeqCst);
+    }
+    // SAFETY: passing the call on, as the hook chain requires
+    unsafe { CallNextHookEx(None, code, w, l) }
+}
+
+/// The hook's own thread while the numbers show (it waits for messages; ends on WM_QUIT). Sends its
+/// thread id once the hook is set (0 when it can't be – then only the left button and the reads
+/// follow the list).
+fn hook_thread(id: std::sync::mpsc::Sender<u32>) {
+    use windows::Win32::System::Threading::{
+        GetCurrentThread, GetCurrentThreadId, SetThreadPriority, THREAD_PRIORITY_HIGHEST,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetMessageW, SetWindowsHookExW, UnhookWindowsHookEx, MSG, WH_MOUSE_LL,
+    };
+    // SAFETY: the hook procedure lives as long as the program; the message loop is this thread's
+    unsafe {
+        let Ok(h) = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_proc), None, 0) else {
+            log_error("shopnums", "the mouse hook could not be set");
+            let _ = id.send(0);
+            return;
+        };
+        // every mouse move waits for this thread: it goes before the game's when all cores are busy
+        let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+        let _ = id.send(GetCurrentThreadId());
+        let mut msg = MSG::default();
+        while GetMessageW(&mut msg, None, 0, 0).as_bool() {}
+        let _ = UnhookWindowsHookEx(h);
     }
 }
 
-fn open() -> Option<WebviewWindow> {
+fn start_hook() -> u32 {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || hook_thread(tx));
+    rx.recv_timeout(std::time::Duration::from_secs(2))
+        .unwrap_or(0)
+}
+
+/// Runs a look off the async threads, with the stopwatch.
+async fn blocking<T: Send + 'static>(
+    job: &'static str,
+    f: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
+    tauri::async_runtime::spawn_blocking(move || crate::perf::timed(job, f))
+        .await
+        .ok()
+}
+
+async fn run() {
+    let mut win: Option<WebviewWindow> = None;
+    let mut tries = overlay::Tries::new();
+    // where the shop was last seen, whether it is open there now, the set and scroll held
+    let (mut known, mut open, mut lock) = (None::<Shop>, false, None::<Lock>);
+    // what the page has: the window's place, the set, the scroll (shares of its height)
+    let (mut shown, mut sent) = (None::<((i32, i32, i32, i32), usize)>, f64::NAN);
+    let since = now_ms();
+    let (mut checked, mut searched, mut lost, mut verified, mut on_top) =
+        (0i64, 0i64, 0i64, 0i64, 0i64);
+    // the mouse hook's thread while the numbers show (0: none)
+    let mut hook = 0u32;
+    let hide = |shown: &mut Option<_>, hook: &mut u32, win: &Option<WebviewWindow>| {
+        if shown.take().is_some() {
+            if let Some(w) = win {
+                let _ = app().emit_to(LABEL, "shopnums", json!({ "show": false }));
+                overlay::show_quietly(w, false);
+            }
+        }
+        overlay::end_hook(std::mem::take(hook));
+    };
+    while game_on() && wanted() {
+        let active = shown.is_some()
+            && (now_ms() - WHEEL_AT.load(SeqCst) < ACTIVE_MS || overlay::left_button_down());
+        sleep(if active { 8 } else { 50 }).await;
+        if !overlay::game_shown() {
+            hide(&mut shown, &mut hook, &win);
+            continue;
+        }
+        // no set of Rift Switch's written: nothing to show, nothing looked for
+        let Some(sets) = numbers() else {
+            continue;
+        };
+        if !overlay::game_uncovered() {
+            continue;
+        }
+        let Some(game) = overlay::game_rect() else {
+            continue;
+        };
+        let now = now_ms();
+        if !open {
+            // closed (or never seen): a glance where it was, now and then the whole game
+            if let Some(k) = known.filter(|_| now - checked >= CHECK_MS) {
+                checked = now;
+                open = blocking("shop check", move || open_at(game, k)).await == Some(true);
+            }
+            let every = if now - lost < LOST_FOR {
+                LOST_EVERY
+            } else if known.is_some() {
+                MOVED_MS
+            } else if now - since > 60_000 {
+                SEARCH_SLOW_MS
+            } else {
+                SEARCH_MS
+            };
+            if !open && now - searched >= every {
+                searched = now;
+                if let Some(s) = blocking("shop numbers", move || search(game))
+                    .await
+                    .flatten()
+                {
+                    // moved or scaled: the scroll held is in the old pixels
+                    if known.is_some_and(|k| (k.u - s.u).abs() > 0.01) {
+                        lock = None;
+                    }
+                    known = Some(s);
+                    open = true;
+                }
+            }
+            if !open {
+                continue;
+            }
+            verified = 0;
+        } else if now - checked >= CHECK_MS {
+            checked = now;
+            let k = known.unwrap();
+            if blocking("shop check", move || open_at(game, k)).await != Some(true) {
+                // closed, another tab, or gone from its place (resized, dragged): looked for at once
+                open = false;
+                lost = now;
+                searched = 0;
+                hide(&mut shown, &mut hook, &win);
+                continue;
+            }
+        }
+        let Some(s) = known else { continue };
+        let counts: Vec<Vec<usize>> = sets
+            .iter()
+            .map(|(_, n)| n.iter().map(Vec::len).collect())
+            .collect();
+        if (!active && now - verified >= VERIFY_MS) || (lock.is_none() && now - verified >= 300) {
+            verified = now;
+            if let Some((rows, thumb)) = blocking("shop numbers", move || read_full(game, s))
+                .await
+                .flatten()
+            {
+                lock = settle(lock, &rows, thumb, &s, &counts);
+            }
+        } else if let (true, Some(l)) = (active, lock.as_mut()) {
+            let n = counts.get(l.set).map_or(0, Vec::len);
+            if let Some((tops, thumb)) = blocking("shop follow", move || glance(game, s)).await {
+                l.scroll = follow(l.scroll, &tops, thumb, &s, n);
+            }
+        }
+        let Some(l) = lock.filter(|l| l.set < sets.len()) else {
+            hide(&mut shown, &mut hook, &win);
+            continue;
+        };
+        if win.is_none() && tries.next() {
+            win = open_window();
+        }
+        let Some(w) = win.as_ref().filter(|_| READY.load(SeqCst)) else {
+            continue;
+        };
+        let a = area(&s);
+        let rect = (
+            game.0 + a.0.round() as i32,
+            game.1 + a.1.round() as i32,
+            a.2.round() as i32,
+            a.3.round() as i32,
+        );
+        let y = l.scroll / a.3;
+        if shown != Some((rect, l.set)) {
+            if shown.is_none_or(|x| x.0 != rect) {
+                let _ = w.set_position(tauri::PhysicalPosition::new(rect.0, rect.1));
+                let _ = w.set_size(tauri::PhysicalSize::new(rect.2 as u32, rect.3 as u32));
+            }
+            let list = labels(&sets[l.set].1, &s, a);
+            let lx = (8.0 * STEP_X + 4.0) * s.u / a.2;
+            let lang = with(|c| c.st.lang());
+            let _ = app().emit_to(
+                LABEL,
+                "shopnums",
+                json!({ "show": true, "list": list, "y": y, "lx": lx, "lang": lang }),
+            );
+            if shown.is_none() {
+                overlay::show_quietly(w, true);
+                overlay::keep_on_top(w);
+                if hook == 0 {
+                    hook = start_hook();
+                }
+            }
+            shown = Some((rect, l.set));
+            sent = y;
+        } else if (y - sent).abs() * a.3 >= 0.5 {
+            let _ = app().emit_to(LABEL, "shopscroll", json!(y));
+            sent = y;
+        }
+        if now - on_top >= 150 {
+            on_top = now;
+            overlay::keep_on_top(w);
+        }
+    }
+    overlay::end_hook(hook);
+    if let Some(w) = app().get_webview_window(LABEL) {
+        let _ = w.close();
+    }
+    RUNNING.store(false, SeqCst);
+}
+
+fn open_window() -> Option<WebviewWindow> {
     let w = overlay::overlay_window(
         LABEL,
         "shopnums.html",
@@ -667,28 +1050,96 @@ mod tests {
     }
 
     #[test]
-    fn the_labels_stand_on_their_items() {
+    fn the_set_and_its_scroll_are_held_through_the_mouse() {
         let s = shop();
-        let nums: Nums = vec![vec![(1055, 200, 110), (2003, 0, 0)], vec![(3031, 50, 20)]];
-        let rows = [row(0.0, 2), row(1.0, 1)];
-        let a = area(&s);
-        let l = labels(&rows, &[Some(0), None], &s, &nums, a);
-        // the item without games and the row that doesn't fit have none
-        assert_eq!(l.len(), 1);
-        assert_eq!(l[0]["n"], 200);
-        assert_eq!(l[0]["wr"], 55.0);
-        let x = l[0]["x"].as_f64().unwrap() * a.2 + a.0;
-        assert!((x - (100.0 + (FIRST_X + ICON / 2.0) * 2.0)).abs() < 1e-6);
-        // a row low in the list: its win rate would be under the list's bottom
-        let low = Row {
-            top: 50.0 + (LIST_BOTTOM - 50.0) * 2.0,
+        // the champion's set and the matchup's (fewer starting items)
+        let sets = vec![vec![6, 8, 6, 8, 8, 8, 8, 8], vec![3, 8, 6, 8, 8, 8, 8, 8]];
+        let top = [row(0.0, 6), row(1.0, 8), row(2.0, 6), row(3.0, 8)];
+        let l = settle(None, &top, Some(0.0), &s, &sets).unwrap();
+        assert_eq!((l.set, l.scroll), (0, 0.0));
+        let l2 = settle(
+            None,
+            &[row(0.0, 3), row(1.0, 8), row(2.0, 6)],
+            Some(0.0),
+            &s,
+            &sets,
+        );
+        assert_eq!(l2.map(|l| l.set), Some(1));
+        // the rows of eight alone fit both sets: nothing new is settled …
+        let eights: Vec<Row> = (4..8).map(|k| at(f64::from(k), 8, 354.0)).collect();
+        assert_eq!(settle(None, &eights, Some(1.0), &s, &sets), None);
+        // … but the held one stays, its scroll taken from them
+        let held = settle(Some(l), &eights, Some(1.0), &s, &sets).unwrap();
+        assert_eq!(held.set, 0);
+        assert!((held.scroll - 354.0 * 2.0).abs() < 1e-6, "{held:?}");
+        // a tooltip over the list: no row where one should be – held, no miss
+        let tip = [Row {
+            top: 50.0 + 200.0,
             icons: 2,
-        };
-        let l = labels(&[low], &[Some(0)], &s, &nums, a);
-        assert!(l[0]["wr"].is_null());
+        }];
+        assert_eq!(settle(Some(l), &tip, None, &s, &sets), Some(l));
+        assert_eq!(settle(Some(l), &[], None, &s, &sets), Some(l));
+        // one row changed under the mouse: held
+        let hover = [row(0.0, 6), row(1.0, 3), row(2.0, 6)];
+        assert_eq!(
+            settle(Some(l), &hover, Some(0.0), &s, &sets).unwrap().set,
+            0
+        );
+        // another set chosen (its rows fit nowhere in ours): gone after a few reads
+        let other = [row(0.0, 2), row(1.0, 5), row(2.0, 1)];
+        let mut x = Some(l);
+        for _ in 0..MISSES {
+            x = settle(x, &other, Some(0.0), &s, &sets);
+        }
+        assert_eq!(x, None);
+        // the matchup's set chosen: taken at once
+        let mu = [row(0.0, 3), row(1.0, 8), row(2.0, 6)];
+        assert_eq!(settle(Some(l), &mu, Some(0.0), &s, &sets).unwrap().set, 1);
     }
 
-    /// Replays the shop recording (raw RGB pictures 5120×1440 in RS_SHOP): what is found in each.
+    #[test]
+    fn a_quick_look_follows_the_scroll() {
+        let s = shop();
+        let tops = |scroll: f64| -> Vec<f64> {
+            (0..8)
+                .map(|k| at(f64::from(k), 8, scroll).top)
+                .filter(|t| *t > 50.0 + LIST_TOP * 2.0 && *t < 50.0 + (LIST_BOTTOM - ICON) * 2.0)
+                .collect()
+        };
+        let most = most(8, &s);
+        // the thumb says roughly, the rows exactly
+        let f = follow(0.0, &tops(150.0), Some(150.0 * 2.0 / most + 0.02), &s, 8);
+        assert!((f - 300.0).abs() < 1e-6, "{f}");
+        // the thumb covered: from where it was
+        let f = follow(280.0, &tops(150.0), None, &s, 8);
+        assert!((f - 300.0).abs() < 1e-6, "{f}");
+        // nothing seen: the thumb alone, else as it was
+        assert!((follow(0.0, &[], Some(0.5), &s, 8) - most / 2.0).abs() < 1e-6);
+        assert_eq!(follow(77.0, &[], None, &s, 8), 77.0);
+        // a set that doesn't scroll
+        assert_eq!(follow(50.0, &tops(0.0), None, &s, 4), 0.0);
+    }
+
+    #[test]
+    fn the_page_holds_the_whole_set() {
+        let s = shop();
+        let nums: Nums = vec![vec![(1055, 200, 110), (2003, 0, 0)], vec![(3031, 50, 20)]];
+        let a = area(&s);
+        let l = labels(&nums, &s, a);
+        // the item without games has none
+        assert_eq!(l.len(), 2);
+        assert_eq!(l[0]["n"], 200);
+        assert_eq!(l[0]["wr"], 55.0);
+        assert_eq!(l[1]["row"], 1);
+        let x = l[0]["x"].as_f64().unwrap() * a.2 + a.0;
+        assert!((x - (100.0 + (FIRST_X + ICON / 2.0) * 2.0)).abs() < 1e-6);
+        // the second block a row lower, past the window's bottom when there are many
+        let dy = (l[1]["y"].as_f64().unwrap() - l[0]["y"].as_f64().unwrap()) * a.3;
+        assert!((dy - ROW * 2.0).abs() < 1e-6);
+    }
+
+    /// Replays the shop recording (raw RGB pictures 5120×1440 in RS_SHOP): what is found in each, and
+    /// the set held from picture to picture.
     #[test]
     #[ignore]
     fn replay_shop() {
@@ -706,6 +1157,7 @@ mod tests {
             .filter(|p| p.extension().is_some_and(|e| e == "rgb"))
             .collect();
         names.sort();
+        let mut lock = None;
         for p in names {
             let rgb = std::fs::read(&p).unwrap();
             let mut px = vec![0u8; rgb.len() / 3 * 4];
@@ -727,37 +1179,19 @@ mod tests {
                     let rows = cut.rows(&s);
                     let th = cut.thumb(&s);
                     let b = place(&rows, th, &s, &counts);
-                    // RS_LABELS: what the page gets, with made-up numbers
-                    if std::env::var("RS_LABELS").is_ok() {
-                        let nums: Nums = counts
-                            .iter()
-                            .enumerate()
-                            .map(|(k, &c)| {
-                                (0..c)
-                                    .map(|i| {
-                                        (
-                                            1,
-                                            40 + 97 * (k + i) as u32 % 900,
-                                            20 + 53 * (k + i) as u32 % 450,
-                                        )
-                                    })
-                                    .collect()
-                            })
-                            .collect();
-                        let l = labels(&rows, b.as_deref().unwrap_or(&[]), &s, &nums, area(&s));
-                        println!("{name} {}", json!(l));
-                    }
+                    lock = settle(lock, &rows, th, &s, std::slice::from_ref(&counts));
                     let r: Vec<String> = rows
                         .iter()
                         .map(|r| format!("{:.0}:{}", (r.top - s.y0) / s.u, r.icons))
                         .collect();
                     println!(
-                        "{name} l {:.0} y0 {:.1} u {:.3} rows {} thumb {:?} blocks {b:?} ({ms:.1} ms)",
+                        "{name} l {:.0} y0 {:.1} u {:.3} rows {} thumb {:?} blocks {b:?} held {:?} ({ms:.1} ms)",
                         s.l,
                         s.y0,
                         s.u,
                         r.join(" "),
-                        th.map(|f| (f * 100.0).round())
+                        th.map(|f| (f * 100.0).round()),
+                        lock.map(|l| (l.scroll / s.u).round())
                     );
                 }
             }

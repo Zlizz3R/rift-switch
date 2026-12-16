@@ -5,16 +5,25 @@
 <title>Rift Switch item set numbers</title>
 <style>
   /* see-through: the games over each item of the shop's item set and the win rate under its price
-     (shopnums.rs places the window over the list, shopnums.js each number). Flat text: no GPU. */
+     (shopnums.rs places the window over the list's visible part, shopnums.js each number). The list
+     moves by one transform when the game's list is scrolled. Flat text: no GPU. */
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
-  #box { display: none; position: relative; width: 100%; height: 100%; }
+  #box { display: none; position: relative; width: 100%; height: 100%; overflow: hidden; }
   #box.on { display: block; }
+  #list { position: absolute; left: 0; top: 0; width: 100%; height: 100%; will-change: transform; }
   .g, .w { position: absolute; transform: translate(-50%, -50%); font: 700 12px/1 "Segoe UI", system-ui, sans-serif;
     letter-spacing: -.02em; white-space: nowrap; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 1px #000; }
   .g { color: #b9c6cf; font-weight: 600; }
   .w { color: #e8e2d0; }
   .w.hi { color: #6fdc8c; }
   .w.lo { color: #ff8a80; }
+  /* which number is which, beside the first row in sight: games at the top, the win rate at the bottom */
+  #legend { display: none; position: absolute; flex-direction: column; justify-content: space-between;
+    font: 600 11px/1 "Segoe UI", system-ui, sans-serif; color: #8d9aa3; white-space: nowrap;
+    text-shadow: 0 0 2px #000, 0 1px 1px #000; }
+  #legend.on { display: flex; }
+  #legend span { transform: translateY(-50%); }
+  #legend span + span { transform: translateY(50%); }
   /* the picture in Settings (#preview): a piece of the shop's list */
   body.preview { background: #04202c; }
   .h { position: absolute; color: #e6dcc0; font: 700 11px/1 "Segoe UI", system-ui, sans-serif; transform: translateY(-50%); }
@@ -23,7 +32,8 @@
 </style>
 </head>
 <body>
-<div id="box"></div>
+<div id="box"><div id="list"></div><div id="legend"><span></span><span></span></div></div>
+<script src="i18n.js"></script>
 <script src="shopnums.js"></script>
 </body>
 </html>

@@ -12,11 +12,13 @@
 //! Only the signed-in account can be read or written (`/lol-item-sets/v1/item-sets/{summonerId}/sets`,
 //! GET and PUT of the whole list), never during a game. Everything lives in `item-sets.json`.
 //!
-//! The stats item set (builds.rs: the official counts in buying order, else the boots and finished
-//! items of the stored games): ONE set ("RS_STATS"), overwritten with every champion, so the list
-//! never fills up – sets of older versions (one per champion, "RS_STATS_<id>") go when it is put. By
-//! a click, or by itself in champion select once the own champion is picked (an option, off at
-//! first). It only goes onto the signed-in account, never into the shared list.
+//! The stats item sets (builds.rs: the official counts in buying order, else the boots and finished
+//! items of the stored games): the champion's ("RS_STATS") and, once the enemy on the own position is
+//! known or guessed, the matchup's ("RS_STATS_VS", user 2026-12-16 – also with few games), both
+//! overwritten with every champion, so the list never fills up – sets of older versions (one per
+//! champion, "RS_STATS_<id>") go when they are put. Items only one champion can have (Kalista's
+//! spear …) are never in them. By a click, or by itself in champion select once the own champion is
+//! picked (an option). They only go onto the signed-in account, never into the shared list.
 
 use super::*;
 use serde::{Deserialize, Serialize};
@@ -263,7 +265,9 @@ pub(crate) async fn on_sign_in(id: String) {
 // ---------- item sets from the stored games ----------
 
 /// The uid of the stats set: one set for every champion and map, the next champion overwrites it
-const STATS_UID: &str = "RS_STATS";
+pub(crate) const STATS_UID: &str = "RS_STATS";
+/// The uid of the matchup's set (the same, against the enemy on the own position)
+pub(crate) const VS_UID: &str = "RS_STATS_VS";
 /// Rift Switch's stats set, also the ones older versions made per champion ("RS_STATS_<id>")
 /// Every set an account has that the pool hasn't seen goes into it at sign-in (setting "isCollect").
 fn collect_on() -> bool {
@@ -477,30 +481,140 @@ fn stats_json(champ: i64, title: &str, aram: bool, blocks: Vec<Value>) -> Value 
         "blocks": blocks, "map": "any", "mode": "any", "preferredItemSlots": [], "sortrank": 0, "startedFrom": "blank", "type": "custom" })
 }
 
-/// The set of a champion on a position onto the signed-in account: it replaces the stats set there
-/// (any champion's), everything else stays. Err: why not.
-async fn put_stats(champ: i64, role: &str) -> Result<(), &'static str> {
+/// The items only one champion can have (`requiredChampion`: Kalista's spear, Gangplank's upgrades,
+/// Fiddlesticks' trinket): never in a set – the champion has them anyway (user 2026-12-15).
+async fn champ_only() -> HashSet<i64> {
+    live::game_assets(data())
+        .await
+        .get("items")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .filter(|(_, v)| v[4] == true)
+        .filter_map(|(k, _)| k.parse().ok())
+        .collect()
+}
+
+/// The builds' counts without these items (the starts, boots, items, the buying order – and the
+/// same in the matchup): the set and its shop numbers are made from what is left.
+pub(crate) fn without_items(mut b: Value, out: &HashSet<i64>) -> Value {
+    if out.is_empty() {
+        return b;
+    }
+    let keep = |x: &Value| !x[0].as_i64().is_some_and(|id| out.contains(&id));
+    let strip = |c: &mut Value| {
+        for k in ["boots", "items"] {
+            if let Some(l) = c.get_mut(k).and_then(Value::as_array_mut) {
+                l.retain(keep);
+            }
+        }
+        if let Some(o) = c.get_mut("order").and_then(Value::as_array_mut) {
+            for l in o.iter_mut().filter_map(Value::as_array_mut) {
+                l.retain(keep);
+            }
+        }
+        if let Some(s) = c.get_mut("start").and_then(Value::as_array_mut) {
+            for st in s.iter_mut() {
+                if let Some(ids) = st.get_mut(0).and_then(Value::as_array_mut) {
+                    ids.retain(|x| !x.as_i64().is_some_and(|id| out.contains(&id)));
+                }
+            }
+            s.retain(|st| st[0].as_array().is_some_and(|l| !l.is_empty()));
+        }
+    };
+    strip(&mut b);
+    if let Some(m) = b.get_mut("matchup").filter(|m| m.is_object()) {
+        strip(m);
+    }
+    b
+}
+
+/// A set's title: at most 30 letters (League cuts it there).
+fn title_of(s: &str) -> String {
+    s.chars().take(30).collect()
+}
+
+/// The matchup's counts in place of the position's (builds.rs `with_matchup`), None without a game
+/// of it.
+fn matchup_counts(b: &Value) -> Option<Value> {
+    let m = b.get("matchup").filter(|m| m.is_object())?;
+    let mut out = b.clone();
+    for k in ["start", "order", "boots", "items"] {
+        out[k] = m[k].clone();
+    }
+    Some(out)
+}
+
+/// The sets of a champion on a position onto the signed-in account: the champion's and, against `vs`
+/// (the enemy on the own position) with a game of that matchup in the official counts, the matchup's.
+/// They replace the stats sets there (any champion's), everything else stays. Ok: whether the
+/// matchup's went on too. Err: why not.
+async fn put_stats(champ: i64, role: &str, vs: Option<i64>) -> Result<bool, &'static str> {
     let (_, sid) = ready_account().await?;
     let name = champ_name(champ).await;
     let de = with(|c| c.st.lang() == "de");
     let aram = role == "aram";
-    let title: String = format!("Rift Switch{}: {name}", if aram { " ARAM" } else { "" })
-        .chars()
-        .take(30)
-        .collect();
-    let b = builds::of(data(), champ, role);
+    let vs = vs.filter(|v| *v > 0 && !aram);
+    let title = title_of(&format!(
+        "Rift Switch{}: {name}",
+        if aram { " ARAM" } else { "" }
+    ));
+    let b = without_items(builds::of_vs(data(), champ, role, vs), &champ_only().await);
     let Some(set) = stats_set(champ, &title, &b, de, aram) else {
         return Err("noData");
     };
-    // the shop's numbers (shopnums.rs) are this set's
-    crate::shopnums::remember(numbers(&set, &b));
+    let mut nums = vec![(STATS_UID.to_string(), numbers(&set, &b))];
+    let mut sets = vec![set];
+    if let (Some(v), Some(bm)) = (vs, matchup_counts(&b)) {
+        let foe = champ_name(v).await;
+        let long = format!("Rift Switch: {name} vs {foe}");
+        let t = title_of(if long.chars().count() <= 30 {
+            &long
+        } else {
+            &long["Rift Switch: ".len()..]
+        });
+        if let Some(mut s) = stats_set(champ, &t, &bm, de, aram) {
+            s["uid"] = json!(VS_UID);
+            nums.push((VS_UID.to_string(), numbers(&s, &bm)));
+            sets.push(s);
+        }
+    }
+    let both = sets.len() == 2;
+    // the shop's numbers (shopnums.rs) are these sets'
+    crate::shopnums::remember(nums);
     let whole = read_now(&sid).await.ok_or("readFailed")?;
-    let list = with_stats(list_of(&whole), set);
+    let list = with_stats(list_of(&whole), sets);
     if write_now(&sid, whole, list).await {
-        Ok(())
+        Ok(both)
     } else {
         Err("writeFailed")
     }
+}
+
+/// The enemy on the own position in champion select: the one Riot puts there, else the lane table's
+/// guess from the enemies picked so far (lanes.rs, as Live's lane table does it). None: no one yet.
+fn lane_enemy(s: &Value, role: &str) -> Option<i64> {
+    let pos = |p: &str| lanes::POSITIONS.iter().position(|x| *x == p);
+    let me = pos(role)?;
+    let (mut champs, mut known) = (vec![], HashMap::new());
+    for p in s["theirTeam"].as_array().into_iter().flatten() {
+        let c = p["championId"].as_i64().unwrap_or(0);
+        if c <= 0 {
+            continue;
+        }
+        champs.push(c);
+        if let Some(i) = pos(cs_role(p["assignedPosition"].as_str().unwrap_or(""))) {
+            known.insert(c, i);
+        }
+    }
+    if champs.is_empty() {
+        return None;
+    }
+    let counts = lanes::counts(&lanes::read(data()), now_ms());
+    lanes::guess(&champs, &counts, &known)
+        .into_iter()
+        .find(|g| g.1 == me)
+        .map(|g| g.0)
 }
 
 /// Puts summoner spells on in champ select: `pair` on the keys (Flash keeps its key; `exact`: the
@@ -541,11 +655,13 @@ async fn set_spells(pair: Option<[i64; 2]>, exact: bool) -> Value {
     }
 }
 
-/// The list with `set` in place of the stats set(s) there: where the first one was, else at the end.
-fn with_stats(list: Vec<Value>, set: Value) -> Vec<Value> {
+/// The list with `sets` in place of the stats sets there (a matchup's set from before goes too):
+/// where the first one was, else at the end.
+fn with_stats(list: Vec<Value>, sets: Vec<Value>) -> Vec<Value> {
     let at = list.iter().position(|s| is_stats(uid(s)));
     let mut out: Vec<Value> = list.into_iter().filter(|s| !is_stats(uid(s))).collect();
-    out.insert(at.unwrap_or(out.len()).min(out.len()), set);
+    let at = at.unwrap_or(out.len()).min(out.len());
+    out.splice(at..at, sets);
     out
 }
 
@@ -612,7 +728,8 @@ pub(crate) async fn champ_select_watch() {
         }
     }
     let _done = Done;
-    let mut done = 0i64;
+    // the champion done, and the enemy its item sets were made against
+    let (mut done, mut done_vs, mut role) = (0i64, None::<i64>, None::<String>);
     for _ in 0..200 {
         if with(|c| c.live.phase.as_deref() != Some("ChampSelect")) {
             return;
@@ -626,10 +743,21 @@ pub(crate) async fn champ_select_watch() {
                 .find(|p| p["cellId"].as_i64() == cell);
             if let Some(me) = me {
                 let champ = me["championId"].as_i64().unwrap_or(0);
+                // the same champion, but its lane's enemy picked (or guessed otherwise now): only
+                // the item sets again (the matchup's), quietly
+                if champ > 0 && champ == done && stats_auto() {
+                    if let Some(role) = role.as_deref().filter(|r| *r != "aram") {
+                        let vs = lane_enemy(&s, role);
+                        if vs != done_vs {
+                            done_vs = vs;
+                            let _ = put_stats(champ, role, vs).await;
+                        }
+                    }
+                }
                 if champ > 0 && champ != done {
                     // Summoner's Rift by position, ARAM its own; Arena and other modes: none
                     let (mode, no_runes) = crate::live::game_kind().await;
-                    let role = match mode.as_deref() {
+                    let r = match mode.as_deref() {
                         Some("aram") => "aram".to_string(),
                         Some("sr") | None => {
                             match cs_role(me["assignedPosition"].as_str().unwrap_or("")) {
@@ -641,8 +769,15 @@ pub(crate) async fn champ_select_watch() {
                         }
                         Some(_) => return,
                     };
+                    role = Some(r.clone());
+                    let role = r;
                     done = champ;
-                    if stats_auto() && put_stats(champ, &role).await.is_ok() {
+                    done_vs = if role == "aram" {
+                        None
+                    } else {
+                        lane_enemy(&s, &role)
+                    };
+                    if stats_auto() && put_stats(champ, &role, done_vs).await.is_ok() {
                         emit("toast", json!({ "key": "is.statsPut" }));
                     }
                     let b = builds::of(data(), champ, &role);
@@ -816,9 +951,11 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
             json!({ "ok": true })
         }
         // the item set from the stored games of a champion on a position, onto the signed-in account
+        // (a third arg: the enemy on the own position – its matchup's set goes on too)
         "statsSet" => {
-            match put_stats(args.first().and_then(Value::as_i64).unwrap_or(0), &s(1)).await {
-                Ok(()) => json!({ "ok": true }),
+            let vs = args.get(2).and_then(Value::as_i64);
+            match put_stats(args.first().and_then(Value::as_i64).unwrap_or(0), &s(1), vs).await {
+                Ok(_) => json!({ "ok": true }),
                 Err(w) => fail(w),
             }
         }
@@ -918,11 +1055,11 @@ mod tests {
             set("RS_STATS_ARAM_7", "Old 2"),
             set("RS_STATS", "Garen"),
         ];
-        let out = with_stats(list, set("RS_STATS", "Ahri"));
+        let out = with_stats(list, vec![set("RS_STATS", "Ahri")]);
         let titles: Vec<&str> = out.iter().map(|s| s["title"].as_str().unwrap()).collect();
         assert_eq!(titles, ["Mine", "Ahri"]);
         assert_eq!(
-            with_stats(vec![set("mine", "Mine")], set("RS_STATS", "Ahri")).len(),
+            with_stats(vec![set("mine", "Mine")], vec![set("RS_STATS", "Ahri")]).len(),
             2
         );
         assert_eq!(s["associatedChampions"], json!([122]));
@@ -975,6 +1112,40 @@ mod tests {
         assert_eq!(s["blocks"][3]["items"].as_array().unwrap().len(), 8);
         assert_eq!(cs_role("utility"), "support");
         assert_eq!(cs_role(""), "");
+    }
+
+    #[test]
+    fn champion_only_items_stay_out_and_the_matchup_gets_its_own_set() {
+        // Kalista's spear in a start and in the matchup's order
+        let b = json!({ "min": 5, "boots": [[3006, 40, 22]], "items": [[3599, 9, 9], [3031, 30, 15]],
+            "start": [[[1055, 3599], 50, 25], [[3599], 5, 2]],
+            "order": [[[3599, 9, 9], [6672, 40, 22]]],
+            "matchup": { "start": [[[1055], 3, 2]], "order": [[[3599, 2, 1], [3031, 3, 2]]], "boots": [], "items": [] } });
+        let b = without_items(b, &HashSet::from([3599]));
+        assert_eq!(b["start"], json!([[[1055], 50, 25]]));
+        assert_eq!(b["order"], json!([[[6672, 40, 22]]]));
+        assert_eq!(b["items"], json!([[3031, 30, 15]]));
+        assert_eq!(b["matchup"]["order"], json!([[[3031, 3, 2]]]));
+        // the matchup's set from its own counts, also from three games
+        let m = matchup_counts(&b).unwrap();
+        let s = stats_set(51, "x", &m, false, false).unwrap();
+        let ids: Vec<&str> = s["blocks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|b| b["items"].as_array().unwrap())
+            .map(|i| i["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids, ["1055", "3031"]);
+        assert!(matchup_counts(&json!({ "start": [] })).is_none());
+        // both stats sets in the place of the old one
+        let list = vec![set("mine", "Mine"), set("RS_STATS", "Old"), set("x", "X")];
+        let out = with_stats(list, vec![set(STATS_UID, "A"), set(VS_UID, "A vs B")]);
+        let uids: Vec<&str> = out.iter().map(uid).collect();
+        assert_eq!(uids, ["mine", STATS_UID, VS_UID, "x"]);
+        // without a matchup: the matchup's set from before goes
+        let out = with_stats(out, vec![set(STATS_UID, "C")]);
+        assert_eq!(out.len(), 3);
     }
 
     #[test]
