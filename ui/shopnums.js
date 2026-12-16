@@ -1,7 +1,8 @@
 // The numbers on the shop's item set (shopnums.rs). The window lies over the list's visible part; the
 // page holds the numbers of the whole set, one block under the other, and only moves them when the list
-// is scrolled ("shopscroll": how far, in shares of the window's height) – like a page of its own,
-// clipped by the window as the game clips its list.
+// is scrolled ("shopscroll" { y, ms }: how far, in shares of the window's height; ms > 0: glide there as
+// League's list does after a notch of the wheel – what is left shrinks to 1/e every ms –, else jump) –
+// like a page of its own, clipped by the window as the game clips its list.
 // "shopnums" { show, list, y, lx, lang }: each item { x, y, s, row, n, wr } – the icon's middle, its
 // top with the list at the top and its size in shares of the window (x of its width, y and s of its
 // height), its block, games and win rate; lx: where the legend stands (share of the width). The games
@@ -64,7 +65,25 @@ function scroll() {
   legend.style.fontSize = (first.s * 0.26).toFixed(1) + 'px';
 }
 
+// a glide to where the list goes: from where the page is now, as League's list moves
+let glide = null, frame = 0;
+function glideTo(y, ms) {
+  if (!(ms > 0)) { glide = null; cur.y = y; scroll(); return; }
+  glide = { from: cur.y, to: y, at: performance.now(), ms };
+  if (!frame) frame = requestAnimationFrame(step);
+}
+function step(now) {
+  frame = 0;
+  if (!glide) return;
+  const h = box.clientHeight || innerHeight;
+  cur.y = glide.to - (glide.to - glide.from) * Math.exp(-(now - glide.at) / glide.ms);
+  if (Math.abs(glide.to - cur.y) * h < 0.3) { cur.y = glide.to; glide = null; }
+  scroll();
+  if (glide) frame = requestAnimationFrame(step);
+}
+
 function show(p) {
+  glide = null;
   if (p.show && Array.isArray(p.list)) cur = { list: p.list, y: +p.y || 0, lx: +p.lx || 0, lang: p.lang || 'en' };
   else cur = { ...cur, list: [] };
   const any = draw();
@@ -121,5 +140,5 @@ if (PREVIEW) {
   addEventListener('resize', paint);
 } else {
   window.__TAURI__.event.listen('shopnums', e => show(e.payload || {}));
-  window.__TAURI__.event.listen('shopscroll', e => { cur.y = +e.payload || 0; scroll(); });
+  window.__TAURI__.event.listen('shopscroll', e => { const p = e.payload || {}; glideTo(+p.y || 0, +p.ms || 0); });
 }

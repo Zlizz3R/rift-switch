@@ -20,9 +20,12 @@
 //! follows a drag: the window lies over the list's visible part and holds the numbers of the whole set,
 //! one under the other; only how far the list is scrolled changes (a `transform` on the page). Which set
 //! and where in it is settled once (the icons in each row, the scrollbar) and then held: a row hidden by
-//! a tooltip changes nothing, only rows that clearly fit another place or set do. The mouse wheel (a
-//! low-level hook, only while the numbers show) or the left button held (the scrollbar dragged) makes
-//! it look every few milliseconds at just the icons' first column and the scrollbar; otherwise a
+//! a tooltip changes nothing, only rows that clearly fit another place or set do. The mouse wheel over
+//! the list (a low-level hook, only while the numbers show) moves the page as League moves its list –
+//! the same distance, the same glide (`turn`), at once instead of after a look at the screen, which
+//! always came a few frames late and stopped before League's glide did (the user's second game,
+//! 16.12.); a whole read checks where the list stopped. The left button held (the scrollbar dragged)
+//! makes it look every few milliseconds at just the icons' first column and the scrollbar; otherwise a
 //! glance at the tab's underline (still open?) and now and then a whole read to check. A shop gone from
 //! its place (resized, moved) is looked for at once, several times, before the slow search again.
 use super::*;
@@ -69,8 +72,12 @@ const LOST_EVERY: i64 = 150;
 const LOST_FOR: i64 = 1500;
 /// The numbers shown: a whole read to check them this often while nothing moves.
 const VERIFY_MS: i64 = 1000;
-/// The wheel turned this recently (or the left button held): the list is followed closely.
-const ACTIVE_MS: i64 = 600;
+/// How League's list moves on a notch of the wheel (measured on a recording at 5120×1440, u = 1.48,
+/// 16.12.2026): down it glides – what is left shrinks to 1/e every 0.19 s, done after about 1 s –,
+/// up it jumps at once; 120 px a notch there (81 u). The notch is learned from the glides' ends.
+const GLIDE_MS: f64 = 190.0;
+const GLIDE_DONE_MS: i64 = 1000;
+const NOTCH: f64 = 81.0;
 /// A whole read that finds none of the rows where they should be, this many times in a row: another
 /// set is chosen, the numbers go.
 const MISSES: u8 = 3;
@@ -535,6 +542,56 @@ fn settle_rows(
     Some(l)
 }
 
+/// The list moving after the wheel: from where it was to where it goes, since when; and to learn the
+/// notch: where it stood before the first notch, the notches since (up positive), and whether the
+/// list's end stopped it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Glide {
+    from: f64,
+    to: f64,
+    at: i64,
+    base: f64,
+    notches: f64,
+    stopped: bool,
+}
+
+impl Glide {
+    /// Where the list is now (u × pixels, like the scroll).
+    fn now(&self, now: i64) -> f64 {
+        self.to - (self.to - self.from) * (-((now - self.at) as f64) / GLIDE_MS).exp()
+    }
+}
+
+/// `notches` more (up positive) while `g` runs (or the list stands at `scroll`), one notch scrolling
+/// `notch` pixels, at most `most`: down a glide from where the list is now, up a jump; each notch
+/// goes on from where the last one goes, as League's do.
+fn turn(g: Option<Glide>, scroll: f64, notches: f64, notch: f64, most: f64, now: i64) -> Glide {
+    let goes = g.map_or(scroll, |g| g.to) - notches * notch;
+    let to = goes.clamp(0.0, most.max(0.0));
+    Glide {
+        from: if notches > 0.0 {
+            to
+        } else {
+            g.map_or(scroll, |g| g.now(now))
+        },
+        to,
+        at: now,
+        base: g.map_or(scroll, |g| g.base),
+        notches: g.map_or(0.0, |g| g.notches) + notches,
+        stopped: g.is_some_and(|g| g.stopped) || (goes - to).abs() > 0.5,
+    }
+}
+
+/// A glide checked by a whole read (the list stood at `seen`): the notch it shows, when the list's end
+/// didn't stop it and it isn't far from the one used (a read in the wrong place teaches nothing).
+fn learned(g: &Glide, seen: f64, notch: f64) -> Option<f64> {
+    if g.stopped || g.notches.abs() < 1.0 {
+        return None;
+    }
+    let n = (g.base - seen) / g.notches;
+    (n > notch * 0.6 && n < notch * 1.5).then_some(n)
+}
+
 /// The scroll from a quick look (the icons' first column, the scrollbar): the thumb says roughly
 /// where, the rows' tops exactly; without the thumb (covered) the last scroll is the guess. Clamped to
 /// what the list can scroll.
@@ -749,18 +806,30 @@ fn glance(game: (i32, i32, i32, i32), s: Shop) -> (Vec<f64>, Option<f64>) {
     (tops, thumb)
 }
 
-/// The wheel's last turn (ms), from the hook.
-static WHEEL_AT: AtomicI64 = AtomicI64::new(0);
+/// The wheel's turns over the list not yet followed (120 a notch, up positive), from the hook.
+static WHEEL_SUM: AtomicI64 = AtomicI64::new(0);
+/// The list's place on the screen (left, top, right, bottom) while the numbers show: a turn elsewhere
+/// doesn't scroll it.
+static OVER: Mutex<Option<(i32, i32, i32, i32)>> = Mutex::new(None);
+/// Wakes the loop at a turn.
+static WHEEL_KICK: tokio::sync::Notify = tokio::sync::Notify::const_new();
 
-/// The low-level mouse hook: notes when the wheel turns. Every input goes on unchanged and at once.
+/// The low-level mouse hook: counts the wheel's turns over the list. Every input goes on unchanged and
+/// at once.
 unsafe extern "system" fn mouse_proc(
     code: i32,
     w: windows::Win32::Foundation::WPARAM,
     l: windows::Win32::Foundation::LPARAM,
 ) -> windows::Win32::Foundation::LRESULT {
-    use windows::Win32::UI::WindowsAndMessaging::{CallNextHookEx, WM_MOUSEWHEEL};
-    if code >= 0 && w.0 as u32 == WM_MOUSEWHEEL {
-        WHEEL_AT.store(now_ms(), SeqCst);
+    use windows::Win32::UI::WindowsAndMessaging::{CallNextHookEx, MSLLHOOKSTRUCT, WM_MOUSEWHEEL};
+    if code >= 0 && w.0 as u32 == WM_MOUSEWHEEL && l.0 != 0 {
+        // SAFETY: for WM_MOUSEWHEEL a low-level hook's lParam points at an MSLLHOOKSTRUCT
+        let m = unsafe { &*(l.0 as *const MSLLHOOKSTRUCT) };
+        let over = OVER.lock().map(|o| *o).unwrap_or(None);
+        if over.is_some_and(|(a, b, c, d)| m.pt.x >= a && m.pt.x < c && m.pt.y >= b && m.pt.y < d) {
+            WHEEL_SUM.fetch_add(i64::from((m.mouseData >> 16) as u16 as i16), SeqCst);
+            WHEEL_KICK.notify_one();
+        }
     }
     // SAFETY: passing the call on, as the hook chain requires
     unsafe { CallNextHookEx(None, code, w, l) }
@@ -821,7 +890,10 @@ async fn run() {
         (0i64, 0i64, 0i64, 0i64, 0i64);
     // the mouse hook's thread while the numbers show (0: none)
     let mut hook = 0u32;
+    // the list gliding after the wheel, and how far a notch scrolls (u, learned)
+    let (mut glide, mut notch) = (None::<Glide>, NOTCH);
     let hide = |shown: &mut Option<_>, hook: &mut u32, win: &Option<WebviewWindow>| {
+        *OVER.lock().unwrap() = None;
         if shown.take().is_some() {
             if let Some(w) = win {
                 let _ = app().emit_to(LABEL, "shopnums", json!({ "show": false }));
@@ -831,9 +903,12 @@ async fn run() {
         overlay::end_hook(std::mem::take(hook));
     };
     while game_on() && wanted() {
-        let active = shown.is_some()
-            && (now_ms() - WHEEL_AT.load(SeqCst) < ACTIVE_MS || overlay::left_button_down());
-        sleep(if active { 8 } else { 50 }).await;
+        // the scrollbar dragged: followed closely (the wheel wakes the loop itself)
+        let active = shown.is_some() && overlay::left_button_down();
+        tokio::select! {
+            _ = sleep(if active { 8 } else { 50 }) => {}
+            _ = WHEEL_KICK.notified() => {}
+        }
         if !overlay::game_shown() {
             hide(&mut shown, &mut hook, &win);
             continue;
@@ -899,21 +974,50 @@ async fn run() {
             .iter()
             .map(|(_, n)| n.iter().map(Vec::len).collect())
             .collect();
-        if (!active && now - verified >= VERIFY_MS) || (lock.is_none() && now - verified >= 300) {
+        // the wheel over the list: the page moves as League's list does, at once
+        let turned = WHEEL_SUM.swap(0, SeqCst) as f64 / 120.0;
+        let mut glided = None;
+        if let (true, Some(l)) = (turned != 0.0 && shown.is_some(), lock.as_mut()) {
+            let most = most(counts.get(l.set).map_or(0, Vec::len), &s);
+            let g = turn(glide, l.scroll, turned, notch * s.u, most, now);
+            l.scroll = g.to;
+            glided = Some(g.from != g.to);
+            glide = Some(g);
+        }
+        // its glide over: a whole read says where it stopped (and how far a notch goes)
+        let glide_over = glide.is_some_and(|g| now - g.at >= GLIDE_DONE_MS);
+        if glide_over {
+            verified = 0;
+        }
+        if glide.is_some() && !glide_over && !active {
+            // gliding: the page knows where to
+        } else if (!active && now - verified >= VERIFY_MS)
+            || (lock.is_none() && now - verified >= 300)
+        {
             verified = now;
             if let Some((rows, thumb)) = blocking("shop numbers", move || read_full(game, s))
                 .await
                 .flatten()
             {
+                let set = lock.map(|l| l.set);
                 lock = settle(lock, &rows, thumb, &s, &counts);
+                if let (Some(g), Some(l)) = (glide, lock.filter(|l| Some(l.set) == set)) {
+                    if let Some(n) = learned(&g, l.scroll, notch * s.u) {
+                        notch = (notch + n / s.u) / 2.0;
+                    }
+                }
             }
+            glide = None;
         } else if let (true, Some(l)) = (active, lock.as_mut()) {
+            // the scrollbar dragged: what the screen shows, no glide any more
+            glide = None;
             let n = counts.get(l.set).map_or(0, Vec::len);
             if let Some((tops, thumb)) = blocking("shop follow", move || glance(game, s)).await {
                 l.scroll = follow(l.scroll, &tops, thumb, &s, n);
             }
         }
         let Some(l) = lock.filter(|l| l.set < sets.len()) else {
+            glide = None;
             hide(&mut shown, &mut hook, &win);
             continue;
         };
@@ -953,10 +1057,23 @@ async fn run() {
             }
             shown = Some((rect, l.set));
             sent = y;
+        } else if let Some(g) = glided {
+            // a notch: where to, and how (down a glide with League's pace, up a jump)
+            let ms = if g { GLIDE_MS } else { 0.0 };
+            let _ = app().emit_to(LABEL, "shopscroll", json!({ "y": y, "ms": ms }));
+            sent = y;
         } else if (y - sent).abs() * a.3 >= 0.5 {
-            let _ = app().emit_to(LABEL, "shopscroll", json!(y));
+            let _ = app().emit_to(LABEL, "shopscroll", json!({ "y": y, "ms": 0 }));
             sent = y;
         }
+        // where the wheel scrolls the list: its rows and its scrollbar
+        let over = (
+            game.0 + s.l.round() as i32,
+            rect.1,
+            game.0 + (s.l + (THUMB_X + 20.0) * s.u).round() as i32,
+            rect.1 + rect.3,
+        );
+        *OVER.lock().unwrap() = Some(over);
         if now - on_top >= 150 {
             on_top = now;
             overlay::keep_on_top(w);
@@ -1095,6 +1212,58 @@ mod tests {
         // the matchup's set chosen: taken at once
         let mu = [row(0.0, 3), row(1.0, 8), row(2.0, 6)];
         assert_eq!(settle(Some(l), &mu, Some(0.0), &s, &sets).unwrap().set, 1);
+    }
+
+    /// League's list after one notch down, from the recording of 16.12.2026 (5120×1440, 30 pictures
+    /// a second): ms after the notch, pixels moved of 120.
+    const LEAGUE_GLIDE: [(i64, f64); 8] = [
+        (67, 42.0),
+        (133, 53.0),
+        (200, 72.0),
+        (300, 91.0),
+        (400, 104.0),
+        (533, 112.0),
+        (700, 117.0),
+        (967, 120.0),
+    ];
+
+    #[test]
+    fn a_notch_moves_the_page_as_league_moves_its_list() {
+        // one notch down glides like League's own list (within a few pixels: the picture's
+        // moment of the notch is known only to 1/30 s)
+        let g = turn(None, 0.0, -1.0, 120.0, 369.0, 0);
+        assert_eq!((g.from, g.to), (0.0, 120.0));
+        for (ms, px) in LEAGUE_GLIDE {
+            assert!(
+                (g.now(ms) - px).abs() < 8.0,
+                "{ms} ms: {} not {px}",
+                g.now(ms)
+            );
+        }
+        // a second notch on the way: on from where the first goes, from where the list is now
+        let g2 = turn(Some(g), 0.0, -1.0, 120.0, 369.0, 200);
+        assert_eq!(g2.to, 240.0);
+        assert!((g2.from - g.now(200)).abs() < 1e-9);
+        assert_eq!((g2.base, g2.notches, g2.stopped), (0.0, -2.0, false));
+        // the end of the list stops it (as League's: 369 px there)
+        let g3 = turn(Some(g2), 0.0, -2.0, 120.0, 369.0, 300);
+        assert_eq!((g3.to, g3.stopped), (369.0, true));
+        // up: a jump, at once
+        let up = turn(None, 369.0, 1.0, 120.0, 369.0, 0);
+        assert_eq!((up.from, up.to), (249.0, 249.0));
+        assert_eq!(up.now(1), 249.0);
+        assert_eq!(turn(None, 9.0, 1.0, 120.0, 369.0, 0).to, 0.0);
+    }
+
+    #[test]
+    fn the_notch_is_learned_from_where_the_list_stopped() {
+        let g = turn(None, 0.0, -2.0, 120.0, 1000.0, 0);
+        // the list went 2 × 110: a notch is 110 here
+        assert_eq!(learned(&g, 220.0, 120.0), Some(110.0));
+        // stopped by the end, or a read far off: nothing learned
+        let end = turn(None, 0.0, -2.0, 120.0, 200.0, 0);
+        assert_eq!(learned(&end, 200.0, 120.0), None);
+        assert_eq!(learned(&g, 20.0, 120.0), None);
     }
 
     #[test]

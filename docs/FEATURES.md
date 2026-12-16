@@ -280,7 +280,7 @@ want a second opinion. On a wide window the helper sits right of the players.
 **Builds** (the card under the helper): first from Riot's official API – ranked games (Emerald and up) counted
 around the clock on GitHub (one run after the other), with the starts, every item in buying order (item 1, boots, item 2 … up to 8 choices each), the skill order and whole rune pages with
 shards; where a champion has fewer than 20 games there, from your champion on your lane in every stored game of the last 90 days –
-champion values, not the matchup; ARAM has its own numbers, Arena none (Riot allows no win rates of Arena items). The three most played keystones, each with its most played whole rune page, in an editor like League's
+champion values, not the matchup; ARAM has its own numbers, Arena none (Riot allows no win rates of Arena items). Where nobody is given a position (the Practice Tool, blind pick) the builds are the champion's most played position's, and the card names it. The three most played keystones, each with its most played whole rune page, in an editor like League's
 own page (click a rune or shard to change it); *Import ingame* puts the page into League as "RS: …" (only on your
 click). Boots and items come from the inventory at the end of each game, best win rate
 first – League's client hands out no purchase order, so there is no starter or first item. *Create as item set* puts
@@ -385,8 +385,10 @@ champion can have (Kalista's spear, Gangplank's upgrades) are never in them.
   app in a game still has them). The shop is found wherever it is dragged and however big Shop Scale makes it
   (its golden frame, the tab's glowing underline); which set and block a row is follows from the rows'
   numbers of icons and the scrollbar, and is then held: the mouse over an item, a tooltip over the list
-  change nothing. The numbers of the whole set lie in a window over the list like a page and move with it –
-  while the mouse wheel turns (a low-level mouse hook, only while they show) or the left button is held, the
+  change nothing. The numbers of the whole set lie in a window over the list like a page and move with it.
+  A notch of the mouse wheel over the list (a low-level mouse hook, only while they show) moves the page as
+  League moves its list – the same distance, down the same glide, up at once – and a whole read checks where
+  it stopped and learns how far a notch goes; while the left button is held (the scrollbar dragged) the
   icons' first column and the scrollbar are looked at every few milliseconds; otherwise only the tabs'
   underline (still open?) every 0.15 s and the whole list once a second. A shop resized or dragged is looked
   for at once; another set, or the shop drawn wrongly, shows nothing (`shopnums.rs`, `shopnums.html`;
