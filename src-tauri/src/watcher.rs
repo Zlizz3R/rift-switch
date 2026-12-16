@@ -152,6 +152,12 @@ pub(crate) async fn tick_inner(my_gen: u64) {
     let (new_puuid, changed) = with(|c| {
         let np = cur_id != c.live.puuid;
         let ch = np || phase != c.live.phase || rc != c.live.rc;
+        // champion select seen here first (its event comes later or not at all): the builds'
+        // automatic imports start from here too (the event's own start then finds one running)
+        if phase.as_deref() == Some("ChampSelect") && c.live.phase.as_deref() != Some("ChampSelect")
+        {
+            tauri::async_runtime::spawn(crate::itemsets::champ_select_watch());
+        }
         let waits = if cur_id == c.live.puuid {
             std::mem::take(&mut c.live.waits)
         } else {

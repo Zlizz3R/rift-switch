@@ -607,6 +607,10 @@ pub(crate) fn on_lcu_event(ev: events::Event) {
             if *last != key {
                 *last = key;
                 emit("cs-champ", json!(cs_champion(&ev.data)));
+                // the builds' automatic imports: also when the phase came by the poll before its
+                // event (the item set then never came unless Live was open, user 2026-12-15); one
+                // watch at a time, it ends by itself outside champion select
+                tauri::async_runtime::spawn(itemsets::champ_select_watch());
             }
         }
         "/lol-gameflow/v1/gameflow-phase" => {
