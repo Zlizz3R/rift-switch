@@ -32,6 +32,8 @@ const TRINKET_SIZE: f64 = 0.52;
 const TRINKET_DY: f64 = 0.76;
 /// How long the trinket's frame shows once its charges are full.
 const TRINKET_MS: i64 = 3000;
+/// How often the game is looked at for the shop while a hint shows.
+const SHOP_EVERY_MS: i64 = 500;
 /// How often the trinket's slot is read.
 const TRINKET_EVERY_MS: i64 = 400;
 /// Still full: the frame again after this long.
@@ -111,6 +113,8 @@ async fn run() {
     let mut seen = (0u64, 0u64);
     overlay::input_since(&mut seen);
     let mut quiet_until = 0i64;
+    // the shop open at the last look, and when that was
+    let (mut shop_open, mut shop_at) = (false, 0i64);
     while game_on() && wanted() {
         // no order for this champion (no official games yet): no level-up hint, the trinket still
         let no_order = ask.seq.as_deref() == Some("");
@@ -189,6 +193,19 @@ async fn run() {
         } else {
             next
         };
+        // the shop open: nothing over it (the hint lay over its list and flickered with its numbers,
+        // user 2026-12-16) – looked at before a hint shows, and twice a second while one does
+        if next.is_none() {
+            shop_at = 0;
+        } else if front && now_ms() - shop_at >= SHOP_EVERY_MS {
+            shop_at = now_ms();
+            shop_open = tauri::async_runtime::spawn_blocking(|| {
+                crate::perf::timed("skill hint shop", crate::shopnums::shop_open_now)
+            })
+            .await
+            .unwrap_or(false);
+        }
+        let front = front && !(next.is_some() && shop_open);
         let want = match (next, front) {
             (Some(slot), true) => overlay::game_rect().map(|r| (slot, hint_spot(r, scale))),
             _ => None,

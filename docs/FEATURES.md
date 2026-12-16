@@ -332,7 +332,8 @@ champion can have (Kalista's spear, Gangplank's upgrades) are never in them.
   `overlay.html`).
 - **Skill hint** (Settings, on) – in a game, when a skill point is free, an arrow and a gold frame mark the
   skill to take next (the order 1–18 of the official games; League in borderless or windowed mode). It goes while
-  augment cards are up (ARAM: Mayhem, with the augment letters on).
+  augment cards are up (ARAM: Mayhem, with the augment letters on) and while the shop is open, on any tab (the game
+  looked at before a hint shows and twice a second while it does: `shopnums.rs` `shop_open_now`).
 - **Minimap timers** (Settings, on) – on Summoner's Rift, on their spots on the minimap: fallen inhibitors (5:00)
   and nexus turrets (3:00); dragon, baron, voidgrubs and herald until the game shows its own (the baron's runs to
   the spawn while the herald is up, the herald's while voidgrubs are); red and blue buffs, seen on the minimap when the camp's icon goes in sight

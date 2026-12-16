@@ -227,6 +227,30 @@ impl Cut<'_> {
 
     /// The shop with "Item Sets" open, looked for in the whole picture.
     pub fn find(&self) -> Option<Shop> {
+        self.find_by(Self::check)
+    }
+
+    /// The shop open on any of its tabs, looked for in the whole picture.
+    pub fn find_any(&self) -> Option<Shop> {
+        self.find_by(|c, l, top, u| {
+            let half = 75.0 * u;
+            TABS.iter()
+                .filter_map(|t| {
+                    c.underline(
+                        l + t * u - half,
+                        l + t * u + half,
+                        top - 120.0 * u,
+                        top + 140.0 * u,
+                    )
+                })
+                .filter(|x| x.1 as f64 >= 18.0 * u)
+                .max_by_key(|x| x.1)
+                .map(|(y, _)| Shop { l, y0: y, u })
+        })
+    }
+
+    /// The panel's two golden lines 962 u apart, with a tab open as `tab` says.
+    fn find_by(&self, tab: impl Fn(&Self, f64, f64, f64) -> Option<Shop>) -> Option<Shop> {
         let k = self.h as f64 / 1440.0;
         let lines = self.lines((150.0 * k) as usize);
         let mut best: Option<(Shop, usize)> = None;
@@ -239,7 +263,7 @@ impl Cut<'_> {
                 if (a.1 as f64 - b.1 as f64).abs() > 90.0 * u {
                     continue;
                 }
-                if let Some(s) = self.check(a.0 as f64, a.1 as f64, u) {
+                if let Some(s) = tab(self, a.0 as f64, a.1 as f64, u) {
                     let n = a.2 + b.2;
                     if best.is_none_or(|x| n > x.1) {
                         best = Some((s, n));
@@ -817,6 +841,23 @@ fn glance(game: (i32, i32, i32, i32), s: Shop) -> (Vec<f64>, Option<f64>) {
     (tops, thumb)
 }
 
+/// Is the shop open (any tab)? A look at the whole game – for the skill hint, which stays away
+/// while it is (it lay over the shop and flickered with its numbers, user 2026-12-16).
+pub(crate) fn shop_open_now() -> bool {
+    let Some((gx, gy, gw, gh)) = overlay::game_rect() else {
+        return false;
+    };
+    crate::screen::grab_rect(gx, gy, gw, gh).is_some_and(|px| {
+        Cut {
+            px: &px,
+            w: gw as usize,
+            h: gh as usize,
+        }
+        .find_any()
+        .is_some()
+    })
+}
+
 /// The set's title as the shop shows it (None: no picture, or no reader for it).
 fn read_title(game: (i32, i32, i32, i32), s: Shop) -> Option<String> {
     let u = s.u;
@@ -1372,6 +1413,56 @@ mod tests {
         assert_eq!((up.from, up.to), (249.0, 249.0));
         assert_eq!(up.now(1), 249.0);
         assert_eq!(turn(None, 9.0, 1.0, 120.0, 369.0, 0).to, 0.0);
+    }
+
+    /// A dark picture with the panel's golden lines and a tab's underline lit.
+    fn panel_picture(tab: usize) -> Vec<u8> {
+        let (w, h) = (1600usize, 900usize);
+        let mut px = vec![0u8; w * h * 4];
+        let mut put = |x: usize, y: usize, bgr: [u8; 3]| {
+            px[(y * w + x) * 4..(y * w + x) * 4 + 3].copy_from_slice(&bgr);
+        };
+        for y in 100..700 {
+            for x in [200, 200 + PANEL as usize] {
+                for dx in 0..4 {
+                    put(x + dx, y, [60, 150, 200]);
+                }
+            }
+        }
+        let mid = 200 + TABS[tab] as usize;
+        for y in 149..152 {
+            for x in mid - 40..mid + 40 {
+                put(x, y, [230, 230, 60]);
+            }
+        }
+        px
+    }
+
+    #[test]
+    fn the_shop_is_seen_on_any_tab() {
+        let p = panel_picture(0);
+        let cut = Cut {
+            px: &p,
+            w: 1600,
+            h: 900,
+        };
+        // "Recommended" open: the shop is there, but not its item sets
+        assert!(cut.find_any().is_some());
+        assert!(cut.find().is_none());
+        let p = panel_picture(2);
+        let cut = Cut {
+            px: &p,
+            w: 1600,
+            h: 900,
+        };
+        assert!(cut.find().is_some() && cut.find_any().is_some());
+        let dark = vec![0u8; 1600 * 900 * 4];
+        let cut = Cut {
+            px: &dark,
+            w: 1600,
+            h: 900,
+        };
+        assert!(cut.find_any().is_none());
     }
 
     #[test]
