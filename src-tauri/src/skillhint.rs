@@ -708,14 +708,7 @@ pub fn role_of(mode: &str, position: &str) -> &'static str {
 
 /// League's interface size, 0..1 ("GlobalScale" in Config\game.cfg); 0.5 when it can't be read.
 pub(crate) fn hud_scale() -> f64 {
-    std::fs::read_to_string(
-        std::path::Path::new(&riot::league_dir())
-            .join("Config")
-            .join("game.cfg"),
-    )
-    .ok()
-    .and_then(|t| global_scale(&t))
-    .unwrap_or(0.5)
+    global_scale(&overlay::game_cfg()).unwrap_or(0.5)
 }
 
 pub fn global_scale(cfg: &str) -> Option<f64> {

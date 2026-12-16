@@ -823,16 +823,9 @@ pub fn hud_cfg(cfg: &str) -> f64 {
 
 /// The minimap's size and side, the HUD's size.
 fn read_cfg() -> (f64, bool, f64) {
-    std::fs::read_to_string(
-        std::path::Path::new(&riot::league_dir())
-            .join("Config")
-            .join("game.cfg"),
-    )
-    .map(|t| {
-        let (scale, flip) = minimap_cfg(&t);
-        (scale, flip, hud_cfg(&t))
-    })
-    .unwrap_or((3.0, false, 1.0))
+    let t = overlay::game_cfg();
+    let (scale, flip) = minimap_cfg(&t);
+    (scale, flip, hud_cfg(&t))
 }
 
 /// The own team (100 or 200), read once a game.

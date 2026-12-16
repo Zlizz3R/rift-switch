@@ -855,13 +855,7 @@ async fn run() {
 
 /// The minimap's size and side (Config\game.cfg).
 fn read_mm() -> (f64, bool) {
-    std::fs::read_to_string(
-        std::path::Path::new(&riot::league_dir())
-            .join("Config")
-            .join("game.cfg"),
-    )
-    .map(|t| crate::timers::minimap_cfg(&t))
-    .unwrap_or((3.0, false))
+    crate::timers::minimap_cfg(&overlay::game_cfg())
 }
 
 fn hide(win: &Option<WebviewWindow>) {

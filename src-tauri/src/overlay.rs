@@ -17,7 +17,9 @@
 //! row comparing the two players standing in it (as Blitz does – user's wish 2026-12-11). While the
 //! board is dragged the strip goes with the mouse (`follow_drags`).
 use super::*;
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicIsize, AtomicU64, Ordering::SeqCst};
+use std::sync::atomic::{
+    AtomicBool, AtomicI32, AtomicIsize, AtomicU32, AtomicU64, Ordering::SeqCst,
+};
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
 /// The window's page has loaded (events sent before are lost).
@@ -1172,6 +1174,30 @@ pub fn board_spot((left, top, w, h): (i32, i32, i32, i32), wide: bool) -> (i32, 
     )
 }
 
+/// League's Config\game.cfg as text, read at most every few seconds and shared: the minimap timers,
+/// the ult dials, the skill hint and the augment cards each read it on their own before (review
+/// 2026-12-16). Empty when it can't be read – every reader has its defaults for a missing key.
+pub(crate) fn game_cfg() -> std::sync::Arc<str> {
+    const EVERY_MS: i64 = 3000;
+    static C: Mutex<Option<(i64, std::sync::Arc<str>)>> = Mutex::new(None);
+    let mut c = C.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let now = now_ms();
+    if let Some((at, t)) = &*c {
+        if now - at < EVERY_MS {
+            return t.clone();
+        }
+    }
+    let t: std::sync::Arc<str> = std::fs::read_to_string(
+        std::path::Path::new(&riot::league_dir())
+            .join("Config")
+            .join("game.cfg"),
+    )
+    .unwrap_or_default()
+    .into();
+    *c = Some((now, t.clone()));
+    t
+}
+
 /// Tab held in the game (not in a window over it).
 pub(crate) fn tab_held() -> bool {
     tab_down() && front_is_game()
@@ -1237,6 +1263,23 @@ pub(crate) fn input_since(seen: &mut (u64, u64)) -> (Option<(i32, i32)>, bool) {
     (click, key)
 }
 
+/// The keys that open the shop (Windows key codes, a byte each, up to four; 0: not known), set by
+/// shopnums.rs from League's input.ini.
+pub(crate) static SHOP_KEYS: AtomicU32 = AtomicU32::new(0);
+static SHOP_KEY_N: AtomicU64 = AtomicU64::new(0);
+
+/// Clicks and presses of a shop key since the caller's last look (`seen`: its counts then): where
+/// the last of those clicks was, and whether such a key went down – the shop opens only after one.
+/// The key always counts as pressed while the shop's keys aren't known.
+pub(crate) fn shop_input_since(seen: &mut (u64, u64)) -> (Option<(i32, i32)>, bool) {
+    watch_input();
+    let (c, k) = (CLICK_N.load(SeqCst), SHOP_KEY_N.load(SeqCst));
+    let click = (c != seen.0).then(|| unpack(CLICK_AT.load(SeqCst)));
+    let key = k != seen.1 || SHOP_KEYS.load(SeqCst) == 0;
+    *seen = (c, k);
+    (click, key)
+}
+
 // x << 32 | y; CLICK is i64::MIN when taken
 static CLICK: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(i64::MIN);
 static CLICK_AT: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
@@ -1247,7 +1290,7 @@ fn unpack(v: i64) -> (i32, i32) {
     ((v >> 32) as i32, v as u32 as i32)
 }
 
-/// The thread that looks at the mouse button and the level-up keys: every 15 ms in a game, every
+/// The thread that looks at the mouse button, the level-up keys and the shop's keys: every 15 ms in a game, every
 /// half second else (no overlay then – before 2026-12-11 every 15 ms for good once a game had begun).
 fn watch_input() {
     static STARTED: AtomicBool = AtomicBool::new(false);
@@ -1262,7 +1305,7 @@ fn watch_input() {
             // SAFETY: plain Win32 call without pointers kept
             unsafe { GetAsyncKeyState(vk) as u16 & 0x8000 != 0 }
         };
-        let (mut was, mut keys_was) = (false, false);
+        let (mut was, mut keys_was, mut shop_was) = (false, false, false);
         // in a game or not: asked about once a second (it takes the app's state for a moment)
         let (mut fast, mut asked) = (false, std::time::Instant::now());
         loop {
@@ -1288,6 +1331,15 @@ fn watch_input() {
                 LEVEL_KEY_N.fetch_add(1, SeqCst);
             }
             keys_was = keys;
+            let shop = SHOP_KEYS
+                .load(SeqCst)
+                .to_le_bytes()
+                .iter()
+                .any(|&k| k != 0 && held(i32::from(k)));
+            if shop && !shop_was {
+                SHOP_KEY_N.fetch_add(1, SeqCst);
+            }
+            shop_was = shop;
             let ms = if fast { 15 } else { 500 };
             std::thread::sleep(std::time::Duration::from_millis(ms));
         }

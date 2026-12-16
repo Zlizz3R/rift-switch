@@ -70,9 +70,15 @@ const THUMB_BOTTOM: f64 = 552.0;
 const SCROLL_LESS: f64 = 496.0;
 /// At most this many items in a row (itemsets.rs CHOICES).
 const MAX_ICONS: usize = 8;
-/// While the shop isn't known: the whole game looked at this often (ms), slower after a minute.
+/// While the shop isn't known: the whole game looked at this often (ms), slower after a minute – only
+/// when League's shop keys can't be read. Else a look follows a shop key or a click on the HUD (the
+/// shop opens only after one), and only this often without one (a right click on the shopkeeper; the
+/// whole game every 3 s was the shop numbers' biggest cost in a game, review 2026-12-16).
 const SEARCH_MS: i64 = 1000;
 const SEARCH_SLOW_MS: i64 = 3000;
+const IDLE_MS: i64 = 10_000;
+/// After a shop key or a click on the HUD: the first look this long after it (the shop drawn).
+const OPENING_MS: i64 = 100;
 /// A known shop closed: is it open again where it was (a glance at the tabs)? And the whole game
 /// now and then (it may have been moved while closed).
 const CHECK_MS: i64 = 150;
@@ -140,6 +146,75 @@ fn numbers() -> Option<std::sync::Arc<Sets>> {
             .map(std::sync::Arc::new);
     }
     g.clone().filter(|s| !s.is_empty())
+}
+
+/// The keys bound to open the shop in League's input.ini ("evtOpenShop=[p],[F4]"; P when not set):
+/// Windows key codes of letters, digits and F1–F12, a byte each, up to four. 0 when a binding is
+/// anything else (with Shift, a mouse button) – then the whole game is looked at by the clock.
+pub fn shop_keys(ini: &str) -> u32 {
+    let Some(v) = ini
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("evtOpenShop="))
+    else {
+        return u32::from(b'P');
+    };
+    let mut keys = [0u8; 4];
+    let bindings: Vec<&str> = v
+        .split(',')
+        .map(str::trim)
+        .filter(|b| !b.is_empty())
+        .collect();
+    if bindings.is_empty() || bindings.len() > keys.len() {
+        return 0;
+    }
+    for (i, b) in bindings.iter().enumerate() {
+        let Some(k) = b.strip_prefix('[').and_then(|b| b.strip_suffix(']')) else {
+            return 0;
+        };
+        let up = k.to_ascii_uppercase();
+        keys[i] = match up.as_bytes() {
+            [c] if c.is_ascii_alphanumeric() => *c,
+            [b'F', ..] => match up[1..].parse::<u8>() {
+                Ok(n @ 1..=12) => 0x6F + n,
+                _ => return 0,
+            },
+            _ => return 0,
+        };
+    }
+    u32::from_le_bytes(keys)
+}
+
+/// League's shop keys handed to the input watch (overlay.rs), read again once a minute.
+fn load_shop_keys() {
+    static AT: AtomicI64 = AtomicI64::new(i64::MIN / 2);
+    let now = now_ms();
+    if now - AT.load(SeqCst) < 60_000 {
+        return;
+    }
+    AT.store(now, SeqCst);
+    let keys = std::fs::read_to_string(
+        std::path::Path::new(&riot::league_dir())
+            .join("Config")
+            .join("input.ini"),
+    )
+    .map(|t| shop_keys(&t))
+    .unwrap_or(0);
+    overlay::SHOP_KEYS.store(keys, SeqCst);
+}
+
+/// A click where League's ways into the shop are – the gold and the shop button, at the bottom in
+/// the HUD's middle at any HUD size; a click elsewhere (a move, an attack) opens nothing.
+pub fn on_hud(game: (i32, i32, i32, i32), c: (i32, i32)) -> bool {
+    let (x, y, w, h) = game;
+    let (dx, h) = (f64::from(c.0 - (x + w / 2)).abs(), f64::from(h));
+    dx <= 0.6 * h && f64::from(c.1) >= f64::from(y) + 0.8 * h && c.1 < y + game.3
+}
+
+/// A shop key pressed or the HUD clicked since `seen` – or the shop's keys unknown.
+fn shop_asked(game: (i32, i32, i32, i32), seen: &mut (u64, u64)) -> bool {
+    load_shop_keys();
+    let (click, key) = overlay::shop_input_since(seen);
+    key || click.is_some_and(|c| on_hud(game, c))
 }
 
 /// A new game phase: the shop is looked at while a game runs.
@@ -1028,8 +1103,12 @@ pub(crate) fn shop_open_now() -> bool {
     if last.is_some_and(|s| tabs_at(game, s, |c, s| c.open_any(s))) {
         return true;
     }
+    // the whole game: only after a shop key or a click on the HUD (or now and then without)
+    static SEEN: Mutex<(u64, u64)> = Mutex::new((0, 0));
+    let asked = shop_asked(game, &mut SEEN.lock().unwrap());
     let now = now_ms();
-    if now - LAST_FULL.load(SeqCst) < FULL_EVERY {
+    let since = now - LAST_FULL.load(SeqCst);
+    if since < FULL_EVERY || (!asked && since < IDLE_MS) {
         return false;
     }
     LAST_FULL.store(now, SeqCst);
@@ -1215,6 +1294,10 @@ async fn run() {
         (0i64, 0i64, 0i64, 0i64, 0i64);
     // the mouse hook's thread while the numbers show (0: none)
     let mut hook = 0u32;
+    // shop keys and clicks seen so far (the shop opens only after one)
+    let mut input = (0u64, 0u64);
+    load_shop_keys();
+    overlay::shop_input_since(&mut input);
     // the list gliding after the wheel
     let mut glide = None::<Glide>;
     // the set whose title was read last, when, and whether it is that set's
@@ -1312,13 +1395,23 @@ async fn run() {
             drag = None;
         }
         if !open {
-            // closed (or never seen): a glance where it was, now and then the whole game
+            // closed (or never seen): a glance where it was, the whole game after a shop key or a
+            // click on the HUD (a few times, as for a shop just gone), now and then without
+            let keyed = overlay::SHOP_KEYS.load(SeqCst) != 0;
+            if shop_asked(game, &mut input) && keyed {
+                if now - lost >= LOST_FOR {
+                    searched = now - LOST_EVERY + OPENING_MS;
+                }
+                lost = now;
+            }
             if let Some(k) = known.filter(|_| now - checked >= CHECK_MS) {
                 checked = now;
                 open = blocking("shop check", move || open_at(game, k)).await == Some(true);
             }
             let every = if now - lost < LOST_FOR {
                 LOST_EVERY
+            } else if keyed {
+                IDLE_MS
             } else if known.is_some() {
                 MOVED_MS
             } else if now - since > 60_000 {
@@ -1550,6 +1643,35 @@ fn seen() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_shop_keys_come_from_input_ini() {
+        assert_eq!(
+            shop_keys("[GameEvents]\nevtOpenShop=[p]\n"),
+            u32::from(b'P')
+        );
+        assert_eq!(shop_keys("x=1"), u32::from(b'P'));
+        assert_eq!(
+            shop_keys("evtOpenShop=[p],[F4]"),
+            u32::from_le_bytes([b'P', 0x73, 0, 0])
+        );
+        assert_eq!(shop_keys("evtOpenShop=[7]"), u32::from(b'7'));
+        // with Shift, a mouse button, nothing: unknown – the clock decides again
+        assert_eq!(shop_keys("evtOpenShop=[Shift][p]"), 0);
+        assert_eq!(shop_keys("evtOpenShop=[Button 4]"), 0);
+        assert_eq!(shop_keys("evtOpenShop="), 0);
+    }
+
+    #[test]
+    fn only_a_click_on_the_hud_can_open_the_shop() {
+        let game = (0, 0, 5120, 1440);
+        // the gold, right of the items at the bottom middle
+        assert!(on_hud(game, (2560 + 300, 1400)));
+        // the middle of the map, the minimap's corner, above the HUD
+        assert!(!on_hud(game, (2560, 700)));
+        assert!(!on_hud(game, (4900, 1400)));
+        assert!(!on_hud(game, (2560 + 300, 1100)));
+    }
 
     fn shop() -> Shop {
         Shop {
