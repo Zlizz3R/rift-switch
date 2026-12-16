@@ -557,7 +557,22 @@ pub fn of(data: &Path, champ: i64, role: &str) -> Value {
 }
 
 /// `of`, and with `vs` the matchup against that enemy (`with_matchup`; the stored games have none).
+/// No position ("": the Practice Tool, blind pick – nobody is given one) is the champion's most
+/// played one, not the player's own lane (Jinx showed Top there, user 2026-12-16). "role" says which.
 pub fn of_vs(data: &Path, champ: i64, role: &str, vs: Option<i64>) -> Value {
+    let role = if role.is_empty() {
+        main_role(data, champ).unwrap_or_else(|| "top".into())
+    } else {
+        role.to_string()
+    };
+    let mut out = of_vs_at(data, champ, &role, vs);
+    if out.is_object() {
+        out["role"] = json!(role);
+    }
+    out
+}
+
+fn of_vs_at(data: &Path, champ: i64, role: &str, vs: Option<i64>) -> Value {
     let r = remote(data);
     let local = local_of(data, champ, role);
     let own = local["n"].as_u64().unwrap_or(0);

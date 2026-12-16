@@ -14,7 +14,8 @@ function lpMine(d) {
   const me = g[mineKey].find(p => p.puuid === d.me);
   if (!me) return null;
   const pos = String(me.position || '').toLowerCase();
-  const ln = CS_LANE[pos] || lane();
+  // no position (the Practice Tool): '' – the builds take the champion's most played one
+  const ln = CS_LANE[pos] || '';
   const opp = pos ? g[mineKey === 'teamOne' ? 'teamTwo' : 'teamOne'].find(p => String(p.position || '').toLowerCase() === pos) : null;
   return { champ: me.championId || 0, ln, vs: (opp && opp.championId) || 0 };
 }
@@ -122,7 +123,7 @@ function lpPaint() {
 function lpBuildsHtml(d) {
   const m = lpMine(d);
   const mode = d.inGame.mode;
-  const where = mode === 'other' ? null : mode === 'aram' ? { role: 'aram', label: 'ARAM' } : m ? { role: m.ln === 'adc' ? 'bot' : m.ln, label: t('lane.' + m.ln) } : null;
+  const where = mode === 'other' ? null : mode === 'aram' ? { role: 'aram', label: 'ARAM' } : m ? (m.ln ? { role: m.ln === 'adc' ? 'bot' : m.ln, label: t('lane.' + m.ln) } : bldMainWhere(m.champ)) : null;
   if (!m || !m.champ || !where || typeof buildsHtml !== 'function') return { items: '', skills: '' };
   const o = { inGame: true, champ: m.champ, where, maxed: (lp.data || {}).maxed };
   return { items: buildsHtml({ ...o, part: 'items' }), skills: buildsHtml({ ...o, part: 'skills' }) };

@@ -276,7 +276,15 @@ function bldWhere() {
   // Rift count as Summoner's Rift
   const mode = ((liveData || {}).champSelect || {}).mode;
   if (mode === 'other') return null;
-  return mode === 'aram' ? { role: 'aram', label: 'ARAM' } : { role: laneRole(), label: t('lane.' + lane()) };
+  if (mode === 'aram') return { role: 'aram', label: 'ARAM' };
+  if (csLane()) return { role: laneRole(), label: t('lane.' + lane()) };
+  return bldMainWhere(csMine());
+}
+// nobody is given a position (the Practice Tool, blind pick): the champion's most played one, which
+// the answer names – not the player's own lane (Jinx showed Top there, user 2026-12-16)
+function bldMainWhere(champ) {
+  const got = bld.data && bld.key.startsWith(champ + '||') && bld.data.role;
+  return { role: '', label: got ? t('lane.' + (got === 'bot' ? 'adc' : got)) : '' };
 }
 
 // a mistake in here never stops the rest of Live from showing
