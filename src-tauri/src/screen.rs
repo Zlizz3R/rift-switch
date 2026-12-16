@@ -422,6 +422,20 @@ pub fn hide_from_capture(w: &WebviewWindow) {
     }
 }
 
+/// A window put on screen captures (shown) or taken out of them again (see hide_from_capture).
+pub fn show_in_capture(w: &WebviewWindow, shown: bool) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{SetWindowDisplayAffinity, WDA_NONE};
+    if !shown {
+        return hide_from_capture(w);
+    }
+    if let Ok(h) = w.hwnd() {
+        unsafe {
+            let _ = SetWindowDisplayAffinity(HWND(h.0 as _), WDA_NONE);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     /// A picture's lines as the reader reads them, 1x to 3x (BGRA rows): RS_OCR_PIC=file,w,h

@@ -1060,6 +1060,8 @@ async fn run() {
                 json!({ "show": true, "list": list, "y": y, "lx": lx, "lang": lang, "seen": seen() }),
             );
             if shown.is_none() {
+                // kept out of screen captures, unless a recording was asked for (seen())
+                crate::screen::show_in_capture(w, seen());
                 overlay::show_quietly(w, true);
                 overlay::keep_on_top(w);
                 if hook == 0 {
@@ -1108,17 +1110,16 @@ fn open_window() -> Option<WebviewWindow> {
         false,
     )?;
     // the numbers lie over the list that is read: they must not read themselves
-    if !seen() {
-        crate::screen::hide_from_capture(&w);
-    }
+    crate::screen::hide_from_capture(&w);
     Some(w)
 }
 
-/// On the developer's PC with RS_SHOP_SEEN: the numbers stay on screen recordings, to compare their
-/// glide with the list's frame by frame (user 2026-12-16: "pixel perfect"). They sit a little higher
-/// then, off the icons' top edges that are read.
+/// On the developer's PC with a file `shop-seen.on` in the data folder: the numbers stay on screen
+/// recordings, to compare their glide with the list's frame by frame (user 2026-12-16: "pixel
+/// perfect"). Looked at each time they appear, so it works however the app was started. They sit a
+/// little higher then, off the icons' top edges that are read.
 fn seen() -> bool {
-    crate::dev_build() && std::env::var_os("RS_SHOP_SEEN").is_some()
+    crate::dev_build() && crate::data().join("shop-seen.on").exists()
 }
 
 #[cfg(test)]
