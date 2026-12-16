@@ -289,7 +289,8 @@ asked every second; a pick locked in its last second – the Practice Tool start
 starts and its sets are written while the game loads – the one write during a game). Two sets go
 on: the champion's and, once the enemy on your lane is known (Riot shows it, or the lane table guesses it from the enemy
 picks), the matchup's – from the official counts of that matchup, also when there are only a few games. Items only one
-champion can have (Kalista's spear, Gangplank's upgrades) are never in them.
+champion can have (Kalista's spear, Gangplank's upgrades) are never in them. In Swiftplay the items it sells under
+numbers of its own (Thornmail 323075 and 25 more on patch 16.24) are written with those numbers.
 - **Build styles** – where a champion is played in more than one way on a position (AP, AD, Lethality, Bruiser,
   Tank, Hybrid – read from each game's finished items), tabs above the runes, most played first with their win
   rate. The pick is kept per champion; runes, items, skills, spells and the automatic item set follow it.

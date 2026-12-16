@@ -3,6 +3,15 @@
 (function (root) {
   const CHANGELOG = [
     {
+      v: '1.4.10',
+      en: [
+        "Item sets in Swiftplay: the items Swiftplay sells under numbers of its own (Thornmail and 25 more) are in the set there too.",
+      ],
+      de: [
+        "Item-Sets in Swiftplay: Die Items, die Swiftplay unter eigenen Nummern verkauft (Dornenpanzer und 25 weitere), stehen dort jetzt auch im Set.",
+      ],
+    },
+    {
       v: '1.4.9',
       en: [
         "Live: a click on an enemy spell copies the timers for the team chat – a running one is no longer reset by it; the right click resets it. Copying works again (Windows does it now).",

@@ -502,6 +502,42 @@ async fn champ_only() -> HashSet<i64> {
         .collect()
 }
 
+/// Swiftplay's own numbers for items it sells changed (Thornmail 3075 is 323075 there – 26 items on
+/// patch 16.24, the item + 320000; the games played there name them so): a set with the usual
+/// numbers misses those items in Swiftplay's shop. From the game's item list: base → Swiftplay's.
+async fn swiftplay_ids() -> HashMap<i64, i64> {
+    let assets = live::game_assets(data()).await;
+    let items = assets.get("items").and_then(Value::as_object);
+    items
+        .into_iter()
+        .flatten()
+        .filter_map(|(k, _)| k.parse::<i64>().ok())
+        .filter(|k| (320_000..330_000).contains(k))
+        .filter(|k| items.is_some_and(|i| i.contains_key(&(k - 320_000).to_string())))
+        .map(|k| (k - 320_000, k))
+        .collect()
+}
+
+/// A set's items under other numbers (`ids`: from → to); the rest as they are.
+pub(crate) fn with_ids(set: &mut Value, ids: &HashMap<i64, i64>) {
+    if ids.is_empty() {
+        return;
+    }
+    let blocks = set.get_mut("blocks").and_then(Value::as_array_mut);
+    for b in blocks.into_iter().flatten() {
+        let items = b.get_mut("items").and_then(Value::as_array_mut);
+        for it in items.into_iter().flatten() {
+            let id = it["id"]
+                .as_str()
+                .and_then(|s| s.parse::<i64>().ok())
+                .or(it["id"].as_i64());
+            if let Some(to) = id.and_then(|i| ids.get(&i)) {
+                it["id"] = json!(to.to_string());
+            }
+        }
+    }
+}
+
 /// The builds' counts without these items (the starts, boots, items, the buying order – and the
 /// same in the matchup): the set and its shop numbers are made from what is left.
 pub(crate) fn without_items(mut b: Value, out: &HashSet<i64>) -> Value {
@@ -600,6 +636,14 @@ async fn put_stats(
         }
     }
     let both = sets.len() == 2;
+    // Swiftplay: its own numbers for some items (the shop numbers keep the usual ones: they count
+    // icons, not numbers)
+    if !aram && live::swiftplay_now().await {
+        let ids = swiftplay_ids().await;
+        for s in &mut sets {
+            with_ids(s, &ids);
+        }
+    }
     let whole = read_now(&sid).await.ok_or("readFailed")?;
     let list = with_stats(list_of(&whole), sets);
     if write_now(&sid, whole, list).await {
@@ -1185,6 +1229,29 @@ mod tests {
         assert_eq!(s["blocks"][3]["items"].as_array().unwrap().len(), 8);
         assert_eq!(cs_role("utility"), "support");
         assert_eq!(cs_role(""), "");
+    }
+
+    #[test]
+    fn swiftplay_gets_its_own_item_numbers() {
+        let mut set = json!({ "blocks": [
+            { "type": "Start", "items": [{ "id": "1054", "count": 1 }, { "id": 2003, "count": 2 }] },
+            { "type": "Items", "items": [{ "id": "3075", "count": 1 }, { "id": "3047", "count": 1 }] } ] });
+        let ids = HashMap::from([(3075, 323_075), (2003, 322_003)]);
+        with_ids(&mut set, &ids);
+        let got: Vec<&str> = set["blocks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|b| b["items"].as_array().unwrap())
+            .map(|i| i["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(got, ["1054", "322003", "323075", "3047"]);
+        assert!(super::live::is_swiftplay(
+            &json!({ "gameData": { "queue": { "id": 480, "gameMode": "SWIFTPLAY" } } })
+        ));
+        assert!(!super::live::is_swiftplay(
+            &json!({ "gameData": { "queue": { "id": 420, "gameMode": "CLASSIC" } } })
+        ));
     }
 
     #[test]

@@ -472,6 +472,20 @@ pub async fn game_kind() -> (Option<String>, bool) {
     };
     (map_kind(&s).map(str::to_string), no_runes(&s))
 }
+/// The lobby, champion select or game is Swiftplay: its shop sells some items under numbers of their
+/// own (itemsets.rs `swiftplay_ids`).
+pub async fn swiftplay_now() -> bool {
+    lcu("/lol-gameflow/v1/session", 3000, "GET")
+        .await
+        .is_some_and(|s| is_swiftplay(&s))
+}
+pub fn is_swiftplay(s: &Value) -> bool {
+    let mode = s["map"]["gameMode"]
+        .as_str()
+        .or(s["gameData"]["queue"]["gameMode"].as_str())
+        .unwrap_or("");
+    mode.eq_ignore_ascii_case("SWIFTPLAY") || s["gameData"]["queue"]["id"].as_i64() == Some(480)
+}
 /// Modes without rune pages: ARAM: Mayhem ("KIWI") – augments instead.
 pub fn no_runes(s: &Value) -> bool {
     let mode = s["map"]["gameMode"]
