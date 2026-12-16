@@ -29,6 +29,9 @@ test('last game: the panel and the Live page show the same compact row; a click 
     const onLive = app.$('#liveBody .mh-short');
     assert.ok(onLive, 'Live shows the last game when no game is on');
     assert.equal(onLive.outerHTML, inPanel.outerHTML, 'identical at both places');
+    // out of champ select the cards stand in the left half, where champ select puts them too
+    assert.ok(onLive.closest('.cs-split > .cs-left'), 'the last game in the left half');
+    assert.ok(app.$('#liveBody .cs-left .pool-box'), 'the champion pool (the helper) in the left half');
     // a click: the match history with this game opened
     await app.click(onLive);
     await app.settle();

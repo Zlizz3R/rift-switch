@@ -697,8 +697,11 @@ function renderLive(force) {
   // (in ARAM the win rates come first: the players' card under them grows and shrinks)
   if (csCard) parts.push(`<div class="cs-split"><div class="cs-left">${aram ? aramRatesHtml(d.champSelect) + csCard : csCard + helperByPhase(d)}</div><div class="cs-right">${typeof buildsHtml === 'function' ? buildsHtml() : ''}</div></div>`);
   else parts.push(helperByPhase(d));
+  // out of a game and champ select (no post-game table): the left half, where champ select puts the
+  // same cards – nothing to move later (user 2026-12-16: full width before, half once it started)
+  const half = liveData && !csCard && !d.inGame && !post;
   // keep focus/scroll of the helper's inputs: only replace when something changed
-  const html = parts.join('');
+  const html = half ? `<div class="cs-split"><div class="cs-left">${parts.join('')}</div><div class="cs-right"></div></div>` : parts.join('');
   if ($('liveBody').dataset.html !== html) {
     // (drawn again by force while a name is typed: the letters and the cursor go into the new field)
     const keep = typing && typed.id && typed.value !== typed.defaultValue ? { id: typed.id, v: typed.value, at: typed.selectionStart } : null;

@@ -377,7 +377,8 @@ champion can have (Kalista's spear, Gangplank's upgrades) are never in them.
 - **Teammates' ultimates** (Settings, on) – the seconds left stand on the dial League draws over each
   teammate's portrait above the minimap (green: up; black with a blue wedge growing clockwise: on cooldown).
   How fast the wedge grows gives the whole cooldown, so ranks, items and haste need not be known; a number
-  shows once a few looks agree. The dials are found by their green, not at a fixed place. Own team only:
+  shows once a few looks agree. The dials are found, not at a fixed place: a green disc, or a dark one in a
+  gold rim (on cooldown), in a row above the minimap or a column at the screen's edge on its side. Own team only:
   the enemies' ultimates are never shown (`ults.rs`, `ults.html`; replay: `ult_recording`).
 - **Item set numbers** (Settings, on) – in the shop's tab "Item Sets", Rift Switch's sets get the games
   over each item and the win rate under its price, with "Games" and "Win rate" beside the first row: the
