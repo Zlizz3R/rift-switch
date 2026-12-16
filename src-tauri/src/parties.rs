@@ -6,6 +6,10 @@ use super::*;
 use std::sync::atomic::{AtomicI64, Ordering::SeqCst};
 use std::sync::Mutex;
 
+/// At most this many games are kept, the oldest go first (one a game played with the app – years of
+/// games; the file is read whole and copied for the match history, review 2026-12-16).
+const MAX_GAMES: usize = 3000;
+
 /// The file's content once read.
 static KEPT: Mutex<Option<Obj>> = Mutex::new(None);
 
@@ -66,12 +70,23 @@ pub fn keep(game: i64, groups: &Value) {
         return;
     }
     all.insert(id, json!(new));
+    trim(all, MAX_GAMES);
     let f = file();
     if let Some(dir) = f.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
     if let Err(e) = store::write_atomic(&f, Value::Object(all.clone()).to_string().as_bytes()) {
         log_error("parties", &e.to_string());
+    }
+}
+
+/// The oldest games (the first kept) taken out down to `max`.
+fn trim(all: &mut Obj, max: usize) {
+    while all.len() > max {
+        let Some(first) = all.keys().next().cloned() else {
+            break;
+        };
+        all.shift_remove(&first);
     }
 }
 
@@ -110,5 +125,17 @@ mod tests {
         assert!(!better(Some(&json!([["a", "b"]])), &two));
         assert!(!better(Some(&json!([["a", "b"], ["c", "d"]])), &two));
         assert!(better(Some(&json!([])), &two));
+    }
+
+    #[test]
+    fn the_oldest_parties_go_first() {
+        let mut all = Obj::new();
+        for id in ["9", "3", "7"] {
+            all.insert(id.into(), json!([["a", "b"]]));
+        }
+        // found again with more: stays where it was
+        all.insert("9".into(), json!([["a", "b", "c"]]));
+        trim(&mut all, 2);
+        assert_eq!(all.keys().collect::<Vec<_>>(), ["3", "7"]);
     }
 }
