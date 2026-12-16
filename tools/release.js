@@ -12,7 +12,10 @@
 //
 // Steps: on main with nothing uncommitted · an entry for the version in ui/changelog.js · the version
 // set in tauri.conf.json, Cargo.toml and package.json · cargo fmt --check · cargo clippy -D warnings ·
-// npm test (window tests + cargo test) · commit "Version x.y.z" · tag vx.y.z on that commit.
+// npm test (window tests + cargo test) · commit "Version x.y.z" · tag vx.y.z on that commit · the local
+// build (npm run dist) of that version, so "Rift Switch.cmd" starts it too (maintainer 2026-12-16: the
+// local copy still said 1.4.8 after 1.4.9 was out) – a running Rift Switch is not closed: its exe is
+// renamed to rift-switch.old.exe first, as the guide says.
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
@@ -34,6 +37,28 @@ function getVersion(name, text) {
   return m ? m[1] : null;
 }
 const validVersion = v => /^\d+\.\d+\.\d+$/.test(v);
+
+// The local build of the new version (npm run dist). Windows locks a running exe but lets it be
+// renamed: an old rift-switch.old.exe goes (or, still running, is moved aside), the current exe takes its
+// name. A failing build only warns – the release itself is in order.
+function buildLocal(v) {
+  step(`Local build of ${v} (npm run dist)`);
+  const dir = path.join(ROOT, 'src-tauri', 'target', 'release');
+  const exe = path.join(dir, 'rift-switch.exe');
+  const old = path.join(dir, 'rift-switch.old.exe');
+  try {
+    if (fs.existsSync(exe)) {
+      if (fs.existsSync(old)) {
+        try { fs.unlinkSync(old); } catch { fs.renameSync(old, path.join(dir, `rift-switch.old-${Date.now()}.exe`)); }
+      }
+      fs.renameSync(exe, old);
+    }
+    sh('npm run dist');
+    console.log(`\n✔ src-tauri\\target\\release\\rift-switch.exe is ${v} – "Rift Switch.cmd" starts it.`);
+  } catch (e) {
+    console.warn(`\n⚠ The local build failed (${e.message.split('\n')[0]}) – run "npm run dist" yourself.`);
+  }
+}
 
 const sh = (cmd, opt = {}) => execSync(cmd, { cwd: ROOT, stdio: opt.quiet ? 'pipe' : 'inherit', encoding: 'utf8', ...opt });
 const step = s => console.log(`\n▶ ${s}`);
@@ -142,6 +167,7 @@ async function main() {
     try { sh(`git checkout -- ${touched.join(' ')}`, { quiet: true }); } catch { /* nothing to undo */ }
     fail(`${e.message.split('\n')[0]} – the version files are as before.`);
   }
+  buildLocal(v);
   if (push) {
     step('Push');
     try {

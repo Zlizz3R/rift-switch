@@ -208,7 +208,8 @@ Don't propose these again or "fix" them:
   `npm run dist`, and end with a short German note *„Zum Ausprobieren: …“* on how to start the new version. The running
   app is never closed for it.
 - **Pushing and releasing** only on their word. A release is done when GitHub's *Releases* tab shows it as the latest
-  version with its installer: `npm run release X.Y.Z -- --push` checks everything, tags, pushes and waits for that.
+  version with its installer: `npm run release X.Y.Z -- --push` checks everything, tags, builds the new version
+  locally (so `Rift Switch.cmd` starts it), pushes and waits for that.
 - Stay pseudonymous: commits carry the GitHub no-reply address, no real names or private paths in the repository.
 - Ideas marked "for later" go into the backlog; they are not built right away.
 - Keep this file true: when a rule, a file's job or a decision changes, change it here in the same commit.
