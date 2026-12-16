@@ -407,7 +407,9 @@ numbers of its own (Thornmail 323075 and 25 more on patch 16.24) are written wit
   every 0.12 s while the mouse is over the shop: no numbers on it, and the list isn't read meanwhile. A notch is League's
   120 px, never learned; a whole read moves the numbers only when they are 3 px off or more, and their glide runs a frame
   ahead (the page reaches the screen a frame later than the game). A shop gone from its place (resized, or closed) is
-  looked for three times in the next 1.2 s; another set, or the shop drawn wrongly, shows nothing (`shopnums.rs`, `shopnums.html`;
+  looked for three times in the next 1.2 s, and so is one not known after the shop's key (League's `input.ini`, P by
+  default) or a click on the HUD's bottom middle – without either the whole game only every 10 s (a right click on the
+  shopkeeper); another set, or the shop drawn wrongly, shows nothing (`shopnums.rs`, `shopnums.html`;
   replay: `replay_shop`).
 - **ARAM: Mayhem augment tiers** – in champ select and on the cards in game, S to D for your champion by
   how well each augment does (the stored Mayhem games). Letters only: Riot's policy doesn't allow win rates

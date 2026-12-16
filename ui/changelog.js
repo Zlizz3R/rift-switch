@@ -6,9 +6,11 @@
       v: '1.4.10',
       en: [
         "Item sets in Swiftplay: the items Swiftplay sells under numbers of its own (Thornmail and 25 more) are in the set there too.",
+        "Shop numbers: they come right after the shop opens (its key or a click on the gold), and while it is closed the game is looked at far less.",
       ],
       de: [
         "Item-Sets in Swiftplay: Die Items, die Swiftplay unter eigenen Nummern verkauft (Dornenpanzer und 25 weitere), stehen dort jetzt auch im Set.",
+        "Shop-Zahlen: Sie kommen gleich nach dem Öffnen des Shops (Taste oder Klick aufs Gold), und solange er zu ist, schaut Rift Switch viel seltener ins Spiel.",
       ],
     },
     {
