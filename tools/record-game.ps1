@@ -5,7 +5,7 @@
 # cooldown estimate against. Waits up to 3 hours for the game, stops when it ends. Only looks: no input to the
 # game, no window of its own, nothing focused. Only while the game is in front: the window's spot on the screen
 # shows whatever lies over it (a recording of 2026-12-15 caught another program's window).
-param([string]$Out = "$env:USERPROFILE\Projekte\Rift-Switch-Aufnahmen\game-$(Get-Date -Format yyyyMMdd-HHmmss)", [double]$Every = 1)
+param([string]$Out = ".\recordings\game-$(Get-Date -Format yyyyMMdd-HHmmss)", [double]$Every = 1)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 Add-Type @"

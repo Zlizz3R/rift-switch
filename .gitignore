@@ -21,3 +21,6 @@ tools/ai-export.js
 
 # the relic / buff detection's working data (squares, icons from Data Dragon, nets in training)
 tools/relic-net/work/
+
+# tools/record-game.ps1 writes here by default
+recordings/

@@ -11,7 +11,7 @@
 # team ring blue / red / gold around a face cut from another square), the camera frame's white line,
 # the fog's darkening; each with its exact label. The plus's own pixels are known from its colour,
 # so "partly seen" is exact too.
-import json, sys
+import json, os, sys
 import numpy as np
 import torch
 import torch.nn as nn
@@ -153,7 +153,7 @@ def main():
         'layers': [{'w': sd[f'{n}.weight'].ravel().round(6).tolist(), 'b': sd[f'{n}.bias'].round(6).tolist()} for n in ('c1', 'c2', 'c3', 'fc')],
         'probe': {'x': (probe * 255).round().astype(int).ravel().tolist(), 'p': pp.round(5).tolist()},
         'trained': {'real': [round(float(v), 4) for v in results[c][1]], 'synthetic': [round(float(v), 4) for v in results[c][2]],
-                    'patches': int(train.sum()), 'recordings': files},
+                    'patches': int(train.sum()), 'recordings': [os.path.basename(f) for f in files]},
     }
     json.dump(w, open(out, 'w'))
     print('wrote', out, 'channels', c)
