@@ -6,10 +6,13 @@
 //! the own team's portraits have such dials – the enemies' ultimates are never shown (Riot's policies).
 //! Nothing is sent to the game.
 //!
-//! Where the dials are is found, not assumed: a green disc of the right size at the same spot again and
-//! again in the band above the minimap (5120×1440, interface size 0.5: the middles 734 px down, from
-//! x 4663 in steps of 130, 13 px from the middle to the green's edge). Other interface sizes have not
-//! been seen yet; the band is wide enough for them.
+//! Where the dials are is found, not assumed: a disc of the right size at the same spot again and again
+//! on the minimap's side above it (5120×1440, interface size 0.5: the middles 734 px down, from x 4663
+//! in steps of 130, 13 px from the middle to the green's edge) – green, or dark inside a gold rim (a
+//! dial on cooldown from the start was never found before, Practice Tool 2026-12-16). The portraits may
+//! also stand in a column at the screen's edge, up to about half the screen's height above the minimap
+//! (the user's screenshots, 16.12.). Other interface sizes have not been seen yet; the band is wide
+//! enough for them.
 use super::*;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 
@@ -20,7 +23,7 @@ const LABEL: &str = "ults";
 
 /// The band searched, in game heights: from the minimap's top this far up, and from this far left of
 /// the minimap to the game's edge on the minimap's side.
-const BAND_UP: f64 = 0.26;
+const BAND_UP: f64 = 0.6;
 const BAND_OUT: f64 = 0.08;
 /// A dial's green disc: from the middle to its edge (0.0090 heights measured), what is taken for one.
 const R_MIN: f64 = 0.005;
@@ -74,8 +77,37 @@ impl Cut<'_> {
         }
     }
 
-    /// The green discs of a dial's size: (x, y, from the middle to the edge), in the cut's pixels.
+    /// The dials in the cut: green discs of a dial's size, and dark ones (black and blue) inside a gold
+    /// rim – (x, y, from the middle to the edge), in the cut's pixels.
     pub fn discs(&self, u: f64) -> Vec<(f64, f64, f64)> {
+        let mut out = self.blobs(u, |p| p == Px::Green);
+        out.extend(
+            self.blobs(u, |p| p == Px::Black || p == Px::Blue)
+                .into_iter()
+                .filter(|&(x, y, r)| self.gold_rim(x, y, r)),
+        );
+        out
+    }
+
+    /// A dial's gold rim just outside (x, y, r): most of a circle a little further out is gold.
+    fn gold_rim(&self, x: f64, y: f64, r: f64) -> bool {
+        [1.05, 1.15, 1.25, 1.35].iter().any(|k| {
+            let gold = (0..36)
+                .filter(|a| {
+                    let (s, c) = f64::from(*a * 10).to_radians().sin_cos();
+                    let p = self.rgb(
+                        (x + s * r * k).round() as i64,
+                        (y - c * r * k).round() as i64,
+                    );
+                    p.is_some_and(|(r, g, b)| r > 100 && g > 75 && r > b + 40 && g > b + 25)
+                })
+                .count();
+            gold >= 24
+        })
+    }
+
+    /// Round blobs of a dial's size made of the pixels `is` takes.
+    fn blobs(&self, u: f64, is: impl Fn(Px) -> bool) -> Vec<(f64, f64, f64)> {
         let (w, h) = (self.w, self.h);
         let mut seen = vec![false; w * h];
         let mut out = vec![];
@@ -87,7 +119,7 @@ impl Cut<'_> {
             seen[start] = true;
             let green = |i: usize| {
                 self.rgb((i % w) as i64, (i / w) as i64)
-                    .is_some_and(|c| kind(c) == Px::Green)
+                    .is_some_and(|c| is(kind(c)))
             };
             if !green(start) {
                 continue;
@@ -342,17 +374,28 @@ impl Dials {
         }
     }
 
-    /// The dials (at most four, the row the most sure ones are in): middle, size and seconds left.
+    /// The dials (at most four, in the row or the column most sure ones are in): middle, size and
+    /// seconds left.
     pub fn shown(&self, t: f64) -> Vec<([f64; 3], Option<f64>)> {
-        let mut sure: Vec<_> = self.spots.iter().filter(|s| s.1 >= SURE).collect();
-        let Some(row) = sure.iter().max_by_key(|s| s.1).map(|s| s.0[1]) else {
+        let sure: Vec<_> = self.spots.iter().filter(|s| s.1 >= SURE).collect();
+        // each sure dial's row and column; the line with the most (then the most seen) wins
+        let line = |k: usize, of: &[f64; 3]| -> Vec<_> {
+            sure.iter()
+                .filter(|s| (s.0[k] - of[k]).abs() < 4.0 && (s.0[2] - of[2]).abs() < of[2] * 0.25)
+                .copied()
+                .collect()
+        };
+        let Some((mut best, k)) = sure
+            .iter()
+            .flat_map(|s| [(line(1, &s.0), 0usize), (line(0, &s.0), 1usize)])
+            .max_by_key(|(l, _)| (l.len(), l.iter().map(|s| s.1).sum::<u32>()))
+        else {
             return vec![];
         };
-        sure.retain(|s| (s.0[1] - row).abs() < 4.0);
-        sure.sort_by_key(|s| std::cmp::Reverse(s.1));
-        sure.truncate(4);
-        sure.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
-        sure.iter().map(|s| (s.0, s.2.left(t))).collect()
+        best.sort_by_key(|s| std::cmp::Reverse(s.1));
+        best.truncate(4);
+        best.sort_by(|a, b| a.0[k].total_cmp(&b.0[k]));
+        best.iter().map(|s| (s.0, s.2.left(t))).collect()
     }
 }
 
@@ -508,6 +551,11 @@ mod tests {
     /// A dial as the game draws it, 13 px to the green's edge, in a picture 40 px wide: `share` of the
     /// cooldown over (None: up).
     fn dial(share: Option<f64>) -> Vec<u8> {
+        dial_rim(share, [66, 117, 147])
+    }
+
+    /// The same with its rim in another colour (BGR; the game's gold, measured 16.12.: 147, 117, 66).
+    fn dial_rim(share: Option<f64>, rim: [u8; 3]) -> Vec<u8> {
         let (n, c) = (40usize, 20.0);
         let mut px = vec![60u8; n * n * 4];
         for y in 0..n {
@@ -517,7 +565,7 @@ mod tests {
                 let p = &mut px[(y * n + x) * 4..][..3];
                 // BGR: the gold rim, the green, the blue wedge, black
                 if d > 13.0 && d < 16.0 {
-                    p.copy_from_slice(&[39, 87, 99]);
+                    p.copy_from_slice(&rim);
                 } else if d <= 13.0 {
                     let at = dx.atan2(-dy).to_degrees().rem_euclid(360.0) / 360.0;
                     p.copy_from_slice(match share {
@@ -548,13 +596,44 @@ mod tests {
         assert!((found[0].0 - 20.0).abs() < 0.6 && (found[0].2 - 13.0).abs() < 1.0);
         for s in [0.1, 0.25, 0.5, 0.8, 0.95] {
             let (found, r) = look(Some(s));
-            assert!(found.is_empty());
+            // a dial on cooldown is found too: dark inside its gold rim
+            assert_eq!(found.len(), 1, "{s}");
+            assert!(
+                (found[0].0 - 20.0).abs() < 0.8 && (found[0].1 - 20.0).abs() < 0.8,
+                "{s}: {found:?}"
+            );
             let Ring::Down(read) = r else {
                 panic!("{s}: {r:?}")
             };
             assert!((read - s).abs() < 0.03, "{s} read as {read}");
         }
         assert_eq!(look(Some(0.0)).1, Ring::Down(0.0));
+    }
+
+    #[test]
+    fn a_dark_disc_without_the_gold_rim_is_no_dial() {
+        let px = dial_rim(Some(0.3), [90, 90, 90]);
+        let cut = Cut {
+            px: &px,
+            w: 40,
+            h: 40,
+        };
+        assert!(cut.discs(1440.0).is_empty());
+    }
+
+    #[test]
+    fn the_dials_may_stand_in_a_column() {
+        // four dials one under the other (the portraits at the screen's edge), one stray disc beside
+        let mut d = Dials::default();
+        for (i, y) in [100.0, 230.0, 360.0, 490.0, 300.0].iter().enumerate() {
+            let x = if i == 4 { 90.0 } else { 40.0 };
+            d.spots.push(([x, *y, 14.0], 5, Ult::default()));
+        }
+        let shown: Vec<_> = d.shown(0.0).iter().map(|s| (s.0[0], s.0[1])).collect();
+        assert_eq!(
+            shown,
+            vec![(40.0, 100.0), (40.0, 230.0), (40.0, 360.0), (40.0, 490.0)]
+        );
     }
 
     #[test]
