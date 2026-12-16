@@ -841,6 +841,81 @@ fn glance(game: (i32, i32, i32, i32), s: Shop) -> (Vec<f64>, Option<f64>) {
     (tops, thumb)
 }
 
+/// The shop dragged by its top (the tabs' row and the frame over it): the numbers go with the mouse
+/// once the tabs' row is seen to move with it, as the scoreboard's strip does (overlay.rs
+/// `board_moved`, user 2026-12-16) – not only after it was found again where it was let go.
+struct ShopDrag {
+    /// the mouse at the press
+    at: (i32, i32),
+    /// the tabs' row then, and where on the screen (x, y, w, h)
+    band: Vec<u8>,
+    rect: (i32, i32, i32, i32),
+    /// the mouse's last moves from the press
+    moves: std::collections::VecDeque<(i32, i32)>,
+    follows: Option<bool>,
+    checked: i64,
+    delta: (i32, i32),
+}
+
+/// A press on the shop's top (between the frame's top and the tabs' underline): its tabs' row now.
+fn start_drag(game: (i32, i32, i32, i32), s: Shop) -> Option<ShopDrag> {
+    let at = overlay::cursor()?;
+    let (x, y) = (f64::from(at.0 - game.0), f64::from(at.1 - game.1));
+    let u = s.u;
+    if x < s.l || x > s.l + PANEL * u || y < s.y0 - 50.0 * u || y > s.y0 + 4.0 * u {
+        return None;
+    }
+    let rect = (
+        game.0 + (s.l + 40.0 * u).round() as i32,
+        game.1 + (s.y0 - 32.0 * u).round() as i32,
+        (500.0 * u).round() as i32,
+        (18.0 * u).round() as i32,
+    );
+    let band = crate::screen::grab_rect(rect.0, rect.1, rect.2, rect.3)?;
+    Some(ShopDrag {
+        at,
+        band,
+        rect,
+        moves: [(0, 0)].into(),
+        follows: None,
+        checked: 0,
+        delta: (0, 0),
+    })
+}
+
+/// The mouse's move since the press, and whether the shop goes with it (looked at every 25 ms
+/// until that is clear).
+fn follow_drag(d: &mut ShopDrag, now: i64) {
+    let Some(c) = overlay::cursor() else {
+        return;
+    };
+    let delta = (c.0 - d.at.0, c.1 - d.at.1);
+    if d.moves.back() != Some(&delta) {
+        d.moves.push_back(delta);
+        if d.moves.len() > 16 {
+            d.moves.pop_front();
+        }
+    }
+    d.delta = delta;
+    let far = delta.0.abs().max(delta.1.abs()) >= 10;
+    if d.follows.is_none() && far && now - d.checked >= 25 {
+        d.checked = now;
+        let pad = d
+            .moves
+            .iter()
+            .map(|m| m.0.abs().max(m.1.abs()))
+            .max()
+            .unwrap_or(0)
+            .min(600)
+            + 2;
+        let (x, y, w, h) = d.rect;
+        if let Some(px) = crate::screen::grab_rect(x - pad, y - pad, w + 2 * pad, h + 2 * pad) {
+            let moves: Vec<(i32, i32)> = d.moves.iter().copied().collect();
+            d.follows = overlay::board_moved(&d.band, w, h, &px, pad, &moves);
+        }
+    }
+}
+
 /// Is the shop open (any tab)? A look at the whole game – for the skill hint, which stays away
 /// while it is (it lay over the shop and flickered with its numbers, user 2026-12-16).
 pub(crate) fn shop_open_now() -> bool {
@@ -1018,6 +1093,8 @@ async fn run() {
     let (mut glide, mut notch) = (None::<Glide>, NOTCH_PX);
     // the set whose title was read last, when, and whether it is that set's
     let mut title: Option<(usize, i64, bool)> = None;
+    // a press on the shop's top being watched, and the button at the last look
+    let (mut drag, mut was_down) = (None::<ShopDrag>, false);
     let hide = |shown: &mut Option<_>, hook: &mut u32, win: &Option<WebviewWindow>| {
         *OVER.lock().unwrap() = None;
         if shown.take().is_some() {
@@ -1050,6 +1127,46 @@ async fn run() {
             continue;
         };
         let now = now_ms();
+        // the shop dragged by its top: the numbers go with the mouse, at once
+        let down = shown.is_some() && overlay::left_button_down();
+        if down && !was_down {
+            drag = known.and_then(|k| start_drag(game, k));
+        }
+        was_down = down;
+        let mut drag_over = false;
+        if let Some(d) = drag.as_mut() {
+            if down {
+                follow_drag(d, now);
+                if d.follows == Some(true) {
+                    if let (Some(w), Some((r, _))) = (win.as_ref(), shown) {
+                        overlay::move_now(w, r.0 + d.delta.0, r.1 + d.delta.1);
+                    }
+                    // no wheel over the list meanwhile, no look at the shop where it was
+                    *OVER.lock().unwrap() = None;
+                    continue;
+                }
+                drag_over = d.follows == Some(false);
+            } else {
+                // let go: the shop looked for at once (where it went, else where the mouse took it)
+                if d.follows == Some(true) {
+                    let moved = known.map(|k| Shop {
+                        l: k.l + f64::from(d.delta.0),
+                        y0: k.y0 + f64::from(d.delta.1),
+                        u: k.u,
+                    });
+                    let found = blocking("shop numbers", move || search(game))
+                        .await
+                        .flatten()
+                        .filter(|f| moved.is_none_or(|m| (f.u - m.u).abs() < 0.01));
+                    known = found.or(moved);
+                    (checked, verified) = (0, 0);
+                }
+                drag_over = true;
+            }
+        }
+        if drag_over {
+            drag = None;
+        }
         if !open {
             // closed (or never seen): a glance where it was, now and then the whole game
             if let Some(k) = known.filter(|_| now - checked >= CHECK_MS) {
@@ -1195,7 +1312,7 @@ async fn run() {
             let _ = app().emit_to(
                 LABEL,
                 "shopnums",
-                json!({ "show": true, "list": list, "y": y, "lx": lx, "lang": lang, "seen": seen() }),
+                json!({ "show": true, "list": list, "y": y, "lx": lx, "lang": lang }),
             );
             if shown.is_none() {
                 // kept out of screen captures, unless a recording was asked for (seen())
@@ -1254,8 +1371,8 @@ fn open_window() -> Option<WebviewWindow> {
 
 /// On the developer's PC with a file `shop-seen.on` in the data folder: the numbers stay on screen
 /// recordings, to compare their glide with the list's frame by frame (user 2026-12-16: "pixel
-/// perfect"). Looked at each time they appear, so it works however the app was started. They sit a
-/// little higher then, off the icons' top edges that are read.
+/// perfect"). Looked at each time they appear, so it works however the app was started. (Moved up
+/// off the icons' read edges they reached into the blocks' headings – looked wrong, user 16.12.)
 fn seen() -> bool {
     crate::dev_build() && crate::data().join("shop-seen.on").exists()
 }

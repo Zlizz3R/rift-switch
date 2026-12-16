@@ -55,5 +55,5 @@ useful for people). Here is the rest: releases, pictures, calibrating, test copi
   `npm run dist`. `Rift Switch.cmd` starts the new version; the old file can go once it no longer runs.
 - **The shop's numbers on a recording:** they are kept out of screen captures, as they lie over the list that is
   read. Run from the build folder with an empty file `shop-seen.on` in the data folder, Rift Switch leaves them on
-  screen recordings (a little higher, off the icons' edges), to compare their glide with the list's frame by frame.
+  screen recordings, to compare their glide with the list's frame by frame.
   It is looked at each time the numbers appear.

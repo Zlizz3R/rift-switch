@@ -93,8 +93,6 @@ function show(p) {
   else cur = { ...cur, list: [] };
   const any = draw();
   box.classList.toggle('on', any);
-  // a recording on the developer's PC (shopnums.rs seen()): the games a little higher, off the read edges
-  box.classList.toggle('seen', !!p.seen);
 }
 
 // a language file loaded later: the legend in it

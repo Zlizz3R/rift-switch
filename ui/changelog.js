@@ -19,6 +19,7 @@
         "Practice Tool and blind pick: the builds are your champion's most played position's, no longer always Top.",
         "Item sets in champ select: a champion locked in at the last second (Practice Tool) gets its sets too; the shop's numbers show only on Rift Switch's own sets.",
         "Skill hint: gone while the shop is open – it lay over the shop and flickered.",
+        "Shop numbers go along with the mouse when you drag the shop by its top.",
       ],
       de: [
         "Live: Ein Klick auf einen Gegner-Zauber kopiert die Timer für den Teamchat – ein laufender wird dadurch nicht mehr zurückgesetzt, das macht der Rechtsklick. Kopieren klappt wieder (das macht jetzt Windows).",
@@ -35,6 +36,7 @@
         "Practice Tool und Blind Pick: Die Builds kommen von der meistgespielten Position deines Champions, nicht mehr immer Top.",
         "Item-Sets in der Champion-Auswahl: Auch ein Champion, der erst in letzter Sekunde festgelegt wird (Practice Tool), bekommt seine Sets; die Zahlen im Shop stehen nur noch auf den Sets von Rift Switch.",
         "Skill-Hinweis: weg, solange der Shop offen ist – er lag über dem Shop und flackerte.",
+        "Die Zahlen im Shop wandern mit der Maus mit, wenn du den Shop oben anfasst und verschiebst.",
       ],
     },
     {

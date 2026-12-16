@@ -396,7 +396,8 @@ champion can have (Kalista's spear, Gangplank's upgrades) are never in them.
   same glide, up at once – and a whole read checks where
   it stopped and learns how far a notch goes; while the left button is held (the scrollbar dragged) the
   icons' first column and the scrollbar are looked at every few milliseconds; otherwise only the tabs'
-  underline (still open?) every 0.15 s and the whole list once a second. A shop resized or dragged is looked
+  underline (still open?) every 0.15 s and the whole list once a second. The shop dragged by its top takes the numbers along with
+  the mouse once its tabs' row is seen to move with it (as the scoreboard's gold strip). A shop resized or dragged is looked
   for at once; another set, or the shop drawn wrongly, shows nothing (`shopnums.rs`, `shopnums.html`;
   replay: `replay_shop`).
 - **ARAM: Mayhem augment tiers** – in champ select and on the cards in game, S to D for your champion by

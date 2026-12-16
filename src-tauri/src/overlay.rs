@@ -1213,6 +1213,29 @@ pub(crate) fn show_quietly(w: &WebviewWindow, on: bool) {
     }
 }
 
+/// Moves an overlay window at once, without waiting for its thread (a drag followed).
+pub(crate) fn move_now(w: &WebviewWindow, x: i32, y: i32) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
+    };
+    let Ok(h) = w.hwnd() else {
+        return;
+    };
+    // SAFETY: the handle of a live window; SetWindowPos copies its arguments
+    unsafe {
+        let _ = SetWindowPos(
+            HWND(h.0 as _),
+            HWND::default(),
+            x,
+            y,
+            0,
+            0,
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
+        );
+    }
+}
+
 /// The left mouse button is held (wherever the mouse is).
 pub(crate) fn left_button_down() -> bool {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
