@@ -6,8 +6,8 @@
 // "shopnums" { show, list, y, lx, lang }: each item { x, y, s, row, n, wr } – the icon's middle, its
 // top with the list at the top and its size in shares of the window (x of its width, y and s of its
 // height), its block, games and win rate; lx: where the legend stands (share of the width). The games
-// stand over the icon, the win rate under its price; the legend says which is which beside the first
-// row in sight. Positions go through .style – the window's CSP drops style="" attributes.
+// stand over the icon, the win rate under its price; the legend says which is which beside the list's
+// first row, as a part of it (it scrolls away with it). Positions go through .style – the window's CSP drops style="" attributes.
 const box = document.getElementById('box');
 const list = document.getElementById('list');
 const legend = document.getElementById('legend');
@@ -43,33 +43,38 @@ function draw() {
     r.style.fontSize = (s * 0.32).toFixed(1) + 'px';
     els.push(r);
   }
-  list.replaceChildren(...els);
   legend.children[0].textContent = T(cur.lang, 'sn.games');
   legend.children[1].textContent = T(cur.lang, 'sn.wr');
+  const first = rows.find(Boolean);
+  legend.classList.toggle('on', !!first);
+  if (first) {
+    legend.style.left = (cur.lx * w).toFixed(1) + 'px';
+    legend.style.top = (first.top - first.s * 0.18).toFixed(1) + 'px';
+    legend.style.height = (first.s * 1.88).toFixed(1) + 'px';
+    legend.style.fontSize = (first.s * 0.26).toFixed(1) + 'px';
+    els.push(legend);
+  }
+  list.replaceChildren(...els);
   scroll();
   return els.length > 0;
 }
 
-// the list moved: one transform, and the legend beside the first row whose games can be seen
+// the list moved: one transform (the legend is a part of it)
 function scroll() {
-  const h = box.clientHeight || innerHeight, w = box.clientWidth || innerWidth;
-  const dy = cur.y * h;
-  list.style.transform = `translateY(${(-dy).toFixed(1)}px)`;
-  const first = rows.find(r => r && r.top - r.s * 0.35 - dy >= 0);
-  legend.classList.toggle('on', !!first);
-  if (!first) return;
-  const top = first.top - dy;
-  legend.style.left = (cur.lx * w).toFixed(1) + 'px';
-  legend.style.top = (top - first.s * 0.18).toFixed(1) + 'px';
-  legend.style.height = (first.s * 1.88).toFixed(1) + 'px';
-  legend.style.fontSize = (first.s * 0.26).toFixed(1) + 'px';
+  const h = box.clientHeight || innerHeight;
+  list.style.transform = `translateY(${(-cur.y * h).toFixed(1)}px)`;
 }
 
-// a glide to where the list goes: from where the page is now, as League's list moves
+// a glide to where the list goes: from where the page is now, as League's list moves – from the
+// moment the wheel turned (t, ms since 1970: the message comes a little later)
 let glide = null, frame = 0;
-function glideTo(y, ms) {
+function glideTo(y, ms, t) {
   if (!(ms > 0)) { glide = null; cur.y = y; scroll(); return; }
-  glide = { from: cur.y, to: y, at: performance.now(), ms };
+  const late = t > 0 ? Math.min(150, Math.max(0, Date.now() - t)) : 0;
+  const now = performance.now();
+  // where the page would be by now had it started then (from where it stands now)
+  const from = glide ? glide.to - (glide.to - glide.from) * Math.exp(-(now - glide.at) / glide.ms) : cur.y;
+  glide = { from, to: y, at: now - late, ms };
   if (!frame) frame = requestAnimationFrame(step);
 }
 function step(now) {
@@ -140,5 +145,5 @@ if (PREVIEW) {
   addEventListener('resize', paint);
 } else {
   window.__TAURI__.event.listen('shopnums', e => show(e.payload || {}));
-  window.__TAURI__.event.listen('shopscroll', e => { const p = e.payload || {}; glideTo(+p.y || 0, +p.ms || 0); });
+  window.__TAURI__.event.listen('shopscroll', e => { const p = e.payload || {}; glideTo(+p.y || 0, +p.ms || 0, +p.t || 0); });
 }

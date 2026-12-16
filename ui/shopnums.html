@@ -17,7 +17,8 @@
   .w { color: #e8e2d0; }
   .w.hi { color: #6fdc8c; }
   .w.lo { color: #ff8a80; }
-  /* which number is which, beside the first row in sight: games at the top, the win rate at the bottom */
+  /* which number is which, beside the list's first row (part of it: it scrolls away with it, user
+     2026-12-16 – beside whichever row was in sight it jumped about): games at the top, the win rate at the bottom */
   #legend { display: none; position: absolute; flex-direction: column; justify-content: space-between;
     font: 600 11px/1 "Segoe UI", system-ui, sans-serif; color: #8d9aa3; white-space: nowrap;
     text-shadow: 0 0 2px #000, 0 1px 1px #000; }
@@ -32,7 +33,8 @@
 </style>
 </head>
 <body>
-<div id="box"><div id="list"></div><div id="legend"><span></span><span></span></div></div>
+<div id="box"><div id="list"></div></div>
+<div id="legend"><span></span><span></span></div>
 <script src="i18n.js"></script>
 <script src="shopnums.js"></script>
 </body>

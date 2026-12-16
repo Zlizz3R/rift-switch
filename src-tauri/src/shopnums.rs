@@ -808,6 +808,9 @@ fn glance(game: (i32, i32, i32, i32), s: Shop) -> (Vec<f64>, Option<f64>) {
 
 /// The wheel's turns over the list not yet followed (120 a notch, up positive), from the hook.
 static WHEEL_SUM: AtomicI64 = AtomicI64::new(0);
+/// When the last of them came (ms since 1970): the glide starts then, as League's does – not when the
+/// loop or the page hears of it (that came 20–40 ms late, just when League's list moves fastest).
+static WHEEL_T: AtomicI64 = AtomicI64::new(0);
 /// The list's place on the screen (left, top, right, bottom) while the numbers show: a turn elsewhere
 /// doesn't scroll it.
 static OVER: Mutex<Option<(i32, i32, i32, i32)>> = Mutex::new(None);
@@ -828,6 +831,7 @@ unsafe extern "system" fn mouse_proc(
         let over = OVER.lock().map(|o| *o).unwrap_or(None);
         if over.is_some_and(|(a, b, c, d)| m.pt.x >= a && m.pt.x < c && m.pt.y >= b && m.pt.y < d) {
             WHEEL_SUM.fetch_add(i64::from((m.mouseData >> 16) as u16 as i16), SeqCst);
+            WHEEL_T.store(now_ms(), SeqCst);
             WHEEL_KICK.notify_one();
         }
     }
@@ -979,7 +983,14 @@ async fn run() {
         let mut glided = None;
         if let (true, Some(l)) = (turned != 0.0 && shown.is_some(), lock.as_mut()) {
             let most = most(counts.get(l.set).map_or(0, Vec::len), &s);
-            let g = turn(glide, l.scroll, turned, notch * s.u, most, now);
+            let g = turn(
+                glide,
+                l.scroll,
+                turned,
+                notch * s.u,
+                most,
+                WHEEL_T.load(SeqCst).min(now),
+            );
             l.scroll = g.to;
             glided = Some(g.from != g.to);
             glide = Some(g);
@@ -1060,7 +1071,8 @@ async fn run() {
         } else if let Some(g) = glided {
             // a notch: where to, and how (down a glide with League's pace, up a jump)
             let ms = if g { GLIDE_MS } else { 0.0 };
-            let _ = app().emit_to(LABEL, "shopscroll", json!({ "y": y, "ms": ms }));
+            let at = glide.map_or(now, |g| g.at);
+            let _ = app().emit_to(LABEL, "shopscroll", json!({ "y": y, "ms": ms, "t": at }));
             sent = y;
         } else if (y - sent).abs() * a.3 >= 0.5 {
             let _ = app().emit_to(LABEL, "shopscroll", json!({ "y": y, "ms": 0 }));
