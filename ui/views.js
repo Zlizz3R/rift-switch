@@ -493,6 +493,8 @@ async function pollLive() {
     liveBusy = true;
     let d;
     try { d = await api.live(); } finally { liveBusy = false; }
+    // the bench's waits count from here
+    if (d && d.champSelect) d.champSelect.benchAt = Date.now();
     if (run !== liveRun || view !== 'live') return;
     // a game just ended: look for it right away
     const ended = liveData && ['InProgress', 'GameStart', 'Reconnect', 'WaitingForStats', 'PreEndOfGame'].includes(liveData.phase) && d && !['InProgress', 'GameStart', 'Reconnect'].includes(d.phase);
@@ -512,7 +514,7 @@ async function pollLive() {
 let livePhaseSeen = '';
 // champion select: another champion picked or hovered on either team, the bench or a trade – read
 // again at once (instead of up to 3 s and a slow look later)
-if (api.onCsChamp) api.onCsChamp(() => pollLiveSoon());
+if (api.onCsChamp) api.onCsChamp(q => { if (typeof aramQuick === 'function') aramQuick(q); pollLiveSoon(); });
 api.onState(s => {
   const ph = (s && s.live && s.live.phase) || '';
   if (ph === livePhaseSeen) return;

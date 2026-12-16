@@ -927,6 +927,10 @@ button.bd-start:hover { border-color: var(--gold, #c8aa6e); }
 button.aw-ch { cursor: pointer; }
 .aw-ch img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .aw-ch.empty { opacity: .35; }
+/* League's 3 s on the bench: a shade that runs out from the top (aramWaits sets where it stands) */
+.aw-ch.wait::after { content: ''; position: absolute; inset: 0; background: rgba(5,8,14,.72); transform-origin: bottom; animation: aw-wait 3s linear forwards; pointer-events: none; }
+.aw-ch.wait::after { animation-delay: inherit; }
+@keyframes aw-wait { from { transform: scaleY(1); } to { transform: scaleY(0); } }
 .aw-ch.me { border-color: var(--gold); }
 .aw-ch.better { border-color: #3ec27a; box-shadow: 0 0 0 1px #3ec27a; }
 button.aw-ch:hover { border-color: rgba(200,170,110,.85); }

@@ -659,6 +659,26 @@ pub fn cs_key(s: &Value) -> String {
         s["timer"]["phase"]
     )
 }
+/// What Live's ARAM strip shows, straight from League's event: the own champion, the team's
+/// champions and the bench with its waits. The page draws it at once; its full read (players,
+/// ranks, rates – a second or more) follows (the strip came far too late, user 2026-12-16).
+fn cs_quick(s: &Value) -> Value {
+    let bench = crate::aram_bench::bench_of(s);
+    let team: Vec<i64> = s["myTeam"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|c| {
+            c["championId"]
+                .as_i64()
+                .filter(|x| *x > 0)
+                .or(c["championPickIntent"].as_i64())
+                .unwrap_or(0)
+        })
+        .collect();
+    json!({ "champ": cs_champion(s), "game": s["gameId"], "team": team,
+        "wait": crate::aram_bench::waits(&bench), "bench": bench })
+}
 pub(crate) fn on_lcu_event(ev: events::Event) {
     match ev.uri.as_str() {
         // champion select: another champion on either team, on the bench or a trade – Live asks
@@ -673,7 +693,7 @@ pub(crate) fn on_lcu_event(ev: events::Event) {
             let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
             if *last != key {
                 *last = key;
-                emit("cs-champ", json!(cs_champion(&ev.data)));
+                emit("cs-champ", cs_quick(&ev.data));
                 // the builds' automatic imports: also when the phase came by the poll before its
                 // event (the item set then never came unless Live was open, user 2026-12-15); one
                 // watch at a time, it ends by itself outside champion select

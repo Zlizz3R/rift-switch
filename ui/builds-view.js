@@ -612,7 +612,18 @@ function aramRatesHtml(cs) {
   const team = cs.team || [];
   const teamRow = team.length ? `<div class="aw-sec"><div class="h-sub" title="${esc(t('aw.teamT'))}">${t('aw.team')}</div><div class="aw-row">${team.map(p =>
     tile(p.championId, !p.me && p.trade ? `data-awtrade="${p.trade}"` : '', p.me ? ' me' : '')).join('')}</div></div>` : '';
-  const benchRow = cs.benchOn || (cs.bench || []).length ? `<div class="aw-sec"><div class="h-sub" title="${esc(t('aw.benchT'))}">${t('aw.bench')}</div><div class="aw-row">${place.bench.map(id => tile(id, `data-awswap="${id}"`, '')).join('')}</div></div>` : '';
+  // League keeps a champion new on the bench (and the whole bench after the own swap) for 3 s: shaded
+  // as there, the shade running out (aramWaits)
+  const waitOf = id => {
+    const i = (cs.bench || []).indexOf(id);
+    const ms = i < 0 ? 0 : ((cs.benchWait || [])[i] || 0) - (Date.now() - (cs.benchAt || Date.now()));
+    return ms > 50 ? Math.round(ms) : 0;
+  };
+  const benchRow = cs.benchOn || (cs.bench || []).length ? `<div class="aw-sec"><div class="h-sub" title="${esc(t('aw.benchT'))}">${t('aw.bench')}</div><div class="aw-row">${place.bench.map(id => {
+    const w = id ? waitOf(id) : 0;
+    return tile(id, `data-awswap="${id}"${w ? ` data-awwait="${w}"` : ''}`, w ? ' wait' : '');
+  }).join('')}</div></div>` : '';
+  aramWaits();
   const none = aramR.data && !Object.keys(rates).length ? `<p class="fine">${t('aw.none')}</p>` : '';
   if (!cards && !teamRow && !benchRow) return '';
   const sw = `<div class="aw-mode" title="${esc(t('aw.tierT'))}"><button type="button" data-awtier="0" class="${aramTier ? '' : 'on'}">%</button><button type="button" data-awtier="1" class="${aramTier ? 'on' : ''}">${t('aw.tier')}</button></div>`;
@@ -620,6 +631,32 @@ function aramRatesHtml(cs) {
   const rnd = `<button class="btn small rnd-skin" id="rndSkin" title="${esc(t('live.rndSkinT'))}">${t('live.rndSkin')}</button>`;
   return `<div class="live-card aram-wr"><div class="lc-head"><h3>${t('aw.title', { mode })}</h3><span class="aw-tools">${rnd}${sw}</span></div>
     ${cards ? `<div class="h-sub">${t('aw.pick')}</div>${cards}` : ''}${none}<div class="aw-cols">${teamRow}${benchRow}</div></div>`;
+}
+// the shades of the waiting bench champions run from where they are (a delay into the 3 s animation),
+// and the strip is drawn again once the last one is over
+const aramW = { timer: 0 };
+function aramWaits() {
+  setTimeout(() => {
+    let last = 0;
+    document.querySelectorAll('#liveBody .aw-ch[data-awwait]').forEach(el => {
+      const ms = +el.dataset.awwait;
+      el.style.animationDelay = `-${Math.max(0, 3000 - ms)}ms`;
+      last = Math.max(last, ms);
+    });
+    clearTimeout(aramW.timer);
+    if (last) aramW.timer = setTimeout(() => { if (view === 'live') renderLive(true); }, last + 30);
+  }, 0);
+}
+// League's champ select event, before the full read: the strip's team, bench and waits at once
+function aramQuick(q) {
+  const cs = liveData && liveData.champSelect;
+  if (!q || !cs || cs.mode !== 'aram' || String(cs.game) !== String(q.game) || view !== 'live') return;
+  cs.bench = q.bench || [];
+  cs.benchWait = q.wait || [];
+  cs.benchAt = Date.now();
+  (q.team || []).forEach((id, i) => { if (cs.team && cs.team[i]) cs.team[i].championId = id; });
+  if (q.champ) cs.myChampion = q.champ;
+  renderLive(true);
 }
 $('liveBody').addEventListener('click', async e => {
   const tb = e.target.closest('[data-awtier]');

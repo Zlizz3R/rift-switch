@@ -91,6 +91,18 @@ pub(crate) fn bench_of(s: &Value) -> Vec<i64> {
         .collect()
 }
 
+/// How long each of these bench champions still waits now (ms, 0: it can be taken) – Live shades
+/// them as League does.
+pub(crate) fn waits(bench: &[i64]) -> Vec<i64> {
+    let now = now_ms();
+    with_state(|b| {
+        bench
+            .iter()
+            .map(|&id| b.wait(now, id).unwrap_or(0))
+            .collect()
+    })
+}
+
 fn with_state<T>(f: impl FnOnce(&mut Bench) -> T) -> T {
     let mut g = STATE
         .lock()

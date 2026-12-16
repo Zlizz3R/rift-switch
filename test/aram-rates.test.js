@@ -82,3 +82,31 @@ test('ARAM champ select: win rates of the offered champions, the team and the be
     assert.deepEqual(app.errors.map(String), []);
   } finally { app.close(); }
 });
+
+// League's own event draws the bench at once (the full read came late, user 2026-12-16), and a champion
+// League still keeps there is shaded, the shade standing where its 3 s are
+test('ARAM champ select: the bench straight from League, its waits shaded', async () => {
+  const champs = [{ id: 1, name: 'Annie', alias: 'Annie' }, { id: 33, name: 'Rammus', alias: 'Rammus' }, { id: 99, name: 'Lux', alias: 'Lux' }];
+  const cs = { myPosition: '', myChampion: 99, mode: 'aram', noRunes: false, hiddenNames: true, allies: [], enemies: [], game: 42,
+    offer: [], team: [{ championId: 99, me: true }, { championId: 0 }], bench: [1], benchWait: [0], benchOn: true, spells: [4, 14] };
+  const live = { clientUp: true, phase: 'ChampSelect', region: 'EUW', me: 'x', champSelect: cs };
+  const app = await boot({ state: sampleState(), replies: { champions: champs, live, builds: { n: 0 }, 'mh-assets': {}, 'champ-rates': () => ({ rates: {} }) } });
+  try {
+    await app.click('#navLive');
+    await new Promise(r => setTimeout(r, 150));
+    await app.settle();
+    assert.equal(app.$$('.aw-ch.wait').length, 0);
+    // a teammate rerolled: Rammus onto the bench and Annie onto their place, before any read
+    await app.emit('cs-champ', { champ: 99, game: 42, team: [99, 1], bench: [1, 33], wait: [0, 2000] });
+    await new Promise(r => setTimeout(r, 10));
+    const waiting = app.$$('.aw-ch.wait');
+    assert.equal(waiting.length, 1);
+    assert.equal(waiting[0].dataset.awswap, '33');
+    assert.match(waiting[0].style.animationDelay, /^-\d+ms$/);
+    assert.equal(app.$$('.aw-sec:first-child .aw-ch img').length, 2);
+    // another champ select's event changes nothing
+    await app.emit('cs-champ', { champ: 99, game: 7, team: [99, 33], bench: [], wait: [] });
+    assert.equal(app.$$('.aw-sec:last-child .aw-ch img').length, 2);
+    assert.deepEqual(app.errors.map(String), []);
+  } finally { app.close(); }
+});

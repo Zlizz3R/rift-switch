@@ -458,7 +458,7 @@ async fn champ_select() -> Option<Value> {
     Some(
         json!({ "myPosition": sv(&me, "assignedPosition"), "myChampion": mine, "offer": offer, "mode": mode, "noRunes": no_runes,
         "allies": allies, "team": team, "enemies": enemies, "hiddenNames": hidden,
-        "game": cs["gameId"], "bench": bench, "benchOn": cs["benchEnabled"].as_bool().unwrap_or(false),
+        "game": cs["gameId"], "benchWait": crate::aram_bench::waits(&bench), "bench": bench, "benchOn": cs["benchEnabled"].as_bool().unwrap_or(false),
         "spells": [me["spell1Id"].as_i64().unwrap_or(0), me["spell2Id"].as_i64().unwrap_or(0)] }),
     )
 }
