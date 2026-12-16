@@ -678,6 +678,8 @@ function mhAccSet() {
 const CUSTOM_QUEUES = [0, 3220, 3270];
 const isCustom = g => !!g.custom || CUSTOM_QUEUES.includes(g.q);
 function queueLabel(g) {
+  // the Practice Tool is a custom game to Riot (queue 0): told apart by its mode
+  if (g.mode === 'PRACTICETOOL') return t('mh.practice');
   if (isCustom(g)) return t('mh.custom');
   if (QUEUE_NAMES[g.q]) return QUEUE_NAMES[g.q] + ([420, 440, 710, 4310].includes(g.q) ? ' ' + t('mh.ranked') : '');
   if (NORMAL_QUEUES.includes(g.q)) return t('mh.normal');

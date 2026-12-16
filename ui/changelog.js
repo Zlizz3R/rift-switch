@@ -22,6 +22,7 @@
         "Shop numbers go along with the mouse when you drag the shop by its top.",
         "Shop numbers: gone where an item's window opens over them, so you can read it.",
         "Shop numbers: scroll exactly with the list – no more slipping back and forth.",
+        "Match history: Practice Tool games are labelled as such, no longer as Custom.",
       ],
       de: [
         "Live: Ein Klick auf einen Gegner-Zauber kopiert die Timer für den Teamchat – ein laufender wird dadurch nicht mehr zurückgesetzt, das macht der Rechtsklick. Kopieren klappt wieder (das macht jetzt Windows).",
@@ -41,6 +42,7 @@
         "Die Zahlen im Shop wandern mit der Maus mit, wenn du den Shop oben anfasst und verschiebst.",
         "Zahlen im Shop: weg, wo sich das Fenster eines Items darüber öffnet – damit du es lesen kannst.",
         "Zahlen im Shop: scrollen genau mit der Liste, ohne Hin- und Herrutschen.",
+        "Match History: Spiele im Übungstool heißen jetzt so, nicht mehr Custom.",
       ],
     },
     {
