@@ -409,11 +409,16 @@ numbers of its own (Thornmail 323075 and 25 more on patch 16.24) are written wit
   ahead (the page reaches the screen a frame later than the game). A shop gone from its place (resized, or closed) is
   looked for three times in the next 1.2 s, and so is one not known after the shop's key (League's `input.ini`, P by
   default) or a click on the HUD's bottom middle – without either the whole game only every 10 s (a right click on the
-  shopkeeper); another set, or the shop drawn wrongly, shows nothing (`shopnums.rs`, `shopnums.html`;
+  shopkeeper). The shop's key or Esc while the numbers show takes them away at once, and the shop is looked at again
+  right after (the key typed in the chat: they come back); another set, or the shop drawn wrongly, shows nothing (`shopnums.rs`, `shopnums.html`;
   replay: `replay_shop`).
 - **ARAM: Mayhem augment tiers** – in champ select and on the cards in game, S to D for your champion by
   how well each augment does (the stored Mayhem games). Letters only: Riot's policy doesn't allow win rates
   for augments.
+- **ARAM champ select** (Live) – every champion's win rate (or tier) on the offered cards, the team and the bench; a
+  click picks, asks for a trade or swaps from the bench. The team and the bench come straight from League's champ
+  select event, before the page's full read; a bench champion League still keeps (3 s after it came, or after the
+  own swap) is shaded as in League, the shade running out (`aram_bench.rs`, `builds-view.js` `aramRatesHtml`).
 - **Highlights** (Settings) – the replays of your best games are downloaded by themselves: after each game of your
   accounts your rules are checked – ready-made ones (Penta Kill, Quadra Kill or more, score 9 or more, MVP) and your
   own from conditions (kills, deaths, assists, KDA, damage, score, multikill, MVP, won, ranked only). The League client

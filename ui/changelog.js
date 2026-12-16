@@ -8,11 +8,15 @@
         "Item sets in Swiftplay: the items Swiftplay sells under numbers of its own (Thornmail and 25 more) are in the set there too.",
         "Shop numbers: they come right after the shop opens (its key or a click on the gold), and while it is closed the game is looked at far less.",
         "The window uses far less memory after a minute in the background, for example behind a game (665 MB in RAM became 79 MB on a test with every page opened).",
+        "Shop numbers go the moment the shop closes with its key or Esc.",
+        "ARAM champ select: the team and the bench update at once, and a bench champion League still keeps for 3 seconds is shaded as in League.",
       ],
       de: [
         "Item-Sets in Swiftplay: Die Items, die Swiftplay unter eigenen Nummern verkauft (Dornenpanzer und 25 weitere), stehen dort jetzt auch im Set.",
         "Shop-Zahlen: Sie kommen gleich nach dem Öffnen des Shops (Taste oder Klick aufs Gold), und solange er zu ist, schaut Rift Switch viel seltener ins Spiel.",
         "Das Fenster braucht nach einer Minute im Hintergrund, etwa hinter einem Spiel, viel weniger Arbeitsspeicher (im Test mit allen Seiten geöffnet 79 statt 665 MB).",
+        "Shop-Zahlen verschwinden sofort, wenn der Shop mit seiner Taste oder Esc zugeht.",
+        "ARAM-Champ-Select: Team und Bank sind sofort aktuell, und ein Bank-Champion, den League noch 3 Sekunden sperrt, ist wie in League abgedunkelt.",
       ],
     },
     {
