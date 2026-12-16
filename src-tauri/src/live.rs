@@ -875,6 +875,146 @@ pub async fn damage_types(data_dir: &Path, ids: &[i64]) -> Value {
     )
 }
 
+/// Each champion's ultimate cooldowns by rank (s, CommunityDragon), for the champions asked for (at
+/// most 10 new ones a call), kept on disk a day: patches change them. None for an ultimate without
+/// three ranks (Udyr, Jayce …), whose rank the level does not tell.
+pub async fn ult_cooldowns(data_dir: &Path, ids: &[i64]) -> HashMap<i64, Vec<f64>> {
+    let file = data_dir.join("ult-cooldowns.json");
+    let old: Value = std::fs::read_to_string(&file)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or(Value::Null);
+    let fresh = now_ms() - old["at"].as_i64().unwrap_or(0) < DAY;
+    let at = if fresh {
+        old["at"].as_i64().unwrap_or(0)
+    } else {
+        now_ms()
+    };
+    let mut known: crate::accounts::Obj = match &old["c"] {
+        Value::Object(o) if fresh => o.clone(),
+        _ => Default::default(),
+    };
+    let missing: Vec<i64> = ids
+        .iter()
+        .copied()
+        .filter(|i| *i > 0 && *i < 10_000 && !known.contains_key(&i.to_string()))
+        .take(10)
+        .collect();
+    let got = futures_util::future::join_all(missing.iter().map(|id| async move {
+        let url = format!("{GAME_DATA}v1/champions/{id}.json");
+        (*id, web_json(&url, 6).await.map(|v| ult_cds_of(&v)))
+    }))
+    .await;
+    if got.iter().any(|g| g.1.is_some()) {
+        for (id, cds) in got {
+            if let Some(c) = cds {
+                known.insert(id.to_string(), json!(c));
+            }
+        }
+        let _ = std::fs::write(&file, json!({ "at": at, "c": known }).to_string());
+    }
+    ids.iter()
+        .filter_map(|i| {
+            let c: Vec<f64> = known
+                .get(&i.to_string())?
+                .as_array()?
+                .iter()
+                .filter_map(Value::as_f64)
+                .collect();
+            (c.len() == 3).then_some((*i, c))
+        })
+        .collect()
+}
+
+/// The ultimate's cooldowns by rank in a champion's CommunityDragon file; empty without three ranks.
+pub fn ult_cds_of(champ: &Value) -> Vec<f64> {
+    let Some(r) = champ["spells"]
+        .as_array()
+        .and_then(|l| l.iter().find(|s| s["spellKey"] == "r"))
+    else {
+        return vec![];
+    };
+    let cds: Vec<f64> = r["cooldownCoefficients"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(3)
+        .filter_map(Value::as_f64)
+        .collect();
+    if r["maxLevel"].as_i64() != Some(3) || cds.len() < 3 || cds.iter().any(|c| *c <= 0.0) {
+        return vec![];
+    }
+    cds
+}
+
+/// (when last tried, when got and the table) – a failed fetch is tried again after a minute
+type Haste = (i64, Option<(i64, std::sync::Arc<HashMap<i64, f64>>)>);
+static HASTE: Mutex<Haste> = Mutex::new((0, None));
+
+/// Each item's haste for an ultimate: the "Ability Haste" of its stats and the "Ultimate Ability
+/// Haste" its passive gives (CommunityDragon's items, kept a day in memory).
+pub async fn ult_haste() -> Option<std::sync::Arc<HashMap<i64, f64>>> {
+    {
+        let mut h = HASTE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((at, t)) = &h.1 {
+            if now_ms() - at < DAY {
+                return Some(t.clone());
+            }
+        }
+        if now_ms() - h.0 < 60_000 {
+            return h.1.as_ref().map(|x| x.1.clone());
+        }
+        h.0 = now_ms();
+    }
+    let list = web_json(&format!("{GAME_DATA}v1/items.json"), 10).await?;
+    let t = std::sync::Arc::new(ult_haste_of(&list));
+    if t.is_empty() {
+        return None;
+    }
+    HASTE.lock().unwrap_or_else(|e| e.into_inner()).1 = Some((now_ms(), t.clone()));
+    Some(t)
+}
+
+/// items.json → each item's haste for an ultimate (only items with some).
+pub fn ult_haste_of(list: &Value) -> HashMap<i64, f64> {
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|i| {
+            let h = haste_in(i["description"].as_str()?);
+            (h > 0.0).then_some((i["id"].as_i64()?, h))
+        })
+        .collect()
+}
+
+/// "<stats><attention> 20</attention> Ability Haste<br>…</stats>…Gain 30 Ultimate Ability Haste."
+fn haste_in(desc: &str) -> f64 {
+    let stats = desc
+        .split_once("<stats>")
+        .map_or("", |(_, s)| s.split("</stats>").next().unwrap_or(""));
+    let num = |s: &str| s.trim().parse::<f64>().ok();
+    let plain: f64 = stats
+        .split("<attention>")
+        .skip(1)
+        .filter_map(|part| {
+            let (n, rest) = part.split_once("</attention>")?;
+            rest.trim_start()
+                .starts_with("Ability Haste")
+                .then(|| num(n))?
+        })
+        .sum();
+    let ult: f64 = desc
+        .split("Gain ")
+        .skip(1)
+        .filter_map(|part| {
+            let (n, rest) = part.split_once(' ')?;
+            (rest.starts_with("Ultimate Ability Haste") || rest.starts_with("Ultimate Haste"))
+                .then(|| num(n))?
+        })
+        .sum();
+    plain + ult
+}
+
 const DAY: i64 = 86_400_000;
 static CHAMPS: Mutex<Option<Value>> = Mutex::new(None);
 /// When the list in memory is looked at again (ms): the app runs for days in the tray, and a new
@@ -1181,6 +1321,27 @@ async fn fetch_assets(file: &Path) -> Option<Value> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn ultimate_cooldowns_and_haste_from_communitydragon() {
+        let champ = serde_json::json!({ "spells": [
+            { "spellKey": "q", "maxLevel": 5, "cooldownCoefficients": [9, 8, 7, 6, 5, 0] },
+            { "spellKey": "r", "maxLevel": 3, "cooldownCoefficients": [120, 100, 80, 6, 6, 6] } ] });
+        assert_eq!(super::ult_cds_of(&champ), vec![120.0, 100.0, 80.0]);
+        let four = serde_json::json!({ "spells": [
+            { "spellKey": "r", "maxLevel": 4, "cooldownCoefficients": [20, 18, 16, 14, 0, 0] } ] });
+        assert!(super::ult_cds_of(&four).is_empty());
+        let items = serde_json::json!([
+            { "id": 3071, "description": "<mainText><stats><attention>45</attention> Attack Damage<br><attention>20</attention> Ability Haste</stats><br><passive>Carve</passive></mainText>" },
+            { "id": 3118, "description": "<mainText><stats><attention> 90</attention> Ability Power<br><attention> 15</attention> Ability Haste</stats><br><br><passive>Scorn</passive><br>Gain 20 Ultimate Ability Haste.</mainText>" },
+            { "id": 2512, "description": "<mainText><stats><attention> 45%</attention> Attack Speed</stats><br><passive>Night Vigil</passive><br>Gain 30 Ultimate Ability Haste.</mainText>" },
+            { "id": 3089, "description": "<mainText><stats><attention>130</attention> Ability Power</stats></mainText>" } ]);
+        let h = super::ult_haste_of(&items);
+        assert_eq!(h.get(&3071), Some(&20.0));
+        assert_eq!(h.get(&3118), Some(&35.0));
+        assert_eq!(h.get(&2512), Some(&30.0));
+        assert_eq!(h.get(&3089), None);
+    }
+
     /// The offered champions as League lays out their cards: of three the third in the middle
     /// (Nidalee, Locke, Tryndamere in League – listed Nidalee, Tryndamere, Locke; user 2026-12-11)
     #[test]

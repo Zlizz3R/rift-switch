@@ -379,8 +379,11 @@ champion can have (Kalista's spear, Gangplank's upgrades) are never in them.
   read off the slot – the game's API doesn't tell charges).
 - **Teammates' ultimates** (Settings, on) – the seconds left stand on the dial League draws over each
   teammate's portrait above the minimap (green: up; black with a blue wedge growing clockwise: on cooldown).
-  How fast the wedge grows gives the whole cooldown, so ranks, items and haste need not be known; a number
-  shows once a few looks agree. The dials are found, not at a fixed place: a green disc, or a dark one in a
+  The first number comes at once from the teammate's champion: the ultimate's cooldown for the rank their level
+  gives, less their items' haste (the portraits stand in the player list's order); how fast the wedge grows
+  takes over as it gets sure (runes and the dragons' soul aren't known), and two measured cooldowns far off
+  their teammates' turn the champions' numbers off for that game. While one is on cooldown the dials are read
+  four times a second. The dials are found, not at a fixed place: a green disc, or a dark one in a
   gold rim (on cooldown), in a row above the minimap or a column at the screen's edge on its side. Own team only:
   the enemies' ultimates are never shown (`ults.rs`, `ults.html`; replay: `ult_recording`).
 - **Item set numbers** (Settings, on) – in the shop's tab "Item Sets", Rift Switch's sets get the games
