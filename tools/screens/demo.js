@@ -286,7 +286,6 @@ const shim = `<script>
         };
         return { t: now, pings: true, maxed: 'Q', foes: mk(other, 0), mates: mk(mine, 100) };
       }
-      case 'spells-share': return { text: 'Zed Flash 14:32, Caitlyn Heal 13:05' };
       case 'foe-spell': {
         const k = args[0] + ',' + args[1], g = D.live && D.live.inGame;
         D.sp = D.sp || {};

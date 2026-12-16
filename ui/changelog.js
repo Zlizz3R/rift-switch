@@ -10,6 +10,8 @@
         "The window uses far less memory after a minute in the background, for example behind a game (665 MB in RAM became 79 MB on a test with every page opened).",
         "Shop numbers go the moment the shop closes with its key or Esc.",
         "ARAM champ select: the team and the bench update at once, and a bench champion League still keeps for 3 seconds is shaded as in League.",
+        "Live in a custom game played alone no longer shows the players of the game before.",
+        "\"Copy for chat\" is gone: League's game chat takes nothing pasted. A left click on a running enemy spell does nothing now.",
       ],
       de: [
         "Item-Sets in Swiftplay: Die Items, die Swiftplay unter eigenen Nummern verkauft (Dornenpanzer und 25 weitere), stehen dort jetzt auch im Set.",
@@ -17,6 +19,8 @@
         "Das Fenster braucht nach einer Minute im Hintergrund, etwa hinter einem Spiel, viel weniger Arbeitsspeicher (im Test mit allen Seiten geöffnet 79 statt 665 MB).",
         "Shop-Zahlen verschwinden sofort, wenn der Shop mit seiner Taste oder Esc zugeht.",
         "ARAM-Champ-Select: Team und Bank sind sofort aktuell, und ein Bank-Champion, den League noch 3 Sekunden sperrt, ist wie in League abgedunkelt.",
+        "Live zeigt in einem Custom-Spiel allein nicht mehr die Spieler des Spiels davor.",
+        "„Für den Chat kopieren“ ist weg: Der Spielchat von League nimmt nichts Eingefügtes an. Ein Linksklick auf einen laufenden Gegner-Zauber tut jetzt nichts.",
       ],
     },
     {

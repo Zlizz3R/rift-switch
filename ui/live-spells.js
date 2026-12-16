@@ -70,9 +70,7 @@ function lpSpellsHtml(a) {
   const boots = f.haste ? `<small class="lp-boots" title="${esc(t('lp.boots'))}">+${f.haste}</small>` : '';
   return (f.spells || []).map((s, j) => {
     const sp = (as.spells || {})[s.id];
-    // an enemy's: a click copies the line for the team chat (user 2026-12-15)
-    const foe = a.i < 100 ? 'Foe' : '';
-    const tip = s.left ? t('lp.down' + foe, { left: lpTime(s.left) }) : t('lp.up' + foe, { cd: lpTime(s.cd || 0) });
+    const tip = s.left ? t('lp.down', { left: lpTime(s.left) }) : t('lp.up', { cd: lpTime(s.cd || 0) });
     return `<button type="button" class="lp-sp${s.left ? ' down' : ''}" data-lpsp="${a.i},${j},${s.left ? 0 : 1}" title="${esc((sp ? sp[1] + ' – ' : '') + tip)}">${sp ? `<img src="${esc(sp[0])}" alt="">` : `<i>${esc(s.name)}</i>`}${s.left ? `<b>${lpTime(s.left)}</b>` : ''}</button>`;
   }).join('') + boots;
 }
@@ -128,39 +126,22 @@ function lpBuildsHtml(d) {
   const o = { inGame: true, champ: m.champ, where, maxed: (lp.data || {}).maxed };
   return { items: buildsHtml({ ...o, part: 'items' }), skills: buildsHtml({ ...o, part: 'skills' }) };
 }
-// the small line under the board: the chat pings, and the enemies' cooldowns copied for the team chat
-// ("Nami Flash 14:32, …" – the game time each is back; spells.rs reads such a line back, from any player
-// of the team). The app never types into the game: the player pastes it (user 2026-12-15). A click on an
-// enemy spell copies the same line, every enemy timer in it (two Flashes of one fight go into one paste);
-// a ready one starts first. A click never takes a running cooldown away – the right click does that, and
-// starts a ready one without copying (user 2026-12-15: the left click had reset a Flash instead of copying).
+// the small line under the board: the chat pings. A click on a spell starts its cooldown; it never takes
+// a running one away – the right click does that (user 2026-12-15: the left click had reset a Flash).
+// "Copy for chat" (2026-12-15) is gone: League's game chat takes nothing pasted (user 2026-12-16); a line
+// a teammate types ("Nami Flash 14:32") is still read (spells.rs shared_of).
 function lpPingsHtml() {
   const pings = (S.settings || {}).spellPings !== false;
-  return `<button type="button" class="btn small" data-lpshare title="${esc(t('lp.shareT'))}">${t('lp.share')}</button>
-    <label class="lp-pings" title="${esc(t('lp.pingsT'))}"><input type="checkbox" data-lppings ${pings ? 'checked' : ''}> ${t('lp.pings')}</label>`;
+  return `<label class="lp-pings" title="${esc(t('lp.pingsT'))}"><input type="checkbox" data-lppings ${pings ? 'checked' : ''}> ${t('lp.pings')}</label>`;
 }
-async function lpShare(quiet) {
-  const d = await api.spellsShare();
-  const text = (d && d.text) || '';
-  if (!text) return quiet || toast(t('lp.shareNone'));
-  const ok = await copyText(text);
-  toast(ok ? t('lp.shared') : t('copy.failed'), !ok);
-}
-$('liveBody').addEventListener('click', e => {
-  if (e.target.closest('[data-lpshare]')) lpShare(false);
-});
-// a spell's cooldown started (on) or taken away; then, for a left click on an enemy's, the chat line
-function lpSpell(b, copy) {
+// a spell's cooldown started (on) or taken away; a left click on a running one does nothing
+function lpSpell(b, left) {
   const [i, j, on] = b.dataset.lpsp.split(',').map(Number);
-  const share = copy && i < 100;
-  // a left click on a running one only copies – and always says what it did (user 2026-12-16: "nothing
-  // is copied" without a word)
-  if (copy && !on) { if (share) lpShare(false); return; }
+  if (left && !on) return;
   api.foeSpell(i, j, !!on).then(d => {
     if (!d) return;
     lp.data = { ...d, maxed: (lp.data || {}).maxed };
     lpPaint();
-    if (share) lpShare(true);
   });
 }
 $('liveBody').addEventListener('click', e => {

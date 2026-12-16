@@ -881,7 +881,8 @@ fn clock_of(token: &str) -> Option<f64> {
     (s < 60 && token.len() >= 4).then(|| f64::from(m * 60 + s))
 }
 
-/// Timers shared in the chat (Live's "Copy for chat", user 2026-12-15): "Nami Flash 14:32, Lee Sin
+/// Timers shared in the chat, typed by a teammate (Live's "Copy for chat" was taken out 2026-12-16: the
+/// game's chat takes nothing pasted): "Nami Flash 14:32, Lee Sin
 /// Flash 15:10" – each enemy's spell with the game time it is back, the parts parted by commas. Which
 /// enemy, which spell, back when; empty when no part ends with a time (a ping: `ping_of`).
 pub fn shared_of(line: &str, foes: &[(String, Vec<String>)]) -> Vec<(usize, usize, f64)> {
@@ -900,28 +901,6 @@ pub fn shared_of(line: &str, foes: &[(String, Vec<String>)]) -> Vec<(usize, usiz
 /// or a misread, is no news).
 fn shared_fits(back: f64, now: f64, cd: f64) -> bool {
     back > now + 2.0 && back <= now + cd + 5.0
-}
-
-/// The enemies' spells that are down, as `shared_of` reads them: "Nami Flash 14:32, Lee Sin Flash 15:10".
-fn share_line(g: &Game) -> String {
-    let t = g.clock();
-    g.foes
-        .iter()
-        .flat_map(|f| {
-            f.spells.iter().filter_map(move |s| {
-                let r = s.ready_at.filter(|r| *r > t)?.ceil() as i64;
-                Some(format!("{} {} {}:{:02}", f.champ, s.name, r / 60, r % 60))
-            })
-        })
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
-/// Live's "Copy for chat": the line to paste into the team chat ("" when no enemy spell is down).
-pub async fn share() -> Value {
-    let _ = refresh().await;
-    let g = GAME.lock().unwrap();
-    json!({ "text": g.as_ref().map(share_line).unwrap_or_default() })
 }
 
 /// Letters the reader mixes up in the chat's small font count as one: I, l and 1 ("Ignite" read
@@ -1021,29 +1000,8 @@ mod tests {
         assert!(shared_fits(872.0, 723.0, 300.0));
         assert!(!shared_fits(872.0, 900.0, 300.0));
         assert!(!shared_fits(1300.0, 723.0, 300.0));
-        // what the app copies
-        let g = Game {
-            foes: vec![Foe {
-                champ: "Lee Sin".into(),
-                spells: vec![
-                    Spell {
-                        name: "Smite".into(),
-                        ..Spell::default()
-                    },
-                    Spell {
-                        name: "Flash".into(),
-                        ready_at: Some(909.4),
-                        ..Spell::default()
-                    },
-                ],
-                ..Foe::default()
-            }],
-            now: 723.0,
-            read_at: now_ms(),
-            ..Game::default()
-        };
-        assert_eq!(share_line(&g), "Lee Sin Flash 15:10");
-        assert_eq!(shared_of(&share_line(&g), &f), vec![(1, 1, 910.0)]);
+        // a line a teammate typed
+        assert_eq!(shared_of("Lee Sin Flash 15:10", &f), vec![(1, 1, 910.0)]);
     }
 
     /// The first ping starts a cooldown, more while it runs don't – but one in its last 30 s does

@@ -24,7 +24,7 @@ const bootGame = async (side, extra = {}) => {
   const game = side === 'blue' ? { queueId: 420, teamOne: own, teamTwo: foe } : { queueId: 420, teamOne: foe, teamTwo: own };
   const answer = { current: spellsFor(foe, own) };
   const app = await boot({ state: st, replies: { live: { clientUp: true, phase: 'InProgress', me: P(1), inGame: game }, champions, 'mh-assets': assets,
-    'foe-spells': () => answer.current, 'foe-spell': () => answer.current, 'spells-share': { text: 'Jax Flash 2:00' }, ...(extra.replies || {}) } });
+    'foe-spells': () => answer.current, 'foe-spell': () => answer.current, ...(extra.replies || {}) } });
   app.answer = answer;
   await app.click('#navLive');
   for (let i = 0; i < 3; i++) await app.settle();
@@ -91,33 +91,30 @@ test('live board: the spells of both teams sit on their cards, a click on a mate
     assert.equal(mate.dataset.lpsp, '101,0,0');
     const free = app.$('.sc-card[data-sc="a5"] .lp-sp');
     assert.equal(free.dataset.lpsp, '100,0,1');
-    // the own team's: a click starts it, nothing is copied
+    // the own team's: a click starts it
     await app.click(free);
     assert.deepEqual(app.called('foe-spell').pop().args, [100, 0, true]);
-    assert.equal(app.called('spells-share').length, 0);
     const right = async el => { el.dispatchEvent(new app.w.MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await app.settle(); };
-    // an enemy's running one: the click only copies the line for the team chat – by Windows (copy-text) …
+    // an enemy's running one: the click does nothing (it never takes a running one away), nothing is copied
+    // (League's game chat takes nothing pasted, user 2026-12-16)
     app.answer.current = spellsFor(teamTwo(), teamOne(), 120);
     const spells = app.called('foe-spell').length;
     await app.click(app.$('.sc-card[data-sc="e1"] .lp-sp'));
     await app.settle();
     assert.equal(app.called('foe-spell').length, spells);
-    assert.equal(app.called('spells-share').length, 1);
-    assert.equal(app.called('copy-text').length, 1);
+    assert.equal(app.called('copy-text').length, 0);
     assert.match(app.$('.sc-card[data-sc="e1"] .lp-sp').title, /right-click: up again/);
-    // … the right click takes it away, copying nothing
+    assert.equal(app.$('[data-lpshare]'), null);
+    // … the right click takes it away
     await right(app.$('.sc-card[data-sc="e1"] .lp-sp'));
     assert.deepEqual(app.called('foe-spell').pop().args, [0, 0, false]);
-    assert.equal(app.called('spells-share').length, 1);
-    // a ready enemy spell: the click starts it and copies
+    // a ready enemy spell: the click starts it
     await app.click(app.$('.sc-card[data-sc="e2"] .lp-sp'));
     assert.deepEqual(app.called('foe-spell').pop().args, [1, 0, true]);
     await app.settle();
-    assert.equal(app.called('spells-share').length, 2);
-    // the right click on a ready one starts it without copying
+    // the right click on a ready one starts it too
     await right(app.$('.sc-card[data-sc="e3"] .lp-sp'));
     assert.deepEqual(app.called('foe-spell').pop().args, [2, 0, true]);
-    assert.equal(app.called('spells-share').length, 2);
     // the pings box stays, small
     assert.ok(app.$('[data-lppings]'));
   } finally { app.close(); }

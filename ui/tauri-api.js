@@ -11,7 +11,6 @@
     live: () => call('live'),
     foeSpells: () => call('foe-spells'),
     foeSpell: (foe, spell, on) => call('foe-spell', foe, spell, on),
-  spellsShare: () => call('spells-share'),
     copyText: text => call('copy-text', text),
     champions: () => call('champions'),
     rankedGames: puuid => call('ranked-games', puuid),

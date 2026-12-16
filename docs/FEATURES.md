@@ -234,15 +234,16 @@ A tab of the Overview – its accounts are the Overview's chips.
   gets a card with the champion and a note – never looked up. **Premades** (your own lobby, and others who played
   together before) get a coloured frame, players you met before a tag ("Yesterday: enemy (Kennen)"), and each team's
   **damage mix** (AD / AP / True) shows what to build against.
-- **One page for the running game** – blue side always on top, red side below; colours go by team (yours blue, the
+- **One page for the running game** – blue side always on top, red side below (a team none of whose players is in the
+  running game is left out: League kept the last game's enemies in a custom game played alone); colours go by team (yours blue, the
   enemies red), not by side. Between the rows a band shows each team's **average rank** (Solo/Duo and Flex – the mean
   of the ranks that are visible, never an MMR) and damage mix, parted by a gold line from corner to corner of the middle cards; rows, band and cards fill the window. On every card (both teams) the
   **summoner spells**, big, in a strip of their own on the card's edge towards the band (lane opponents' spells face each other): click one when it's used and its cooldown runs on the icon (Ionian Boots counted; the first ping
   in the team chat starts it too, switchable by *Chat pings*; a ping in a cooldown's last 30 s starts it anew – the spell
-  was used again). **Copy for chat** (under the board) puts the enemies' running cooldowns on the clipboard as
-  one line, "Nami Flash 14:32, Lee Sin Flash 15:10" (game time each is back); the player pastes it (Enter, Ctrl+V,
-  Enter – the app never types into the game). A left click on an enemy's spell copies that line (a ready one starts first); the right click resets a running one, or starts a ready one without copying. Windows does the copying (`copy-text`, `winsys::copy_text`): the WebView's own clipboard calls failed in the app. Such a line in the chat, from anyone in the team, sets those times
-  (when they lie ahead and within the spell's cooldown). Your own team's are read off the scoreboard while you hold
+  was used again). A left click never takes a running cooldown away; the right click does, or starts a ready one.
+  A line a teammate types, "Nami Flash 14:32, Lee Sin Flash 15:10" (game time each is back), sets those times (when
+  they lie ahead and within the spell's cooldown). *Copy for chat* (1.4.9) is gone: League's game chat takes nothing
+  pasted. Your own team's are read off the scoreboard while you hold
   Tab: League draws each ally's running cooldown on it as a clock, and its hand tells the time left (`tabspells.rs`; needs
   the Tab overlay switched on; not for Smite). A top laner without Teleport gets a third spell with the top quest: its own
   Teleport, 6:30. Under the rows: your build (start items, order, boots,
