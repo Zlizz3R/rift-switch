@@ -71,6 +71,8 @@ cargo clippy --all-targets -- -D warnings
 - **Shared state** is `Core` in `main.rs` behind a mutex, reached with `with(|c| …)`. Keep the closure short and never
   hold it over an `.await`.
 - **In the tray there is no window at all** – no WebView, only the Rust process.
+- **A window a minute without the focus** (mostly behind a game) asks its WebView2 to keep little memory
+  (`tray.rs` `focus_changed`); the focus back, as usual.
 - **Overlays** are windows of their own (`overlay_window` in `overlay.rs`): transparent, always on top, click-through,
   never focused. `on_phase` starts them with a game. Pages other than the main window may call only what `overlay_may`
   (`main.rs`) lists.

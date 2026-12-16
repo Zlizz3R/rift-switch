@@ -54,6 +54,73 @@ pub(crate) fn browser_args() -> String {
         def.into()
     }
 }
+/// When the main window lost the focus (ms since 1970; 0: it has it) and whether its WebView was
+/// told to keep little memory.
+static BLURRED_AT: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+static LOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// A minute without the focus (mostly behind a game): the window's WebView keeps little memory.
+const LOW_AFTER_MS: i64 = 60_000;
+
+/// The main window got or lost the focus. A minute without it, WebView2 is asked to keep little
+/// memory (MemoryUsageTargetLevel "Low": it lets go of caches, decoded pictures and drawn tiles).
+/// Measured on a copy of the maintainer's data after every page (2026-12-16): the WebView's processes
+/// in RAM (working set) 665 → 79 MB, their private memory 283 → 271 MB; with the focus back, as usual.
+pub(crate) fn focus_changed(focused: bool) {
+    use std::sync::atomic::Ordering::SeqCst;
+    if focused {
+        BLURRED_AT.store(0, SeqCst);
+        if LOW.swap(false, SeqCst) {
+            low_memory(false);
+        }
+        return;
+    }
+    let at = now_ms();
+    BLURRED_AT.store(at, SeqCst);
+    let after = if test_mode() {
+        std::env::var("RS_LOW_AFTER")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(LOW_AFTER_MS)
+    } else {
+        LOW_AFTER_MS
+    };
+    tauri::async_runtime::spawn(async move {
+        sleep(after.max(0) as u64).await;
+        // still without the focus since then
+        if BLURRED_AT.load(SeqCst) == at && !LOW.swap(true, SeqCst) {
+            low_memory(true);
+        }
+    });
+}
+
+/// The main window's WebView2 asked to keep little memory, or as usual again.
+fn low_memory(low: bool) {
+    let Some(w) = app().get_webview_window("main") else {
+        return;
+    };
+    let _ = w.with_webview(move |pw| {
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+        };
+        use windows_core::Interface;
+        let level = if low {
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+        } else {
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+        };
+        // SAFETY: COM calls on the live WebView's own controller, on its thread (with_webview);
+        // an older WebView2 without the interface is left as it is
+        unsafe {
+            if let Ok(wv) = pw.controller().CoreWebView2() {
+                if let Ok(wv) = wv.cast::<ICoreWebView2_19>() {
+                    let _ = wv.SetMemoryUsageTargetLevel(level);
+                }
+            }
+        }
+    });
+}
+
 pub(crate) fn create_window() {
     let shot = shot_mode();
     let width = std::env::var("RS_W")

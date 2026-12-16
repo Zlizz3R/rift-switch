@@ -7,10 +7,12 @@
       en: [
         "Item sets in Swiftplay: the items Swiftplay sells under numbers of its own (Thornmail and 25 more) are in the set there too.",
         "Shop numbers: they come right after the shop opens (its key or a click on the gold), and while it is closed the game is looked at far less.",
+        "The window uses far less memory after a minute in the background, for example behind a game (665 MB in RAM became 79 MB on a test with every page opened).",
       ],
       de: [
         "Item-Sets in Swiftplay: Die Items, die Swiftplay unter eigenen Nummern verkauft (Dornenpanzer und 25 weitere), stehen dort jetzt auch im Set.",
         "Shop-Zahlen: Sie kommen gleich nach dem Öffnen des Shops (Taste oder Klick aufs Gold), und solange er zu ist, schaut Rift Switch viel seltener ins Spiel.",
+        "Das Fenster braucht nach einer Minute im Hintergrund, etwa hinter einem Spiel, viel weniger Arbeitsspeicher (im Test mit allen Seiten geöffnet 79 statt 665 MB).",
       ],
     },
     {

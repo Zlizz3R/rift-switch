@@ -713,6 +713,12 @@ fn main() {
                     quit();
                 }
             }
+            // a minute without the focus: the window keeps little memory (behind a game)
+            if let tauri::WindowEvent::Focused(f) = ev {
+                if w.label() == "main" {
+                    crate::tray::focus_changed(*f);
+                }
+            }
             // where the window is: kept for the next time it opens
             if matches!(
                 ev,
