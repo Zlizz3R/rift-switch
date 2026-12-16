@@ -388,7 +388,8 @@ champion can have (Kalista's spear, Gangplank's upgrades) are never in them.
   numbers of icons and the scrollbar, and is then held: the mouse over an item, a tooltip over the list
   change nothing. The numbers of the whole set lie in a window over the list like a page and move with it.
   A notch of the mouse wheel over the list (a low-level mouse hook, only while they show) moves the page as
-  League moves its list – the same distance, down the same glide, up at once – and a whole read checks where
+  League moves its list – the same distance (120 screen pixels a notch, whatever the shop's size), down the
+  same glide, up at once – and a whole read checks where
   it stopped and learns how far a notch goes; while the left button is held (the scrollbar dragged) the
   icons' first column and the scrollbar are looked at every few milliseconds; otherwise only the tabs'
   underline (still open?) every 0.15 s and the whole list once a second. A shop resized or dragged is looked

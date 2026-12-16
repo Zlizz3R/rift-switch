@@ -74,10 +74,12 @@ const LOST_FOR: i64 = 1500;
 const VERIFY_MS: i64 = 1000;
 /// How League's list moves on a notch of the wheel (measured on a recording at 5120×1440, u = 1.48,
 /// 16.12.2026): down it glides – what is left shrinks to 1/e every 0.19 s, done after about 1 s –,
-/// up it jumps at once; 120 px a notch there (81 u). The notch is learned from the glides' ends.
+/// up it jumps at once. A notch goes 120 screen pixels whatever the shop's size (one wheel delta;
+/// measured with the shop at u = 1.0, 1.48 and 2.0, 16.12.2026 – 81 u was right only at 1.48). It is
+/// learned from the glides' ends as well, for screens it wasn't measured on.
 const GLIDE_MS: f64 = 190.0;
 const GLIDE_DONE_MS: i64 = 1000;
-const NOTCH: f64 = 81.0;
+const NOTCH_PX: f64 = 120.0;
 /// A whole read that finds none of the rows where they should be, this many times in a row: another
 /// set is chosen, the numbers go.
 const MISSES: u8 = 3;
@@ -895,7 +897,7 @@ async fn run() {
     // the mouse hook's thread while the numbers show (0: none)
     let mut hook = 0u32;
     // the list gliding after the wheel, and how far a notch scrolls (u, learned)
-    let (mut glide, mut notch) = (None::<Glide>, NOTCH);
+    let (mut glide, mut notch) = (None::<Glide>, NOTCH_PX);
     let hide = |shown: &mut Option<_>, hook: &mut u32, win: &Option<WebviewWindow>| {
         *OVER.lock().unwrap() = None;
         if shown.take().is_some() {
@@ -987,7 +989,7 @@ async fn run() {
                 glide,
                 l.scroll,
                 turned,
-                notch * s.u,
+                notch,
                 most,
                 WHEEL_T.load(SeqCst).min(now),
             );
@@ -1013,8 +1015,8 @@ async fn run() {
                 let set = lock.map(|l| l.set);
                 lock = settle(lock, &rows, thumb, &s, &counts);
                 if let (Some(g), Some(l)) = (glide, lock.filter(|l| Some(l.set) == set)) {
-                    if let Some(n) = learned(&g, l.scroll, notch * s.u) {
-                        notch = (notch + n / s.u) / 2.0;
+                    if let Some(n) = learned(&g, l.scroll, notch) {
+                        notch = (notch + n) / 2.0;
                     }
                 }
             }
