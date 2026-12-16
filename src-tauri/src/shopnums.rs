@@ -217,6 +217,13 @@ fn shop_asked(game: (i32, i32, i32, i32), seen: &mut (u64, u64)) -> bool {
     key || click.is_some_and(|c| on_hud(game, c))
 }
 
+/// A shop key or Esc pressed since the last look (`input`, `esc`: the counts then) – only when
+/// League's shop keys are known (else every look counts as one).
+fn closing(input: &mut (u64, u64), esc: &mut u64) -> bool {
+    let key = overlay::shop_input_since(input).1 && overlay::SHOP_KEYS.load(SeqCst) != 0;
+    overlay::esc_since(esc) || key
+}
+
 /// A new game phase: the shop is looked at while a game runs.
 pub(crate) fn on_phase(p: &str) {
     if crate::watcher::IN_GAME.contains(&p) && wanted() && !RUNNING.swap(true, SeqCst) {
@@ -1298,6 +1305,9 @@ async fn run() {
     let mut input = (0u64, 0u64);
     load_shop_keys();
     overlay::shop_input_since(&mut input);
+    // presses of Esc so far (it closes the shop)
+    let mut esc = 0u64;
+    overlay::esc_since(&mut esc);
     // the list gliding after the wheel
     let mut glide = None::<Glide>;
     // the set whose title was read last, when, and whether it is that set's
@@ -1438,6 +1448,16 @@ async fn run() {
                 continue;
             }
             verified = 0;
+        } else if closing(&mut input, &mut esc) {
+            // the shop key or Esc while it is open: it closes – the numbers go at once instead of
+            // with the next look (user 2026-12-16: they came at once but went late). Looked at again
+            // shortly after: when it didn't close (the key typed in the chat), they come back.
+            open = false;
+            lost = now;
+            (checked, searched) = (now + CHECK_MS, now);
+            title = None;
+            hide(&mut shown, &mut hook, &win);
+            continue;
         } else if now - checked >= CHECK_MS {
             checked = now;
             let Some(k) = known else {

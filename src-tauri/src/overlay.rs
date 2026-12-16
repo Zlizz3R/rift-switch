@@ -1267,6 +1267,15 @@ pub(crate) fn input_since(seen: &mut (u64, u64)) -> (Option<(i32, i32)>, bool) {
 /// shopnums.rs from League's input.ini.
 pub(crate) static SHOP_KEYS: AtomicU32 = AtomicU32::new(0);
 static SHOP_KEY_N: AtomicU64 = AtomicU64::new(0);
+/// Presses of Esc (it closes League's shop)
+static ESC_N: AtomicU64 = AtomicU64::new(0);
+
+/// Whether Esc went down since the caller's last look (`seen`: the count then).
+pub(crate) fn esc_since(seen: &mut u64) -> bool {
+    watch_input();
+    let n = ESC_N.load(SeqCst);
+    std::mem::replace(seen, n) != n
+}
 
 /// Clicks and presses of a shop key since the caller's last look (`seen`: its counts then): where
 /// the last of those clicks was, and whether such a key went down – the shop opens only after one.
@@ -1305,7 +1314,7 @@ fn watch_input() {
             // SAFETY: plain Win32 call without pointers kept
             unsafe { GetAsyncKeyState(vk) as u16 & 0x8000 != 0 }
         };
-        let (mut was, mut keys_was, mut shop_was) = (false, false, false);
+        let (mut was, mut keys_was, mut shop_was, mut esc_was) = (false, false, false, false);
         // in a game or not: asked about once a second (it takes the app's state for a moment)
         let (mut fast, mut asked) = (false, std::time::Instant::now());
         loop {
@@ -1340,6 +1349,11 @@ fn watch_input() {
                 SHOP_KEY_N.fetch_add(1, SeqCst);
             }
             shop_was = shop;
+            let esc = held(0x1B);
+            if esc && !esc_was {
+                ESC_N.fetch_add(1, SeqCst);
+            }
+            esc_was = esc;
             let ms = if fast { 15 } else { 500 };
             std::thread::sleep(std::time::Duration::from_millis(ms));
         }
