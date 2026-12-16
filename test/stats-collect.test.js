@@ -104,14 +104,72 @@ test("the key's windows are read from Riot's count", () => {
   assert.match(c.meterLine('europe', l), /1 windows of 120 s, 97\.0 of 100 used on average, at most 97 /);
 });
 
+const limited = { ...ok({}), headers: new Map([['x-app-rate-limit', '20:1,100:120'], ['x-app-rate-limit-count', '1:1,1:120']]) };
+
 test('each host has a pace of its own', async () => {
-  const limited = { ...ok({}), headers: new Map([['x-app-rate-limit', '20:1,100:120'], ['x-app-rate-limit-count', '1:1,1:120']]) };
   await withFetch([limited], async () => {
     await c.riot('europe', '/a');
     await c.riot('asia', '/a');
     assert.strictEqual(waits.length, 0, 'another region: no wait');
     await c.riot('europe', '/b');
     assert.strictEqual(waits.length, 1);
-    assert.ok(waits[0] > 1100 && waits[0] <= 1224, `the gap of 100 in 2 minutes, not ${waits[0]}`);
+    assert.ok(waits[0] > 0 && waits[0] < 67, `only the RATE gap while the windows have room, not ${waits[0]}`);
+  });
+});
+
+// a clock that moves only with the waits, and late by `late` ms each time (a busy event loop)
+async function withClock(late, fn) {
+  const real = Date.now;
+  let now = 1e12;
+  Date.now = () => now;
+  c._setSleep(ms => { waits.push(ms); now += ms + late; return Promise.resolve(); });
+  try { return await fn(ms => { now += ms; }); } finally {
+    Date.now = real;
+    c._setSleep(ms => { waits.push(ms); return Promise.resolve(); });
+  }
+}
+
+test('a window takes all its requests, and not one more', async () => {
+  await withFetch([limited], () => withClock(0, async () => {
+    for (let i = 0; i < 101; i++) await c.riot('americas', '/m');
+    // at 15 a second the 1-second window (20) never binds; the 101st waits for the 2-minute one
+    const long = waits.filter(w => w > 1000);
+    assert.strictEqual(long.length, 1, `long waits: ${long.map(Math.round)}`);
+    assert.ok(long[0] > 110000, `the 101st waits for the 2-minute window, not ${Math.round(long[0])}`);
+    assert.strictEqual(waits.indexOf(long[0]), waits.length - 1, 'the 2-minute wait comes only for the 101st');
+  }));
+});
+
+test('waits that run late are made up: 100 in every 2 minutes, never 101', async () => {
+  await withFetch([limited], () => withClock(150, async pass => {
+    const starts = [];
+    const real = global.fetch;
+    global.fetch = async (...a) => { starts.push(Date.now()); pass(300); return real(...a); };
+    for (let i = 0; i < 400; i++) await c.riot('sea', '/m');
+    // never more than 100 in any 120 seconds
+    let most = 0;
+    for (let i = 0; i < starts.length; i++) {
+      let j = i; while (j < starts.length && starts[j] < starts[i] + 120000) j++;
+      most = Math.max(most, j - i);
+    }
+    assert.strictEqual(most, 100, 'never more than the key allows');
+    // Riot's windows: one starts with the first request after the last one ended
+    const wins = [];
+    for (const t of starts) {
+      const w = wins[wins.length - 1];
+      if (w && t < w.at + 120000) w.n++; else wins.push({ at: t, n: 1 });
+    }
+    const whole = wins.slice(0, -1);
+    assert.ok(whole.length >= 3 && whole.every(w => w.n === 100), `every window full: ${whole.map(w => w.n)}`);
+    const lost = Math.max(...whole.slice(1).map((w, i) => w.at - whole[i].at - 120000));
+    assert.ok(lost < 2000, `under 2 s between windows, not ${lost} ms`);
+  }));
+});
+
+test('a retry counts as a request of its own', async () => {
+  await withFetch([status(503), limited], async calls => {
+    await c.riot('esports', '/x');
+    assert.strictEqual(calls(), 2);
+    assert.ok(waits.length >= 2, 'the backoff, then the gate before the second try');
   });
 });

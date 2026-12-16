@@ -14,7 +14,11 @@
 // when its newest game is older).
 // The pace follows the key's own limits (X-App-Rate-Limit): a development or personal key allows
 // 100 requests in 2 minutes – for each region on its own, as Riot counts them. So every host has its
-// own pace here and the regions are read side by side. At the end each host's line says how full its
+// own pace here and the regions are read side by side. The pace is a sliding count of the requests'
+// starts, not a fixed gap: a wait that ran late (the event loop is busy with the other regions'
+// answers) is made up at once, so a window takes nearly all its requests (a fixed gap of 1.2 s left
+// 15–17 % unused, Dec 2026). A 429 is not risked on purpose: its Retry-After costs more than it brings,
+// and Riot may block a key that keeps running over its limits. At the end each host's line says how full its
 // windows really were (X-App-Rate-Limit-Count), what the waits and the answers took and how many 429s came.
 //
 // A broken connection ("terminated", ECONNRESET …), a 429 or a 5xx is tried again up to 5 times with
@@ -51,8 +55,12 @@ const timeLeft = () => BUDGET_MS - (Date.now() - T0);
 
 let sleep = ms => new Promise(r => setTimeout(r, ms));
 let calls = 0;
-// "20:1,100:120" -> the gap between two requests that keeps every window
-const gapOf = h => Math.max(0, ...String(h || '').split(',').map(x => { const [n, s] = x.split(':').map(Number); return n > 0 && s > 0 ? s * 1000 / n : 0; }));
+// "20:1,100:120" -> [[20, 1], [100, 120]] (requests, seconds); null without a window
+const windowsOf = h => { const w = String(h || '').split(',').map(x => x.split(':').map(Number)).filter(([n, s]) => n > 0 && s > 0); return w.length ? w : null; };
+// what a personal or development key allows, until Riot's first answer says it
+const KEY_WINDOWS = [[20, 1], [100, 120]];
+// room for the way to Riot (it counts a request when it arrives): 0.25 s and 1 % of the window
+const roomOf = secs => 250 + secs * 10;
 // "1:1,45:120" and "20:1,100:120" -> the longest window's { count, limit, secs }, null without it
 function fill(count, limit) {
   const read = h => String(h || '').split(',').map(x => x.split(':').map(Number)).filter(([n, s]) => n >= 0 && s > 0).sort((a, b) => b[1] - a[1])[0];
@@ -60,7 +68,7 @@ function fill(count, limit) {
   return c && l && c[1] === l[1] ? { count: c[0], limit: l[0], secs: l[1] } : null;
 }
 // one host's pace and what is measured of it
-const newLimiter = () => ({ last: 0, gap: 1000 / RATE, calls: 0, waits: 0, planned: 0, waited: 0, slow: 0, answer: 0, answered: 0, s429: 0, retries: 0, windows: [] });
+const newLimiter = () => ({ last: 0, limits: KEY_WINDOWS, sent: [], calls: 0, waits: 0, planned: 0, waited: 0, free: 0, answer: 0, answered: 0, s429: 0, retries: 0, windows: [] });
 const limiters = new Map();
 const limiter = host => { if (!limiters.has(host)) limiters.set(host, newLimiter()); return limiters.get(host); };
 // Riot's count goes up within a window and starts again with the next one: each window's highest is kept
@@ -80,7 +88,7 @@ function meterLine(host, l) {
   return `rate ${host}: ${l.calls} requests, ` + (top
     ? `${whole.length} windows of ${top.secs} s, ${avg.toFixed(1)} of ${top.limit} used on average, at most ${top.count} at ${new Date(top.at).toISOString().slice(11, 19)} UTC`
     : 'no count from Riot')
-    + `; waited ${l.waits} times (${ms(l.planned, l.waits)} ms planned, ${ms(l.waited, l.waits)} ms real), answers ${ms(l.answer, l.answered)} ms, ${l.slow} slower than the pace; ${l.s429} × 429, ${l.retries} retries`;
+    + `; waited ${l.waits} times (${ms(l.planned, l.waits)} ms planned, ${ms(l.waited, l.waits)} ms real), answers ${ms(l.answer, l.answered)} ms, ${l.free} without a wait; ${l.s429} × 429, ${l.retries} retries`;
 }
 const RETRIES = 5;
 const NET_CODES = new Set(['ECONNRESET', 'ETIMEDOUT', 'UND_ERR_SOCKET', 'ECONNREFUSED', 'EPIPE', 'EAI_AGAIN', 'ENOTFOUND',
@@ -111,12 +119,13 @@ function describe(e, host) {
 const backoff = n => Math.min(60, 2 * 2 ** n) * 1000 + Math.floor(Math.random() * 500);
 // GET as JSON; network errors, 429 and 5xx up to RETRIES times again. { ok, status, json };
 // throws a FetchError when it fails for good
-async function getJson(url, { headers = {}, onResponse = () => {}, timeoutMs = 30000 } = {}) {
+async function getJson(url, { headers = {}, before = async () => {}, onResponse = () => {}, timeoutMs = 30000 } = {}) {
   const u = new URL(url);
   const where = `${u.host}${maskPath(u.pathname)}`;
   for (let n = 0; ; n++) {
     let why;
     try {
+      await before();
       const r = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
       onResponse(r);
       if (r.ok) return { ok: true, status: r.status, json: await r.json() };
@@ -139,27 +148,38 @@ async function getJson(url, { headers = {}, onResponse = () => {}, timeoutMs = 3
     await sleep(wait);
   }
 }
-// at most RATE requests a second and never faster than the key allows on that host; one request at a
-// time for each (main reads a region from one place only)
-async function riot(host, p) {
-  const l = limiter(host);
+// waits until one more request keeps every window of the key: at most n starts in any s seconds
+// (plus room for the way), and at most RATE a second. Every try counts, retries too.
+async function gate(l) {
   const before = Date.now();
-  const wait = l.last + l.gap - before;
+  let wait = l.last ? l.last + 1000 / RATE - before : 0;
+  for (const [n, secs] of l.limits) {
+    const k = l.sent.length - n;
+    if (k >= 0) wait = Math.max(wait, l.sent[k] + secs * 1000 + roomOf(secs) - before);
+  }
   if (wait > 0) {
     await sleep(wait);
     l.waits++; l.planned += wait; l.waited += Date.now() - before;
-  } else if (l.last) l.slow++;
+  } else if (l.last) l.free++;
   l.last = Date.now();
+  l.sent.push(l.last);
+  const keep = Math.max(...l.limits.map(w => w[0]));
+  if (l.sent.length > keep) l.sent.splice(0, l.sent.length - keep);
+}
+// one request at a time for each host (main reads a region from one place only)
+async function riot(host, p) {
+  const l = limiter(host);
   l.calls++;
   calls++;
   let tries = 0;
   const r = await getJson(`https://${host}.api.riotgames.com${p}`, {
     headers: { 'X-Riot-Token': KEY },
-    // the gap counts from the start of a request (set above), not from the answer: no time lost to slow answers
+    before: () => gate(l),
     onResponse: res => {
       const limit = res.headers.get('x-app-rate-limit');
-      // (an answer without the header – a 5xx – leaves the pace as it is)
-      if (limit) l.gap = Math.max(1000 / RATE, gapOf(limit) * 1.02);
+      // (an answer without the header – a 5xx – leaves the windows as they are)
+      const w = windowsOf(limit);
+      if (w) l.limits = w;
       meter(l, fill(res.headers.get('x-app-rate-limit-count'), limit), Date.now());
       if (res.status === 429) l.s429++;
       if (!tries++) { l.answer += Date.now() - l.last; l.answered++; } else l.retries++;
