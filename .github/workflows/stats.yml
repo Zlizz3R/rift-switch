@@ -152,6 +152,8 @@ jobs:
           DEGRADED: ${{ steps.collect.outputs.degraded }}
           PUBLISH: ${{ steps.publish.outcome }}
         run: |
+          # a number only: the input is a string, and bash arithmetic would run what is in it
+          [[ "$FAILS" =~ ^[0-9]{1,3}$ ]] || FAILS=0
           if [ "$TALLIES" = success ] && [ "$COLLECT" = success ] && [ "$DEGRADED" != true ] && [ "$PUBLISH" = success ]; then
             fails=0
           else

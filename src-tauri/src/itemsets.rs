@@ -10,7 +10,9 @@
 //! accounts that got it from Rift Switch – never off the account it was made on.
 //!
 //! Only the signed-in account can be read or written (`/lol-item-sets/v1/item-sets/{summonerId}/sets`,
-//! GET and PUT of the whole list), never during a game. Everything lives in `item-sets.json`.
+//! GET and PUT of the whole list), never during a game – but for the stats sets of a champion locked
+//! in at the last second, which go on while the game loads (`put_stats` with `late`). Everything
+//! lives in `item-sets.json`.
 //!
 //! The stats item sets (builds.rs: the official counts in buying order, else the boots and finished
 //! items of the stored games): the champion's ("RS_STATS") and, once the enemy on the own position is
@@ -156,6 +158,11 @@ async fn ready_account() -> Result<(String, String), &'static str> {
     if game_on() {
         return Err("inGame");
     }
+    signed_in().await
+}
+
+/// The account League is signed in with (puuid, summonerId), in a game too.
+async fn signed_in() -> Result<(String, String), &'static str> {
     let Some(me) = riot::get("/lol-summoner/v1/current-summoner").await else {
         return Err("noClient");
     };
@@ -548,9 +555,21 @@ fn matchup_counts(b: &Value) -> Option<Value> {
 /// The sets of a champion on a position onto the signed-in account: the champion's and, against `vs`
 /// (the enemy on the own position) with a game of that matchup in the official counts, the matchup's.
 /// They replace the stats sets there (any champion's), everything else stays. Ok: whether the
-/// matchup's went on too. Err: why not.
-async fn put_stats(champ: i64, role: &str, vs: Option<i64>) -> Result<bool, &'static str> {
-    let (_, sid) = ready_account().await?;
+/// matchup's went on too. Err: why not. `late`: the champion was locked in at the last second, the
+/// game is loading already (the Practice Tool starts at once) – written all the same (only then: a
+/// game's own writes are left alone). Whether the game's
+/// shop shows a set written while it loads is not yet seen in a game (16.12.2026).
+async fn put_stats(
+    champ: i64,
+    role: &str,
+    vs: Option<i64>,
+    late: bool,
+) -> Result<bool, &'static str> {
+    let (_, sid) = if late {
+        signed_in().await?
+    } else {
+        ready_account().await?
+    };
     let name = champ_name(champ).await;
     let de = with(|c| c.st.lang() == "de");
     let aram = role == "aram";
@@ -581,11 +600,11 @@ async fn put_stats(champ: i64, role: &str, vs: Option<i64>) -> Result<bool, &'st
         }
     }
     let both = sets.len() == 2;
-    // the shop's numbers (shopnums.rs) are these sets'
-    crate::shopnums::remember(nums);
     let whole = read_now(&sid).await.ok_or("readFailed")?;
     let list = with_stats(list_of(&whole), sets);
     if write_now(&sid, whole, list).await {
+        // the shop's numbers (shopnums.rs) are these sets' – only once they are on the account
+        crate::shopnums::remember(nums);
         Ok(both)
     } else {
         Err("writeFailed")
@@ -593,8 +612,9 @@ async fn put_stats(champ: i64, role: &str, vs: Option<i64>) -> Result<bool, &'st
 }
 
 /// The enemy on the own position in champion select: the one Riot puts there, else the lane table's
-/// guess from the enemies picked so far (lanes.rs, as Live's lane table does it). None: no one yet.
-fn lane_enemy(s: &Value, role: &str) -> Option<i64> {
+/// guess from the enemies picked so far (lanes.rs, as Live's lane table does it; `counts`: its
+/// table, read once per champion select). None: no one yet.
+fn lane_enemy(s: &Value, role: &str, counts: &mut Option<HashMap<i64, [f64; 5]>>) -> Option<i64> {
     let pos = |p: &str| lanes::POSITIONS.iter().position(|x| *x == p);
     let me = pos(role)?;
     let (mut champs, mut known) = (vec![], HashMap::new());
@@ -611,8 +631,8 @@ fn lane_enemy(s: &Value, role: &str) -> Option<i64> {
     if champs.is_empty() {
         return None;
     }
-    let counts = lanes::counts(&lanes::read(data()), now_ms());
-    lanes::guess(&champs, &counts, &known)
+    let counts = counts.get_or_insert_with(|| lanes::counts(&lanes::read(data()), now_ms()));
+    lanes::guess(&champs, counts, &known)
         .into_iter()
         .find(|g| g.1 == me)
         .map(|g| g.0)
@@ -773,12 +793,14 @@ pub(crate) async fn champ_select_watch() {
     let _done = Done;
     // the champion done, and the enemy its item sets were made against
     let (mut done, mut done_vs, mut role) = (0i64, None::<i64>, None::<String>);
+    // the lane table, read when first needed (lane_enemy)
+    let mut counts = None;
     for _ in 0..600 {
         if with(|c| c.live.phase.as_deref() != Some("ChampSelect")) {
             if stats_auto() {
                 if let Some(champ) = picked_in_game().await.filter(|c| *c != done) {
                     if let Some(role) = role_for(champ).await {
-                        if put_stats(champ, &role, None).await.is_ok() {
+                        if put_stats(champ, &role, None, true).await.is_ok() {
                             emit("toast", json!({ "key": "is.statsPut" }));
                         }
                     }
@@ -799,10 +821,10 @@ pub(crate) async fn champ_select_watch() {
                 // the item sets again (the matchup's), quietly
                 if champ > 0 && champ == done && stats_auto() {
                     if let Some(role) = role.as_deref().filter(|r| *r != "aram") {
-                        let vs = lane_enemy(&s, role);
+                        let vs = lane_enemy(&s, role, &mut counts);
                         if vs != done_vs {
                             done_vs = vs;
-                            let _ = put_stats(champ, role, vs).await;
+                            let _ = put_stats(champ, role, vs, false).await;
                         }
                     }
                 }
@@ -819,9 +841,9 @@ pub(crate) async fn champ_select_watch() {
                     done_vs = if role == "aram" {
                         None
                     } else {
-                        lane_enemy(&s, &role)
+                        lane_enemy(&s, &role, &mut counts)
                     };
-                    if stats_auto() && put_stats(champ, &role, done_vs).await.is_ok() {
+                    if stats_auto() && put_stats(champ, &role, done_vs, false).await.is_ok() {
                         emit("toast", json!({ "key": "is.statsPut" }));
                     }
                     let b = builds::of(data(), champ, &role);
@@ -998,7 +1020,14 @@ pub(crate) async fn command(action: &str, args: &[Value]) -> Value {
         // (a third arg: the enemy on the own position – its matchup's set goes on too)
         "statsSet" => {
             let vs = args.get(2).and_then(Value::as_i64);
-            match put_stats(args.first().and_then(Value::as_i64).unwrap_or(0), &s(1), vs).await {
+            match put_stats(
+                args.first().and_then(Value::as_i64).unwrap_or(0),
+                &s(1),
+                vs,
+                false,
+            )
+            .await
+            {
                 Ok(_) => json!({ "ok": true }),
                 Err(w) => fail(w),
             }

@@ -161,28 +161,13 @@ pub fn board_moved(
 
 /// Moves the strip (and the spot Tab shows it at) without waiting for the window's thread.
 fn move_strip(x: i32, y: i32) {
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        SetWindowPos, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
-    };
     SPOT_X.store(x, SeqCst);
     SPOT_Y.store(y, SeqCst);
     let h = WIN.load(SeqCst);
     if h == 0 || !ON_SCREEN.load(SeqCst) {
         return;
     }
-    // SAFETY: the handle of the live overlay window; SetWindowPos copies its arguments
-    unsafe {
-        let _ = SetWindowPos(
-            HWND(h as _),
-            HWND::default(),
-            x,
-            y,
-            0,
-            0,
-            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
-        );
-    }
+    set_pos(h as _, x, y);
 }
 
 /// A press on the board being watched.
@@ -1213,29 +1198,6 @@ pub(crate) fn show_quietly(w: &WebviewWindow, on: bool) {
     }
 }
 
-/// Moves an overlay window at once, without waiting for its thread (a drag followed).
-pub(crate) fn move_now(w: &WebviewWindow, x: i32, y: i32) {
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        SetWindowPos, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
-    };
-    let Ok(h) = w.hwnd() else {
-        return;
-    };
-    // SAFETY: the handle of a live window; SetWindowPos copies its arguments
-    unsafe {
-        let _ = SetWindowPos(
-            HWND(h.0 as _),
-            HWND::default(),
-            x,
-            y,
-            0,
-            0,
-            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
-        );
-    }
-}
-
 /// The left mouse button is held (wherever the mouse is).
 pub(crate) fn left_button_down() -> bool {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
@@ -1658,17 +1620,23 @@ pub fn lane_gold(
 /// for the page to lay out or draw again – dragging the benchmarks no longer judders (2026-12-11:
 /// position and size set every 15 ms made the page lay out and draw itself on the CPU each time).
 pub(crate) fn move_to(w: &WebviewWindow, x: i32, y: i32) {
+    if let Ok(h) = w.hwnd() {
+        set_pos(h.0 as _, x, y);
+    }
+}
+
+/// One window moved, asynchronously, nothing else of it touched (size, stack, focus).
+fn set_pos(h: isize, x: i32, y: i32) {
     use windows::Win32::{
         Foundation::HWND,
         UI::WindowsAndMessaging::{
             SetWindowPos, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
         },
     };
-    let Ok(h) = w.hwnd() else { return };
-    // SAFETY: the window handle of a live Tauri window
+    // SAFETY: the handle of a live overlay window; SetWindowPos copies its arguments
     unsafe {
         let _ = SetWindowPos(
-            HWND(h.0 as _),
+            HWND(h as _),
             HWND::default(),
             x,
             y,

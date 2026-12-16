@@ -3,26 +3,33 @@
 // it was sent. The numbers count down here between two looks; none at 0. Positions go through .style –
 // the window's CSP drops style="" attributes.
 const box = document.getElementById('box');
-let list = [], got = 0, tick = null;
+let list = [], got = 0, tick = null, drawn = null;
 
+// looked at 4 times a second, drawn only when a number or a place changed (no GPU: every redraw costs
+// the CPU during the game)
 function draw() {
   const gone = (performance.now() - got) / 1000;
   const h = box.clientHeight || innerHeight, w = box.clientWidth || innerWidth;
-  const els = [];
+  const now = [];
   for (const d of list) {
     const s = Math.ceil(d.left - gone);
     if (s < 1) continue;
+    // as big as the dial lets it be: three digits a little smaller
+    now.push([s, (d.x * w).toFixed(1), (d.y * h).toFixed(1), (d.r * h * (s >= 100 ? 0.95 : 1.25)).toFixed(1)]);
+  }
+  const key = now.join('|');
+  if (key === drawn) return now.length > 0;
+  drawn = key;
+  box.replaceChildren(...now.map(([s, x, y, size]) => {
     const el = document.createElement('div');
     el.className = 'n';
     el.textContent = s;
-    el.style.left = (d.x * w).toFixed(1) + 'px';
-    el.style.top = (d.y * h).toFixed(1) + 'px';
-    // as big as the dial lets it be: three digits a little smaller
-    el.style.fontSize = (d.r * h * (s >= 100 ? 0.95 : 1.25)).toFixed(1) + 'px';
-    els.push(el);
-  }
-  box.replaceChildren(...els);
-  return els.length > 0;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.fontSize = size + 'px';
+    return el;
+  }));
+  return now.length > 0;
 }
 
 function show(p) {

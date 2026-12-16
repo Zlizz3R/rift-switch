@@ -296,9 +296,11 @@ fn window() -> Option<WebviewWindow> {
 fn win_shown() -> bool {
     window().is_some_and(|w| w.is_visible().unwrap_or(false))
 }
+/// To the main window only: `emit` on a window goes to every window, and the overlays need none of
+/// the accounts' state (review 16.12.2026; `overlay_may` keeps account data out of them too).
 fn emit(ev: &str, payload: Value) {
-    if let Some(w) = window() {
-        let _ = w.emit(ev, payload);
+    if window().is_some() {
+        let _ = app().emit_to("main", ev, payload);
     }
 }
 

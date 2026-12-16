@@ -365,7 +365,16 @@ impl Dials {
                     s.0[2] += (r - s.0[2]) / k;
                 }
                 None if self.spots.len() < 40 => self.spots.push(([x, y, r], 1, Ult::default())),
-                None => {}
+                // full (round blobs in the game's world): the least seen unsure spot makes room, so
+                // the real dials still get in (review 16.12.2026)
+                None => {
+                    let least = (0..self.spots.len())
+                        .filter(|&i| self.spots[i].1 < SURE)
+                        .min_by_key(|&i| self.spots[i].1);
+                    if let Some(i) = least {
+                        self.spots[i] = ([x, y, r], 1, Ult::default());
+                    }
+                }
             }
         }
         for s in self.spots.iter_mut().filter(|s| s.1 >= SURE) {

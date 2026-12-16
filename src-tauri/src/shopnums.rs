@@ -40,7 +40,15 @@ const LABEL: &str = "shopnums";
 /// games, wins). Kept in a file too: the app started again in a game still knows them. They show only
 /// on a set whose title the shop shows (the user's own Heimerdinger set got another champion's numbers
 /// by its rows of icons alone, 16.12.).
-static NUMBERS: Mutex<Option<Sets>> = Mutex::new(None);
+static NUMBERS: Mutex<Option<std::sync::Arc<Sets>>> = Mutex::new(None);
+/// When the file was last tried while no numbers were known (it is read at most every NUMBERS_RETRY).
+static NUMBERS_TRIED: AtomicI64 = AtomicI64::new(0);
+const NUMBERS_RETRY: i64 = 5000;
+/// Where the shop was last seen open (any tab), for the skill hint's quick look (`shop_open_now`).
+static LAST_SHOP: Mutex<Option<Shop>> = Mutex::new(None);
+/// When `shop_open_now` last looked through the whole game.
+static LAST_FULL: AtomicI64 = AtomicI64::new(0);
+const FULL_EVERY: i64 = 2000;
 pub(crate) type Nums = Vec<Vec<(i64, u32, u32)>>;
 pub(crate) type Sets = Vec<(String, Nums)>;
 
@@ -69,9 +77,11 @@ const SEARCH_SLOW_MS: i64 = 3000;
 /// now and then (it may have been moved while closed).
 const CHECK_MS: i64 = 150;
 const MOVED_MS: i64 = 6000;
-/// A shop just gone from its place (resized, dragged): the whole game this often for this long.
-const LOST_EVERY: i64 = 150;
-const LOST_FOR: i64 = 1500;
+/// A shop just gone from its place (resized; mostly closed): the whole game this often for this long –
+/// three looks, each a grab of the whole game (was ten, every 0.15 s: the moment a player walks out
+/// of the fountain, review 16.12.2026). Dragged shops are followed (`ShopDrag`).
+const LOST_EVERY: i64 = 400;
+const LOST_FOR: i64 = 1200;
 /// The numbers shown: a whole read to check them this often while nothing moves.
 const VERIFY_MS: i64 = 1000;
 /// The item's own window looked for this often while the mouse is over the shop.
@@ -111,16 +121,23 @@ fn file() -> PathBuf {
 /// The sets just written to the account: their numbers are the ones shown.
 pub(crate) fn remember(n: Sets) {
     let _ = store::write_atomic(&file(), json!(n).to_string().as_bytes());
-    *NUMBERS.lock().unwrap() = Some(n);
+    *NUMBERS.lock().unwrap() = Some(std::sync::Arc::new(n));
 }
 
-/// The numbers of the sets written last, from the file after a new start.
-fn numbers() -> Option<Sets> {
+/// The numbers of the sets written last, from the file after a new start (tried again only every few
+/// seconds while there is none: the loop asks 20 times a second).
+fn numbers() -> Option<std::sync::Arc<Sets>> {
     let mut g = NUMBERS.lock().unwrap();
     if g.is_none() {
+        let now = now_ms();
+        if now - NUMBERS_TRIED.load(SeqCst) < NUMBERS_RETRY {
+            return None;
+        }
+        NUMBERS_TRIED.store(now, SeqCst);
         *g = std::fs::read_to_string(file())
             .ok()
-            .and_then(|t| serde_json::from_str(&t).ok());
+            .and_then(|t| serde_json::from_str::<Sets>(&t).ok())
+            .map(std::sync::Arc::new);
     }
     g.clone().filter(|s| !s.is_empty())
 }
@@ -304,6 +321,20 @@ impl Cut<'_> {
             }
         }
         Some((y, n))
+    }
+
+    /// The shop still open on any tab right where it was (an underline within 3 u).
+    pub fn open_any(&self, s: &Shop) -> bool {
+        let half = 75.0 * s.u;
+        TABS.iter().any(|t| {
+            self.underline(
+                s.l + t * s.u - half,
+                s.l + t * s.u + half,
+                s.y0 - 8.0 * s.u,
+                s.y0 + 8.0 * s.u,
+            )
+            .is_some_and(|(y, n)| n as f64 >= 18.0 * s.u && (y - s.y0).abs() < 3.0 * s.u)
+        })
     }
 
     /// The shop still open on "Item Sets" right where it was (its underline within 3 u).
@@ -730,6 +761,11 @@ fn moved(s: &Shop, x: i32, y: i32) -> Shop {
 
 /// Still open on "Item Sets" where it was: a glance at the tabs' underline only.
 fn open_at(game: (i32, i32, i32, i32), s: Shop) -> bool {
+    tabs_at(game, s, |c, s| c.still_open(s))
+}
+
+/// The tabs' underline where the shop was, looked at by `open`.
+fn tabs_at(game: (i32, i32, i32, i32), s: Shop, open: impl Fn(&Cut, &Shop) -> bool) -> bool {
     let u = s.u;
     let Some((px, x, y, w, h)) = grab(
         game,
@@ -745,7 +781,7 @@ fn open_at(game: (i32, i32, i32, i32), s: Shop) -> bool {
         w: w as usize,
         h: h as usize,
     };
-    cut.still_open(&moved(&s, x, y))
+    open(&cut, &moved(&s, x, y))
 }
 
 /// The whole game looked through for the shop.
@@ -981,19 +1017,35 @@ fn tip_in(game: (i32, i32, i32, i32), s: Shop, a: (f64, f64, f64, f64)) -> Optio
 
 /// Is the shop open (any tab)? A look at the whole game – for the skill hint, which stays away
 /// while it is (it lay over the shop and flickered with its numbers, user 2026-12-16).
+/// Where it was last seen it is a glance at its tabs; the whole game is looked through at most every
+/// 2 s (it was every 0.5 s while a hint was due – a grab of the whole game each time, review
+/// 16.12.2026).
 pub(crate) fn shop_open_now() -> bool {
-    let Some((gx, gy, gw, gh)) = overlay::game_rect() else {
+    let Some(game) = overlay::game_rect() else {
         return false;
     };
-    crate::screen::grab_rect(gx, gy, gw, gh).is_some_and(|px| {
+    let last = *LAST_SHOP.lock().unwrap();
+    if last.is_some_and(|s| tabs_at(game, s, |c, s| c.open_any(s))) {
+        return true;
+    }
+    let now = now_ms();
+    if now - LAST_FULL.load(SeqCst) < FULL_EVERY {
+        return false;
+    }
+    LAST_FULL.store(now, SeqCst);
+    let (gx, gy, gw, gh) = game;
+    let found = crate::screen::grab_rect(gx, gy, gw, gh).and_then(|px| {
         Cut {
             px: &px,
             w: gw as usize,
             h: gh as usize,
         }
         .find_any()
-        .is_some()
-    })
+    });
+    if found.is_some() {
+        *LAST_SHOP.lock().unwrap() = found;
+    }
+    found.is_some()
 }
 
 /// The set's title as the shop shows it (None: no picture, or no reader for it).
@@ -1123,11 +1175,22 @@ fn hook_thread(id: std::sync::mpsc::Sender<u32>) {
     }
 }
 
+/// Starts the hook's thread and waits for it (blocking: run off the async threads). Set late, after
+/// the wait: ended as soon as it is there, so no hook is ever left running unknown.
 fn start_hook() -> u32 {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || hook_thread(tx));
-    rx.recv_timeout(std::time::Duration::from_secs(2))
-        .unwrap_or(0)
+    match rx.recv_timeout(std::time::Duration::from_secs(2)) {
+        Ok(id) => id,
+        Err(_) => {
+            std::thread::spawn(move || {
+                if let Ok(id) = rx.recv() {
+                    overlay::end_hook(id);
+                }
+            });
+            0
+        }
+    }
 }
 
 /// Runs a look off the async threads, with the stopwatch.
@@ -1158,6 +1221,8 @@ async fn run() {
     let mut title: Option<(usize, i64, bool)> = None;
     // a press on the shop's top being watched, and the button at the last look
     let (mut drag, mut was_down) = (None::<ShopDrag>, false);
+    // the press began on the list or its scrollbar (only then is it followed closely)
+    let mut press_in = false;
     // the item's window over the numbers (shares of their area) and when it was looked for
     let (mut tip, mut tip_look) = (None::<[f64; 4]>, 0i64);
     let hide = |shown: &mut Option<_>, hook: &mut u32, win: &Option<WebviewWindow>| {
@@ -1171,10 +1236,11 @@ async fn run() {
         overlay::end_hook(std::mem::take(hook));
     };
     while game_on() && wanted() {
-        // the scrollbar dragged: followed closely (the wheel wakes the loop itself)
-        let active = shown.is_some() && overlay::left_button_down();
+        // the scrollbar dragged: followed closely (the wheel wakes the loop itself) – a press anywhere
+        // else (moving, the minimap) keeps the slow pace (review 16.12.2026)
+        let fast = press_in && shown.is_some() && overlay::left_button_down();
         tokio::select! {
-            _ = sleep(if active { 8 } else { 50 }) => {}
+            _ = sleep(if fast { 8 } else { 50 }) => {}
             _ = WHEEL_KICK.notified() => {}
         }
         if !overlay::game_shown() {
@@ -1196,8 +1262,16 @@ async fn run() {
         let down = (shown.is_some() || drag.is_some()) && overlay::left_button_down();
         if down && !was_down && shown.is_some() {
             drag = known.and_then(|k| start_drag(game, k));
+            let over = *OVER.lock().unwrap();
+            press_in = overlay::cursor().is_some_and(|c| {
+                over.is_some_and(|(a, b, r, d)| c.0 >= a && c.0 < r && c.1 >= b && c.1 < d)
+            });
+        }
+        if !down {
+            press_in = false;
         }
         was_down = down;
+        let active = down && press_in;
         let mut drag_over = false;
         if let Some(d) = drag.as_mut() {
             if down {
@@ -1205,7 +1279,7 @@ async fn run() {
                 match d.follows {
                     Some(true) => {
                         if let (Some(w), Some((r, _))) = (win.as_ref(), shown) {
-                            overlay::move_now(w, r.0 + d.delta.0, r.1 + d.delta.1);
+                            overlay::move_to(w, r.0 + d.delta.0, r.1 + d.delta.1);
                         }
                         // no wheel over the list meanwhile, no look at the shop where it was
                         *OVER.lock().unwrap() = None;
@@ -1263,6 +1337,7 @@ async fn run() {
                         lock = None;
                     }
                     known = Some(s);
+                    *LAST_SHOP.lock().unwrap() = known;
                     open = true;
                 }
             }
@@ -1272,7 +1347,10 @@ async fn run() {
             verified = 0;
         } else if now - checked >= CHECK_MS {
             checked = now;
-            let k = known.unwrap();
+            let Some(k) = known else {
+                open = false;
+                continue;
+            };
             if blocking("shop check", move || open_at(game, k)).await != Some(true) {
                 // closed, another tab, or gone from its place (resized, dragged): looked for at once
                 open = false;
@@ -1411,7 +1489,7 @@ async fn run() {
                 overlay::show_quietly(w, true);
                 overlay::keep_on_top(w);
                 if hook == 0 {
-                    hook = start_hook();
+                    hook = blocking("shop hook", start_hook).await.unwrap_or(0);
                 }
             }
             shown = Some((rect, l.set));

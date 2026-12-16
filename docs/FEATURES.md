@@ -286,7 +286,7 @@ click). Boots and items come from the inventory at the end of each game, best wi
 first – League's client hands out no purchase order, so there is no starter or first item. *Create as item set* puts
 them onto the signed-in account; with the box ticked that happens by itself when you lock in a champion (champion select is
 asked every second; a pick locked in its last second – the Practice Tool starts at once – is looked up as the game
-starts). Two sets go
+starts and its sets are written while the game loads – the one write during a game). Two sets go
 on: the champion's and, once the enemy on your lane is known (Riot shows it, or the lane table guesses it from the enemy
 picks), the matchup's – from the official counts of that matchup, also when there are only a few games. Items only one
 champion can have (Kalista's spear, Gangplank's upgrades) are never in them.
@@ -394,15 +394,15 @@ champion can have (Kalista's spear, Gangplank's upgrades) are never in them.
   A notch of the mouse wheel over the list (a low-level mouse hook, only while they show) moves the page as
   League moves its list – the same distance (120 screen pixels a notch, whatever the shop's size), down the
   same glide, up at once – and a whole read checks where
-  it stopped and learns how far a notch goes; while the left button is held (the scrollbar dragged) the
+  it stopped; while the left button is held on the list or its scrollbar (the scrollbar dragged) the
   icons' first column and the scrollbar are looked at every few milliseconds; otherwise only the tabs'
   underline (still open?) every 0.15 s and the whole list once a second. The shop dragged by its top takes the numbers along with
   the mouse once its tabs' row is seen to move with it (as the scoreboard's gold strip); while that isn't clear yet nothing
   is looked at where the shop was. The item's own window (the mouse resting on an item) is found by its near-black colour
   every 0.12 s while the mouse is over the shop: no numbers on it, and the list isn't read meanwhile. A notch is League's
   120 px, never learned; a whole read moves the numbers only when they are 3 px off or more, and their glide runs a frame
-  ahead (the page reaches the screen a frame later than the game). A shop resized or dragged is looked
-  for at once; another set, or the shop drawn wrongly, shows nothing (`shopnums.rs`, `shopnums.html`;
+  ahead (the page reaches the screen a frame later than the game). A shop gone from its place (resized, or closed) is
+  looked for three times in the next 1.2 s; another set, or the shop drawn wrongly, shows nothing (`shopnums.rs`, `shopnums.html`;
   replay: `replay_shop`).
 - **ARAM: Mayhem augment tiers** – in champ select and on the cards in game, S to D for your champion by
   how well each augment does (the stored Mayhem games). Letters only: Riot's policy doesn't allow win rates
