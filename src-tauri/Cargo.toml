@@ -64,6 +64,11 @@ windows = { version = "0.58", features = [
   "Foundation_Collections",
 ] }
 sha2 = "0.11.1"
+# the game stream (Tools › Stream): capture, the GPU's encoder, WebRTC – its own crate, shared with tools/stream-probe
+rs-stream = { path = "stream" }
+
+[workspace]
+members = ["stream"]
 
 [profile.release]
 opt-level = "s"

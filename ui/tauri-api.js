@@ -22,6 +22,11 @@
     loadAll: () => call('load-all'),
     setGoal: (puuid, goal, q) => call('goal', puuid, goal, q || 'solo'),
     tool: what => call('tool', what),
+    streamStart: () => call('stream-start'),
+    streamStop: () => call('stream-stop'),
+    streamState: () => call('stream-state'),
+    streamKick: id => call('stream-kick', id),
+    watch: code => call('watch', code),
     openMulti: (region, ids) => call('open-multi', region, ids),
     switchTo: puuid => call('switch', puuid),
     addSaved: data => call('add-saved', data),
@@ -110,6 +115,7 @@
     onGsChanged: fn => T.event.listen('gs-changed', () => fn()),
     onIsChanged: fn => T.event.listen('is-changed', () => fn()),
     onToast: on('toast'),
+    onStreamChanged: on('stream-changed'),
   };
 
   // the title bar moves the window (no system frame); double-click maximises

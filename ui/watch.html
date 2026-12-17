@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!--
+  The viewer's window (Tools › Stream › Watch): a friend's game, straight from their PC. Meets the host on the PeerJS
+  server under a hash of the room code (stream.rs `me`), offers to receive one video and a data channel, and the
+  picture then comes over WebRTC. The crop is only CSS here (watchmath.js). This window keeps the GPU to decode
+  (its own WebView2 data folder, stream.rs `open_watch`).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rift Switch</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #e8e2d0; font: 13px "Segoe UI", system-ui, sans-serif; overflow: hidden; user-select: none; }
+  #stage { position: fixed; inset: 0; overflow: hidden; }
+  #stage.free { cursor: grab; }
+  #stage.free.drag { cursor: grabbing; }
+  video { position: absolute; left: 0; top: 0; background: #000; }
+  video.off { visibility: hidden; }
+  #bar { position: fixed; left: 0; right: 0; top: 0; display: flex; gap: 6px; align-items: center; padding: 7px 10px;
+         background: rgba(10, 14, 20, .86); transition: opacity .3s; z-index: 2; }
+  #bar.hide { opacity: 0; pointer-events: none; }
+  #code { font: 600 13px ui-monospace, Consolas, monospace; letter-spacing: .06em; color: #f0d79a; margin-right: 6px; }
+  #state { color: #b8c2cc; margin-right: 8px; }
+  button { background: #1c2530; color: #e8e2d0; border: 1px solid #3a4656; border-radius: 4px; padding: 4px 10px; cursor: pointer; font: inherit; }
+  button:hover { border-color: #5a6878; }
+  button.on { border-color: #c8aa6e; color: #f0d79a; }
+  #stats { margin-left: auto; font: 11.5px ui-monospace, Consolas, monospace; color: #8d99a6; white-space: nowrap; }
+  #msg { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center;
+         text-align: center; padding: 0 30px; font-size: 15px; color: #cfd6dd; z-index: 1; pointer-events: none; }
+  #msg[hidden] { display: none; }
+  #msg button { pointer-events: auto; font-size: 13px; }
+  #msg .dot { width: 9px; height: 9px; border-radius: 50%; background: #c8aa6e; animation: pulse 1s ease-in-out infinite alternate; }
+  #msg.err .dot { background: #e0605a; animation: none; }
+  @keyframes pulse { from { opacity: .3; } to { opacity: 1; } }
+</style>
+</head>
+<body>
+<div id="stage"><video id="v" class="off" autoplay playsinline muted></video></div>
+<div id="msg"><span class="dot"></span><span id="msgText"></span><button id="retry" hidden></button></div>
+<div id="bar">
+  <span id="code"></span>
+  <span id="state"></span>
+  <button data-crop="whole" class="on"></button>
+  <button data-crop="16:9">16:9</button>
+  <button data-crop="21:9">21:9</button>
+  <button data-crop="free"></button>
+  <span id="stats"></span>
+</div>
+<script src="i18n.js"></script>
+<script src="watchmath.js"></script>
+<script src="watch.js"></script>
+</body>
+</html>

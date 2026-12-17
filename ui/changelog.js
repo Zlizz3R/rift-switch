@@ -12,6 +12,7 @@
         "ARAM champ select: the team and the bench update at once, and a bench champion League still keeps for 3 seconds is shaded as in League.",
         "Live in a custom game played alone no longer shows the players of the game before.",
         "\"Copy for chat\" is gone: League's game chat takes nothing pasted. A left click on a running enemy spell does nothing now.",
+        "New: stream your game to up to 3 friends, straight from your PC (Tools › Stream) – a room code, the whole picture at 60 frames in AV1 from your graphics card, no sound. Your friends watch in a window of their own and pick the part: whole, 16:9, 21:9 or free. Someone in your game on the other team sees nothing.",
       ],
       de: [
         "Item-Sets in Swiftplay: Die Items, die Swiftplay unter eigenen Nummern verkauft (Dornenpanzer und 25 weitere), stehen dort jetzt auch im Set.",
@@ -21,6 +22,7 @@
         "ARAM-Champ-Select: Team und Bank sind sofort aktuell, und ein Bank-Champion, den League noch 3 Sekunden sperrt, ist wie in League abgedunkelt.",
         "Live zeigt in einem Custom-Spiel allein nicht mehr die Spieler des Spiels davor.",
         "„Für den Chat kopieren“ ist weg: Der Spielchat von League nimmt nichts Eingefügtes an. Ein Linksklick auf einen laufenden Gegner-Zauber tut jetzt nichts.",
+        "Neu: Dein Spiel live an bis zu 3 Freunde, direkt von deinem PC (Werkzeuge › Stream) – ein Raumcode, das ganze Bild mit 60 Bildern in AV1 von deiner Grafikkarte, ohne Ton. Deine Freunde sehen in einem eigenen Fenster zu und wählen den Ausschnitt: ganz, 16:9, 21:9 oder frei. Wer in deinem Spiel im anderen Team ist, sieht nichts.",
       ],
     },
     {

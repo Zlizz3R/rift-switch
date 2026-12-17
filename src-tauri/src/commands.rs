@@ -595,6 +595,13 @@ pub(crate) async fn dispatch(ch: &str, args: Vec<Value>) -> Value {
             json!(seq.is_some())
         }
         "tool" => with_busy(do_tool(s(0))).await,
+        // Tools › Stream: the game to friends, straight from this PC (stream.rs)
+        "stream-start" => crate::stream::start().await,
+        "stream-stop" => crate::stream::stop().await,
+        "stream-state" => crate::stream::state(),
+        "stream-kick" => crate::stream::kick(num_of(args.first()) as u32),
+        "stream-me" => crate::stream::me(&s(0)).await,
+        "watch" => crate::stream::open_watch(&s(0)),
         "open-multi" => {
             // op.gg multisearch for up to 5 Riot IDs (Clash opponents, picked tiles)
             if let Some(url) =

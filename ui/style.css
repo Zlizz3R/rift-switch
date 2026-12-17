@@ -809,6 +809,15 @@ h1 { white-space: nowrap; }
 .gs-check span { display: flex; flex-direction: column; gap: 2px; }
 .gs-check small { color: var(--muted); font-size: 11.5px; }
 .gs-safe { margin: 0; font-size: 11.5px; color: var(--muted); }
+/* Tools › Stream (stream-view.js) */
+.st-code { display: flex; align-items: center; gap: 12px; }
+.st-code b { font: 600 22px ui-monospace, Consolas, monospace; letter-spacing: .08em; color: var(--gold); }
+.st-viewer { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
+.st-viewer span { flex: 1; color: var(--muted); }
+.st-viewer.hidden b { color: var(--muted); }
+.st-input { width: 11em; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text);
+  font: 600 14px ui-monospace, Consolas, monospace; letter-spacing: .06em; text-transform: uppercase; }
+.st-input:focus { outline: none; border-color: var(--gold); }
 .gs-sec + .gs-sec { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .gs-sec h4 { margin: 0 0 4px; font-size: 12.5px; }
 .gs-sec h4 small { color: var(--muted); font-weight: 400; }

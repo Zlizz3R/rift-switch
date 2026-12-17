@@ -13,7 +13,8 @@
     "loadranks",
     "bench",
     "alert",
-    "banner"
+    "banner",
+    "watch"
   ],
   "permissions": [
     "core:event:allow-listen",

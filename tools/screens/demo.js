@@ -252,6 +252,7 @@ const shim = `<script>
         return { ok: true };
       }
       case 'replay-folder': return { ok: true };
+      case 'stream-state': return { on: false };
       case 'clip': return { ok: false, why: 'noClient' };
       case 'league-folders': return { replays: 'C:/Users/you/Documents/League of Legends/Replays', highlights: 'C:/Users/you/Documents/League of Legends/Highlights' };
       case 'pnotes': return { e3: { t: 'Roams bot after level 6 – ward the river', tone: 'bad', at: Date.now() - 86400000 * 3, n: 'Shadow Step#EUW' },

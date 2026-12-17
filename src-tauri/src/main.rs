@@ -46,6 +46,7 @@ mod shopnums;
 mod skillhint;
 mod spells;
 mod store;
+mod stream;
 mod tabspells;
 mod timers;
 mod tray;
@@ -518,7 +519,8 @@ const LOCK_FREE: [&str; 3] = ["get-state", "unlock", "win"];
 /// moved or changed then (review 2026-12-12).
 fn overlay_may(ch: &str, args: &[Value]) -> bool {
     match ch {
-        "bench-box" | "alert-box" => true,
+        // the viewer's window (watch.html): the room's id and which game this PC plays, nothing of the accounts
+        "bench-box" | "alert-box" | "stream-me" => true,
         "set-setting" => matches!(
             args.first().and_then(Value::as_str),
             Some(

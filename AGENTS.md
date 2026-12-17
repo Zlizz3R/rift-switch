@@ -23,7 +23,8 @@ public under PolyForm Noncommercial 1.0.0 (no commercial use).
 - **Window and overlays:** plain JavaScript, HTML and CSS (`ui/`). No framework, no bundler, no build step.
 - **Data:** files in `%APPDATA%\rift-switch`. No database.
 - **Sources:** the Riot Client and League Client API on `127.0.0.1`, the game's Live Client Data API (port 2999), the
-  screen's pixels; from the internet only pictures, the build statistics and updates (GitHub).
+  screen's pixels; from the internet only pictures, the build statistics and updates (GitHub). While streaming or
+  watching (Tools › Stream) also the PeerJS server and Google's STUN server; the picture goes straight between the PCs.
 
 ## Rules that always hold
 
@@ -58,9 +59,11 @@ node tools/screens/demo.js   # the window with made-up accounts → tools/screen
 CI also runs these two in `src-tauri/`, so run them before a commit:
 
 ```powershell
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
 ```
+
+`src-tauri` is a workspace: the app and the stream crate (`src-tauri/stream`).
 
 ## How it fits together
 
@@ -91,6 +94,7 @@ cargo clippy --all-targets -- -D warnings
 | Games and statistics | `matches.rs` (history store), `parties.rs` (who queued together), `lanes.rs`, `builds.rs`, `augtiers.rs`, `clip.rs` |
 | Live | `live.rs`, `scout.rs`, `aram_bench.rs` (League's waits on ARAM's bench), `spells.rs` (summoner spell timers), `tabspells.rs` (the own team's, off the Tab scoreboard), `pnotes.rs` |
 | Into the client | `gamecfg.rs` (game settings), `itemsets.rs` |
+| Stream (Tools) | `stream.rs` (start, the game between games, the viewer's window); the work in the crate `src-tauri/stream` (`rs-stream`: `cap.rs` capture and GPU encoder, `net.rs` room code, PeerJS and WebRTC with str0m, `rate.rs` bit rate), shared with `tools/stream-probe` |
 | Overlays | `overlay.rs` (Tab gold, shared helpers), `timers.rs` (minimap timers, and the windows of alerts and benchmarks), `waves.rs` (cannon waves by the clock), `cannons.rs` (their symbols, corrected off the minimap), `buffs.rs` (red and blue buff), `alert.rs`, `banner.rs` (Baron and Elder), `bench.rs`, `skillhint.rs`, `loadranks.rs`, `augcards.rs`, `ults.rs` (teammates' ultimates), `shopnums.rs` (numbers on the shop's item set), `art.rs` (the monsters' pictures) |
 | Where the CPU goes | `perf.rs`: a stopwatch for each job in a game, on with an empty file `perf.on` in the data folder (`perf.log`) |
 | ARAM relics | `relics.rs`, `relic_eye.rs`, `relic_net.rs` (see `tools/relic-net/README.md`) |
@@ -110,9 +114,10 @@ file has to be added there.
 | Traits (tags) | `tag-rules.js` (every threshold), `tags.js` (engine), `tags-view.js`, `gpi.js` |
 | Match history and score | `matches-view.js`, `matchfilter.js`, `postgame.js`, `lpgain.js`, `keynums.js`, `mvp.js` + `mvp-rules.js` (generated), `story.js` |
 | Live | `scout-view.js`, `live-more.js`, `live-spells.js`, `insights.js`, `builds-view.js`, `pnotes.js`, `friends.js` |
-| Collection, tools | `collection.js`, `gamecfg-view.js`, `itemsets-view.js`, `highlights.js` |
+| Collection, tools | `collection.js`, `gamecfg-view.js`, `itemsets-view.js`, `stream-view.js`, `highlights.js` |
 | Shared figures | `stats.js` (**every key figure is computed here and only here**), `rankmath.js` |
 | Texts | `i18n.js` (English, German), `lang/*.js` (the other nine, loaded when chosen) |
+| The viewer's window | `watch.html`, `watch.js`, `watchmath.js` (crop) – its own WebView2 data folder, with the GPU |
 | Overlay pages | `overlay`, `timers`, `alert`, `bench`, `banner`, `skillhint`, `loadranks`, `augcards`, `ults`, `shopnums` – one `.html` and `.js` each |
 
 ### The data folder (`%APPDATA%\rift-switch`)
@@ -165,6 +170,8 @@ in `docs/FEATURES.md`.
   use a class.
 - **WebViews run without a GPU:** no blur, no big shadows or filters, few repaints – they cost CPU during a game.
 - **All WebViews need the same start options** (`browser_args` in `tray.rs`), or WebView2 refuses the second window.
+  The one exception is the stream's viewer window: it decodes video with the GPU, so it has other options and its own
+  data folder (`stream.rs` `open_watch`).
 - **Windows' text recognition reads only the installed languages:** names in other scripts come back empty or wrong. Always have
   another way (`loadranks.rs` goes by the champion's name and the free place).
 - **Overlays can end up in their own screen reading:** a window over a spot that is read must be taken out of captures

@@ -58,6 +58,7 @@ async function boot({ state = sampleState(), replies = {}, width = 1300, upTo = 
     if (ch === 'player-ranks') return { ranks: {}, pending: 0 };
     if (ch === 'cat-add') return 'c9';
     if (ch === 'copy-text') return true;
+    if (ch === 'stream-state' || ch === 'stream-stop') return { on: false };
     return { ok: true };
   };
   w.__TAURI__ = {

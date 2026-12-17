@@ -1,8 +1,8 @@
 # Stream probe: capture, encode, and a room code
 
 Step 1 of streaming a game from PC to PC: what does it cost to capture the game window and encode it on the GPU?
-Only if that is cheap is the rest (room code, connection, the viewer's window) worth building. Not part of the app;
-its own crate, on the same `windows` 0.62 the app already pulls in, so the code can move into `src-tauri` as it is.
+Only if that is cheap is the rest (room code, connection, the viewer's window) worth building. Not part of the app,
+but it runs the app's own stream code (`src-tauri/stream`, the crate `rs-stream`) and only measures and reports.
 
 The pipeline, all on the GPU until the encoded bytes:
 
@@ -47,8 +47,13 @@ friend as a file they open in Chrome or Edge. They type the code and watch; up t
   server sees from outside. No TURN: when no direct way works, the viewer says so.
 - **Key frames:** a viewer gets nothing before a key frame; joining and every PLI/FIR force one in the encoder.
 - **Crop:** whole picture, middle 16:9 or 21:9, or free (drag, wheel) – only CSS on the viewer's side.
-- **Bandwidth:** a fixed rate (`--mbps`). `--bwe` lets str0m pace to its estimate, which stuck at ~2 Mbit/s even on
-  one PC (2026-12-17): only useful once the encoder's rate follows the estimate.
+- **Bandwidth:** the encoder's rate follows the viewers' receiver reports (`rate.rs`: down to 70 % on loss or a growing
+  round trip, slowly up when clean; 2 Mbit/s at least, `--mbps` at most). `--bwe` lets str0m pace to its own estimate
+  instead, which stuck at ~2 Mbit/s even on one PC (2026-12-17). `--drop-to MBPS` tells the encoder a new rate halfway
+  and reports the bytes of each second: it follows within a second (20 → 3.6–4 Mbit/s, 2026-12-17).
+- **Like the app:** `--need-status` sends nothing before the viewer said which game it is in (the app's `watch.html`
+  does; `viewer.html` here doesn't), `--game ID:TEAM` pretends the host plays that game, so a viewer in it on the
+  other team sees nothing.
 
 Measured on one PC (the screen, browser in the same PC, 2026-12-17): connected in 0.1–0.2 s, 59–60 frames a second
 at 5120×1440 AV1, jitter buffer ~8 ms, no packet lost, no key frame asked for; the probe 4.6 % of one CPU core.

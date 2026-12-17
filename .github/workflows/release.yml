@@ -49,9 +49,9 @@ jobs:
       - if: failure()
         shell: bash
         run: grep -aE "✖|not ok|FAILED|panicked at" test-output.txt | head -20 | sed 's/^/::error::/' || true
-      - run: cargo fmt --check
+      - run: cargo fmt --all --check
         working-directory: src-tauri
-      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy --workspace --all-targets -- -D warnings
         working-directory: src-tauri
       - run: npx tauri build
       - name: Checksums and release text
