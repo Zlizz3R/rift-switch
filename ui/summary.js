@@ -153,7 +153,7 @@ $('viewDash').addEventListener('click', e => {
 // ---------- the head of every other page: a champion's splash art ----------
 // Accounts: the signed-in (or first) account's best mastery champion; Collection and Tools: the next
 // ones; Live: the champion picked now.
-const PG_ART = { accounts: 'pgArtAccounts', coll: 'pgArtColl', live: 'pgArtLive', tools: 'pgArtTools' };
+const PG_ART = { accounts: 'pgArtAccounts', coll: 'pgArtColl', live: 'pgArtLive', tools: 'pgArtTools', stream: 'pgArtStream' };
 let pgArtAsked = false;
 function pgTopChamps() {
   const accs = (S.accounts || []).filter(a => !a.placeholder);
@@ -177,7 +177,7 @@ function pageArt(v) {
     return;
   }
   const top = pgTopChamps();
-  let champ = { accounts: top[0], coll: top[1] || top[0], tools: top[2] || top[0] }[v] || 0;
+  let champ = { accounts: top[0], coll: top[1] || top[0], tools: top[2] || top[0], stream: top[3] || top[0] }[v] || 0;
   if (v === 'live') champ = pgLiveChamp() || top[0];
   sumArt(el, champ || 0);
 }

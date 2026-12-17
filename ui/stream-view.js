@@ -1,15 +1,15 @@
-// Tools › Stream: the game live to up to three friends, straight from this PC – and watching a friend's.
-// The host side: start, the room code (copied), who watches (remove one), end. The viewer side: a code, then
-// its own window (watch.html). The background part: src-tauri/src/stream.rs (calls 'stream-…', 'watch').
+// The Stream page (its nav button right after Tools): the game live to up to three friends, straight from this PC –
+// and watching a friend's. Two cards: streaming (start, the room code, copied; who watches, remove one; end) and
+// watching (a code, then its own window, watch.html). A dot on the nav button while the room is open. The background part: src-tauri/src/stream.rs (calls 'stream-…', 'watch').
 let sts = { data: null, busy: false, timer: 0 };
 
 async function loadSt() {
   const r = await api.streamState();
   if (r) sts.data = r;
   renderSt();
-  // while streaming and on Tools: the viewers' numbers every two seconds
+  // while streaming and on the page: the viewers' numbers every two seconds
   clearTimeout(sts.timer);
-  if (sts.data && sts.data.on && view === 'tools') sts.timer = setTimeout(loadSt, 2000);
+  if (sts.data && sts.data.on && view === 'stream') sts.timer = setTimeout(loadSt, 2000);
 }
 
 function stLine(d) {
@@ -32,7 +32,8 @@ function renderSt() {
   const box = $('stBox');
   if (!box) return;
   const d = sts.data || { on: false };
-  const head = `<div class="gs-head"><h2>${esc(t('st.title'))} <span class="info" title="${esc(t('st.help'))}">?</span></h2><p class="fine">${esc(t('st.intro'))}</p></div>`;
+  $('streamDot').hidden = !d.on;
+  const head = `<div class="gs-head"><h2>${esc(t('st.title'))}</h2><p class="fine">${esc(t('st.intro'))}</p></div>`;
   const host = d.on ? `${stLine(d)}
     <div class="gs-main">
       <div class="st-code"><span class="fine">${esc(t('st.code'))}</span><b>${esc(d.code)}</b>
@@ -46,17 +47,7 @@ function renderSt() {
       <div class="gs-row"><button class="btn gold" data-st="start">${esc(t('st.start'))}</button></div>
       <p class="gs-safe">${esc(t('st.note'))}</p>
     </div>`;
-  const watchBox = `<div class="gs-main">
-      <div class="gs-h"><h3>${esc(t('st.watch'))}</h3></div>
-      <div class="gs-row"><input id="stCode" class="st-input" maxlength="12" spellcheck="false" autocomplete="off" placeholder="${esc(t('st.watchPh'))}">
-        <button class="btn" data-st="watch">${esc(t('st.watchBtn'))}</button></div>
-    </div>`;
-  // keep what is being typed while the card is drawn again
-  const typed = $('stCode') ? $('stCode').value : '';
-  const focus = document.activeElement && document.activeElement.id === 'stCode';
-  box.innerHTML = head + host + watchBox;
-  $('stCode').value = typed;
-  if (focus) $('stCode').focus();
+  box.innerHTML = head + host;
 }
 
 async function stDo(act, b) {
@@ -93,10 +84,13 @@ async function stDo(act, b) {
 }
 
 document.addEventListener('click', e => {
-  const b = e.target.closest('#stBox [data-st]');
+  const b = e.target.closest('#stBox [data-st], #stWatchBox [data-st]');
   if (b && !b.disabled) stDo(b.dataset.st, b);
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target && e.target.id === 'stCode') stDo('watch');
 });
-if (api.onStreamChanged) api.onStreamChanged(() => { if (view === 'tools') loadSt(); });
+// the room changed (a viewer came, the game window went …): the page and the nav dot follow, on any page
+if (api.onStreamChanged) api.onStreamChanged(() => loadSt());
+// a window opened while the room is open (after the tray) shows the dot at once
+loadSt();

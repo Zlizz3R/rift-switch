@@ -39,6 +39,9 @@
       <button class="nav" id="navTools" data-i18n-title="nav.tools">
         <svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>
       <span class="nav-l" data-i18n="nav.tools"></span></button>
+      <button class="nav" id="navStream" data-i18n-title="nav.stream">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg><span class="live-dot" id="streamDot" hidden></span>
+      <span class="nav-l" data-i18n="nav.stream"></span></button>
       <button class="nav add" id="navAdd" data-i18n-title="nav.add">
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
       </button>
@@ -240,7 +243,20 @@
         <div class="acct-cards">
           <div class="gs-box acct-pane" id="gsBox"></div>
           <div class="gs-box acct-pane" id="isBox"></div>
+        </div>
+      </section>
+
+      <section id="viewStream" hidden>
+        <div class="head ov-hero pg-hero"><div class="ov-art" id="pgArtStream"></div><h1><span data-i18n="nav.stream"></span> <button class="help-btn" data-help="stream" data-i18n-title="help.open">?</button></h1></div>
+        <div class="acct-cards">
           <div class="gs-box acct-pane" id="stBox"></div>
+          <div class="gs-box acct-pane" id="stWatchBox">
+            <div class="gs-head"><h2 data-i18n="st.watch"></h2></div>
+            <div class="gs-main">
+              <div class="gs-row"><input id="stCode" class="st-input" maxlength="12" spellcheck="false" autocomplete="off" data-i18n-ph="st.watchPh">
+                <button class="btn" data-st="watch" data-i18n="st.watchBtn"></button></div>
+            </div>
+          </div>
         </div>
       </section>
     </main>

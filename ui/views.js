@@ -61,7 +61,8 @@ function showView(v, o = {}) {
     navButtons();
   }
   view = v;
-  if (v === 'tools') { fillClientLang(); if (typeof loadAcctCards === 'function') loadAcctCards(); if (typeof loadSt === 'function') loadSt(); }
+  if (v === 'tools') { fillClientLang(); if (typeof loadAcctCards === 'function') loadAcctCards(); }
+  if (v === 'stream' && typeof loadSt === 'function') loadSt();
   openDrawer(false); openSettings(v === 'settings');
   $('viewPlayer').hidden = v !== 'player';
   $('viewAccounts').hidden = v !== 'accounts';
@@ -69,6 +70,7 @@ function showView(v, o = {}) {
   $('viewDash').hidden = v !== 'dash';
   $('viewColl').hidden = v !== 'coll';
   $('viewTools').hidden = v !== 'tools';
+  $('viewStream').hidden = v !== 'stream';
   $('detail').hidden = v !== 'accounts';
   $('navAccounts').classList.toggle('active', v === 'accounts');
   $('navLive').classList.toggle('active', v === 'live');
@@ -79,6 +81,7 @@ function showView(v, o = {}) {
   if (slot && $('plSearchBox') && $('plSearchBox').parentNode !== slot) slot.appendChild($('plSearchBox'));
   $('navColl').classList.toggle('active', v === 'coll');
   $('navTools').classList.toggle('active', v === 'tools');
+  $('navStream').classList.toggle('active', v === 'stream');
   if (typeof pageArt === 'function') pageArt(v);
   if (v === 'live') pollLive(true);
   if (v === 'dash') { loadDash(); if (typeof showDashTab === 'function') showDashTab(o.tab || dashTab()); }
@@ -97,6 +100,7 @@ $('navLive').onclick = () => showView('live');
 $('navDash').onclick = () => showView('dash');
 $('navColl').onclick = () => showView('coll');
 $('navTools').onclick = () => showView('tools');
+$('navStream').onclick = () => showView('stream');
 $('navSettings').onclick = () => showView('settings');
 // Settings → In game: the game settings and item sets of the Tools page
 document.querySelectorAll('[data-ingame]').forEach(btn => btn.onclick = () => {

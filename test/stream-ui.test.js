@@ -1,4 +1,4 @@
-// Tools › Stream (stream-view.js): start, the room code, the viewers, end – and watching a friend's code.
+// The Stream page (stream-view.js), next to Tools: start, the room code, the viewers, end – and watching a friend's code.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { boot } = require('./harness');
@@ -27,9 +27,16 @@ test('stream: start opens a room and copies the code; the card shows it, who wat
     'stream-kick': () => null,
   };
   return withApp({ replies }, async (app) => {
-    await app.click('#navTools');
+    await app.click('#navStream');
     await app.settle();
-    assert.ok(app.visible('#stBox'));
+    // a page of its own, its button right after Tools; nothing of it left on Tools
+    const navs = app.$$('.nav').map(b => b.id);
+    assert.equal(navs[navs.indexOf('navTools') + 1], 'navStream');
+    assert.ok(app.visible('#viewStream') && !app.visible('#viewTools'));
+    assert.ok(app.$('#navStream').classList.contains('active'));
+    assert.ok(!app.$('#viewTools #stBox'));
+    assert.ok(app.visible('#stBox') && app.visible('#stWatchBox'));
+    assert.ok(app.$('#streamDot').hidden);
     assert.ok(app.$('#stBox [data-st="start"]'));
     assert.ok(!app.$('#stBox .st-code'));
     await app.click('#stBox [data-st="start"]');
@@ -38,6 +45,8 @@ test('stream: start opens a room and copies the code; the card shows it, who wat
     // the code went to the clipboard
     assert.ok(app.called('copy-text').some(c => c.args[0] === 'KRM7-X2QP'));
     assert.equal(app.$('#stBox .st-code b').textContent, 'KRM7-X2QP');
+    // the room is open: a dot on the nav button
+    assert.ok(!app.$('#streamDot').hidden);
     assert.match(app.$('#stBox .gs-status.ok').textContent, /AV1 5120×1440 · 14\.2 Mbit\/s/);
     const rows = app.$$('#stBox .st-viewer');
     assert.equal(rows.length, 3);
@@ -52,13 +61,14 @@ test('stream: start opens a room and copies the code; the card shows it, who wat
     await app.settle();
     assert.equal(app.called('stream-stop').length, 1);
     assert.ok(app.$('#stBox [data-st="start"]'));
+    assert.ok(app.$('#streamDot').hidden);
   });
 });
 
 test('stream: waiting for a game, no outside address, the server out of reach', () => {
   let state = { ...ON, live: false, viewers: [], direct: false };
   return withApp({ replies: { 'stream-state': () => state } }, async (app) => {
-    await app.click('#navTools');
+    await app.click('#navStream');
     await app.settle();
     assert.match(app.$('#stBox .gs-status').textContent, /waiting for a game/);
     assert.match(app.$('#stBox').textContent, /only viewers in your own network/);
@@ -76,14 +86,16 @@ test('stream: a friend\'s code opens the viewer\'s window; a bad code is said so
     watch: code => (code.replace(/[^A-Z0-9]/gi, '').length === 8 ? { ok: true } : { ok: false, why: 'code' }),
   };
   return withApp({ replies }, async (app) => {
-    await app.click('#navTools');
+    await app.click('#navStream');
     await app.settle();
     app.$('#stCode').value = 'krm7-x2qp';
-    await app.click('#stBox [data-st="watch"]');
+    await app.click('#stWatchBox [data-st="watch"]');
     assert.deepEqual(app.called('watch').slice(-1)[0].args, ['krm7-x2qp']);
     app.$('#stCode').value = 'abc';
     await app.key('Enter', app.$('#stCode'));
     await app.settle();
     assert.match(app.$('#toast').textContent, /8 letters and digits/);
+    assert.equal(app.$('#stCode').placeholder, 'ROOM CODE');
+    assert.equal(app.$('#stWatchBox h2').textContent, 'Watch a friend');
   });
 });

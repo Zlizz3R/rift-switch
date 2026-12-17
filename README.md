@@ -68,7 +68,7 @@ Not code-signed, so Windows may say *“Windows protected your PC”*: **More in
 Logins and sign-ins stay on your PC, encrypted for your Windows user. The app works through the Riot and League
 clients on your PC (127.0.0.1) – the same local API many community tools use, not officially supported by Riot. From
 the internet it only downloads pictures, build statistics and updates; no account data is sent. Streaming your game to
-friends (Tools) goes straight from PC to PC; a free meeting server (PeerJS) only introduces the two. The overlay reads the
+friends (the Stream page) goes straight from PC to PC; a free meeting server (PeerJS) only introduces the two. The overlay reads the
 game's own local API and what is on your screen, never the game's memory. Auto-login and auto-accept only do what you would do by hand. Details: [How it works](docs/FEATURES.md#how-it-works--and-what-it-stores).
 
 Problems? [Troubleshooting](docs/FEATURES.md#troubleshooting) or an [issue](https://github.com/Zlizz3R/rift-switch/issues).

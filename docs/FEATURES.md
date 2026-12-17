@@ -321,7 +321,7 @@ numbers of its own (Thornmail 323075 and 25 more on patch 16.24) are written wit
   An account's own sets stay; single accounts can be left out; each account's own list before the first change is
   kept and comes back with one click. A set taken out of the list goes off the accounts that got it from here
   (`item-sets.json`).
-- **Stream your game** (Tools, the third card) – the game live to up to three friends, straight from your PC: *Start
+- **Stream your game** (Stream, a page of its own next to Tools: one card to stream, one to watch) – the game live to up to three friends, straight from your PC: *Start
   stream* opens a room and copies its code (`KRM7-X2QP`); a friend types it under *Watch a friend* and gets a window of
   its own. Only the game window is captured (Windows Graphics Capture, as OBS offers it – overlays, Discord and the desktop
   are never in it), turned into AV1 by the graphics card's own encoder (H.264 at most 3840 wide on older cards), no sound.
@@ -476,7 +476,7 @@ numbers of its own (Thornmail 323075 and 25 more on patch 16.24) are written wit
     *stats-data*): counts of ranked games from Riot's official API (match-v5 with timelines), made by the job
     `.github/workflows/stats.yml` (`tools/stats/collect.js`) with the project's API key, which never leaves that job.
     Nothing is sent.
-  - **PeerJS** (0.peerjs.com) and **Google's STUN server** – only while you stream or watch (Tools › Stream). The
+  - **PeerJS** (0.peerjs.com) and **Google's STUN server** – only while you stream or watch (the Stream page). The
     PeerJS server introduces the two PCs under a hash of the room code; Google's STUN server tells the streaming PC its
     address from outside. The picture then goes straight from PC to PC over WebRTC (encrypted), never through a server.
     The other PC sees your IP address, as with any direct connection.

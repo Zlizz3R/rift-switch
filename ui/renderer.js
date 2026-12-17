@@ -1788,7 +1788,7 @@ function showSetPage(i) {
 })();
 
 // ---------- help pages ("?"): "## " heading, "- " list item, other lines paragraphs ----------
-const HELP_TITLES = { sources: 'src.title', keys: 'keys.title', helper: 'live.helper', tools: 'tools.title', live: 'live.title', mh: 'mh.title' };
+const HELP_TITLES = { sources: 'src.title', keys: 'keys.title', helper: 'live.helper', tools: 'tools.title', stream: 'nav.stream', live: 'live.title', mh: 'mh.title' };
 function openHelp(topic) {
   const lines = t('help.' + topic).split('\n');
   let html = '', list = false;
