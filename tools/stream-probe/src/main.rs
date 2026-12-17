@@ -10,9 +10,18 @@
 //! `--phases S` switches the stream on and off every S seconds (one beep: on, two beeps: off), so the game's own FPS
 //! counter (Ctrl+F in League) can be compared with and without it.
 //!
+//! `serve` (step 2, net.rs) opens a room instead: the frames go to up to three viewers' browsers over WebRTC, and
+//! viewer.html (served on http://127.0.0.1:PORT) is the viewer.
+//!
 //!   stream-probe list
 //!   stream-probe run [--monitor] [--wait] [--delay S] [--codec av1|h264] [--mbps 20] [--fps 60] [--secs 60]
 //!                    [--size WxH] [--gop N] [--phases S] [--no-gpu] [--out FILE]
+//!   stream-probe serve [the same, --secs defaults to 1800] [--http PORT] [--bwe]
+
+mod net;
+
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
 
 use std::collections::VecDeque;
 use std::fs::File;
@@ -65,7 +74,11 @@ struct Opt {
     phases: u64,
     gpu: bool,
     out: Option<String>,
+    http: u16,
+    bwe: bool,
 }
+
+const USAGE: &str = "stream-probe list | run|serve [--monitor] [--wait] [--delay S] [--codec av1|h264] [--mbps 20] [--fps 60] [--secs 60] [--size WxH] [--gop N] [--phases S] [--no-gpu] [--out FILE] [--http PORT] [--bwe]";
 
 fn fail(msg: &str) -> Error {
     Error::new(E_FAIL, msg)
@@ -87,7 +100,12 @@ fn parse() -> std::result::Result<(String, Opt), String> {
         phases: 0,
         gpu: true,
         out: None,
+        http: 8787,
+        bwe: false,
     };
+    if cmd == "serve" {
+        o.secs = 1800;
+    }
     let num = |v: Option<String>, name: &str| -> std::result::Result<u64, String> {
         v.and_then(|v| v.parse().ok())
             .ok_or(format!("{name} needs a number"))
@@ -97,6 +115,9 @@ fn parse() -> std::result::Result<(String, Opt), String> {
             "--monitor" => o.monitor = true,
             "--wait" => o.wait = true,
             "--no-gpu" => o.gpu = false,
+            // str0m's bandwidth estimate paces the sending; it stuck at ~2 Mbit/s even on this PC (2026-12-17), so off
+            // until the encoder's rate follows it
+            "--bwe" => o.bwe = true,
             "--delay" => o.delay = num(a.next(), &k)?,
             "--mbps" => o.mbps = num(a.next(), &k)? as u32,
             "--fps" => o.fps = num(a.next(), &k)?.max(1) as u32,
@@ -104,6 +125,7 @@ fn parse() -> std::result::Result<(String, Opt), String> {
             "--gop" => o.gop = num(a.next(), &k)? as u32,
             "--phases" => o.phases = num(a.next(), &k)?,
             "--out" => o.out = a.next(),
+            "--http" => o.http = num(a.next(), &k)? as u16,
             "--codec" => match a.next().as_deref() {
                 Some("av1") => o.av1 = true,
                 Some("h264") => o.av1 = false,
@@ -133,14 +155,17 @@ fn main() {
         }
     };
     let r = unsafe {
-        RoInitialize(RO_INIT_MULTITHREADED).and_then(|_| MFStartup(MF_VERSION, MFSTARTUP_FULL)).and_then(|_| match cmd.as_str() {
-            "list" => list(),
-            "run" => run(&o),
-            _ => {
-                println!("stream-probe list | run [--monitor] [--wait] [--delay S] [--codec av1|h264] [--mbps 20] [--fps 60] [--secs 60] [--size WxH] [--gop N] [--phases S] [--no-gpu] [--out FILE]");
-                Ok(())
-            }
-        })
+        RoInitialize(RO_INIT_MULTITHREADED)
+            .and_then(|_| MFStartup(MF_VERSION, MFSTARTUP_FULL))
+            .and_then(|_| match cmd.as_str() {
+                "list" => list(),
+                "run" => run(&o, None).map(|(lines, path)| report(&lines, path.as_deref())),
+                "serve" => serve(&o),
+                _ => {
+                    println!("{USAGE}");
+                    Ok(())
+                }
+            })
     };
     if let Err(e) = r {
         eprintln!("error: {e}");
@@ -328,6 +353,48 @@ unsafe fn video_type(sub: GUID, size: u64, rate: u64) -> Result<IMFMediaType> {
     t.SetUINT32(&MF_MT_TRANSFER_FUNCTION, MFVideoTransFunc_709.0 as u32)?;
     t.SetUINT32(&MF_MT_VIDEO_NOMINAL_RANGE, MFNominalRange_16_235.0 as u32)?;
     Ok(t)
+}
+
+/// One frame out of the encoder: its bytes (an AV1 key frame starts with the sequence header, as a decoder that joins
+/// there needs), whether it is a key frame, its time stamp. None after a format change or without a sample.
+unsafe fn take_output(
+    mft: &IMFTransform,
+    seq: Option<&[u8]>,
+) -> Result<Option<(Vec<u8>, bool, i64)>> {
+    let mut bufs = [MFT_OUTPUT_DATA_BUFFER {
+        dwStreamID: 0,
+        pSample: ManuallyDrop::new(None),
+        dwStatus: 0,
+        pEvents: ManuallyDrop::new(None),
+    }];
+    let mut status = 0u32;
+    let r = mft.ProcessOutput(0, &mut bufs, &mut status);
+    let sample = ManuallyDrop::take(&mut bufs[0].pSample);
+    ManuallyDrop::drop(&mut bufs[0].pEvents);
+    match r {
+        Err(e) if e.code() == MF_E_TRANSFORM_STREAM_CHANGE => {
+            let t = mft.GetOutputAvailableType(0, 0)?;
+            mft.SetOutputType(0, &t, 0)?;
+            return Ok(None);
+        }
+        Err(e) => return Err(e),
+        Ok(()) => {}
+    }
+    let Some(s) = sample else { return Ok(None) };
+    let ts = s.GetSampleTime().unwrap_or(0);
+    let key = s.GetUINT32(&MFSampleExtension_CleanPoint).unwrap_or(0) != 0;
+    let b = s.ConvertToContiguousBuffer()?;
+    let mut p = std::ptr::null_mut();
+    let mut len = 0u32;
+    b.Lock(&mut p, None, Some(&mut len))?;
+    let data = std::slice::from_raw_parts(p, len as usize);
+    let mut v = Vec::with_capacity(data.len() + 32);
+    if let Some(h) = seq.filter(|_| key && !has_seq_header(data)) {
+        v.extend_from_slice(h);
+    }
+    v.extend_from_slice(data);
+    b.Unlock()?;
+    Ok(Some((v, key, ts)))
 }
 
 /// The AV1 sequence header if the encoder keeps it out of the stream (in its output type).
@@ -637,7 +704,9 @@ fn pct(v: &mut [f64], p: f64) -> f64 {
     v[((v.len() - 1) as f64 * p).round() as usize]
 }
 
-unsafe fn run(o: &Opt) -> Result<()> {
+/// Captures and encodes for `o.secs`; the frames go to the file (`run`, or `serve` with `--out`) and to the room
+/// (`serve`). Returns the report's lines and the file.
+unsafe fn run(o: &Opt, link: Option<&net::Link>) -> Result<(Vec<String>, Option<String>)> {
     let sub = if o.av1 {
         MFVideoFormat_AV1
     } else {
@@ -770,13 +839,20 @@ unsafe fn run(o: &Opt) -> Result<()> {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    let path = o.out.clone().unwrap_or_else(|| {
-        format!(
-            "stream-probe-{stamp}.{}",
-            if o.av1 { "ivf" } else { "h264" }
-        )
+    let path = o.out.clone().or_else(|| {
+        link.is_none().then(|| {
+            format!(
+                "stream-probe-{stamp}.{}",
+                if o.av1 { "ivf" } else { "h264" }
+            )
+        })
     });
-    let mut out = Out::new(&path, o.av1, (ow, oh)).map_err(|e| fail(&e.to_string()))?;
+    let mut out = match &path {
+        Some(p) => Some(Out::new(p, o.av1, (ow, oh)).map_err(|e| fail(&e.to_string()))?),
+        None => None,
+    };
+    let api = mft.cast::<ICodecAPI>().ok();
+    let mut forced = 0u64;
 
     // the encoder's events (need input, have output) and the frames meet in one queue
     let (tx, rx) = mpsc::channel::<Msg>();
@@ -807,7 +883,14 @@ unsafe fn run(o: &Opt) -> Result<()> {
         });
     }
 
-    println!("{codec} on {} ({gpu_name}), {what} {cw}x{ch} -> {ow}x{oh}, {} Mbit/s, {} fps, {} s -> {path}", enc.name, o.mbps, o.fps, o.secs);
+    println!(
+        "{codec} on {} ({gpu_name}), {what} {cw}x{ch} -> {ow}x{oh}, {} Mbit/s, {} fps, {} s -> {}",
+        enc.name,
+        o.mbps,
+        o.fps,
+        o.secs,
+        path.as_deref().unwrap_or("the room")
+    );
     for n in &notes {
         println!("note: {n}");
     }
@@ -823,7 +906,6 @@ unsafe fn run(o: &Opt) -> Result<()> {
     let min_gap = Duration::from_secs_f64(0.9 / o.fps as f64);
     let mut cap: Option<Cap> = None;
     let mut on_since: Option<Instant> = None;
-    let mut need_seq = seq.is_some();
     let cpu0 = cpu_100ns();
     let t0 = Instant::now();
     let end = t0 + Duration::from_secs(o.secs);
@@ -831,7 +913,7 @@ unsafe fn run(o: &Opt) -> Result<()> {
 
     loop {
         let now = Instant::now();
-        if now >= end {
+        if now >= end || link.is_some_and(|l| l.stop.load(Ordering::Relaxed)) {
             break;
         }
         // on or off (phases: on first)
@@ -870,53 +952,25 @@ unsafe fn run(o: &Opt) -> Result<()> {
             }
             Ok(Msg::Need) => need += 1,
             Ok(Msg::Have) => {
-                let mut bufs = [MFT_OUTPUT_DATA_BUFFER {
-                    dwStreamID: 0,
-                    pSample: ManuallyDrop::new(None),
-                    dwStatus: 0,
-                    pEvents: ManuallyDrop::new(None),
-                }];
-                let mut status = 0u32;
-                let r = mft.ProcessOutput(0, &mut bufs, &mut status);
-                let sample = ManuallyDrop::take(&mut bufs[0].pSample);
-                ManuallyDrop::drop(&mut bufs[0].pEvents);
-                match r {
-                    Err(e) if e.code() == MF_E_TRANSFORM_STREAM_CHANGE => {
-                        let t = mft.GetOutputAvailableType(0, 0)?;
-                        mft.SetOutputType(0, &t, 0)?;
+                if let Some((data, key, ts)) = take_output(&mft, seq.as_deref())? {
+                    if let Some(f) = out.as_mut() {
+                        f.frame(&[&data], (ts / 10_000) as u64)
+                            .map_err(|e| fail(&e.to_string()))?;
                     }
-                    Err(e) => return Err(e),
-                    Ok(()) => {
-                        if let Some(s) = sample {
-                            let ts = s.GetSampleTime().unwrap_or(0);
-                            let key = s.GetUINT32(&MFSampleExtension_CleanPoint).unwrap_or(0) != 0;
-                            let b = s.ConvertToContiguousBuffer()?;
-                            let mut p = std::ptr::null_mut();
-                            let mut len = 0u32;
-                            b.Lock(&mut p, None, Some(&mut len))?;
-                            let data = std::slice::from_raw_parts(p, len as usize);
-                            let mut parts: Vec<&[u8]> = Vec::new();
-                            if need_seq {
-                                need_seq = false;
-                                if !has_seq_header(data) {
-                                    if let Some(h) = &seq {
-                                        parts.push(h);
-                                    }
-                                }
-                            }
-                            parts.push(data);
-                            let w = out.frame(&parts, (ts / 10_000) as u64);
-                            b.Unlock()?;
-                            w.map_err(|e| fail(&e.to_string()))?;
-                            st.encoded += 1;
-                            st.keys += key as u64;
-                            st.bytes += len as u64;
-                            if let Some((fed_ts, fed_at, captured)) = inflight.pop_front() {
-                                st.reordered += (fed_ts != ts) as u64;
-                                st.enc_ms.push(fed_at.elapsed().as_secs_f64() * 1000.0);
-                                st.total_ms.push((qpc_100ns() - captured) as f64 / 10_000.0);
-                            }
-                        }
+                    st.encoded += 1;
+                    st.keys += key as u64;
+                    st.bytes += data.len() as u64;
+                    if let Some((fed_ts, fed_at, captured)) = inflight.pop_front() {
+                        st.reordered += (fed_ts != ts) as u64;
+                        st.enc_ms.push(fed_at.elapsed().as_secs_f64() * 1000.0);
+                        st.total_ms.push((qpc_100ns() - captured) as f64 / 10_000.0);
+                    }
+                    if let Some(l) = link {
+                        let _ = l.tx.send(net::Cmd::Frame(net::Frame {
+                            data: data.into(),
+                            key,
+                            ts,
+                        }));
                     }
                 }
             }
@@ -962,6 +1016,16 @@ unsafe fn run(o: &Opt) -> Result<()> {
             let ts = captured - *first_ts.get_or_insert(captured);
             s.SetSampleTime(ts)?;
             s.SetSampleDuration(10_000_000 / o.fps as i64)?;
+            if link.is_some_and(|l| l.want_key.swap(false, Ordering::Relaxed)) {
+                if let Some(api) = &api {
+                    if api
+                        .SetValue(&CODECAPI_AVEncVideoForceKeyFrame, &ui4(1))
+                        .is_ok()
+                    {
+                        forced += 1;
+                    }
+                }
+            }
             mft.ProcessInput(0, &s, 0)?;
             inflight.push_back((ts, Instant::now(), captured));
             need -= 1;
@@ -982,36 +1046,21 @@ unsafe fn run(o: &Opt) -> Result<()> {
     let drain_end = Instant::now() + Duration::from_millis(500);
     while let Ok(m) = rx.recv_timeout(drain_end.saturating_duration_since(Instant::now())) {
         if let Msg::Have = m {
-            let mut bufs = [MFT_OUTPUT_DATA_BUFFER {
-                dwStreamID: 0,
-                pSample: ManuallyDrop::new(None),
-                dwStatus: 0,
-                pEvents: ManuallyDrop::new(None),
-            }];
-            let mut status = 0u32;
-            let r = mft.ProcessOutput(0, &mut bufs, &mut status);
-            let sample = ManuallyDrop::take(&mut bufs[0].pSample);
-            ManuallyDrop::drop(&mut bufs[0].pEvents);
-            if let (Ok(()), Some(s)) = (r, sample) {
-                let ts = s.GetSampleTime().unwrap_or(0);
-                let b = s.ConvertToContiguousBuffer()?;
-                let mut p = std::ptr::null_mut();
-                let mut len = 0u32;
-                b.Lock(&mut p, None, Some(&mut len))?;
-                let w = out.frame(
-                    &[std::slice::from_raw_parts(p, len as usize)],
-                    (ts / 10_000) as u64,
-                );
-                b.Unlock()?;
-                w.map_err(|e| fail(&e.to_string()))?;
+            if let Some((data, _, ts)) = take_output(&mft, seq.as_deref())? {
+                if let Some(f) = out.as_mut() {
+                    f.frame(&[&data], (ts / 10_000) as u64)
+                        .map_err(|e| fail(&e.to_string()))?;
+                }
                 st.encoded += 1;
-                st.bytes += len as u64;
+                st.bytes += data.len() as u64;
             }
         }
     }
     let secs = t0.elapsed().as_secs_f64();
     let cpu = (cpu_100ns() - cpu0) as f64 / 10_000_000.0;
-    out.finish().map_err(|e| fail(&e.to_string()))?;
+    if let Some(f) = out {
+        f.finish().map_err(|e| fail(&e.to_string()))?;
+    }
 
     let on = st.on_secs.max(0.001);
     let mut r = vec![
@@ -1063,11 +1112,67 @@ unsafe fn run(o: &Opt) -> Result<()> {
             h.len()
         ));
     }
+    if link.is_some() {
+        r.push(format!("key frames forced for viewers: {forced}"));
+    }
     for n in &notes {
         r.push(format!("note: {n}"));
     }
-    let text = r.join("\n");
+    Ok((r, path))
+}
+
+fn report(lines: &[String], path: Option<&str>) {
+    let text = lines.join("\n");
     println!("\n{text}");
-    let _ = std::fs::write(format!("{path}.txt"), format!("{text}\n"));
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let file = path
+        .map(|p| format!("{p}.txt"))
+        .unwrap_or_else(|| format!("stream-probe-serve-{stamp}.txt"));
+    let _ = std::fs::write(file, format!("{text}\n"));
+}
+
+/// Step 2: opens a room, serves the viewer page on 127.0.0.1, and streams until `--secs` are over.
+unsafe fn serve(o: &Opt) -> Result<()> {
+    let host = net::Host::start(o.av1, o.mbps, o.bwe).map_err(|e| fail(&format!("room: {e}")))?;
+    let code = net::show_code(&host.code);
+    http_viewer(o.http);
+    println!("ROOM CODE: {code}");
+    println!(
+        "viewer on this PC: http://127.0.0.1:{}/#{}",
+        o.http, host.code
+    );
+    let r = run(o, Some(&host.link));
+    let viewers = host.link.viewers.load(Ordering::Relaxed);
+    let st = host.finish();
+    let (mut lines, path) = r?;
+    lines.insert(0, format!("room {code}, {viewers} viewers at the end"));
+    lines.extend(st.lines);
+    report(&lines, path.as_deref());
     Ok(())
+}
+
+/// viewer.html on http://127.0.0.1:port – only this PC (no firewall question while a game runs).
+fn http_viewer(port: u16) {
+    use std::io::Read;
+    let page: Arc<str> = Arc::from(include_str!("../viewer.html"));
+    let Ok(l) = std::net::TcpListener::bind(("127.0.0.1", port)) else {
+        println!("note: port {port} is taken, open viewer.html as a file instead");
+        return;
+    };
+    std::thread::spawn(move || {
+        for s in l.incoming().flatten() {
+            let mut s = s;
+            let mut buf = [0u8; 2048];
+            let _ = s.read(&mut buf);
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+                page.len()
+            );
+            let _ = s.write_all(head.as_bytes());
+            let _ = s.write_all(page.as_bytes());
+        }
+    });
 }

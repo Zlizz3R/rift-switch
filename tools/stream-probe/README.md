@@ -1,4 +1,4 @@
-# Stream probe: capture and encode, no network
+# Stream probe: capture, encode, and a room code
 
 Step 1 of streaming a game from PC to PC: what does it cost to capture the game window and encode it on the GPU?
 Only if that is cheap is the rest (room code, connection, the viewer's window) worth building. Not part of the app;
@@ -32,3 +32,24 @@ Options of `run`: `--monitor`, `--wait`, `--delay S` (after waiting for the game
 Measured on the primary screen (5120×1440, RTX 5090, a video playing, ~45 frames a second): AV1 at full size
 4.5–6 ms a frame in the encoder, the GPU's video encoder ~25 % busy, 2–3 % of one CPU core; H.264 at 3840×1080
 3.7 ms, ~16 %. Chat text readable at ~14 Mbit/s.
+
+## Step 2: a room code, the picture straight to the viewer
+
+`serve` (`room.cmd`, or `stream-probe serve --monitor` for the screen) opens a room and prints its code
+(`KRM7-X2QP`). The viewer is `viewer.html`: on this PC at http://127.0.0.1:8787 (only this PC can reach it), for a
+friend as a file they open in Chrome or Edge. They type the code and watch; up to three viewers.
+
+- **Meeting point:** the PeerJS cloud server (0.peerjs.com), as Node Battles uses it. Both sides keep a WebSocket to
+  it; the offer, the answer and the network paths go through it. The id there is a hash of the code. The picture
+  never goes through it.
+- **Picture:** WebRTC, [str0m](https://docs.rs/str0m) on the host (sans-IO, Windows crypto, one UDP socket for all
+  viewers), the browser's own WebRTC on the viewer. The host's paths: its own address and the one Google's STUN
+  server sees from outside. No TURN: when no direct way works, the viewer says so.
+- **Key frames:** a viewer gets nothing before a key frame; joining and every PLI/FIR force one in the encoder.
+- **Crop:** whole picture, middle 16:9 or 21:9, or free (drag, wheel) – only CSS on the viewer's side.
+- **Bandwidth:** a fixed rate (`--mbps`). `--bwe` lets str0m pace to its estimate, which stuck at ~2 Mbit/s even on
+  one PC (2026-12-17): only useful once the encoder's rate follows the estimate.
+
+Measured on one PC (the screen, browser in the same PC, 2026-12-17): connected in 0.1–0.2 s, 59–60 frames a second
+at 5120×1440 AV1, jitter buffer ~8 ms, no packet lost, no key frame asked for; the probe 4.6 % of one CPU core.
+

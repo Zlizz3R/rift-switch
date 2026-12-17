@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<!--
+  Stream probe, step 2: the viewer. Works as a file (send it to a friend) or from the probe on http://127.0.0.1:8787.
+  Meets the host on the PeerJS server (0.peerjs.com) under a hash of the room code, offers to receive one video, and
+  the picture then comes straight from the host's PC over WebRTC. The crop (whole picture, middle 16:9 or 21:9, or
+  free: drag and wheel) is only CSS here; the host sends the same picture to everyone.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rift Switch – watch</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #e8e2d0; font: 14px system-ui, sans-serif; overflow: hidden; }
+  #stage { position: fixed; inset: 0; overflow: hidden; cursor: default; }
+  #stage.free { cursor: grab; }
+  #stage.free.drag { cursor: grabbing; }
+  video { position: absolute; left: 0; top: 0; background: #000; }
+  #bar { position: fixed; left: 0; right: 0; top: 0; display: flex; gap: 8px; align-items: center; padding: 8px 10px;
+         background: rgba(10, 14, 20, .82); transition: opacity .3s; z-index: 2; }
+  #bar.hide { opacity: 0; pointer-events: none; }
+  input { width: 9.5em; font: 600 16px ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase;
+          background: #111821; color: #f0e6c8; border: 1px solid #3a4656; border-radius: 4px; padding: 5px 8px; }
+  button { background: #1c2530; color: #e8e2d0; border: 1px solid #3a4656; border-radius: 4px; padding: 5px 10px; cursor: pointer; }
+  button.on { border-color: #c8aa6e; color: #f0d79a; }
+  #go { background: #2b3a2c; }
+  #state { margin-left: 6px; color: #b8c2cc; }
+  #stats { margin-left: auto; font: 12px ui-monospace, monospace; color: #9aa6b2; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="stage"><video id="v" autoplay playsinline muted></video></div>
+<div id="bar">
+  <input id="code" placeholder="ROOM CODE" maxlength="9" autocomplete="off" spellcheck="false">
+  <button id="go">Watch</button>
+  <span id="state"></span>
+  <button data-crop="whole" class="on">Whole</button>
+  <button data-crop="16:9">16:9</button>
+  <button data-crop="21:9">21:9</button>
+  <button data-crop="free">Free</button>
+  <span id="stats"></span>
+</div>
+<script>
+'use strict';
+const SERVER = 'wss://0.peerjs.com:443/peerjs';
+const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const CODE_LEN = 8;
+const $ = id => document.getElementById(id);
+const video = $('v'), stage = $('stage');
+
+/** What was typed, as a code: capitals, only the code's letters. */
+function normalise(text) {
+  return String(text || '').toUpperCase().split('').filter(c => LETTERS.includes(c)).join('').slice(0, CODE_LEN);
+}
+
+/** The host's id on the server: a hash of the code (net.rs peer_id does the same). */
+async function peerId(code) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('rift-switch stream ' + code));
+  return 'rs-stream-' + [...new Uint8Array(h).slice(0, 12)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function random(n) {
+  const a = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  return [...crypto.getRandomValues(new Uint8Array(n))].map(b => a[b % a.length]).join('');
+}
+
+function say(text) { $('state').textContent = text; }
+
+let ws = null, pc = null, beat = 0, hostId = '', connId = '', started = 0;
+
+function stop() {
+  clearInterval(beat);
+  if (pc) { try { pc.close(); } catch (e) { /* gone */ } }
+  if (ws) { try { ws.close(); } catch (e) { /* gone */ } }
+  pc = null; ws = null;
+}
+
+async function watch() {
+  const code = normalise($('code').value);
+  if (code.length !== CODE_LEN) { say('The code has 8 characters.'); return; }
+  $('code').value = code.slice(0, 4) + '-' + code.slice(4);
+  location.hash = code;
+  stop();
+  hostId = await peerId(code);
+  connId = 'mc_' + random(12);
+  started = performance.now();
+  say('Looking for the room…');
+  const me = 'rs-watch-' + random(16);
+  ws = new WebSocket(`${SERVER}?key=peerjs&id=${me}&token=${random(10)}&version=1.5.4`);
+  const send = m => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+  ws.onerror = () => say('Can’t reach the meeting server (0.peerjs.com).');
+  ws.onmessage = async ev => {
+    let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    const p = m.payload || {};
+    if (m.type === 'OPEN') {
+      beat = setInterval(() => send({ type: 'HEARTBEAT' }), 5000);
+      pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+      const tr = pc.addTransceiver('video', { direction: 'recvonly' });
+      pc.onicecandidate = e => {
+        if (e.candidate) send({ type: 'CANDIDATE', dst: hostId, payload: { type: 'media', connectionId: connId,
+          candidate: { candidate: e.candidate.candidate, sdpMid: e.candidate.sdpMid, sdpMLineIndex: e.candidate.sdpMLineIndex } } });
+      };
+      pc.ontrack = e => {
+        // as little waiting as the network allows: a stream to watch, not a film
+        try { e.receiver.jitterBufferTarget = 0; } catch (x) { /* older */ }
+        try { e.receiver.playoutDelayHint = 0; } catch (x) { /* older */ }
+        video.srcObject = new MediaStream([e.track]);
+      };
+      pc.onconnectionstatechange = () => {
+        const s = pc && pc.connectionState;
+        if (s === 'connected') say(`Watching (${((performance.now() - started) / 1000).toFixed(1)} s to connect)`);
+        else if (s === 'failed') say('No direct way between the two PCs (strict router or network).');
+        else if (s === 'disconnected') say('Connection interrupted…');
+        else if (s) say(s[0].toUpperCase() + s.slice(1) + '…');
+      };
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      send({ type: 'OFFER', dst: hostId, payload: { type: 'media', connectionId: connId, sdp: { type: 'offer', sdp: offer.sdp } } });
+      say('Room found? Waiting for the host…');
+      void tr;
+    } else if (m.type === 'ANSWER' && p.connectionId === connId) {
+      if (p.refused === 'full') { say('The room is full (3 viewers).'); stop(); return; }
+      if (p.refused) { say('The host can’t send a picture this browser plays (' + p.refused + ').'); stop(); return; }
+      await pc.setRemoteDescription(p.sdp);
+      say('Connecting…');
+    } else if (m.type === 'EXPIRE' || (m.type === 'ERROR' && /could not connect/i.test((p.msg || '')))) {
+      say('No room with this code (is the stream still on?)');
+    } else if (m.type === 'LEAVE' && m.src === hostId) {
+      say('The host ended the stream.');
+    } else if (m.type === 'ID-TAKEN' || m.type === 'INVALID-KEY') {
+      say('The meeting server said no (' + m.type + ').');
+    }
+  };
+}
+
+// ----- crop: only CSS, the host sends the whole picture -----
+let crop = 'whole', free = null;
+
+function layout() {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || !vh) return;
+  const W = stage.clientWidth, H = stage.clientHeight;
+  let r;  // the part of the picture to show, in its pixels
+  if (crop === 'whole') r = { x: 0, y: 0, w: vw, h: vh };
+  else if (crop === 'free') {
+    if (!free) free = { x: 0, y: 0, w: vw, h: vh };
+    r = free;
+  } else {
+    const [a, b] = crop.split(':').map(Number);
+    const w = Math.min(vw, vh * a / b);
+    r = { x: (vw - w) / 2, y: 0, w, h: vh };
+  }
+  const s = Math.min(W / r.w, H / r.h);
+  video.style.width = vw * s + 'px';
+  video.style.height = vh * s + 'px';
+  video.style.transform = `translate(${W / 2 - (r.x + r.w / 2) * s}px, ${H / 2 - (r.y + r.h / 2) * s}px)`;
+}
+
+document.querySelectorAll('[data-crop]').forEach(b => b.onclick = () => {
+  crop = b.dataset.crop;
+  document.querySelectorAll('[data-crop]').forEach(x => x.classList.toggle('on', x === b));
+  stage.classList.toggle('free', crop === 'free');
+  layout();
+});
+video.addEventListener('resize', layout);
+addEventListener('resize', layout);
+
+// free: drag to move, wheel to zoom (around the mouse)
+let drag = null;
+stage.addEventListener('pointerdown', e => {
+  if (crop !== 'free' || !free) return;
+  drag = { x: e.clientX, y: e.clientY, fx: free.x, fy: free.y };
+  stage.classList.add('drag');
+  stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const s = stage.clientWidth / free.w;
+  free.x = clampX(drag.fx - (e.clientX - drag.x) / s);
+  free.y = clampY(drag.fy - (e.clientY - drag.y) / s);
+  layout();
+});
+stage.addEventListener('pointerup', () => { drag = null; stage.classList.remove('drag'); });
+stage.addEventListener('wheel', e => {
+  if (crop !== 'free' || !free) return;
+  e.preventDefault();
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const W = stage.clientWidth, H = stage.clientHeight;
+  const f = Math.exp(e.deltaY * 0.0015);
+  const w = Math.min(vw, Math.max(vw / 8, free.w * f));
+  const h = Math.min(vh, w * H / W);
+  // the point under the mouse stays where it is
+  const s = Math.min(W / free.w, H / free.h), s2 = Math.min(W / w, H / h);
+  const px = free.x + free.w / 2 + (e.clientX - W / 2) / s, py = free.y + free.h / 2 + (e.clientY - H / 2) / s;
+  free = { x: 0, y: 0, w, h };
+  free.x = clampX(px - w / 2 - (e.clientX - W / 2) / s2);
+  free.y = clampY(py - h / 2 - (e.clientY - H / 2) / s2);
+  layout();
+}, { passive: false });
+function clampX(x) { return Math.max(-free.w / 2, Math.min(video.videoWidth - free.w / 2, x)); }
+function clampY(y) { return Math.max(-free.h / 2, Math.min(video.videoHeight - free.h / 2, y)); }
+
+// ----- the bar hides while the picture is watched -----
+let idle = 0;
+function wake() { $('bar').classList.remove('hide'); clearTimeout(idle); idle = setTimeout(() => { if (video.srcObject && document.activeElement !== $('code')) $('bar').classList.add('hide'); }, 2500); }
+addEventListener('pointermove', wake);
+wake();
+
+// ----- numbers -----
+let last = null;
+window.__stats = {};
+setInterval(async () => {
+  if (!pc) { $('stats').textContent = ''; return; }
+  const r = await pc.getStats();
+  let inb = null, pair = null, local = {}, remote = {};
+  r.forEach(s => {
+    if (s.type === 'inbound-rtp' && s.kind === 'video') inb = s;
+    if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') pair = s;
+    if (s.type === 'local-candidate') local[s.id] = s;
+    if (s.type === 'remote-candidate') remote[s.id] = s;
+  });
+  if (!inb) return;
+  const mbps = last ? (inb.bytesReceived - last.bytesReceived) * 8 / ((inb.timestamp - last.timestamp) / 1000) / 1e6 : 0;
+  const jb = inb.jitterBufferEmittedCount ? inb.jitterBufferDelay / inb.jitterBufferEmittedCount * 1000 : 0;
+  const codec = [...r.values()].find(s => s.id === inb.codecId);
+  const st = {
+    size: `${inb.frameWidth || 0}x${inb.frameHeight || 0}`, fps: inb.framesPerSecond || 0, mbps,
+    decoder: inb.decoderImplementation || '?', hw: inb.powerEfficientDecoder, codec: codec ? codec.mimeType : '?',
+    jitterMs: jb, lost: inb.packetsLost, freezes: inb.freezeCount || 0, dropped: inb.framesDropped || 0,
+    rttMs: pair && pair.currentRoundTripTime != null ? pair.currentRoundTripTime * 1000 : null,
+    path: pair ? `${(local[pair.localCandidateId] || {}).candidateType}→${(remote[pair.remoteCandidateId] || {}).candidateType}` : '?',
+  };
+  window.__stats = st;
+  last = inb;
+  $('stats').textContent = `${st.size} ${st.fps.toFixed(0)} fps ${st.mbps.toFixed(1)} Mbit/s ${st.codec.replace('video/', '')} ` +
+    `${st.hw === undefined ? '' : st.hw ? 'GPU ' : 'CPU '}buffer ${st.jitterMs.toFixed(0)} ms` + (st.rttMs != null ? ` ping ${st.rttMs.toFixed(0)} ms` : '') +
+    ` lost ${st.lost} ${st.path}`;
+}, 1000);
+
+$('go').onclick = watch;
+$('code').addEventListener('keydown', e => { if (e.key === 'Enter') watch(); });
+function fromHash() {
+  const c = normalise(location.hash.slice(1));
+  if (c.length === CODE_LEN && c !== normalise($('code').value)) { $('code').value = c; watch(); }
+}
+addEventListener('hashchange', fromHash);
+fromHash();
+</script>
+</body>
+</html>
