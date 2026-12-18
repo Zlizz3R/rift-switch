@@ -7,10 +7,11 @@ const mast = { data: null, games: null, q: '', sort: 'total', dir: -1, all: fals
 
 // ---------- Overview sub-tabs ----------
 // The app starts on Performance (the Overview's start page); the tab chosen then stays while the app
-// runs. The same tabs, in the same order, on the player page (player-view.js PL_TABS).
+// runs. The same tabs, in the same order, on the player page (player-view.js PL_TABS) – but the LP
+// history and the Year, which are the own accounts' only.
 // Performance ("stats") holds the champions, the roles, the play style and the map as its sections:
 // a way into one of them ("champs" / "style" / "map") opens Performance there.
-const DASH_TABS = ['stats', 'tags', 'mast', 'matches', 'lp', 'seasons'];
+const DASH_TABS = ['stats', 'tags', 'mast', 'matches', 'lp', 'seasons', 'year'];
 const PERF_SECS = ['champs', 'style', 'map'];
 let dashTabNow = 'stats';
 const dashTab = () => dashTabNow;
@@ -31,10 +32,12 @@ function showDashTab(tab) {
   $('dashTags').hidden = tab !== 'tags';
   if (typeof renderOvAccs === 'function') renderOvAccs();
   $('dashSeasons').hidden = tab !== 'seasons';
+  $('dashYear').hidden = tab !== 'year';
   if (tab === 'mast') { renderMast(); loadMast(); }
   if (tab === 'stats') { renderPerf(); loadPerf(); perfScrollTo(sec); }
   if (tab === 'tags') { renderTagsView(); loadTagsView(); }
   if (tab === 'seasons') { renderSeasonsView(); loadSeasonsView(); }
+  if (tab === 'year') renderYearView();
   refreshLoadBtns();
 }
 $('dashTabs').addEventListener('click', e => {

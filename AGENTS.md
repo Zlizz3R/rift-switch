@@ -111,7 +111,7 @@ file has to be added there.
 | Area | Files |
 |---|---|
 | Frame, accounts, settings | `renderer.js`, `ovcards.js` (the overlays' cards in Settings), `views.js` (also Live's lobby and champ select), `bulk.js`, `bulkparse.js`, `keys.js`, `changelog.js`, `tauri-api.js` |
-| Overview | `summary.js` (head), `dashboard.js`, `ovfilter.js`, `perf.js` + `perfmath.js`, `radar.js` + `radar-view.js`, `map-view.js` + `mapmath.js`, `mastery.js` + `mastmath.js` + `playtime-rules.js`, `seasons-view.js` + `seasonparse.js`, `showcase.js`, `player-view.js` |
+| Overview | `summary.js` (head), `dashboard.js`, `ovfilter.js`, `perf.js` + `perfmath.js`, `radar.js` + `radar-view.js`, `map-view.js` + `mapmath.js`, `mastery.js` + `mastmath.js` + `playtime-rules.js`, `seasons-view.js` + `seasonparse.js`, `year-view.js` + `yearmath.js`, `showcase.js`, `player-view.js` |
 | Traits (tags) | `tag-rules.js` (every threshold), `tags.js` (engine), `tags-view.js`, `gpi.js` |
 | Match history and score | `matches-view.js`, `matchfilter.js`, `postgame.js`, `lpgain.js`, `keynums.js`, `mvp.js` + `mvp-rules.js` (generated), `story.js` |
 | Live | `scout-view.js`, `live-more.js`, `live-spells.js`, `insights.js`, `builds-view.js`, `pnotes.js`, `friends.js` |

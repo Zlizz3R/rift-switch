@@ -73,8 +73,8 @@ into one category.
 - **One page for your accounts and for anyone else**: a head with the splash art of the champion played most,
   the avatar(s), Solo/Duo and Flex with their crest, *Open with* (op.gg's multi-search for several accounts), the
   account chips – and the **player search** (Ctrl+K). The same tabs for everyone, in a bar right under the pages:
-  **Performance**, **Traits**, **Mastery**, **Match history**, **LP history** and **Seasons** – another player's page
-  has all of them but the LP history, plus the games with you.
+  **Performance**, **Traits**, **Mastery**, **Match history**, **LP history**, **Seasons** and **Year** – another player's
+  page has all of them but the LP history and the Year, plus the games with you.
 - **Showcase** – your favourite skins, icons, ward skins and emotes from all your accounts in the Overview's head,
   over the splash art: any mix, your order, small, medium or large (*★ Showcase* next to the search); skins can be
   picked by rarity, Legacy and the year you got them. Only you see it.
@@ -106,7 +106,7 @@ into one category.
 - **Champions** – the op.gg-style list: KDA, CS, win rate and games per champion. **A click on a champion** shows only
   its games on every other card – figures, traits, map, roles, play style (again, or ✕: every champion); its ↗ opens
   those games in the match history.
-- **Roles** – each position's share of your games, with its win rate.
+- **Roles** – each position's share of your games, how many, and its win rate.
 
 <img src="screens/play-style.png" alt="Play style: a radar against the lane opponent">
 
@@ -150,6 +150,11 @@ into one category.
   earlier seasons you paste in yourself – op.gg's season table just as it is copied, or one season per line, Elo for
   seasons 1 and 2 (shown with the tier it roughly was) – as a table with each old season's year, the seasons in
   between that nobody entered, and a line of crests up to now. Three sources, never added up.
+- **Year** – one calendar year of the chosen accounts as a card (after Riot's *Year in LoL*): games with wins and
+  losses, win rate and play time over the splash art of your most played champion, the six champions played most
+  (games, win rate, kills, KDA, hours), the five roles with games and win rate, and the totals – kills, assists,
+  damage, gold, CS, pentakills. Next to it **every mode as a bar**, by games, hours, kills or damage. Only the stored
+  games count (the card says how many), no Practice Tool (`yearmath.js`, `year-view.js`).
 </details>
 
 ### 🧰 Collection

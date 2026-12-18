@@ -30,7 +30,7 @@ test('performance: one page – key figures, then champions, roles, play style a
   const app = await boot({ replies });
   try {
     await app.click('#navDash');
-    assert.deepEqual(app.$$('#dashTabs [data-dt]').map(b => b.dataset.dt), ['stats', 'tags', 'mast', 'matches', 'lp', 'seasons']);
+    assert.deepEqual(app.$$('#dashTabs [data-dt]').map(b => b.dataset.dt), ['stats', 'tags', 'mast', 'matches', 'lp', 'seasons', 'year']);
     assert.ok(app.$('[data-dt="stats"]').classList.contains('on'), 'Performance is the start page');
     await app.click('[data-dt="stats"]');
     await app.settle();
@@ -45,6 +45,8 @@ test('performance: one page – key figures, then champions, roles, play style a
     // the map right after the champions (top right on a wider window), then roles and play style
     assert.deepEqual(app.$$('#perfBody .perf-card').map(c => c.id), ['perfSec-champs', 'perfSec-map', 'perfSec-roles', 'perfSec-style']);
     assert.match(app.$('.pc-roles').textContent, /Mid ★/);
+    // each role with its games: 13 on mid, 1 in the jungle
+    assert.deepEqual(app.$$('.pc-roles .sro em').map(e => e.textContent), ['13 games', '1 game']);
     // the role filter: one role – no roles card
     await app.click('[data-prole="jungle"]');
     assert.match(app.$('#perfLine').textContent, /^1 game · .*Jungle/);
@@ -405,6 +407,41 @@ test('own Overview: "Open with" in the head – op.gg multi-search for several a
     assert.equal(app.$('#ovWho [data-ovsite="multi"]'), null);
     await app.click('#ovWho [data-ovsite="opgg"]');
     assert.match(app.called('open-external').pop().args[0], /op\.gg/);
+    assert.deepEqual(app.errors.map(String), []);
+  } finally { app.close(); }
+});
+
+test('year: the year as a card – games, champions, roles, totals – and every mode as a bar by games or hours', async () => {
+  // the same games, all in January of this year; one more a year before
+  const y = new Date().getFullYear();
+  const inYear = games.map((g, i) => ({ ...g, t: new Date(y, 0, 2, 12).getTime() + i * 3600000 }));
+  const old = { ...games[0], id: '999', t: new Date(y - 1, 5, 1).getTime() };
+  const all = [...inYear, old];
+  const app = await boot({ replies: { ...replies, matches: { ...replies.matches, index: all.map(g => [g.id, g.t, g.q, P(1)]) }, 'matches-get': all } });
+  try {
+    await app.click('#navDash');
+    await app.click('[data-dt="year"]');
+    await app.settle();
+    assert.ok(app.visible('#dashYear') && !app.visible('#dashPerf'));
+    assert.deepEqual(app.$$('#yrYears [data-yr]').map(b => b.textContent), [String(y), String(y - 1)]);
+    assert.ok(app.$(`[data-yr="${y}"]`).classList.contains('on'));
+    assert.match(app.$('.yr-head small').textContent, /^15 stored games/);
+    const big = app.$$('.yr-big').map(b => [...b.children].map(c => c.textContent));
+    assert.deepEqual(big[0], ['Games', '15', '15 W · 0 L']);
+    assert.deepEqual(big[2], ['Play time', '8 h', '≈ 0.3 days']);
+    // Ahri first: four games, all won with 8 kills each
+    assert.deepEqual([...app.$('.yr-champ > div').children].map(c => c.textContent), ['Ahri', '4 games · 100 % WR', '32 kills · 14.00 KDA · 2 h']);
+    assert.deepEqual(app.$$('.yr-role b').map(b => b.textContent), ['0 games', '1 game', '13 games', '0 games', '0 games']);
+    assert.ok(app.$$('.yr-role')[0].classList.contains('none'));
+    // the modes by games, then by hours; the longest bar full
+    const modes = () => app.$$('.yr-mode').map(m => [m.querySelector('span').textContent, m.querySelector('b').textContent]);
+    assert.deepEqual(modes(), [['Flex (Ranked)', '9'], ['Solo/Duo (Ranked)', '5'], ['ARAM', '1']]);
+    assert.equal(app.$('.yr-bar > i').style.width, '100%');
+    await app.click('[data-yrm="hours"]');
+    assert.deepEqual(modes(), [['Flex (Ranked)', '5 h'], ['Solo/Duo (Ranked)', '3 h'], ['ARAM', '1 h']]);
+    // the year before: its one game
+    await app.click(`[data-yr="${y - 1}"]`);
+    assert.equal(app.$('.yr-big b').textContent, '1');
     assert.deepEqual(app.errors.map(String), []);
   } finally { app.close(); }
 });

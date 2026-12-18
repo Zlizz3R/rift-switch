@@ -43,6 +43,8 @@ async function loadPerf() {
   renderPerf();
   // the Overview's head counts the games and shows the champion played most
   if (view === 'dash' && typeof renderOvHero === 'function') renderOvHero();
+  // the Year tab counts the same games
+  if (typeof yearOn === 'function' && yearOn()) renderYearView();
 }
 const perfOn = () => view === 'dash' && dashTab() === 'stats';
 api.onMatchesChanged(() => { if (perfOn()) loadPerf(); });
@@ -233,7 +235,7 @@ function perfTraitsHtml(tr) {
 }
 
 // ---------- roles; ARAM and Arena: the share of the team, the activity ----------
-// each position's share of the games, with its win rate
+// each position's share of the games, how many, and its win rate
 function perfRolesHtml(parts) {
   const mr = Tags.mainRole(parts);
   if (!mr.total) return `<p class="muted">${esc(t('pl.noRoles'))}</p>`;
@@ -241,7 +243,7 @@ function perfRolesHtml(parts) {
   return [...mr.shares].sort((a, b) => b[1] - a[1]).map(([r, n]) => {
     const share = Math.round((100 * n) / mr.total), ag = by.get(r);
     return `<div class="sro${r === mr.main ? ' main' : ''}"><img src="${posIcon(r)}" alt=""><span>${esc(t('pos.' + r))}${r === mr.main ? ' ★' : ''}</span><i class="scr-bar"><i style="width:${share}%"></i></i>
-      <b>${share} %</b><small class="${ag && ag.n >= 5 ? (ag.winrate >= 0.55 ? 'good' : ag.winrate <= 0.45 ? 'bad' : '') : ''}">${ag ? esc(t('ov.wrShort', { wr: Math.round(ag.winrate * 100) })) : ''}</small></div>`;
+      <b>${share} %</b><em>${esc(perfGames(n))}</em><small class="${ag && ag.n >= 5 ? (ag.winrate >= 0.55 ? 'good' : ag.winrate <= 0.45 ? 'bad' : '') : ''}">${ag ? esc(t('ov.wrShort', { wr: Math.round(ag.winrate * 100) })) : ''}</small></div>`;
   }).join('');
 }
 // ARAM: the share of the own team – damage, damage taken, healing, crowd control, gold – with a

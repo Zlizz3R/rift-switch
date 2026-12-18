@@ -2707,7 +2707,8 @@ main { isolation: isolate; }
 /* roles, the share of the team: rows with a bar; the activity */
 .scr-bar { position: relative; flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,.07); display: block; }
 .scr-bar > i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #8a7448, var(--gold)); }
-.sro { display: grid; grid-template-columns: 20px 84px minmax(0, 1fr) 42px 74px; align-items: center; gap: 10px; padding: 5px 2px; font-size: 12.5px; }
+.sro { display: grid; grid-template-columns: 20px 84px minmax(0, 1fr) 42px 72px 74px; align-items: center; gap: 10px; padding: 5px 2px; font-size: 12.5px; }
+.sro em { font-style: normal; text-align: right; font-size: 11.5px; color: var(--text); opacity: .8; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sro img { width: 18px; height: 18px; opacity: .8; }
 .sro.main span { color: var(--gold2); font-weight: 600; }
 .sro b { text-align: right; font-variant-numeric: tabular-nums; }
@@ -3084,3 +3085,55 @@ html.still *, html.still *::before, html.still *::after { animation-play-state: 
   .lv-half .mix-bar { width: 64px; }
   .lv-foot { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- Overview → Year (year-view.js): the year as a card, the modes as bars ---------- */
+.yr-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 14px 0 12px; }
+.yr-head small { font-size: 11.5px; cursor: help; }
+.yr-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 1180px) { .yr-grid { grid-template-columns: minmax(0, 560px) minmax(0, 1fr); } }
+.yr-card { position: relative; overflow: hidden; border-radius: 14px; border: 1px solid rgba(200,170,110,.32); background: #0e131e;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 8px 22px rgba(0,0,0,.25); }
+.yr-art { position: absolute; left: 0; right: 0; top: 0; height: 230px; background-size: cover; background-position: center 18%; opacity: 0; transition: opacity .4s; }
+.yr-art.on { opacity: .5; }
+.yr-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14,19,30,.15) 0%, rgba(14,19,30,.75) 60%, #0e131e 100%); }
+.yr-in { position: relative; padding: 18px 20px 20px; }
+.yr-in header small { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gold); }
+.yr-in header h2 { margin: 2px 0 14px; font-size: 24px; font-weight: 700; color: var(--gold2); text-shadow: 0 2px 10px rgba(0,0,0,.6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yr-bigs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.yr-big { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: rgba(9,12,19,.72); border: 1px solid rgba(255,255,255,.06); }
+.yr-big span { font-size: 10.5px; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+.yr-big b { font-size: 22px; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
+.yr-big small { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.yr-card i { font-style: normal; }
+.yr-card .good, .yr-card i.w { color: #4cc38a; } .yr-card .bad, .yr-card i.l { color: #ef6b70; }
+.yr-big b.good { color: #4cc38a; } .yr-big b.bad { color: #ef6b70; }
+.yr-h { margin: 18px 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .9px; text-transform: uppercase; color: var(--gold2); }
+.yr-h::before { content: "◆"; font-size: 8px; margin-right: 7px; vertical-align: 2px; color: var(--gold); }
+.yr-h small { margin-left: 10px; font-size: 10.5px; font-weight: 500; letter-spacing: .2px; text-transform: none; color: var(--muted); }
+.yr-champs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.yr-champ { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.05); min-width: 0; }
+.yr-champ img { width: 44px; height: 44px; border-radius: 8px; border: 1px solid rgba(200,170,110,.45); flex: none; }
+.yr-champ > div { display: flex; flex-direction: column; min-width: 0; }
+.yr-champ b { font-size: 13px; color: var(--gold2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yr-champ span { font-size: 12px; white-space: nowrap; }
+.yr-champ small { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yr-roles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.yr-role { display: flex; gap: 8px; align-items: center; padding: 8px; border-radius: 10px; background: rgba(255,255,255,.03); min-width: 0; }
+.yr-role img { width: 22px; height: 22px; opacity: .85; flex: none; }
+.yr-role > div { display: flex; flex-direction: column; min-width: 0; }
+.yr-role b { font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.yr-role small { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.yr-role.none { opacity: .4; }
+.yr-tots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.yr-tot { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.03); }
+.yr-tot b { font-size: 18px; color: var(--gold2); font-variant-numeric: tabular-nums; }
+.yr-tot small { font-size: 11px; color: var(--muted); }
+.yr-modes .seg { display: inline-flex; margin-bottom: 12px; }
+.yr-list { display: flex; flex-direction: column; gap: 2px; }
+.yr-mode { display: grid; grid-template-columns: minmax(110px, 200px) minmax(0, 1fr) 74px; gap: 12px; align-items: center; padding: 5px 2px; font-size: 12.5px; }
+.yr-mode span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yr-mode b { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.yr-bar { display: block; height: 10px; border-radius: 5px; background: rgba(255,255,255,.06); overflow: hidden; }
+.yr-bar > i { display: block; height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, #8a7448, var(--gold)); }
+@container (max-width: 520px) { .yr-mode { grid-template-columns: minmax(90px, 140px) minmax(0, 1fr) 64px; } }
+@media (max-width: 760px) { .yr-roles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .yr-champs { grid-template-columns: minmax(0, 1fr); } }
