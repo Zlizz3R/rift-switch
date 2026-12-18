@@ -331,35 +331,51 @@ impl Cut<'_> {
         Some((sum / wt, best))
     }
 
-    /// The shop with "Item Sets" open, looked for in the whole picture.
+    /// The shop with "Item Sets" open, looked for in the whole picture (the loop uses `find_tab`).
+    #[cfg(test)]
     pub fn find(&self) -> Option<Shop> {
         self.find_by(Self::check)
     }
 
     /// The shop open on any of its tabs, looked for in the whole picture.
     pub fn find_any(&self) -> Option<Shop> {
+        self.find_by(Self::any_tab)
+    }
+
+    /// The shop open on any tab, and whether it is "Item Sets" – one look through the picture. A shop
+    /// first opened on another tab is known by its place then, so the switch to "Item Sets" is seen
+    /// by the quick glance at its tabs: it waited for the next look through the whole game before,
+    /// up to 10 s (user 2026-12-18: "sometimes 5–10 seconds").
+    pub fn find_tab(&self) -> Option<(Shop, bool)> {
         self.find_by(|c, l, top, u| {
-            let half = 75.0 * u;
-            TABS.iter()
-                .filter_map(|t| {
-                    c.underline(
-                        l + t * u - half,
-                        l + t * u + half,
-                        top - 120.0 * u,
-                        top + 140.0 * u,
-                    )
-                })
-                .filter(|x| x.1 as f64 >= 18.0 * u)
-                .max_by_key(|x| x.1)
-                .map(|(y, _)| Shop { l, y0: y, u })
+            c.check(l, top, u)
+                .map(|s| (s, true))
+                .or_else(|| c.any_tab(l, top, u).map(|s| (s, false)))
         })
     }
 
+    /// Is the left line at `l` (its run from `top`) a shop open on any tab?
+    fn any_tab(&self, l: f64, top: f64, u: f64) -> Option<Shop> {
+        let half = 75.0 * u;
+        TABS.iter()
+            .filter_map(|t| {
+                self.underline(
+                    l + t * u - half,
+                    l + t * u + half,
+                    top - 120.0 * u,
+                    top + 140.0 * u,
+                )
+            })
+            .filter(|x| x.1 as f64 >= 18.0 * u)
+            .max_by_key(|x| x.1)
+            .map(|(y, _)| Shop { l, y0: y, u })
+    }
+
     /// The panel's two golden lines 962 u apart, with a tab open as `tab` says.
-    fn find_by(&self, tab: impl Fn(&Self, f64, f64, f64) -> Option<Shop>) -> Option<Shop> {
+    fn find_by<T>(&self, tab: impl Fn(&Self, f64, f64, f64) -> Option<T>) -> Option<T> {
         let k = self.h as f64 / 1440.0;
         let lines = self.lines((150.0 * k) as usize);
-        let mut best: Option<(Shop, usize)> = None;
+        let mut best: Option<(T, usize)> = None;
         for (i, a) in lines.iter().enumerate() {
             for b in &lines[i + 1..] {
                 let u = (b.0 - a.0) as f64 / PANEL;
@@ -371,7 +387,7 @@ impl Cut<'_> {
                 }
                 if let Some(s) = tab(self, a.0 as f64, a.1 as f64, u) {
                     let n = a.2 + b.2;
-                    if best.is_none_or(|x| n > x.1) {
+                    if best.as_ref().is_none_or(|x| n > x.1) {
                         best = Some((s, n));
                     }
                 }
@@ -866,8 +882,8 @@ fn tabs_at(game: (i32, i32, i32, i32), s: Shop, open: impl Fn(&Cut, &Shop) -> bo
     open(&cut, &moved(&s, x, y))
 }
 
-/// The whole game looked through for the shop.
-fn search(game: (i32, i32, i32, i32)) -> Option<Shop> {
+/// The whole game looked through for the shop: where it is, and whether "Item Sets" is open.
+fn search(game: (i32, i32, i32, i32)) -> Option<(Shop, bool)> {
     let (gx, gy, gw, gh) = game;
     let px = crate::screen::grab_rect(gx, gy, gw, gh)?;
     let cut = Cut {
@@ -875,7 +891,7 @@ fn search(game: (i32, i32, i32, i32)) -> Option<Shop> {
         w: gw as usize,
         h: gh as usize,
     };
-    cut.find()
+    cut.find_tab()
 }
 
 /// A whole read of the list where the shop is: its rows (game pixels) and the scrollbar. None: not
@@ -1394,6 +1410,7 @@ async fn run() {
                     let found = blocking("shop numbers", move || search(game))
                         .await
                         .flatten()
+                        .map(|f| f.0)
                         .filter(|f| moved.is_none_or(|m| (f.u - m.u).abs() < 0.01));
                     known = found.or(moved);
                     (checked, verified) = (0, 0);
@@ -1431,7 +1448,7 @@ async fn run() {
             };
             if !open && now - searched >= every {
                 searched = now;
-                if let Some(s) = blocking("shop numbers", move || search(game))
+                if let Some((s, sets)) = blocking("shop numbers", move || search(game))
                     .await
                     .flatten()
                 {
@@ -1441,8 +1458,14 @@ async fn run() {
                     }
                     known = Some(s);
                     *LAST_SHOP.lock().unwrap() = known;
-                    open = true;
+                    // another tab: the glance at the tabs (above) sees "Item Sets" opened
+                    open = sets;
                 }
+            }
+            // the shop seen: the numbers' window made now, so it is ready when they are due (a new
+            // WebView takes a moment – the first numbers of a game waited for it)
+            if known.is_some() && win.is_none() && tries.next() {
+                win = open_window();
             }
             if !open {
                 continue;
@@ -1928,6 +1951,9 @@ mod tests {
         // "Recommended" open: the shop is there, but not its item sets
         assert!(cut.find_any().is_some());
         assert!(cut.find().is_none());
+        // the one look of the loop: the place, "Item Sets" not open – at the same row as on that tab
+        let (other, sets) = cut.find_tab().expect("the shop on another tab");
+        assert!(!sets);
         let p = panel_picture(2);
         let cut = Cut {
             px: &p,
@@ -1935,6 +1961,9 @@ mod tests {
             h: 900,
         };
         assert!(cut.find().is_some() && cut.find_any().is_some());
+        let (s, sets) = cut.find_tab().expect("the shop on Item Sets");
+        assert!(sets && Some(s) == cut.find());
+        assert!((s.l - other.l).abs() < 1.0 && (s.y0 - other.y0).abs() < 3.0 * s.u);
         let dark = vec![0u8; 1600 * 900 * 4];
         let cut = Cut {
             px: &dark,
