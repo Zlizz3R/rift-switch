@@ -3,8 +3,9 @@
 (function (root) {
   const CHANGELOG = [
     {
-      v: '1.4.10',
+      v: '1.5.0',
       en: [
+        "New: stream your game to up to 3 friends, straight from your PC (Stream, a page of its own next to Tools) – a room code, the whole picture at 60 frames in AV1 from your graphics card, with the game's sound (only League's – no Discord, music or mic; a switch on the page turns it off). Your friends watch in a window of their own, with a sound button of their own, and pick the part: whole, 16:9, 21:9 or free. Someone in your game on the other team sees nothing.",
         "Item sets in Swiftplay: the items Swiftplay sells under numbers of its own (Thornmail and 25 more) are in the set there too.",
         "Shop numbers: they come right after the shop opens (its key or a click on the gold), and while it is closed the game is looked at far less.",
         "The window uses far less memory after a minute in the background, for example behind a game (665 MB in RAM became 79 MB on a test with every page opened).",
@@ -15,9 +16,9 @@
         "Performance → Roles: each role with its number of games.",
         "Shop numbers: a shop opened on another tab shows them a moment after switching to Item Sets (it could take up to 10 seconds).",
         "\"Copy for chat\" is gone: League's game chat takes nothing pasted. A left click on a running enemy spell does nothing now.",
-        "New: stream your game to up to 3 friends, straight from your PC (Stream, a page of its own next to Tools) – a room code, the whole picture at 60 frames in AV1 from your graphics card, with the game's sound (only League's – no Discord, music or mic; a switch on the page turns it off). Your friends watch in a window of their own, with a sound button of their own, and pick the part: whole, 16:9, 21:9 or free. Someone in your game on the other team sees nothing.",
       ],
       de: [
+        "Neu: Dein Spiel live an bis zu 3 Freunde, direkt von deinem PC (Stream, eine eigene Seite neben Werkzeuge) – ein Raumcode, das ganze Bild mit 60 Bildern in AV1 von deiner Grafikkarte, mit dem Spielton (nur der von League – kein Discord, keine Musik, kein Mikro; ein Schalter auf der Seite macht ihn aus). Deine Freunde sehen in einem eigenen Fenster zu, mit eigenem Lautsprecher-Knopf, und wählen den Ausschnitt: ganz, 16:9, 21:9 oder frei. Wer in deinem Spiel im anderen Team ist, sieht nichts.",
         "Item-Sets in Swiftplay: Die Items, die Swiftplay unter eigenen Nummern verkauft (Dornenpanzer und 25 weitere), stehen dort jetzt auch im Set.",
         "Shop-Zahlen: Sie kommen gleich nach dem Öffnen des Shops (Taste oder Klick aufs Gold), und solange er zu ist, schaut Rift Switch viel seltener ins Spiel.",
         "Das Fenster braucht nach einer Minute im Hintergrund, etwa hinter einem Spiel, viel weniger Arbeitsspeicher (im Test mit allen Seiten geöffnet 79 statt 665 MB).",
@@ -28,7 +29,6 @@
         "Performance → Rollen: jede Rolle mit ihrer Anzahl Spiele.",
         "Shop-Zahlen: Ein Shop, der auf einem anderen Tab aufgeht, zeigt sie kurz nach dem Wechsel zu Item-Sets (das konnte bis zu 10 Sekunden dauern).",
         "„Für den Chat kopieren“ ist weg: Der Spielchat von League nimmt nichts Eingefügtes an. Ein Linksklick auf einen laufenden Gegner-Zauber tut jetzt nichts.",
-        "Neu: Dein Spiel live an bis zu 3 Freunde, direkt von deinem PC (Stream, eine eigene Seite neben Werkzeuge) – ein Raumcode, das ganze Bild mit 60 Bildern in AV1 von deiner Grafikkarte, mit dem Spielton (nur der von League – kein Discord, keine Musik, kein Mikro; ein Schalter auf der Seite macht ihn aus). Deine Freunde sehen in einem eigenen Fenster zu, mit eigenem Lautsprecher-Knopf, und wählen den Ausschnitt: ganz, 16:9, 21:9 oder frei. Wer in deinem Spiel im anderen Team ist, sieht nichts.",
       ],
     },
     {
