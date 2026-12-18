@@ -72,21 +72,30 @@ test('performance: one page – key figures, then champions, roles, play style a
   } finally { app.close(); }
 });
 
-test('champions: "All" first, the top 8, then all of them, sortable; the tab is kept', async () => {
+test('champions: in numbers – the top 8 rows, then all of them, sortable; the totals; the tab is kept', async () => {
   const app = await boot({ replies });
   try {
     await app.click('#navDash');
     await app.click('[data-dt="stats"]');
     await app.settle();
+    const y = new Date().getFullYear();
+    assert.equal(app.$('.cy-in header small').textContent, `${y} in numbers`);
+    assert.equal(app.$('.cy-in header h2').textContent, 'All accounts');
+    assert.match(app.$('.pc-champs .cy-h small').textContent, /^11 champions$/);
     const rows = app.$$('.oc-row');
-    assert.equal(rows.length, 9);                       // "All" + top 8
-    assert.match(rows[0].textContent, /All[\s\S]*14 games/);
-    assert.match(rows[1].textContent, /Ahri[\s\S]*CS 200 \(6\.7\)[\s\S]*14\.00:1 KDA[\s\S]*8\.0 \/ 1\.0 \/ 6\.0[\s\S]*4 games/);
-    assert.match(rows[2].textContent, /1 game\b/);
+    assert.equal(rows.length, 8);                       // the top 8
+    // Ahri: 4 games, all won, 8 kills each, 14.00 KDA, half an hour each
+    const cells = r => [r.querySelector('.oc-name b').textContent, r.querySelector('.oc-name small').textContent,
+      ...[...r.querySelectorAll('.oc-st')].map(s => s.querySelector('b').textContent + ' ' + s.querySelector('small').textContent)];
+    assert.deepEqual(cells(rows[0]), ['Ahri', '4 games · 100 % WR', '32 Kills', '14.00 KDA', '2.0 Hours']);
+    assert.match(rows[1].textContent, /1 game\b/);
+    // the totals of these games: 14 ranked games – Ahri 8 kills, the rest 2
+    const tots = app.$$('.cy-tot').map(x => x.querySelector('b').textContent + ' ' + x.querySelector('small').textContent);
+    assert.deepEqual(tots, ['52 Kills', '64 Assists', '210k Damage', '126k Gold', '2.8k CS', '0 Pentakills']);
     await app.click('[data-pall]');
-    assert.equal(app.$$('.oc-row').length, 12);         // All + 11 champions
+    assert.equal(app.$$('.oc-row').length, 11);         // all 11 champions
     await app.click('[data-csort="kda"]');
-    assert.match(app.$$('.oc-row')[1].textContent, /Ahri/);
+    assert.match(app.$$('.oc-row')[0].textContent, /Ahri/);
     await app.click('#navAccounts');
     await app.click('#navDash');
     assert.ok(app.$('[data-dt="stats"]').classList.contains('on'), 'back on Performance');
@@ -431,8 +440,9 @@ test('performance: every mode as a bar by games or hours; each champion over its
     assert.ok(ahri.classList.contains('art'));
     const art = ahri.querySelector('.oc-art');
     assert.match(art.getAttribute('src'), /\/characters\/ahri\/skins\/base\/images\/ahri_splash_centered_0\.jpg$/);
-    assert.match(ahri.querySelector('.oc-name small').textContent, / · 2\.0 h$/);
-    assert.ok(app.$('.oc-row[data-pchamp="1"] img.oc-ic'), 'no splash: the icon');
+    assert.match(ahri.querySelector('.oc-name small').textContent, /^4 games · 100 % WR$/);
+    assert.ok(!app.$('.oc-row[data-pchamp="1"]').classList.contains('art'), 'no splash: a plain row');
+    assert.match(app.$('.cy-top').getAttribute('src'), /ahri_splash_centered_0\.jpg$/, 'the head: the champion played most');
     // no centered splash: the uncentered one, then none
     art.dispatchEvent(new app.w.Event('error'));
     assert.match(art.getAttribute('src'), /ahri_splash_uncentered_0\.jpg$/);

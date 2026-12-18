@@ -64,7 +64,7 @@
   const SORTS = {
     n: r => r.n, winrate: r => r.winrate, kda: r => (r.perfect ? Infinity : r.kda), avg: r => r.avg.k + r.avg.a - r.avg.d,
     csMin: r => r.csMin, dmgMin: r => r.dmgMin, kp: r => (r.kp == null ? -1 : r.kp), visMin: r => (r.visMin == null ? -1 : r.visMin),
-    accounts: r => r.accounts,
+    accounts: r => r.accounts, k: r => r.k, secs: r => r.secs,
   };
   function sortRows(rows, key = 'n', dir = -1) {
     const v = SORTS[key] || SORTS.n;

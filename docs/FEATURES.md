@@ -104,8 +104,10 @@ into one category.
   and **only the newest games**: last 10, 20, 50, 100, 200 or a number of your own): the strip with the key figures
   and the traits on top – **the traits follow the filter too** – then four cards: Champions on the left, the map, the
   play style and the roles beside them:
-- **Champions** – one row per champion over its splash art, like a small cinematic picture: KDA, CS, time played,
-  win rate and games. **A click on a champion** shows only
+- **Champions** – in the look of Riot's *Year in LoL*: the head says the time chosen ("2026 in numbers") and whose
+  games, over the splash art of the champion played most; then one row per champion over its own splash art, like a
+  small cinematic picture – games, win rate, kills, KDA, hours (all of them, sortable, behind *Show all*); then the
+  totals – kills, assists, damage, gold, CS, pentakills. **A click on a champion** shows only
   its games on every other card – figures, traits, map, roles, play style (again, or ✕: every champion); its ↗ opens
   those games in the match history.
 - **Roles** – each position's share of your games, how many, and its win rate.

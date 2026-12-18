@@ -70,7 +70,7 @@ const perfArt = id => {
 };
 document.addEventListener('error', e => {
   const i = e.target;
-  if (!i || !i.classList || !i.classList.contains('oc-art')) return;
+  if (!i || !i.classList || !(i.classList.contains('oc-art') || i.classList.contains('cy-top'))) return;
   if (i.src.includes('_splash_centered_')) i.src = i.src.replace('_splash_centered_', '_splash_uncentered_');
   else i.remove();
 }, true);
@@ -179,8 +179,7 @@ function perfAllHtml(parts, ag, opts = {}) {
   const sel = champ ? parts.filter(x => x.p.champ === champ) : parts;
   const agS = champ ? Stats.aggregate(sel) : ag;
   const off = sel.length > 0 && sel.every(x => Stats.offRift(x.g));
-  const champsCard = card('champs', t('dash.tabChamps'), perfChampsHtml(parts, ag, { ...opts, champ }),
-    champ ? `<button class="oc-clear" data-pchamp="0">${esc(perfChamp(champ))} ✕</button>` : '');
+  const champsCard = perfChampsHtml(parts, ag, { ...opts, champ });
   const modes = perfModes(sel);
   const modesCard = modes ? card('modes', t('perf.modes'), modes.body, modes.total) : '';
   // ARAM and Arena: no lanes – the share of the team instead of roles and play style; ARAM keeps its map
@@ -310,31 +309,52 @@ document.addEventListener('click', e => {
 // the Performance views are drawn on the Overview and on the player page: draw again where they are
 const perfRerender = () => (view === 'player' && typeof renderPlayer === 'function' ? renderPlayer() : renderPerf());
 
-// the champion list: "All" first, then the champions by games, each row over its champion's splash
-// art like a small cinematic picture (user 2026-12-18, after Riot's "Year in LoL"), with the time
-// played on it. A click on a champion shows only its games on every other card (again, or "All":
-// every champion); the ↗ of a row opens those games in the match history (own accounts only)
+// The champions card in the look of Riot's "Year in LoL" (user 2026-12-18): what the filter chose
+// ("2026 in numbers") and whose games, over the splash art of the champion played most; then a row
+// for each champion over its own splash art, like a small cinematic picture – games and win rate,
+// kills, KDA, hours –; then the totals. Games, win rate and roles are not repeated here (the strip
+// and the roles card have them). A click on a champion shows only its games on every other card
+// (again, or ✕: every champion); the ↗ of a row opens those games in the match history (own
+// accounts only).
 function perfChampsHtml(parts, ag, opts = {}) {
-  let rows = PerfMath.champRows(parts);
-  const total = rows.length;
-  if (perf.all) rows = PerfMath.sortRows(rows, perf.cSort, -1); else rows = rows.slice(0, 8);
+  const all = PerfMath.champRows(parts);
+  let rows = perf.all ? PerfMath.sortRows(all, perf.cSort, -1) : all.slice(0, 8);
   // the picked champion stays in the list even when it isn't among the first eight
-  if (opts.champ && !rows.some(r => r.champ === opts.champ)) rows.push(PerfMath.champRows(parts).find(r => r.champ === opts.champ));
-  const row = (r, all) => {
-    const on = all ? !opts.champ : r.champ === opts.champ;
-    const mh = all || opts.player ? '' : `<button class="oc-mh" data-pchampmh="${r.champ}" title="${esc(t('perf.open'))}">↗</button>`;
-    const art = all ? '' : perfArt(r.champ);
-    return `<div class="oc-row${all ? ' all' : ''}${art ? ' art' : ''}${on && opts.champ ? ' on' : ''}" data-pchamp="${all ? 0 : r.champ}" title="${esc(t(all ? 'rad.allChamps' : 'perf.champT'))}">
-      ${art ? `<img class="oc-art" src="${art}" alt="" loading="lazy"><span class="oc-ic"></span>` : all ? `<span class="oc-ic all">${esc(t('perf.all').slice(0, 1))}</span>` : `<img class="oc-ic" src="${CHAMP_ICON(r.champ)}" alt="" loading="lazy">`}
-      <span class="oc-name"><b title="${esc(all ? t('perf.all') : perfChamp(r.champ))}">${esc(all ? t('perf.all') : perfChamp(r.champ))}</b><small>${esc(t('perf.cs', { cs: num(Math.round(r.cs)), m: perfDec(r.csMin) }))} · ${esc(perfHours(r.secs))}</small></span>
-      <span class="oc-kda"><b class="${r.n >= PerfMath.MARK.minGames ? PerfMath.markKda(r) : ''}">${r.perfect ? esc(t('perf.perfect')) : esc(t('perf.kdaRatio', { v: perfDec(r.kda, 2) }))}</b><small>${perfAvg(r)}</small></span>
-      <span class="oc-wr"><b class="${r.n >= PerfMath.MARK.minGames ? PerfMath.markWinrate(r) : 'muted'}">${perfPct(r.winrate)}</b><small>${esc(perfGames(r.n))}</small></span>${mh}
+  if (opts.champ && !rows.some(r => r.champ === opts.champ)) rows.push(all.find(r => r.champ === opts.champ));
+  const mark = (r, cls) => (r.n >= PerfMath.MARK.minGames ? cls : '');
+  const row = r => {
+    const mh = opts.player ? '' : `<button class="oc-mh" data-pchampmh="${r.champ}" title="${esc(t('perf.open'))}">↗</button>`;
+    const art = perfArt(r.champ);
+    const st = (v, label, cls = '') => `<span class="oc-st"><b class="${cls}">${v}</b><small>${esc(label)}</small></span>`;
+    return `<div class="oc-row${art ? ' art' : ''}${r.champ === opts.champ ? ' on' : ''}" data-pchamp="${r.champ}" title="${esc(t('perf.champT'))}">
+      ${art ? `<img class="oc-art" src="${art}" alt="" loading="lazy">` : ''}
+      <span class="oc-name"><b title="${esc(perfChamp(r.champ))}">${esc(perfChamp(r.champ))}</b><small>${esc(perfGames(r.n))} · <i class="${mark(r, PerfMath.markWinrate(r))}">${esc(t('ov.wrShort', { wr: Math.round(r.winrate * 100) }))}</i></small></span>
+      ${st(num(r.k), t('perf.m.k'))}${st(r.perfect ? esc(t('perf.perfect')) : perfDec(r.kda, 2), 'KDA', mark(r, PerfMath.markKda(r)))}${st(perfDec(r.secs / 3600), t('perf.m.hours'))}${mh}
     </div>`;
   };
-  const sorts = perf.all ? `<div class="seg oc-sort"><span>${t('perf.sort')}</span>${[['n', 'perf.games'], ['winrate', 'dash.wr'], ['kda', 'mh.kda'], ['csMin', 'det.csMin']]
+  const sorts = perf.all ? `<div class="seg oc-sort"><span>${t('perf.sort')}</span>${[['n', 'perf.games'], ['winrate', 'dash.wr'], ['k', 'perf.m.k'], ['kda', 'mh.kda'], ['secs', 'perf.m.hours']]
     .map(([k, l]) => `<button data-csort="${k}"${perf.cSort === k ? ' class="on"' : ''}>${t(l)}</button>`).join('')}</div>` : '';
-  const more = total > 8 ? `<button class="btn oc-more" data-pall>${perf.all ? t('perf.less') : t('perf.more', { n: total })}</button>` : '';
-  return `${sorts}<div class="oc-list">${row(ag, true)}${rows.map(r => row(r, false)).join('')}</div>${more}`;
+  const more = all.length > 8 ? `<button class="btn oc-more" data-pall>${perf.all ? t('perf.less') : t('perf.more', { n: all.length })}</button>` : '';
+  // the head: the time chosen and whose games
+  const f = perf.f, y = /^y(\d{4})$/.exec(f.range);
+  const range = y ? y[1] : f.range === 'custom' ? [f.from, f.to].map(d => (d ? fmtDate(new Date(d + 'T00:00').getTime()) : '…')).join(' – ')
+    : $('perfRange').selectedOptions[0] ? $('perfRange').selectedOptions[0].textContent : '';
+  const chosen = ovChosen();
+  const who = opts.player ? (typeof plv !== 'undefined' && plv.p ? plv.p.gameName || '' : '')
+    : chosen.length > 1 && chosen.length === ovAccs().length ? t('mh.allAccounts') : chosen.map(a => dispName(a)).join(' · ');
+  const small = opts.player ? perfGames(ag.n) : t('perf.inNumbers', { what: range });
+  // the totals of these games
+  const sum = k => parts.reduce((s, x) => s + (x.p[k] || 0), 0);
+  const tot = (v, label) => `<div class="cy-tot"><b>${v}</b><small>${esc(label)}</small></div>`;
+  const top = all[0] && perfArt(all[0].champ);
+  const clear = opts.champ ? `<button class="oc-clear" data-pchamp="0">${esc(perfChamp(opts.champ))} ✕</button>` : '';
+  return `<section class="perf-card pc-champs cy" id="perfSec-champs">${top ? `<img class="cy-top" src="${top}" alt="">` : ''}<div class="cy-in">
+    <header><small>${esc(small)}</small><h2>${esc(who)}</h2></header>
+    <h3 class="cy-h">${esc(t('dash.tabChamps'))}<small>${esc(t('perf.champsN', { n: num(all.length) }))}</small>${clear}</h3>
+    ${sorts}<div class="oc-list">${rows.map(row).join('')}</div>${more}
+    <h3 class="cy-h">${esc(t('perf.totals'))}</h3>
+    <div class="cy-tots">${tot(perfBig(ag.k), t('perf.m.k'))}${tot(perfBig(ag.a), t('perf.t.assists'))}${tot(perfBig(sum('dmg')), t('perf.m.dmg'))}${tot(perfBig(sum('gold')), t('perf.t.gold'))}${tot(perfBig(sum('cs')), t('perf.t.cs'))}${tot(num(parts.filter(x => (x.p.multi || 0) >= 5).length), t('perf.t.pentas'))}</div>
+  </div></section>`;
 }
 
 // ---------- clicks ----------

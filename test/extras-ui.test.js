@@ -138,7 +138,7 @@ test('player page: one game is "1 game", long names fit on one line', () => {
     await app.settle();
     await new Promise((r) => setTimeout(r, 30));
     await app.settle();
-    const row = app.$('.pc-champs .oc-row:not(.all)');
+    const row = app.$('.pc-champs .oc-row');
     assert.match(row.textContent, /Twisted Fate[\s\S]*1 game(?!s)/);
     assert.doesNotMatch(row.textContent, /1 games/);
     assert.equal(row.querySelector('.oc-name b').title, 'Twisted Fate');
