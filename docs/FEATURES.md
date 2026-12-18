@@ -324,13 +324,16 @@ numbers of its own (Thornmail 323075 and 25 more on patch 16.24) are written wit
 - **Stream your game** (Stream, a page of its own next to Tools: one card to stream, one to watch) – the game live to up to three friends, straight from your PC: *Start
   stream* opens a room and copies its code (`KRM7-X2QP`); a friend types it under *Watch a friend* and gets a window of
   its own. Only the game window is captured (Windows Graphics Capture, as OBS offers it – overlays, Discord and the desktop
-  are never in it), turned into AV1 by the graphics card's own encoder (H.264 at most 3840 wide on older cards), no sound.
-  The room stays open between games ("waiting for the next game"); its code holds until the stream ends. The viewer's
+  are never in it), turned into AV1 by the graphics card's own encoder (H.264 at most 3840 wide on older cards).
+  **Game sound** goes with it as a second track: only League's own process (Windows' process loopback, Windows 10 2004
+  or newer – Discord, music and the microphone stay out), Opus at 128 kbit/s stereo. A switch on the stream card turns
+  it off and on, also while streaming (setting `streamSound`, on by default); the viewer has a speaker button and a
+  volume of its own, and sees when the host has the sound off. The room stays open between games ("waiting for the next game"); its code holds until the stream ends. The viewer's
   window crops on its own side – whole, the middle 16:9 or 21:9, or free (drag, wheel, double click for full screen).
   The bit rate follows the weakest viewer's connection (loss and round trip, 2–20 Mbit/s). Someone in the streamer's game
   on the other team sees nothing (both Rift Switches compare a hash of the game's id with the code, and the team).
   The host card lists the viewers (time, round trip) with *Remove*. Off until *Start stream*: no server, no port, no
-  encoder. Code: `src-tauri/stream` (capture, encoder, room), `stream.rs`, `stream-view.js`, `watch.html`; measured with
+  encoder. Code: `src-tauri/stream` (capture, encoder, room, `sound.rs`), `stream.rs`, `stream-view.js`, `watch.html`; measured with
   `tools/stream-probe`.
 - **Overlay cards** (Settings › In-game overlay) – one card for each overlay: its own page as a picture, with the looks you
   picked, one short sentence and its switch. The picture moves only while the mouse is over the card; an overlay that is off

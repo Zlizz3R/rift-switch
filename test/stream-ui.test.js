@@ -80,6 +80,28 @@ test('stream: waiting for a game, no outside address, the server out of reach', 
   });
 });
 
+test('stream: the game sound is a switch before and while streaming; a refusal of Windows is said', () => {
+  let state = { on: false };
+  return withApp({ replies: { 'stream-state': () => state } }, async (app) => {
+    await app.click('#navStream');
+    await app.settle();
+    // on by default, and the note says the sound goes with the picture
+    assert.ok(app.$('#stSound').checked);
+    assert.match(app.$('#stBox').textContent, /Game sound[\s\S]*Only League/);
+    assert.doesNotMatch(app.$('#stBox').textContent, /no sound/);
+    await app.click('#stSound');
+    assert.deepEqual(app.called('set-setting').slice(-1)[0].args, ['streamSound', false]);
+    // while streaming the switch stays, as it was set
+    state = { ...ON, soundError: true };
+    await app.emit('stream-changed', null);
+    await app.settle();
+    assert.ok(app.$('#stBox .st-code') && !app.$('#stSound').checked);
+    assert.match(app.$('#stBox').textContent, /won't hand over the game's sound/);
+    await app.click('#stSound');
+    assert.deepEqual(app.called('set-setting').slice(-1)[0].args, ['streamSound', true]);
+  });
+});
+
 test('stream: a friend\'s code opens the viewer\'s window; a bad code is said so', () => {
   const replies = {
     'stream-state': { on: false },

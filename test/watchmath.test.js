@@ -50,3 +50,15 @@ test('free: zoom keeps the point under the mouse, the part stays on the picture'
   const c = W.clamp({ x: 99999, y: -99999, w: 1000, h: 300 }, vw, vh);
   assert.deepEqual([c.x, c.y], [vw - 500, -150]);
 });
+
+test('sdp: Opus asked for in stereo, other lines untouched', () => {
+  const offer = 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111 63\r\na=rtpmap:111 opus/48000/2\r\na=fmtp:111 minptime=10;useinbandfec=1\r\na=rtpmap:63 red/48000/2\r\n';
+  const s = W.stereo(offer);
+  assert.match(s, /a=fmtp:111 minptime=10;useinbandfec=1;stereo=1;sprop-stereo=1\r\n/);
+  assert.match(s, /a=rtpmap:63 red\/48000\/2/);
+  // twice changes nothing more; an answer without an fmtp line gets one
+  assert.equal(W.stereo(s), s);
+  assert.match(W.stereo('a=rtpmap:96 opus/48000/2\r\n'), /a=rtpmap:96 opus\/48000\/2\r\na=fmtp:96 stereo=1;sprop-stereo=1/);
+  // no Opus (an older host): as it was
+  assert.equal(W.stereo('v=0\r\n'), 'v=0\r\n');
+});

@@ -24,6 +24,9 @@ fn put_setting(k: &str, v: Value) {
     if k == "autostart" {
         apply_autostart();
     }
+    if k == "streamSound" {
+        crate::stream::set_sound(v_on);
+    }
     if k == "streamerGame" {
         if let Some(id) = with(|c| c.live.puuid.clone()) {
             tauri::async_runtime::spawn(async move { streamer_game(&id, true).await });

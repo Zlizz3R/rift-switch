@@ -5,6 +5,9 @@
 //! follows their connections. This module starts and ends it, finds the game between games, tells the room which
 //! game this PC plays (so an opponent in it sees nothing), and opens the viewer's window (`watch.html`).
 //!
+//! The game's sound goes with it (setting `streamSound`, on the Stream page, switchable while streaming): only
+//! League's own process, so Discord, music and the microphone stay out (`rs_stream::sound`).
+//!
 //! Off until "Start stream": no server connection, no open port, no encoder. Nothing is logged about rooms or
 //! viewers – no codes, no addresses.
 
@@ -35,6 +38,8 @@ struct Side {
     failed: bool,
     size: Option<(u32, u32)>,
     capture_error: bool,
+    /// The game's sound can't be taken (Windows older than 10 2004, or no sound device).
+    sound_error: bool,
 }
 
 static RUN: Mutex<Option<Running>> = Mutex::new(None);
@@ -67,6 +72,9 @@ pub async fn start() -> Value {
     };
     let mbps = if av1 { AV1_MBPS } else { H264_MBPS };
     let shared = Arc::new(Shared::default());
+    shared
+        .sound
+        .store(with(|c| c.st.set_bool("streamSound")), Ordering::Relaxed);
     let side = Arc::new(Mutex::new(Side::default()));
     let note = {
         let side = side.clone();
@@ -108,6 +116,10 @@ pub async fn start() -> Value {
         std::thread::spawn(move || capture(av1, mbps, shared, side, tx));
     }
     {
+        let (shared, side, tx) = (shared.clone(), side.clone(), host.tx.clone());
+        std::thread::spawn(move || sound(shared, side, tx));
+    }
+    {
         let shared = shared.clone();
         tauri::async_runtime::spawn(async move { follow_game(shared).await });
     }
@@ -137,6 +149,14 @@ pub fn kick(id: u32) -> Value {
         r.host.kick(id);
     }
     Value::Null
+}
+
+/// The setting `streamSound` changed: a running stream follows at once.
+pub fn set_sound(on: bool) {
+    if let Some(r) = run_lock().as_ref() {
+        r.shared.sound.store(on, Ordering::Relaxed);
+    }
+    emit("stream-changed", Value::Null);
 }
 
 /// "stream-state": what the Tools card shows.
@@ -169,6 +189,7 @@ pub fn state() -> Value {
         "direct": r.host.reflexive,
         "live": r.shared.live.load(Ordering::Relaxed),
         "captureError": s.capture_error,
+        "soundError": s.sound_error,
         "codec": r.codec,
         "size": s.size.map(|(w, h)| format!("{w}×{h}")),
         "mbps": (r.shared.bitrate.load(Ordering::Relaxed) as f64 / 1e5).round() / 10.0,
@@ -261,6 +282,62 @@ fn capture(
     }
 }
 
+/// The sound thread: while the sound is on and the game window open, League's own sound to the room.
+fn sound(shared: Arc<Shared>, side: Arc<Mutex<Side>>, tx: std::sync::mpsc::Sender<net::Cmd>) {
+    use rs_stream::sound as snd;
+    use std::cell::Cell;
+    use std::time::Instant;
+    if cap::init().is_err() {
+        return;
+    }
+    let stop = || shared.stop.load(Ordering::Relaxed);
+    let on = || shared.sound.load(Ordering::Relaxed);
+    let mut fails = 0u32;
+    while !stop() {
+        let game = on()
+            .then(cap::game_window)
+            .flatten()
+            .and_then(|h| Some((h, snd::window_pid(h)?)));
+        let Some((h, pid)) = game else {
+            std::thread::sleep(Duration::from_millis(500));
+            continue;
+        };
+        // the window is looked for once a second (a new game is a new process)
+        let seen = Cell::new(Instant::now());
+        let go = || {
+            if stop() || !on() {
+                return false;
+            }
+            if seen.get().elapsed() >= Duration::from_secs(1) {
+                seen.set(Instant::now());
+                return cap::game_window() == Some(h);
+            }
+            true
+        };
+        let mut send = |data: Vec<u8>, at: Instant| {
+            let _ = tx.send(net::Cmd::Audio(data.into(), at));
+        };
+        match snd::run(pid, &go, &mut send) {
+            Ok(()) => {
+                if std::mem::take(&mut fails) > 0 {
+                    side.lock().unwrap_or_else(|e| e.into_inner()).sound_error = false;
+                    emit("stream-changed", Value::Null);
+                }
+            }
+            Err(e) => {
+                fails += 1;
+                if fails == 1 {
+                    log_error("stream sound", &e.to_string());
+                    side.lock().unwrap_or_else(|e| e.into_inner()).sound_error = true;
+                    emit("stream-changed", Value::Null);
+                }
+                // a Windows without process loopback won't get one: try now and then, not all the time
+                std::thread::sleep(Duration::from_secs(if fails < 3 { 3 } else { 30 }));
+            }
+        }
+    }
+}
+
 /// While streaming: which game this PC plays and on which team, every 5 s.
 async fn follow_game(shared: Arc<Shared>) {
     while !shared.stop.load(Ordering::Relaxed) {
@@ -328,8 +405,9 @@ pub async fn me(code: &str) -> Value {
 }
 
 /// WebView2 switches for the viewer's window: unlike the others it decodes video, so it keeps the GPU – and
-/// therefore needs a data folder of its own (WebView2 refuses other switches on a shared one).
-const WATCH_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-extensions --disable-component-update --disable-background-networking";
+/// therefore needs a data folder of its own (WebView2 refuses other switches on a shared one). It plays the game's
+/// sound without a click first.
+const WATCH_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-extensions --disable-component-update --disable-background-networking --autoplay-policy=no-user-gesture-required";
 
 static WATCH_FAILED: AtomicBool = AtomicBool::new(false);
 

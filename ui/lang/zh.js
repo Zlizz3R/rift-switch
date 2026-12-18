@@ -1647,7 +1647,7 @@
     'bd.aug.gold': "金色",
     'bd.aug.silver': "银色",
     'nav.stream': "直播",
-    'help.stream': "仅游戏窗口，无声音。一个免费的会合服务器（PeerJS）让两台电脑相互认识；画面直接从电脑传到电脑，从不经过服务器。好友的电脑会看到你的 IP 地址，任何直接连接都是如此。你对局中对方队伍的玩家什么也看不到。",
+    'help.stream': "仅游戏窗口和 League 自身的声音。一个免费的会合服务器（PeerJS）让两台电脑相互认识；画面直接从电脑传到电脑，从不经过服务器。好友的电脑会看到你的 IP 地址，任何直接连接都是如此。你对局中对方队伍的玩家什么也看不到。",
     'st.title': "直播你的游戏",
     'st.intro': "将你的游戏实时直播给最多 3 位好友 – 直接从你的电脑发送。",
     'st.start': "开始直播",
@@ -1667,7 +1667,10 @@
     'st.connecting': "连接中 …",
     'st.hidden': "在你的对局中属于对方队伍 – 看不到画面",
     'st.kick': "移除",
-    'st.note': "仅游戏窗口，无声音。好友需要安装 Rift Switch。",
+    'st.note': "仅游戏窗口及其声音。好友需要安装 Rift Switch。",
+    'st.sound': "游戏声音",
+    'st.soundT': "仅 League——不含 Discord、音乐或麦克风。",
+    'st.soundFail': "Windows 无法提供游戏声音。",
     'st.watch': "观看好友",
     'st.watchPh': "房间码",
     'st.watchBtn': "观看",
@@ -1693,6 +1696,9 @@
     'wt.whole': "全部",
     'wt.free': "自由",
     'wt.freeT': "拖动以移动，滚轮缩放。双击：全屏。",
+    'wt.mute': "关闭声音",
+    'wt.unmute': "打开声音",
+    'wt.hostMuted': "主播已关闭游戏声音。",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).zh = L;

@@ -75,7 +75,7 @@ Problems? [Troubleshooting](docs/FEATURES.md#troubleshooting) or an [issue](http
 
 ## Build from source
 
-Rust (with the Visual Studio C++ build tools) and Node.js on Windows:
+Rust (with the Visual Studio C++ build tools), CMake and Node.js on Windows:
 
 ```powershell
 git clone https://github.com/Zlizz3R/rift-switch.git

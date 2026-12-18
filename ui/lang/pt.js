@@ -1650,7 +1650,7 @@
     'bd.aug.gold': "Ouro",
     'bd.aug.silver': "Prata",
     'nav.stream': "Stream",
-    'help.stream': "Só a janela do jogo, sem som. Um servidor de encontro gratuito (PeerJS) apresenta os PCs; a imagem vai direto de PC para PC, nunca por um servidor. Os PCs dos seus amigos veem seu endereço IP, como em qualquer conexão direta. Quem estiver na sua partida no outro time não vê nada.",
+    'help.stream': "Só a janela do jogo e o som do League. Um servidor de encontro gratuito (PeerJS) apresenta os PCs; a imagem vai direto de PC para PC, nunca por um servidor. Os PCs dos seus amigos veem seu endereço IP, como em qualquer conexão direta. Quem estiver na sua partida no outro time não vê nada.",
     'st.title': "Transmita sua partida",
     'st.intro': "Sua partida ao vivo para até 3 amigos – direto do seu PC.",
     'st.start': "Iniciar transmissão",
@@ -1670,7 +1670,10 @@
     'st.connecting': "conectando …",
     'st.hidden': "na sua partida no outro time – não vê nada",
     'st.kick': "Remover",
-    'st.note': "Só a janela do jogo, sem som. Seus amigos precisam do Rift Switch.",
+    'st.note': "Só a janela do jogo e o som dele. Seus amigos precisam do Rift Switch.",
+    'st.sound': "Som do jogo",
+    'st.soundT': "Só o League – sem Discord, música ou microfone.",
+    'st.soundFail': "O Windows não entrega o som do jogo.",
     'st.watch': "Assistir a um amigo",
     'st.watchPh': "CÓDIGO",
     'st.watchBtn': "Assistir",
@@ -1696,6 +1699,9 @@
     'wt.whole': "Inteira",
     'wt.free': "Livre",
     'wt.freeT': "Arraste para mover, roda do mouse para zoom. Clique duplo: tela cheia.",
+    'wt.mute': "Desativar som",
+    'wt.unmute': "Ativar som",
+    'wt.hostMuted': "O anfitrião desligou o som do jogo.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).pt = L;

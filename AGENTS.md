@@ -45,7 +45,8 @@ public under PolyForm Noncommercial 1.0.0 (no commercial use).
 
 ## Commands
 
-Windows, Node.js 22 or newer, stable Rust with the Visual Studio C++ build tools.
+Windows, Node.js 22 or newer, stable Rust with the Visual Studio C++ build tools, and CMake (libopus for the stream's
+sound is built from source; the one in the Visual Studio build tools does, given as `CMAKE` if it isn't on the `PATH`).
 
 ```powershell
 npm install
@@ -94,7 +95,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 | Games and statistics | `matches.rs` (history store), `parties.rs` (who queued together), `lanes.rs`, `builds.rs`, `augtiers.rs`, `clip.rs` |
 | Live | `live.rs`, `scout.rs`, `aram_bench.rs` (League's waits on ARAM's bench), `spells.rs` (summoner spell timers), `tabspells.rs` (the own team's, off the Tab scoreboard), `pnotes.rs` |
 | Into the client | `gamecfg.rs` (game settings), `itemsets.rs` |
-| Stream (its own page) | `stream.rs` (start, the game between games, the viewer's window); the work in the crate `src-tauri/stream` (`rs-stream`: `cap.rs` capture and GPU encoder, `net.rs` room code, PeerJS and WebRTC with str0m, `rate.rs` bit rate), shared with `tools/stream-probe` |
+| Stream (its own page) | `stream.rs` (start, the game between games, the viewer's window); the work in the crate `src-tauri/stream` (`rs-stream`: `cap.rs` capture and GPU encoder, `net.rs` room code, PeerJS and WebRTC with str0m, `rate.rs` bit rate, `sound.rs` League's own sound by process loopback, Opus), shared with `tools/stream-probe` |
 | Overlays | `overlay.rs` (Tab gold, shared helpers), `timers.rs` (minimap timers, and the windows of alerts and benchmarks), `waves.rs` (cannon waves by the clock), `cannons.rs` (their symbols, corrected off the minimap), `buffs.rs` (red and blue buff), `alert.rs`, `banner.rs` (Baron and Elder), `bench.rs`, `skillhint.rs`, `loadranks.rs`, `augcards.rs`, `ults.rs` (teammates' ultimates), `shopnums.rs` (numbers on the shop's item set), `art.rs` (the monsters' pictures) |
 | Where the CPU goes | `perf.rs`: a stopwatch for each job in a game, on with an empty file `perf.on` in the data folder (`perf.log`) |
 | ARAM relics | `relics.rs`, `relic_eye.rs`, `relic_net.rs` (see `tools/relic-net/README.md`) |

@@ -1651,7 +1651,7 @@
     'bd.aug.gold': "Oro",
     'bd.aug.silver': "Plata",
     'nav.stream': "Stream",
-    'help.stream': "Solo la ventana del juego, sin sonido. Un servidor de encuentro gratuito (PeerJS) presenta los PCs; la imagen va directamente de PC a PC, nunca por un servidor. Los PCs de tus amigos ven tu dirección IP, como en cualquier conexión directa. Quien esté en tu partida en el otro equipo no ve nada.",
+    'help.stream': "Solo la ventana del juego y el sonido de League. Un servidor de encuentro gratuito (PeerJS) presenta los PCs; la imagen va directamente de PC a PC, nunca por un servidor. Los PCs de tus amigos ven tu dirección IP, como en cualquier conexión directa. Quien esté en tu partida en el otro equipo no ve nada.",
     'st.title': "Transmite tu partida",
     'st.intro': "Tu partida en directo para hasta 3 amigos – directamente desde tu PC.",
     'st.start': "Iniciar transmisión",
@@ -1671,7 +1671,10 @@
     'st.connecting': "conectando …",
     'st.hidden': "en tu partida en el otro equipo – no ve nada",
     'st.kick': "Quitar",
-    'st.note': "Solo la ventana del juego, sin sonido. Tus amigos necesitan Rift Switch.",
+    'st.note': "Solo la ventana del juego y su sonido. Tus amigos necesitan Rift Switch.",
+    'st.sound': "Sonido del juego",
+    'st.soundT': "Solo League: sin Discord, música ni micro.",
+    'st.soundFail': "Windows no entrega el sonido del juego.",
     'st.watch': "Ver a un amigo",
     'st.watchPh': "CÓDIGO",
     'st.watchBtn': "Ver",
@@ -1697,6 +1700,9 @@
     'wt.whole': "Entera",
     'wt.free': "Libre",
     'wt.freeT': "Arrastra para mover, rueda para hacer zoom. Doble clic: pantalla completa.",
+    'wt.mute': "Silenciar",
+    'wt.unmute': "Activar sonido",
+    'wt.hostMuted': "El anfitrión ha apagado el sonido del juego.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else (window.RS_LANG = window.RS_LANG || {}).es = L;

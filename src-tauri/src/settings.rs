@@ -37,6 +37,8 @@ pub fn defaults() -> Obj {
         ("ultTimers", true),
         // games and win rate on the items of the shop's item set (shopnums.rs)
         ("shopNums", true),
+        // the game's sound in the stream to friends (stream.rs)
+        ("streamSound", true),
     ] {
         d.insert(k.into(), json!(on));
     }

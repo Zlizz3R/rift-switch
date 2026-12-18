@@ -1,7 +1,8 @@
 // The viewer's window: meets the host on the PeerJS server, receives its picture over WebRTC, crops it.
 // The background part (stream.rs) gives the host's id on the server (a hash of the code) and which game this PC
 // plays; that goes to the host on the data channel every few seconds, so an opponent from the host's game sees
-// nothing. The host answers on the same channel: live / waiting for the next game, hidden, bye.
+// nothing. The host answers on the same channel: live / waiting for the next game, hidden, sound on or off, bye.
+// The game's sound is a second track on the same video element; its switch and volume stay on this PC.
 'use strict';
 const SERVER = 'wss://0.peerjs.com:443/peerjs';
 const M = window.WatchMath;
@@ -32,6 +33,7 @@ function draw() {
   document.querySelector('[data-crop="whole"]').textContent = T('wt.whole');
   document.querySelector('[data-crop="free"]').textContent = T('wt.free');
   document.querySelector('[data-crop="free"]').title = T('wt.freeT');
+  drawSound();
   wake();
 }
 function show(state, msg, err) {
@@ -42,7 +44,7 @@ document.addEventListener('rs-lang', draw);
 
 // ----- the connection -----
 let ws = null, pc = null, dc = null, beat = 0, tell = 0, code = '', me = null, connId = '', gen = 0;
-let hostLive = true, hidden = false, ended = false;
+let hostLive = true, hidden = false, ended = false, hostSound = true;
 
 function stop() {
   clearInterval(beat);
@@ -71,7 +73,7 @@ async function watch() {
   stop();
   const my = ++gen;
   code = c;
-  ended = false; hidden = false; hostLive = true;
+  ended = false; hidden = false; hostLive = true; hostSound = true;
   $('code').textContent = M.showCode(code);
   show('wt.looking', 'wt.looking');
   me = await call('stream-me', code);
@@ -90,12 +92,14 @@ async function watch() {
       beat = setInterval(() => send({ type: 'HEARTBEAT' }), 5000);
       pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
       pc.addTransceiver('video', { direction: 'recvonly' });
+      pc.addTransceiver('audio', { direction: 'recvonly' });
       dc = pc.createDataChannel('rs');
       dc.onopen = () => { status(); tell = setInterval(status, 5000); };
       dc.onmessage = e => {
         let h; try { h = JSON.parse(e.data); } catch { return; }
         if ('live' in h) hostLive = !!h.live;
         if ('hidden' in h) hidden = !!h.hidden;
+        if ('sound' in h) { hostSound = !!h.sound; drawSound(); }
         if (h.bye) { ended = true; stop(); return show('', h.bye === 'kicked' ? 'wt.kicked' : 'wt.ended', true); }
         picture();
       };
@@ -103,10 +107,14 @@ async function watch() {
         if (e.candidate) send({ type: 'CANDIDATE', dst: me.peer, payload: { type: 'media', connectionId: connId,
           candidate: { candidate: e.candidate.candidate, sdpMid: e.candidate.sdpMid, sdpMLineIndex: e.candidate.sdpMLineIndex } } });
       };
+      // picture and sound on the one video element (the browser keeps them in step)
+      const media = new MediaStream();
       pc.ontrack = e => {
-        // as little waiting as the network allows: a stream to watch, not a film
-        try { e.receiver.jitterBufferTarget = 0; } catch { /* older */ }
-        video.srcObject = new MediaStream([e.track]);
+        // as little waiting as the network allows: a stream to watch, not a film (the sound keeps its own buffer)
+        if (e.track.kind === 'video') try { e.receiver.jitterBufferTarget = 0; } catch { /* older */ }
+        media.addTrack(e.track);
+        if (video.srcObject !== media) video.srcObject = media;
+        sound();
       };
       pc.onconnectionstatechange = () => {
         if (my !== gen || ended) return;
@@ -116,12 +124,13 @@ async function watch() {
         else if (s === 'disconnected') show('wt.lost', 'wt.lost');
       };
       const offer = await pc.createOffer();
+      offer.sdp = M.stereo(offer.sdp);
       await pc.setLocalDescription(offer);
       send({ type: 'OFFER', dst: me.peer, payload: { type: 'media', connectionId: connId, sdp: { type: 'offer', sdp: offer.sdp } } });
     } else if (m.type === 'ANSWER' && p.connectionId === connId) {
       if (p.refused) { stop(); return show('', p.refused === 'full' ? 'wt.full' : 'wt.codec', true); }
       show('wt.connecting', 'wt.connecting');
-      await pc.setRemoteDescription(p.sdp);
+      await pc.setRemoteDescription({ type: 'answer', sdp: M.stereo(p.sdp.sdp) });
     } else if (m.type === 'EXPIRE' || (m.type === 'ERROR' && /could not connect/i.test(p.msg || ''))) {
       stop(); show('', 'wt.noRoom', true);
     } else if (m.type === 'LEAVE' && me && m.src === me.peer && !video.videoWidth) {
@@ -185,6 +194,43 @@ stage.addEventListener('dblclick', () => {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   else document.documentElement.requestFullscreen().catch(() => {});
 });
+
+// ----- the game's sound: a switch and a volume, kept on this PC -----
+let muted = localStorage.getItem('rs-watch-muted') === '1';
+let volume = Math.max(0, Math.min(100, +(localStorage.getItem('rs-watch-vol') ?? 80) || 0));
+const ICON_ON = '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>';
+const ICON_OFF = '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6M21 9l-5 6"/></svg>';
+
+function drawSound() {
+  const on = !muted && hostSound;
+  $('snd').innerHTML = on ? ICON_ON : ICON_OFF;
+  $('snd').classList.toggle('dim', !hostSound);
+  $('snd').title = !hostSound ? T('wt.hostMuted') : T(muted ? 'wt.unmute' : 'wt.mute');
+  $('vol').value = volume;
+  $('vol').disabled = !hostSound;
+}
+
+/** The video element follows the switch and the volume. A browser that won't play sound without a click keeps it
+ *  muted (the switch's click then counts as one). */
+function sound() {
+  video.volume = volume / 100;
+  video.muted = muted;
+  if (!muted && video.srcObject && video.paused) video.play().catch(() => { video.muted = true; video.play().catch(() => {}); });
+}
+
+$('snd').onclick = () => {
+  muted = !muted;
+  localStorage.setItem('rs-watch-muted', muted ? '1' : '0');
+  sound();
+  drawSound();
+};
+$('vol').oninput = () => {
+  volume = +$('vol').value;
+  localStorage.setItem('rs-watch-vol', String(volume));
+  if (muted && volume > 0) { muted = false; localStorage.setItem('rs-watch-muted', '0'); }
+  sound();
+  drawSound();
+};
 
 // ----- the bar hides while the picture is watched -----
 let idle = 0;

@@ -1,5 +1,6 @@
 // The viewer's crop (watch.html): which part of the host's picture fills the window. Only the viewer's side –
-// the host sends the whole picture to everyone. Pure functions, tested in test/watchmath.test.js.
+// the host sends the whole picture to everyone. Also the SDP's Opus in stereo. Pure functions, tested in
+// test/watchmath.test.js.
 (function () {
   const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const CODE_LEN = 8;
@@ -41,7 +42,20 @@
     return clamp({ x: px - w / 2 - (mx - W / 2) / s2, y: py - h / 2 - (my - H / 2) / s2, w, h }, vw, vh);
   }
 
-  const api = { LETTERS, CODE_LEN, normalise, showCode, cropRect, place, clamp, zoom };
+  /** The SDP with Opus asked for in stereo (`stereo=1;sprop-stereo=1` on its fmtp line): Chromium otherwise
+   *  plays the game's sound in mono. */
+  function stereo(sdp) {
+    const m = /a=rtpmap:(\d+) opus\/48000\/2/i.exec(sdp || '');
+    if (!m) return sdp;
+    const re = new RegExp(`(a=fmtp:${m[1]} )([^\\r\\n]*)`);
+    if (!re.test(sdp)) return sdp.replace(m[0], `${m[0]}\r\na=fmtp:${m[1]} stereo=1;sprop-stereo=1`);
+    return sdp.replace(re, (all, head, params) => {
+      const p = params.split(';').filter(x => x && !/^(sprop-)?stereo=/.test(x.trim()));
+      return head + [...p, 'stereo=1', 'sprop-stereo=1'].join(';');
+    });
+  }
+
+  const api = { LETTERS, CODE_LEN, normalise, showCode, cropRect, place, clamp, zoom, stereo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.WatchMath = api;
 })();

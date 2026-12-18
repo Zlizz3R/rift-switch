@@ -1695,7 +1695,7 @@
     'bd.aug.gold': "Gold",
     'bd.aug.silver': "Silver",
     'nav.stream': "Stream",
-    'help.stream': "Only the game window, no sound. A free meeting server (PeerJS) introduces the PCs; the picture goes straight from PC to PC, never through a server. Your friends' PCs see your IP address, as with any direct connection. Someone in your game on the other team sees nothing.",
+    'help.stream': "Only the game window and League's own sound. A free meeting server (PeerJS) introduces the PCs; the picture goes straight from PC to PC, never through a server. Your friends' PCs see your IP address, as with any direct connection. Someone in your game on the other team sees nothing.",
     'st.title': "Stream your game",
     'st.intro': "Your game live to up to 3 friends – straight from your PC.",
     'st.start': "Start stream",
@@ -1715,7 +1715,10 @@
     'st.connecting': "connecting …",
     'st.hidden': "in your game on the other team – sees nothing",
     'st.kick': "Remove",
-    'st.note': "Only the game window, no sound. Your friends need Rift Switch.",
+    'st.note': "Only the game window and its sound. Your friends need Rift Switch.",
+    'st.sound': "Game sound",
+    'st.soundT': "Only League – no Discord, music or mic.",
+    'st.soundFail': "Windows won't hand over the game's sound.",
     'st.watch': "Watch a friend",
     'st.watchPh': "ROOM CODE",
     'st.watchBtn': "Watch",
@@ -1741,6 +1744,9 @@
     'wt.whole': "Whole",
     'wt.free': "Free",
     'wt.freeT': "Drag to move, mouse wheel to zoom. Double click: full screen.",
+    'wt.mute': "Sound off",
+    'wt.unmute': "Sound on",
+    'wt.hostMuted': "The host has switched the game sound off.",
   };
 
   const de = {
@@ -3419,7 +3425,7 @@
     'bd.aug.gold': "Gold",
     'bd.aug.silver': "Silber",
     'nav.stream': "Stream",
-    'help.stream': "Nur das Spielfenster, ohne Ton. Ein kostenloser Treffpunkt-Server (PeerJS) stellt die PCs einander vor; das Bild geht direkt von PC zu PC, nie über einen Server. Die PCs deiner Freunde sehen deine IP-Adresse, wie bei jeder direkten Verbindung. Wer in deinem Spiel im anderen Team ist, sieht nichts.",
+    'help.stream': "Nur das Spielfenster und der Ton von League. Ein kostenloser Treffpunkt-Server (PeerJS) stellt die PCs einander vor; das Bild geht direkt von PC zu PC, nie über einen Server. Die PCs deiner Freunde sehen deine IP-Adresse, wie bei jeder direkten Verbindung. Wer in deinem Spiel im anderen Team ist, sieht nichts.",
     'st.title': "Spiel streamen",
     'st.intro': "Dein Spiel live an bis zu 3 Freunde – direkt von deinem PC.",
     'st.start': "Stream starten",
@@ -3439,7 +3445,10 @@
     'st.connecting': "verbindet …",
     'st.hidden': "in deinem Spiel im anderen Team – sieht nichts",
     'st.kick': "Entfernen",
-    'st.note': "Nur das Spielfenster, ohne Ton. Deine Freunde brauchen Rift Switch.",
+    'st.note': "Nur das Spielfenster und sein Ton. Deine Freunde brauchen Rift Switch.",
+    'st.sound': "Spielton",
+    'st.soundT': "Nur League – kein Discord, keine Musik, kein Mikro.",
+    'st.soundFail': "Windows gibt den Spielton nicht her.",
     'st.watch': "Bei einem Freund zusehen",
     'st.watchPh': "RAUMCODE",
     'st.watchBtn': "Zuschauen",
@@ -3465,6 +3474,9 @@
     'wt.whole': "Ganz",
     'wt.free': "Frei",
     'wt.freeT': "Ziehen zum Verschieben, Mausrad zum Zoomen. Doppelklick: Vollbild.",
+    'wt.mute': "Ton aus",
+    'wt.unmute': "Ton an",
+    'wt.hostMuted': "Der Host hat den Spielton ausgeschaltet.",
   };
 
   // further languages: one file each in src/lang/ (missing keys fall back to English)

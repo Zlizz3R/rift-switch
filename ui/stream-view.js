@@ -1,6 +1,7 @@
 // The Stream page (its nav button right after Tools): the game live to up to three friends, straight from this PC –
 // and watching a friend's. Two cards: streaming (start, the room code, copied; who watches, remove one; end) and
-// watching (a code, then its own window, watch.html). A dot on the nav button while the room is open. The background part: src-tauri/src/stream.rs (calls 'stream-…', 'watch').
+// watching (a code, then its own window, watch.html). The game's sound is a switch on the first card (setting
+// streamSound). A dot on the nav button while the room is open. The background part: src-tauri/src/stream.rs (calls 'stream-…', 'watch').
 let sts = { data: null, busy: false, timer: 0 };
 
 async function loadSt() {
@@ -34,16 +35,21 @@ function renderSt() {
   const d = sts.data || { on: false };
   $('streamDot').hidden = !d.on;
   const head = `<div class="gs-head"><h2>${esc(t('st.title'))}</h2><p class="fine">${esc(t('st.intro'))}</p></div>`;
+  // the game's sound: before and while streaming, a running stream follows at once (stream.rs set_sound)
+  const sound = `<label class="toggle st-sound"><input type="checkbox" id="stSound"${S.settings.streamSound !== false ? ' checked' : ''}><span class="sw"></span>
+    <span><b>${esc(t('st.sound'))}</b><small>${esc(t(d.soundError ? 'st.soundFail' : 'st.soundT'))}</small></span></label>`;
   const host = d.on ? `${stLine(d)}
     <div class="gs-main">
       <div class="st-code"><span class="fine">${esc(t('st.code'))}</span><b>${esc(d.code)}</b>
         <button class="btn small" data-st="copy">${esc(t('st.copy'))}</button></div>
       ${d.direct === false ? `<p class="fine">${esc(t('st.noDirect'))}</p>` : ''}
+      ${sound}
       <div class="gs-h"><h3>${esc(t('st.viewers'))}${d.viewers && d.viewers.length ? ` <small>${d.viewers.length}/3</small>` : ''}</h3></div>
       ${d.viewers && d.viewers.length ? d.viewers.map(stViewer).join('') : `<p class="fine">${esc(t('st.none'))}</p>`}
       <div class="gs-row"><button class="btn" data-st="stop">${esc(t('st.stop'))}</button></div>
     </div>`
     : `<div class="gs-main">
+      ${sound}
       <div class="gs-row"><button class="btn gold" data-st="start">${esc(t('st.start'))}</button></div>
       <p class="gs-safe">${esc(t('st.note'))}</p>
     </div>`;
@@ -89,6 +95,11 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target && e.target.id === 'stCode') stDo('watch');
+});
+document.addEventListener('change', e => {
+  if (!e.target || e.target.id !== 'stSound') return;
+  S.settings = { ...S.settings, streamSound: e.target.checked };
+  api.setSetting('streamSound', e.target.checked);
 });
 // the room changed (a viewer came, the game window went …): the page and the nav dot follow, on any page
 if (api.onStreamChanged) api.onStreamChanged(() => loadSt());

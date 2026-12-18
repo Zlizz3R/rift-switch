@@ -22,6 +22,9 @@
 //!
 //! **Bit rate.** [`crate::rate`] turns each viewer's receiver reports into a rate; the weakest viewer's goes to the
 //! encoder ([`Shared::bitrate`]).
+//!
+//! **Sound.** The viewer also offers to receive audio; the game's sound ([`crate::sound`]) goes there as Opus while
+//! [`Shared::sound`] is on, under the same rules as the picture. The data channel tells the viewer whether it is on.
 
 use std::net::{IpAddr, SocketAddr, UdpSocket};
 use std::sync::atomic::Ordering;
@@ -64,6 +67,8 @@ pub struct Frame {
 /// What the media loop is told: a frame, a UDP packet, what the server said, or the host's wish.
 pub enum Cmd {
     Frame(Frame),
+    /// 20 ms of the game's sound (one Opus packet) and the moment it was finished.
+    Audio(Arc<[u8]>, Instant),
     Udp(Vec<u8>, SocketAddr),
     Open,
     Offer {
@@ -442,6 +447,7 @@ impl Host {
                     sent_frames: 0,
                     key_requests: 0,
                     lines: Vec::new(),
+                    clock: Default::default(),
                 }
                 .run(rx)
             })
@@ -463,6 +469,11 @@ impl Host {
         }));
     }
 
+    /// An Opus packet of the game's sound, finished at `at`.
+    pub fn send_audio(&self, data: Vec<u8>, at: Instant) {
+        let _ = self.tx.send(Cmd::Audio(data.into(), at));
+    }
+
     pub fn kick(&self, id: u32) {
         let _ = self.tx.send(Cmd::Kick(id));
     }
@@ -481,12 +492,36 @@ impl Host {
 // ---------------------------------------------------------------------------------------------------------------------
 // The media loop
 
+/// One viewer's WebRTC side: the picture's codec, and Opus always, so the host can switch the sound on and off
+/// without a new connection.
+fn new_rtc(cfg: &HostCfg, now: Instant) -> Rtc {
+    let b = Rtc::builder().clear_codecs().enable_opus(true, false);
+    let b = if cfg.av1 {
+        b.enable_av1(true)
+    } else {
+        b.enable_h264(true)
+    };
+    let max = cfg.mbps as u64 * 1_000_000;
+    // with BWE, str0m paces to its estimate and probes up to the wanted rate; without, it sends at once
+    let mut rtc = b
+        .enable_bwe(cfg.bwe.then(|| Bitrate::bps(max)))
+        .set_stats_interval(Some(Duration::from_secs(1)))
+        .build(now);
+    if cfg.bwe {
+        rtc.bwe()
+            .set_bitrate(Bitrate::bps(max / 2), Bitrate::bps(max * 3 / 2));
+    }
+    rtc
+}
+
 struct Viewer {
     id: u32,
     peer: String,
     conn: String,
     rtc: Rtc,
     mid: Option<Mid>,
+    /// The sound's track (a viewer of an older build offers none).
+    amid: Option<Mid>,
     chan: Option<ChannelId>,
     next: Instant,
     joined: Instant,
@@ -505,11 +540,17 @@ struct Viewer {
     loss: Option<f32>,
     estimate: Option<Bitrate>,
     said_live: Option<bool>,
+    said_sound: Option<bool>,
 }
 
 impl Viewer {
     fn live(&self) -> bool {
         self.connected.is_some() && !self.dead
+    }
+
+    /// Picture and sound may go out to it.
+    fn gets(&self) -> bool {
+        self.live() && self.told && !self.hidden && self.bye_at.is_none()
     }
 
     /// A message on the data channel (if open).
@@ -536,6 +577,7 @@ struct Media {
     sent_frames: u64,
     key_requests: u64,
     lines: Vec<String>,
+    clock: crate::sound::Clock,
 }
 
 impl Media {
@@ -646,6 +688,7 @@ impl Media {
                 (self.note)(Note::Failed(e));
             }
             Cmd::Frame(f) => self.frame(f, now),
+            Cmd::Audio(data, at) => self.audio(data, at),
             Cmd::Udp(data, from) => {
                 let Ok(contents) = data.as_slice().try_into() else {
                     return;
@@ -718,24 +761,8 @@ impl Media {
         let Ok(offer) = SdpOffer::from_sdp_string(&sdp) else {
             return self.refuse(&src, &conn, "offer");
         };
-        let cfg = Rtc::builder().clear_codecs();
-        let cfg = if self.cfg.av1 {
-            cfg.enable_av1(true)
-        } else {
-            cfg.enable_h264(true)
-        };
         let max = self.cfg.mbps * 1_000_000;
-        // with BWE, str0m paces to its estimate and probes up to the wanted rate; without, it sends at once
-        let mut rtc = cfg
-            .enable_bwe(self.cfg.bwe.then(|| Bitrate::bps(max as u64)))
-            .set_stats_interval(Some(Duration::from_secs(1)))
-            .build(now);
-        if self.cfg.bwe {
-            rtc.bwe().set_bitrate(
-                Bitrate::bps(max as u64 / 2),
-                Bitrate::bps(max as u64 * 3 / 2),
-            );
-        }
+        let mut rtc = new_rtc(&self.cfg, now);
         for a in &self.locals {
             if let Ok(c) = Candidate::host(*a, "udp") {
                 rtc.add_local_candidate(c);
@@ -762,6 +789,7 @@ impl Media {
             conn,
             rtc,
             mid: None,
+            amid: None,
             chan: None,
             next: now,
             joined: now,
@@ -778,6 +806,7 @@ impl Media {
             loss: None,
             estimate: None,
             said_live: None,
+            said_sound: None,
         });
         let i = self.vs.len() - 1;
         self.drain(i);
@@ -796,7 +825,7 @@ impl Media {
         };
         for i in 0..self.vs.len() {
             let v = &mut self.vs[i];
-            if !v.live() || !v.told || v.hidden || v.bye_at.is_some() {
+            if !v.gets() {
                 continue;
             }
             let Some(mid) = v.mid else { continue };
@@ -821,14 +850,48 @@ impl Media {
         }
     }
 
-    /// Once a second: who may see the picture, "live" or "waiting", the encoder's rate, the host's list.
+    /// An Opus packet: to every viewer the picture goes to, stamped by [`crate::sound::Clock`].
+    fn audio(&mut self, data: Arc<[u8]>, at: Instant) {
+        if !self.shared.sound.load(Ordering::Relaxed) {
+            return;
+        }
+        let ts = self.clock.next(at.saturating_duration_since(self.t0));
+        let mt = MediaTime::new(ts, Frequency::FORTY_EIGHT_KHZ);
+        for i in 0..self.vs.len() {
+            let v = &mut self.vs[i];
+            if !v.gets() {
+                continue;
+            }
+            let Some(mid) = v.amid else { continue };
+            let Some(w) = v.rtc.writer(mid) else { continue };
+            let Some(pt) = w
+                .payload_params()
+                .find(|p| p.spec().codec == Codec::Opus)
+                .map(|p| p.pt())
+            else {
+                continue;
+            };
+            let _ = w.write(pt, at, mt, data.clone());
+            self.drain(i);
+        }
+    }
+
+    /// Once a second: who may see the picture, "live" or "waiting", sound on or off, the encoder's rate, the
+    /// host's list.
     fn each_second(&mut self, now: Instant) {
         let live = self.shared.live.load(Ordering::Relaxed);
+        let sound = self.shared.sound.load(Ordering::Relaxed);
         for i in 0..self.vs.len() {
             let v = &mut self.vs[i];
             if v.chan.is_some() && v.said_live != Some(live) {
                 v.say(json!({ "live": live }));
                 v.said_live = Some(live);
+                self.drain(i);
+            }
+            let v = &mut self.vs[i];
+            if v.chan.is_some() && v.said_sound != Some(sound) {
+                v.say(json!({ "sound": sound }));
+                v.said_sound = Some(sound);
                 self.drain(i);
             }
         }
@@ -918,6 +981,7 @@ impl Media {
                 }
                 Ok(Output::Event(e)) => match e {
                     Event::MediaAdded(m) if m.kind == MediaKind::Video => v.mid = Some(m.mid),
+                    Event::MediaAdded(m) if m.kind == MediaKind::Audio => v.amid = Some(m.mid),
                     Event::Connected => {
                         v.connected = Some(Instant::now());
                         self.connected += 1;
@@ -927,6 +991,7 @@ impl Media {
                     Event::ChannelOpen(c, _) => {
                         v.chan = Some(c);
                         v.said_live = None;
+                        v.said_sound = None;
                     }
                     Event::ChannelData(d) => {
                         if !d.binary {
@@ -998,6 +1063,60 @@ mod tests {
         assert!(!opponent(code, host, "", 200));
         assert!(!opponent(code, None, &g, 200));
         assert_eq!(game_hash(code, 0), "");
+    }
+
+    /// The viewer's offer as WebView2 (Chromium 2026-12) makes it, trimmed to a few codecs, with watch.js' stereo.
+    const OFFER: &[&str] = &[
+        "v=0", "o=- 3254253968745345622 2 IN IP4 127.0.0.1", "s=-", "t=0 0", "a=group:BUNDLE 0 1 2",
+        "a=extmap-allow-mixed", "a=msid-semantic: WMS",
+        "m=video 9 UDP/TLS/RTP/SAVPF 102 103 45 46", "c=IN IP4 0.0.0.0", "a=rtcp:9 IN IP4 0.0.0.0",
+        "a=ice-ufrag:z/zB", "a=ice-pwd:LRgQrh54mnGIoRhMatQQrf/I", "a=ice-options:trickle",
+        "a=fingerprint:sha-256 86:70:A8:AA:6A:7C:63:0D:82:70:81:E8:15:08:B4:61:A9:AA:EF:C3:9B:8A:47:54:6A:4F:A4:1E:78:B4:A6:0A",
+        "a=setup:actpass", "a=mid:0", "a=extmap:9 urn:ietf:params:rtp-hdrext:sdes:mid", "a=recvonly", "a=rtcp-mux",
+        "a=rtcp-rsize", "a=rtpmap:102 H264/90000", "a=rtcp-fb:102 nack", "a=rtcp-fb:102 nack pli",
+        "a=fmtp:102 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f",
+        "a=rtpmap:103 rtx/90000", "a=fmtp:103 apt=102", "a=rtpmap:45 AV1/90000", "a=rtcp-fb:45 nack",
+        "a=rtcp-fb:45 nack pli", "a=fmtp:45 level-idx=5;profile=0;tier=0", "a=rtpmap:46 rtx/90000", "a=fmtp:46 apt=45",
+        "m=audio 9 UDP/TLS/RTP/SAVPF 111 63 0", "c=IN IP4 0.0.0.0", "a=rtcp:9 IN IP4 0.0.0.0",
+        "a=ice-ufrag:z/zB", "a=ice-pwd:LRgQrh54mnGIoRhMatQQrf/I", "a=ice-options:trickle",
+        "a=fingerprint:sha-256 86:70:A8:AA:6A:7C:63:0D:82:70:81:E8:15:08:B4:61:A9:AA:EF:C3:9B:8A:47:54:6A:4F:A4:1E:78:B4:A6:0A",
+        "a=setup:actpass", "a=mid:1", "a=extmap:9 urn:ietf:params:rtp-hdrext:sdes:mid", "a=recvonly", "a=rtcp-mux",
+        "a=rtcp-rsize", "a=rtpmap:111 opus/48000/2", "a=rtcp-fb:111 transport-cc",
+        "a=fmtp:111 minptime=10;useinbandfec=1;stereo=1;sprop-stereo=1", "a=rtpmap:63 red/48000/2",
+        "a=fmtp:63 111/111", "a=rtpmap:0 PCMU/8000",
+        "m=application 9 UDP/DTLS/SCTP webrtc-datachannel", "c=IN IP4 0.0.0.0", "a=ice-ufrag:z/zB",
+        "a=ice-pwd:LRgQrh54mnGIoRhMatQQrf/I", "a=ice-options:trickle",
+        "a=fingerprint:sha-256 86:70:A8:AA:6A:7C:63:0D:82:70:81:E8:15:08:B4:61:A9:AA:EF:C3:9B:8A:47:54:6A:4F:A4:1E:78:B4:A6:0A",
+        "a=setup:actpass", "a=mid:2", "a=sctp-port:5000", "a=max-message-size:262144",
+    ];
+
+    #[test]
+    fn answer_has_picture_and_sound() {
+        let sdp = OFFER.join("\r\n") + "\r\n";
+        for av1 in [true, false] {
+            let cfg = HostCfg {
+                av1,
+                mbps: 20,
+                bwe: false,
+                need_status: true,
+            };
+            let mut rtc = new_rtc(&cfg, Instant::now());
+            let offer = SdpOffer::from_sdp_string(&sdp).expect("offer");
+            let answer = rtc
+                .sdp_api()
+                .accept_offer(offer)
+                .expect("answer")
+                .to_sdp_string();
+            // video in the picked codec, audio with Opus, both on (port 9, not 0), and the data channel
+            assert!(
+                answer.contains(if av1 { "AV1/90000" } else { "H264/90000" }),
+                "{answer}"
+            );
+            assert!(answer.contains("m=audio 9 "), "{answer}");
+            assert!(answer.contains("opus/48000/2"), "{answer}");
+            assert!(!answer.contains("PCMU"));
+            assert!(answer.contains("webrtc-datachannel"));
+        }
     }
 
     #[test]

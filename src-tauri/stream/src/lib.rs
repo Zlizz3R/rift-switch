@@ -5,12 +5,14 @@
 //! - [`net`]: a room code; the PeerJS cloud server introduces host and viewers, then WebRTC (str0m) carries the
 //!   picture directly. No server of ours, no TURN.
 //! - [`rate`]: the encoder's bit rate follows the viewers' connections (their loss and round trip).
+//! - [`sound`]: the game's own sound (process loopback, nothing else on the PC), Opus, as a second track.
 //!
 //! The game is only looked at: the same capture OBS offers, no memory, no input.
 
 pub mod cap;
 pub mod net;
 pub mod rate;
+pub mod sound;
 
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64};
 use std::sync::Mutex;
@@ -26,6 +28,8 @@ pub struct Shared {
     pub stop: AtomicBool,
     /// A game is being captured (else the viewers see "waiting for the next game").
     pub live: AtomicBool,
+    /// The game's sound goes to the viewers (the host can switch it at any time).
+    pub sound: AtomicBool,
     /// Viewers connected now.
     pub viewers: AtomicU64,
     /// The viewers as the host's window lists them.
