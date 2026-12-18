@@ -118,3 +118,17 @@ test('select: the newest n games after the other filters – one game of two own
   assert.equal(PM.select(games, { queue: 'all', range: 'custom', from: '2026-06-01', to: '2026-06-01' }).length, 9);
   assert.equal(PM.select(games, { queue: 'all', range: 'custom', from: '2026-06-02', to: '' }).length, 0);
 });
+
+test('modes: grouped by their name, most games first; by one figure, largest first, the empty ones out', () => {
+  const games = [
+    game({ me: { k: 10, dmg: 30000 } }), game({ me: { k: 2, win: false } }),
+    game({ q: 440, me: { k: 1 } }),
+    game({ q: 450, mode: 'ARAM', dur: 1200, me: { k: 20, dmg: 90000 } }),
+  ];
+  const rows = PM.modeRows(PM.select(games, { queues: [], range: 'all' }), x => String(x.g.q));
+  assert.deepEqual(rows.map(r => [r.key, r.n, r.wins, r.secs, r.k, r.dmg]),
+    [['420', 2, 1, 3600, 12, 50000], ['440', 1, 1, 1800, 1, 20000], ['450', 1, 1, 1200, 20, 90000]]);
+  assert.deepEqual(PM.modesBy(rows, 'k').map(r => r.key), ['450', '420', '440']);
+  assert.deepEqual(PM.modesBy(rows, 'hours').map(r => [r.key, r.v]), [['420', 1], ['440', 0.5], ['450', 1200 / 3600]]);
+  assert.deepEqual(PM.modesBy([{ key: 'x', n: 1, k: 0 }], 'k'), []);
+});

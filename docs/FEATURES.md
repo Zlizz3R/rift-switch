@@ -73,14 +73,15 @@ into one category.
 - **One page for your accounts and for anyone else**: a head with the splash art of the champion played most,
   the avatar(s), Solo/Duo and Flex with their crest, *Open with* (op.gg's multi-search for several accounts), the
   account chips – and the **player search** (Ctrl+K). The same tabs for everyone, in a bar right under the pages:
-  **Performance**, **Traits**, **Mastery**, **Match history**, **LP history**, **Seasons** and **Year** – another player's
-  page has all of them but the LP history and the Year, plus the games with you.
+  **Performance**, **Traits**, **Mastery**, **Match history**, **LP history** and **Seasons** – another player's page
+  has all of them but the LP history, plus the games with you.
 - **Showcase** – your favourite skins, icons, ward skins and emotes from all your accounts in the Overview's head,
   over the splash art: any mix, your order, small, medium or large (*★ Showcase* next to the search); skins can be
   picked by rarity, Legacy and the year you got them. Only you see it.
 - **Performance** – the start page: one strip with the key figures (games with wins and losses, win rate, KDA, CS,
   damage, kill participation, vision), each with its trend – the last 10 games against the 10 before – and your
-  traits right next to them (*Traits →* opens them all). Then the champions, the roles, the play style and the map.
+  traits right next to them (*Traits →* opens them all). Then the champions, the roles, the play style, the map and
+  the modes.
   The queues start on *All ranked* (Solo/Duo, Flex, Ranked 5v5, Clash); an ARAM player starts on ARAM (the share of
   the team instead of roles and play style, and ARAM's own map).
 
@@ -103,10 +104,13 @@ into one category.
   and **only the newest games**: last 10, 20, 50, 100, 200 or a number of your own): the strip with the key figures
   and the traits on top – **the traits follow the filter too** – then four cards: Champions on the left, the map, the
   play style and the roles beside them:
-- **Champions** – the op.gg-style list: KDA, CS, win rate and games per champion. **A click on a champion** shows only
+- **Champions** – one row per champion over its splash art, like a small cinematic picture: KDA, CS, time played,
+  win rate and games. **A click on a champion** shows only
   its games on every other card – figures, traits, map, roles, play style (again, or ✕: every champion); its ↗ opens
   those games in the match history.
 - **Roles** – each position's share of your games, how many, and its win rate.
+- **By mode** – every mode of the filter's games as a bar (after Riot's *Year in LoL*), by games, hours, kills or
+  damage, with the total in the head; shown with two modes or more.
 
 <img src="screens/play-style.png" alt="Play style: a radar against the lane opponent">
 
@@ -150,11 +154,6 @@ into one category.
   earlier seasons you paste in yourself – op.gg's season table just as it is copied, or one season per line, Elo for
   seasons 1 and 2 (shown with the tier it roughly was) – as a table with each old season's year, the seasons in
   between that nobody entered, and a line of crests up to now. Three sources, never added up.
-- **Year** – one calendar year of the chosen accounts as a card (after Riot's *Year in LoL*): games with wins and
-  losses, win rate and play time over the splash art of your most played champion, the six champions played most
-  (games, win rate, kills, KDA, hours), the five roles with games and win rate, and the totals – kills, assists,
-  damage, gold, CS, pentakills. Next to it **every mode as a bar**, by games, hours, kills or damage. Only the stored
-  games count (the card says how many), no Practice Tool (`yearmath.js`, `year-view.js`).
 </details>
 
 ### 🧰 Collection

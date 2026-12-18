@@ -86,7 +86,28 @@
     return { ok: true, cur: val(a), prev: val(b), better: TREND_KEYS[key] || 1, wr: [a.winrate, b.winrate] };
   }
 
-  const api = { QUEUES, GROUPS, ROLES, MARK, years, roleOf, select, lastGames, champRows, roleTable, sortRows, markWinrate, markKda, TREND_KEYS, trend };
+  // the modes side by side (the card "By mode", user 2026-12-18 after Riot's "Year in LoL"): the
+  // participations grouped by `label` (the window's queue name), each with its games, wins, seconds,
+  // kills and damage; most games first
+  const MODE_METRICS = ['n', 'hours', 'k', 'dmg'];
+  function modeRows(parts, label) {
+    const m = new Map();
+    for (const x of parts) {
+      const k = label(x);
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(x);
+    }
+    return [...m].map(([key, rows]) => {
+      const ag = St.aggregate(rows);
+      return { key, n: ag.n, wins: ag.wins, winrate: ag.winrate, secs: ag.secs, k: ag.k, dmg: rows.reduce((s, x) => s + (x.p.dmg || 0), 0) };
+    }).sort((a, b) => b.n - a.n || b.wins - a.wins);
+  }
+  // the modes by one figure (hours from seconds), largest first; a mode worth nothing there left out
+  const modeValue = (r, metric) => (metric === 'hours' ? r.secs / 3600 : r[metric] || 0);
+  const modesBy = (rows, metric) => rows.map(r => ({ ...r, v: modeValue(r, metric) })).filter(r => r.v > 0).sort((a, b) => b.v - a.v);
+
+  const api = { QUEUES, GROUPS, ROLES, MARK, years, roleOf, select, lastGames, champRows, roleTable, sortRows, markWinrate, markKda, TREND_KEYS, trend,
+    MODE_METRICS, modeRows, modesBy };
   if (node) module.exports = api;
   else root.PerfMath = api;
 })(typeof window !== 'undefined' ? window : this);

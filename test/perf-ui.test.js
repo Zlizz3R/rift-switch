@@ -30,7 +30,7 @@ test('performance: one page – key figures, then champions, roles, play style a
   const app = await boot({ replies });
   try {
     await app.click('#navDash');
-    assert.deepEqual(app.$$('#dashTabs [data-dt]').map(b => b.dataset.dt), ['stats', 'tags', 'mast', 'matches', 'lp', 'seasons', 'year']);
+    assert.deepEqual(app.$$('#dashTabs [data-dt]').map(b => b.dataset.dt), ['stats', 'tags', 'mast', 'matches', 'lp', 'seasons']);
     assert.ok(app.$('[data-dt="stats"]').classList.contains('on'), 'Performance is the start page');
     await app.click('[data-dt="stats"]');
     await app.settle();
@@ -43,7 +43,7 @@ test('performance: one page – key figures, then champions, roles, play style a
     // no role table any more; the four cards
     assert.equal(app.$('.perf-table'), null);
     // the map right after the champions (top right on a wider window), then roles and play style
-    assert.deepEqual(app.$$('#perfBody .perf-card').map(c => c.id), ['perfSec-champs', 'perfSec-map', 'perfSec-roles', 'perfSec-style']);
+    assert.deepEqual(app.$$('#perfBody .perf-card').map(c => c.id), ['perfSec-champs', 'perfSec-map', 'perfSec-roles', 'perfSec-style', 'perfSec-modes']);
     assert.match(app.$('.pc-roles').textContent, /Mid ★/);
     // each role with its games: 13 on mid, 1 in the jungle
     assert.deepEqual(app.$$('.pc-roles .sro em').map(e => e.textContent), ['13 games', '1 game']);
@@ -411,37 +411,36 @@ test('own Overview: "Open with" in the head – op.gg multi-search for several a
   } finally { app.close(); }
 });
 
-test('year: the year as a card – games, champions, roles, totals – and every mode as a bar by games or hours', async () => {
-  // the same games, all in January of this year; one more a year before
-  const y = new Date().getFullYear();
-  const inYear = games.map((g, i) => ({ ...g, t: new Date(y, 0, 2, 12).getTime() + i * 3600000 }));
-  const old = { ...games[0], id: '999', t: new Date(y - 1, 5, 1).getTime() };
-  const all = [...inYear, old];
-  const app = await boot({ replies: { ...replies, matches: { ...replies.matches, index: all.map(g => [g.id, g.t, g.q, P(1)]) }, 'matches-get': all } });
+test('performance: every mode as a bar by games or hours; each champion over its splash art', async () => {
+  const app = await boot({ replies: { ...replies, champions: [{ id: 103, name: 'Ahri', alias: 'Ahri' }, { id: 64, name: 'Lee Sin', alias: 'LeeSin' }] } });
   try {
     await app.click('#navDash');
-    await app.click('[data-dt="year"]');
+    await app.click('[data-dt="stats"]');
     await app.settle();
-    assert.ok(app.visible('#dashYear') && !app.visible('#dashPerf'));
-    assert.deepEqual(app.$$('#yrYears [data-yr]').map(b => b.textContent), [String(y), String(y - 1)]);
-    assert.ok(app.$(`[data-yr="${y}"]`).classList.contains('on'));
-    assert.match(app.$('.yr-head small').textContent, /^15 stored games/);
-    const big = app.$$('.yr-big').map(b => [...b.children].map(c => c.textContent));
-    assert.deepEqual(big[0], ['Games', '15', '15 W · 0 L']);
-    assert.deepEqual(big[2], ['Play time', '8 h', '≈ 0.3 days']);
-    // Ahri first: four games, all won with 8 kills each
-    assert.deepEqual([...app.$('.yr-champ > div').children].map(c => c.textContent), ['Ahri', '4 games · 100 % WR', '32 kills · 14.00 KDA · 2 h']);
-    assert.deepEqual(app.$$('.yr-role b').map(b => b.textContent), ['0 games', '1 game', '13 games', '0 games', '0 games']);
-    assert.ok(app.$$('.yr-role')[0].classList.contains('none'));
-    // the modes by games, then by hours; the longest bar full
-    const modes = () => app.$$('.yr-mode').map(m => [m.querySelector('span').textContent, m.querySelector('b').textContent]);
+    await app.click('[data-pq=""]');
+    // every queue: the modes by games, the longest bar full, the total in the head
+    const modes = () => app.$$('.pc-modes .pm-mode').map(m => [m.querySelector('span').textContent, m.querySelector('b').textContent]);
     assert.deepEqual(modes(), [['Flex (Ranked)', '9'], ['Solo/Duo (Ranked)', '5'], ['ARAM', '1']]);
-    assert.equal(app.$('.yr-bar > i').style.width, '100%');
-    await app.click('[data-yrm="hours"]');
-    assert.deepEqual(modes(), [['Flex (Ranked)', '5 h'], ['Solo/Duo (Ranked)', '3 h'], ['ARAM', '1 h']]);
-    // the year before: its one game
-    await app.click(`[data-yr="${y - 1}"]`);
-    assert.equal(app.$('.yr-big b').textContent, '1');
+    assert.equal(app.$('.pm-bar > i').style.width, '100%');
+    assert.equal(app.$('.pc-modes .perf-card-h small').textContent, 'Total 15');
+    await app.click('[data-pmm="hours"]');
+    assert.deepEqual(modes(), [['Flex (Ranked)', '4.5 h'], ['Solo/Duo (Ranked)', '2.5 h'], ['ARAM', '0.5 h']]);
+    assert.equal(app.$('.pc-modes .perf-card-h small').textContent, 'Total 7.5 h');
+    // Ahri's row over her splash art, with the time played; a champion without a known name keeps its icon
+    const ahri = app.$('.oc-row[data-pchamp="103"]');
+    assert.ok(ahri.classList.contains('art'));
+    const art = ahri.querySelector('.oc-art');
+    assert.match(art.getAttribute('src'), /\/characters\/ahri\/skins\/base\/images\/ahri_splash_centered_0\.jpg$/);
+    assert.match(ahri.querySelector('.oc-name small').textContent, / · 2\.0 h$/);
+    assert.ok(app.$('.oc-row[data-pchamp="1"] img.oc-ic'), 'no splash: the icon');
+    // no centered splash: the uncentered one, then none
+    art.dispatchEvent(new app.w.Event('error'));
+    assert.match(art.getAttribute('src'), /ahri_splash_uncentered_0\.jpg$/);
+    art.dispatchEvent(new app.w.Event('error'));
+    assert.equal(ahri.querySelector('.oc-art'), null);
+    // one queue: one mode, no card
+    await app.click('[data-pq="solo"]');
+    assert.equal(app.$('.pc-modes'), null);
     assert.deepEqual(app.errors.map(String), []);
   } finally { app.close(); }
 });

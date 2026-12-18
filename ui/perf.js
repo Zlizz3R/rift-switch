@@ -1,6 +1,6 @@
 // Overview → Performance, the Overview's start page: one filter (account, queue, time, role) over
 // all stored games; on top one strip with the key figures and their trend and the traits, then the
-// champions (op.gg-style), the roles, the play style and the map as cards. The maths is in
+// champions (each over its splash art), the roles, the play style, the map and the modes as cards. The maths is in
 // perfmath.js / stats.js. A click on a champion opens the match history with the same filters.
 // Uses the globals of renderer.js / views.js / matches-view.js / summary.js / tags-view.js.
 
@@ -24,6 +24,8 @@ const perf = {
   qAuto: !perfQueuesKept(),
   lastOwn: false,
   all: false, cSort: 'n', games: null, mast: null, loading: false,
+  // what the modes are compared by: games, hours, kills or damage
+  mMetric: 'n',
   // a champion picked in the list: every other card shows only its games (0 = all champions)
   champ: 0,
 };
@@ -43,8 +45,6 @@ async function loadPerf() {
   renderPerf();
   // the Overview's head counts the games and shows the champion played most
   if (view === 'dash' && typeof renderOvHero === 'function') renderOvHero();
-  // the Year tab counts the same games
-  if (typeof yearOn === 'function' && yearOn()) renderYearView();
 }
 const perfOn = () => view === 'dash' && dashTab() === 'stats';
 api.onMatchesChanged(() => { if (perfOn()) loadPerf(); });
@@ -56,6 +56,24 @@ const perfAvg = r => `${perfDec(r.avg.k)} / ${perfDec(r.avg.d)} / ${perfDec(r.av
 const perfKda = r => (r.perfect ? t('mh.perfect') : perfDec(r.kda, 2));
 const perfGames = n => (n === 1 ? t('perf.game1') : t('dash.nGames', { n: num(n) }));
 const perfChamp = id => (champById(id) || {}).name || '#' + id;
+// time played: "0.5 h", "12 h"
+const perfHours = secs => { const h = (secs || 0) / 3600; return t('perf.hoursN', { n: h < 10 ? perfDec(h) : num(Math.round(h)) }); };
+// big totals short, in the window's language ("39.3M", "39,3 Mio.")
+const perfBig = n => {
+  try { return new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: 1 }).format(n); } catch { return num(Math.round(n)); }
+};
+// a champion's splash art (CommunityDragon, the centered one: the uncentered one when it is missing)
+const perfArt = id => {
+  const c = champById(id);
+  const alias = c && c.alias ? String(c.alias).toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+  return alias ? sumArtUrl(alias, 'centered') : '';
+};
+document.addEventListener('error', e => {
+  const i = e.target;
+  if (!i || !i.classList || !i.classList.contains('oc-art')) return;
+  if (i.src.includes('_splash_centered_')) i.src = i.src.replace('_splash_centered_', '_splash_uncentered_');
+  else i.remove();
+}, true);
 // the ranked queues side by side (Clash among them), then the rest
 const PERF_QUEUES = () => [['solo', 'Solo/Duo'], ['flex', 'Flex'], ['r5', 'Ranked 5v5'], ['clash', 'Clash'], ['classic', 'Classic 5v5'], ['normal', t('mh.normal')], ['swift', 'Swiftplay'],
   ['aram', 'ARAM'], ['arena', 'Arena'], ['custom', t('mh.custom')]];
@@ -150,8 +168,8 @@ function perfOwnTraits(champ = 0, parts = null) {
   return { res: sumRes(games, ids, acc && acc.level != null ? acc.level : null, table, scope, rows, perf.f.role), scope, champ };
 }
 // one page: the key figures and the traits on top, then the champions, the roles, the play style and
-// the map as cards – champions left of the others on a medium window, three columns on a wide one, one
-// under the other on a narrow one. ARAM and Arena only: the share of the team instead of the roles and
+// the map as cards, the modes under them – champions left of the others on a medium window, three
+// columns on a wide one, one under the other on a narrow one. ARAM and Arena only: the share of the team instead of the roles and
 // the play style (no lanes there); ARAM's own map.
 // opts: { player: the player page, role: the role filter, champ: a champion picked in the list (every
 //   other card shows only its games; the list keeps all champions), traits: { res, scope, others } }
@@ -163,17 +181,20 @@ function perfAllHtml(parts, ag, opts = {}) {
   const off = sel.length > 0 && sel.every(x => Stats.offRift(x.g));
   const champsCard = card('champs', t('dash.tabChamps'), perfChampsHtml(parts, ag, { ...opts, champ }),
     champ ? `<button class="oc-clear" data-pchamp="0">${esc(perfChamp(champ))} ✕</button>` : '');
+  const modes = perfModes(sel);
+  const modesCard = modes ? card('modes', t('perf.modes'), modes.body, modes.total) : '';
   // ARAM and Arena: no lanes – the share of the team instead of roles and play style; ARAM keeps its map
   const cards = off
     ? [champsCard,
       sel.some(x => ['aram', 'arena'].includes(MapMath.mapOf(x.g))) ? card('map', t('dash.tabMap'), perfMapHtml(sel, opts.player ? { foot: false } : {})) : '',
-      card('share', t('ov.teamShare'), perfShareHtml(sel), esc(t('ov.fair')))]
+      card('share', t('ov.teamShare'), perfShareHtml(sel), esc(t('ov.fair'))), modesCard]
     : [champsCard,
       card('map', t('dash.tabMap'), perfMapHtml(sel, opts.player ? { foot: false } : {})),
       opts.role ? '' : card('roles', t('ov.roles'), perfRolesHtml(sel)),
       // another player: the play profile (no figures, no lane opponent); own accounts: the exact radar
       // (switched in the head: the same play profile for an own account)
-      card('style', t('dash.tabStyle'), opts.others || rdv.mode === 'profile' ? gpiHtml(sel, opts.role, !opts.others) : perfStyleHtml(sel, opts.role), opts.others ? '' : rdModesHtml())];
+      card('style', t('dash.tabStyle'), opts.others || rdv.mode === 'profile' ? gpiHtml(sel, opts.role, !opts.others) : perfStyleHtml(sel, opts.role), opts.others ? '' : rdModesHtml()),
+      modesCard];
   return `${perfStripHtml(sel, agS, opts.traits)}<div class="perf-grid${off ? ' off' : opts.role ? ' one-role' : ''}">${cards.join('')}</div>`;
 }
 // a way into a section ("Champions →" on At a glance): Performance, scrolled to it
@@ -263,12 +284,36 @@ function perfShareHtml(parts) {
   return rows.map(r => `<div class="sro share" title="${esc(t('ov.shareT'))}"><span>${esc(t('ov.sh.' + r.k))}</span><i class="scr-bar fair"><i style="width:${r.v == null ? 0 : Math.min(100, r.v * 250).toFixed(1)}%"></i></i>
       <b class="${r.v == null ? '' : r.v >= 0.24 ? 'good' : r.v <= 0.16 ? 'bad' : ''}">${perfPct(r.v)}</b></div>`).join('');
 }
+// every mode of the filter's games as a bar, by games, hours, kills or damage (user 2026-12-18, after
+// Riot's "Year in LoL") – with the total in the head; nothing with fewer than two modes
+function perfModes(parts) {
+  const rows = PerfMath.modeRows(parts, x => queueLabel(x.g));
+  if (rows.length < 2) return null;
+  const m = PerfMath.MODE_METRICS.includes(perf.mMetric) ? perf.mMetric : 'n';
+  const list = PerfMath.modesBy(rows, m);
+  const top = list.length ? list[0].v : 1;
+  const fmt = v => (m === 'hours' ? perfHours(v * 3600) : m === 'dmg' ? perfBig(v) : num(Math.round(v)));
+  const bar = x => `<div class="pm-mode" title="${esc(`${x.key} · ${perfGames(x.n)} · ${t('ov.wrShort', { wr: Math.round(x.winrate * 100) })}`)}"><span>${esc(x.key)}</span>
+    <i class="pm-bar"><i style="width:${Math.max(0.5, (100 * x.v) / top).toFixed(1)}%"></i></i><b>${esc(fmt(x.v))}</b></div>`;
+  return {
+    body: `<div class="seg pm-metric">${PerfMath.MODE_METRICS.map(k => `<button data-pmm="${k}"${k === m ? ' class="on"' : ''}>${esc(t('perf.m.' + k))}</button>`).join('')}</div>
+      <div class="pm-list">${list.map(bar).join('')}</div>`,
+    total: esc(`${t('perf.mTotal')} ${fmt(list.reduce((s, x) => s + x.v, 0))}`),
+  };
+}
+// the figure the modes are compared by: one choice for the Overview and the player page
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-pmm]');
+  if (b) { perf.mMetric = b.dataset.pmm; perfRerender(); }
+});
+
 // the Performance views are drawn on the Overview and on the player page: draw again where they are
 const perfRerender = () => (view === 'player' && typeof renderPlayer === 'function' ? renderPlayer() : renderPerf());
 
-// the champion list in the style of op.gg: "All" first, then the champions by games. A click on a
-// champion shows only its games on every other card (again, or "All": every champion); the ↗ of a row
-// opens those games in the match history (own accounts only)
+// the champion list: "All" first, then the champions by games, each row over its champion's splash
+// art like a small cinematic picture (user 2026-12-18, after Riot's "Year in LoL"), with the time
+// played on it. A click on a champion shows only its games on every other card (again, or "All":
+// every champion); the ↗ of a row opens those games in the match history (own accounts only)
 function perfChampsHtml(parts, ag, opts = {}) {
   let rows = PerfMath.champRows(parts);
   const total = rows.length;
@@ -278,9 +323,10 @@ function perfChampsHtml(parts, ag, opts = {}) {
   const row = (r, all) => {
     const on = all ? !opts.champ : r.champ === opts.champ;
     const mh = all || opts.player ? '' : `<button class="oc-mh" data-pchampmh="${r.champ}" title="${esc(t('perf.open'))}">↗</button>`;
-    return `<div class="oc-row${all ? ' all' : ''}${on && opts.champ ? ' on' : ''}" data-pchamp="${all ? 0 : r.champ}" title="${esc(t(all ? 'rad.allChamps' : 'perf.champT'))}">
-      ${all ? `<span class="oc-ic all">${esc(t('perf.all').slice(0, 1))}</span>` : `<img class="oc-ic" src="${CHAMP_ICON(r.champ)}" alt="" loading="lazy">`}
-      <span class="oc-name"><b title="${esc(all ? t('perf.all') : perfChamp(r.champ))}">${esc(all ? t('perf.all') : perfChamp(r.champ))}</b><small>${esc(t('perf.cs', { cs: num(Math.round(r.cs)), m: perfDec(r.csMin) }))}</small></span>
+    const art = all ? '' : perfArt(r.champ);
+    return `<div class="oc-row${all ? ' all' : ''}${art ? ' art' : ''}${on && opts.champ ? ' on' : ''}" data-pchamp="${all ? 0 : r.champ}" title="${esc(t(all ? 'rad.allChamps' : 'perf.champT'))}">
+      ${art ? `<img class="oc-art" src="${art}" alt="" loading="lazy"><span class="oc-ic"></span>` : all ? `<span class="oc-ic all">${esc(t('perf.all').slice(0, 1))}</span>` : `<img class="oc-ic" src="${CHAMP_ICON(r.champ)}" alt="" loading="lazy">`}
+      <span class="oc-name"><b title="${esc(all ? t('perf.all') : perfChamp(r.champ))}">${esc(all ? t('perf.all') : perfChamp(r.champ))}</b><small>${esc(t('perf.cs', { cs: num(Math.round(r.cs)), m: perfDec(r.csMin) }))} · ${esc(perfHours(r.secs))}</small></span>
       <span class="oc-kda"><b class="${r.n >= PerfMath.MARK.minGames ? PerfMath.markKda(r) : ''}">${r.perfect ? esc(t('perf.perfect')) : esc(t('perf.kdaRatio', { v: perfDec(r.kda, 2) }))}</b><small>${perfAvg(r)}</small></span>
       <span class="oc-wr"><b class="${r.n >= PerfMath.MARK.minGames ? PerfMath.markWinrate(r) : 'muted'}">${perfPct(r.winrate)}</b><small>${esc(perfGames(r.n))}</small></span>${mh}
     </div>`;

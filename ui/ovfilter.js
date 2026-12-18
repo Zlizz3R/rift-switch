@@ -48,7 +48,6 @@ function ovRefresh() {
   else if (tab === 'mast') renderMast();
   else if (tab === 'tags') renderTagsView();
   else if (tab === 'seasons') renderSeasonsView();
-  else if (tab === 'year') renderYearView();
 }
 $('ovAccs').addEventListener('click', e => {
   const b = e.target.closest('[data-ovacc]');
