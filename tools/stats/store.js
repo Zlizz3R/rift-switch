@@ -29,9 +29,17 @@ const readGz = file => JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toStrin
 function openState(stateFile, shardsDir) {
   const old = fs.existsSync(stateFile) ? readGz(stateFile) : null;
   if (old && old.tallies) {
+    // the old format: each patch's counts go to their own file at once and leave the memory – the whole
+    // state held at once ran out of the default heap (2026-12-18). Every patch is dirty: all are written.
     const times = old.times || {};
-    for (const p of Object.keys(old.tallies)) if (times[p] == null) times[p] = Date.now();
-    return { seen: old.seen || {}, times, tallies: old.tallies, dirty: new Set(Object.keys(old.tallies)), removed: new Set(), shardsDir };
+    const patches = Object.keys(old.tallies);
+    fs.mkdirSync(shardsDir, { recursive: true });
+    for (const p of patches) {
+      if (times[p] == null) times[p] = Date.now();
+      writeAtomic(path.join(shardsDir, tallyName(p)), zlib.gzipSync(JSON.stringify(old.tallies[p])));
+      delete old.tallies[p];
+    }
+    return { seen: old.seen || {}, times, tallies: {}, dirty: new Set(patches), removed: new Set(), shardsDir };
   }
   const times = (old && old.times) || {};
   const gone = Object.keys(times).filter(p => !fs.existsSync(path.join(shardsDir, tallyName(p))));
@@ -74,8 +82,13 @@ function save(st, outDir, { now = Date.now(), at = now, keepDays = 90, log = con
     writeAtomic(path.join(outDir, name), zlib.gzipSync(text));
   }
   writeAtomic(path.join(outDir, 'state.json.gz'), zlib.gzipSync(JSON.stringify({ seen: st.seen, times: st.times })));
-  const changed = [...st.dirty].filter(p => p in st.tallies);
-  for (const p of changed) writeAtomic(path.join(outDir, tallyName(p)), zlib.gzipSync(JSON.stringify(st.tallies[p])));
+  // the changed patches: from memory when loaded, else their file as it is (an old state's are written to
+  // the shards folder when it is opened, so they are there)
+  const changed = [...st.dirty].filter(p => st.times[p] != null);
+  for (const p of changed) {
+    if (p in st.tallies) writeAtomic(path.join(outDir, tallyName(p)), zlib.gzipSync(JSON.stringify(st.tallies[p])));
+    else fs.copyFileSync(path.join(st.shardsDir, tallyName(p)), path.join(outDir, tallyName(p)));
+  }
   fs.writeFileSync(path.join(outDir, 'changed.txt'), changed.map(tallyName).map(f => `${f}\n`).join(''));
   fs.writeFileSync(path.join(outDir, 'removed.txt'), [...st.removed].map(tallyName).map(f => `${f}\n`).join(''));
   return files['builds.json.gz'];
