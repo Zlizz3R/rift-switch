@@ -88,30 +88,23 @@ jobs:
           node-version: 22
       - name: The release for the file (made once)
         run: gh release view stats-data >/dev/null 2>&1 || gh release create stats-data --prerelease --latest=false --title "Stats data" --notes "Counts from Riot's official API for Rift Switch's builds (updated every hour). Not an app release."
-      # no file yet = the first run; a file that can't be downloaded stops the run (else empty tallies
-      # would be published over the real ones)
-      - name: The tallies so far
+      # no state yet = the first run; a file that can't be downloaded stops the run (else empty tallies
+      # would be published over the real ones). The state lists the patches; each patch's counts are a
+      # file of its own (tally-<patch>.json.gz, store.js), downloaded into shards/ beside the state.
+      - name: The state so far
         id: tallies
         run: |
           names=$(gh release view stats-data --json assets --jq '[.assets[].name] | join(" ")')
           has() { case " $names " in *" $1 "*) return 0;; *) return 1;; esac; }
-          # an upload replaces a file by deleting it first: one that broke off there left no tallies, and
-          # the next run began from nothing. Then the copy of the run before takes their place.
           if ! has state.json.gz; then
             if ! has builds.json.gz; then echo "No tallies yet – the first run."; exit 0; fi
-            if ! has state-prev.json.gz; then echo "::error::The tallies are gone (state.json.gz) though builds.json.gz is there – nothing is published. Upload a state.json.gz by hand."; exit 1; fi
-            echo "::warning::state.json.gz is missing – going on from the run before."
-            for i in 1 2 3 4 5; do
-              if gh release download stats-data --pattern state-prev.json.gz --clobber && gzip -t state-prev.json.gz; then mv state-prev.json.gz state.json.gz; exit 0; fi
-              echo "::warning::Download of the copy failed ($i/5)"; sleep $((i * 15))
-            done
-            echo "::error::The copy could not be downloaded – nothing is published."; exit 1
+            echo "::error::The state (state.json.gz) is gone though builds.json.gz is there – nothing is published. Upload a state.json.gz by hand."; exit 1
           fi
-          for i in 1 2 3 4 5; do
-            if gh release download stats-data --pattern state.json.gz --clobber && gzip -t state.json.gz; then exit 0; fi
-            echo "::warning::Download of the tallies failed ($i/5)"; sleep $((i * 15))
-          done
-          echo "::error::The tallies could not be downloaded – nothing is published, the real ones stay."; exit 1
+          mkdir -p shards
+          get() { for i in 1 2 3 4 5; do if gh release download stats-data "$@" --dir shards --clobber; then return 0; fi; echo "::warning::Download failed ($i/5)"; sleep $((i * 15)); done; return 1; }
+          get --pattern state.json.gz || { echo "::error::The state could not be downloaded – nothing is published, the real one stays."; exit 1; }
+          case " $names " in *" tally-"*) get --pattern 'tally-*.json.gz' || { echo "::error::The counts of the patches could not be downloaded – nothing is published, the real ones stay."; exit 1; } ;; esac
+          for f in shards/*.json.gz; do gzip -t "$f" || { echo "::error::$f is broken – nothing is published."; exit 1; }; done
       # ends with exit code 0 and degraded=true when a request fails for good (it keeps what it has);
       # writes out/ every few minutes, so even a crash or this step's time limit leaves a whole file
       - name: Collect
@@ -120,27 +113,23 @@ jobs:
         env:
           RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
           BUDGET_MIN: 40
-        run: node tools/stats/collect.js --state state.json.gz --out out
+        run: node tools/stats/collect.js --state shards/state.json.gz --shards shards --out out
       # the files are always whole (written to a temporary file, then renamed): publish whatever is there
       - name: Publish
         id: publish
         if: ${{ !cancelled() && steps.tallies.outcome == 'success' && hashFiles('out/state.json.gz') != '' }}
         run: |
-          # first the tallies this run started from, as the copy: at any moment one of the two is whole
-          if [ -f state.json.gz ]; then
-            cp state.json.gz state-prev.json.gz
-            ok=
-            for i in 1 2 3 4 5; do
-              if gh release upload stats-data state-prev.json.gz --clobber; then ok=1; break; fi
-              echo "::warning::Upload of the copy failed ($i/5)"; sleep $((i * 15))
-            done
-            [ -n "$ok" ] || exit 1
-          fi
-          for i in 1 2 3 4 5; do
-            if gh release upload stats-data out/builds.json.gz out/builds-30d.json.gz out/builds-patch.json.gz out/state.json.gz --clobber; then exit 0; fi
-            echo "::warning::Upload failed ($i/5)"; sleep $((i * 15))
-          done
-          exit 1
+          # an upload replaces a file by deleting it first, so each gets 5 tries. Order: the state first (the
+          # games it lists count as counted: a run that breaks off after this never counts a game twice), the
+          # patches it counted into (out/changed.txt), the app's files last.
+          up() { for i in 1 2 3 4 5; do if gh release upload stats-data "$@" --clobber; then return 0; fi; echo "::warning::Upload of $1 failed ($i/5)"; sleep $((i * 15)); done; return 1; }
+          up out/state.json.gz || exit 1
+          while read -r f; do [ -n "$f" ] && { up "out/$f" || exit 1; }; done < out/changed.txt
+          up out/builds.json.gz out/builds-30d.json.gz out/builds-patch.json.gz || exit 1
+          # the patches past their 90 days (out/removed.txt) and the copy of the old state go now; if a delete
+          # fails the asset stays, which does no harm: the state no longer lists it
+          while read -r f; do [ -n "$f" ] && gh release delete-asset stats-data "$f" --yes || true; done < out/removed.txt
+          gh release delete-asset stats-data state-prev.json.gz --yes || true
       # the next run right away, also after a failure; 3 failed runs in a row stop the chain (the
       # schedule restarts it later)
       - name: The next run

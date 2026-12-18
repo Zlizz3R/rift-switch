@@ -31,11 +31,14 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-const { itemKinds, itemStyles, addGame, prune, stamp, spans } = require('./agg');
+const { itemKinds, itemStyles, addGame, patchOf, stamp } = require('./agg');
+const store = require('./store');
 
 const KEY = process.env.RIOT_API_KEY;
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
 const STATE = arg('--state', 'state.json.gz');
+// the patches' counts (tally-<patch>.json.gz) downloaded beside the state (see store.js)
+const SHARDS = arg('--shards', 'shards');
 const OUT = arg('--out', 'out');
 const PLATFORMS = (process.env.PLATFORMS || 'euw1,kr,na1').split(',').map(s => s.trim()).filter(Boolean);
 const PLAYERS = +(process.env.PLAYERS || 300);
@@ -208,40 +211,16 @@ async function players(pf) {
   return shuffle([...out]).slice(0, PLAYERS);
 }
 
-// no file = the first run; a broken one stops the run (never publish empty tallies over the real ones)
-function readState() {
-  const s = fs.existsSync(STATE) ? JSON.parse(zlib.gunzipSync(fs.readFileSync(STATE)).toString()) : { seen: {}, tallies: {} };
-  // patches from before the times were kept: counted as new (they were the newest three)
-  s.times = s.times || {};
-  for (const p of Object.keys(s.tallies)) if (s.times[p] == null) s.times[p] = Date.now();
-  return s;
-}
-
-// write a file so that it is either the old one or the whole new one (temporary file, then rename)
-function writeAtomic(file, data) {
-  const tmp = `${file}.tmp`;
-  fs.writeFileSync(tmp, data);
-  fs.renameSync(tmp, file);
-}
+// the state is read by store.js (a missing or broken file stops the run before anything is published)
+const { writeAtomic } = store;
 const CHECKPOINT_MS = +(process.env.CHECKPOINT_MIN || 5) * 60000;
 let state = null;
 let lastSave = Date.now();
 let added = 0;
 let aramAdded = 0;
-// the app's files (one per span it can pick: 90 days, 30 days, the newest patch) and state.json.gz
-// from the tallies so far
+// the app's files, the state and the changed patches so far, to OUT (see store.js)
 function save(at) {
-  prune(state.tallies, { times: state.times, days: KEEP_DAYS, at: Date.now() });
-  fs.mkdirSync(OUT, { recursive: true });
-  const files = spans(state.tallies, state.times, Date.now());
-  for (const [name, f] of Object.entries(files)) {
-    const text = JSON.stringify({ ...f, at });
-    // the app unpacks 256 MB at most (builds.rs fetch): time to slim the file (agg.js MU_MIN) well before
-    if (text.length > 100e6) console.log(`::warning::${name} is ${Math.round(text.length / 1e6)} MB unpacked – the app stops at 256 MB`);
-    writeAtomic(path.join(OUT, name), zlib.gzipSync(text));
-  }
-  const file = files['builds.json.gz'];
-  writeAtomic(path.join(OUT, 'state.json.gz'), zlib.gzipSync(JSON.stringify(state)));
+  const file = store.save(state, OUT, { now: Date.now(), at, keepDays: KEEP_DAYS, log: console.log });
   lastSave = Date.now();
   return file;
 }
@@ -252,7 +231,7 @@ function output(k, v) {
 
 async function main() {
   if (!KEY) throw new Error('RIOT_API_KEY missing');
-  state = readState();
+  state = store.openState(STATE, SHARDS);
   const now = Date.now();
   // match ids are remembered two weeks (a game is counted once)
   for (const [id, t] of Object.entries(state.seen)) if (now - t > 14 * 86400000) delete state.seen[id];
@@ -271,8 +250,10 @@ async function main() {
     if (!m || !m.info || m.info.queueId !== queue) { state.seen[id] = now; return null; }
     const tl = await riot(region, `/lol/match/v5/matches/${id}/timeline`);
     state.seen[id] = now;
+    const patch = patchOf(m.info.gameVersion);
+    if (tl) store.loadPatch(state, patch);
     const ok = tl && addGame(state.tallies, m, tl, kinds, styles);
-    if (ok) stamp(state.times, m);
+    if (ok) { stamp(state.times, m); store.markDirty(state, patch); }
     checkpoint(now);
     return ok ? m : null;
   };

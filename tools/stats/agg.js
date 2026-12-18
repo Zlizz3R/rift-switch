@@ -210,12 +210,19 @@ const cmpPatch = (a, b) => { const [x1, y1] = a.split('.').map(Number), [x2, y2]
 
 // the newest patches (at most `keep`) into the app's file: champs[id][pos] = cell with lists
 // [key…, n, w], most played first; entries seen once are left out
-function finish(tallies, { keep = 2, at = Date.now() } = {}) {
-  const patches = Object.keys(tallies).sort(cmpPatch).slice(-keep);
+function finish(tallies, opts = {}) {
+  return finishPatches(Object.keys(tallies), p => tallies[p], opts);
+}
+
+// the same over patches that are read one at a time: `load(patch)` gives a patch's cells (the stats
+// job reads them from its files, agg-level memory is then one patch plus the merged sums, not every
+// patch at once). Its merged sums are the same as finish's, so the app's file is the same.
+function finishPatches(names, load, { keep = 2, at = Date.now() } = {}) {
+  const patches = names.slice().sort(cmpPatch).slice(-keep);
   const sum = {};
   const pat = {};
   for (const patch of patches) {
-    for (const [key, c] of Object.entries(tallies[patch])) {
+    for (const [key, c] of Object.entries(load(patch))) {
       const s = sum[key] || (sum[key] = { n: 0, w: 0 });
       s.n += c.n; s.w += c.w;
       (pat[key] || (pat[key] = {}))[patch] = c.n;
@@ -351,13 +358,21 @@ function prune(tallies, opts = 3) {
 // (builds-30d.json.gz) and the newest patch alone (builds-patch.json.gz). Whole patches, like the 90
 // days: a patch counts while its newest game is within the span.
 function spans(tallies, times = {}, at = Date.now()) {
-  const recent = {};
-  for (const [p, t] of Object.entries(tallies)) if (times[p] == null || times[p] >= at - 30 * DAY_MS) recent[p] = t;
+  return spansOf(Object.keys(tallies), p => tallies[p], times, at);
+}
+// the same over the patch names and a loader (see finishPatches)
+function spansOf(names, load, times = {}, at = Date.now()) {
+  const recent = names.filter(p => times[p] == null || times[p] >= at - 30 * DAY_MS);
   return {
-    'builds.json.gz': finish(tallies, { keep: Infinity, at }),
-    'builds-30d.json.gz': finish(recent, { keep: Infinity, at }),
-    'builds-patch.json.gz': finish(tallies, { keep: 1, at }),
+    'builds.json.gz': finishPatches(names, load, { keep: Infinity, at }),
+    'builds-30d.json.gz': finishPatches(recent, load, { keep: Infinity, at }),
+    'builds-patch.json.gz': finishPatches(names, load, { keep: 1, at }),
   };
+}
+
+// the patches whose newest game is older than `days` (the ones the state drops)
+function expiredPatches(times = {}, days = 90, at = Date.now()) {
+  return Object.keys(times).filter(p => times[p] != null && times[p] < at - days * DAY_MS);
 }
 
 // a counted game's patch and start into `times` (prune's measure)
@@ -369,4 +384,4 @@ function stamp(times, match) {
   return times;
 }
 
-module.exports = { itemKinds, itemStyles, styleOf, patchOf, purchases, levelUps, skillOrder, skillSeq, addGame, finish, prune, stamp, spans, POS, ARAM_QUEUE, MAYHEM_QUEUE };
+module.exports = { itemKinds, itemStyles, styleOf, patchOf, purchases, levelUps, skillOrder, skillSeq, addGame, finish, finishPatches, prune, stamp, spans, spansOf, expiredPatches, POS, ARAM_QUEUE, MAYHEM_QUEUE };
